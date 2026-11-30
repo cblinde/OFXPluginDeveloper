@@ -207,7 +207,7 @@ their defaults are the opposite of what they assume:
 - **`kOfxImageEffectPluginRenderThreadSafety` defaults to
   `kOfxImageEffectRenderInstanceSafe`** (`.ofx-ref/include/ofxImageEffect.h:623`–`:629`), not to
   `Unsafe`. The templates set it anyway (`templates/minimal-cuda-ofx/src/Plugin.cpp:652`,
-  `templates/onnx-inference-ofx/src/Plugin.cpp:559`) because the value is a promise a
+  `templates/onnx-inference-ofx/src/Plugin.cpp:561`) because the value is a promise a
   reviewer must be able to check; the CUDA template's comment above `:317` states
   exactly what `InstanceSafe` buys and why `FullySafe` would be a lie for its
   per-render state.

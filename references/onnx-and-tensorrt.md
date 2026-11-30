@@ -351,12 +351,17 @@ is external (**B**).
    model is still right for the session lifetime, thread budget, provider label
    and bundling; the runner and the packer have to be extended. Backlog row 97
    carries what that extension costs.
-8. One session per plug-in **instance** is what the template does, and it is
-   wrong for a large model on a timeline that holds three copies of the node: a
-   201 MB session allocated three times, while `desc.setSingleInstance(false)`
-   invites exactly that. A process-wide `map<key, std::weak_ptr<Runner>>` under a
-   mutex, keyed by model path and provider, lets the instances share one session
-   and frees it when the last one goes (backlog row 98).
+8. One session per plug-in **instance** was wrong for a large model on a timeline
+   that holds three copies of the node: a 201 MB session allocated three times,
+   while `desc.setSingleInstance(false)` invites exactly that. Since 2026-11-30
+   `aiofx::AcquireSharedRunner` keeps one session per (model path, thread count)
+   in a process-wide map of `weak_ptr` under a mutex, `Plugin.cpp` asks it instead
+   of constructing one, and the session is freed when the last instance goes. The
+   cost is stated with the pattern: while one instance lives, nothing returns the
+   session's memory at the end of a render. The console harness proves the sharing
+   and the release (**[V]**, [`onnx-shared-session.log`](../evidence/2026-11-30-windows/onnx-shared-session.log));
+   that two copies of the node in a real host share it is **[U]**, because no host
+   here has been given two.
 
 #### What the host hands you is not float RGBA
 
@@ -1000,8 +1005,10 @@ the user will see rather than a reservation the arena honours. §3's
 device-pointer path changes where the bytes come from, not how much the arena
 keeps.
 
-**Several instances multiply that.** The template keeps one session per instance,
-so two timelines hold two arenas. Measured on 2026-11-26 with every session kept
+**Several instances multiply that.** The template kept one session per instance
+until 2026-11-30, so two timelines held two arenas; it now shares one session per
+(model, thread count) process-wide, and the numbers below are what the second
+*distinct* session still costs. Measured on 2026-11-26 with every session kept
 alive and run once: three sessions at 640×480 hold 2642 MB with the defaults and
 980 MB with `kSameAsRequested` - 881 against 327 MB per instance - and two
 sessions at 1920×1080 hold 7284 MB against 4170 MB, 3642 against 2085 MB per

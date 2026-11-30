@@ -412,6 +412,33 @@ int main(int argc, char** argv)
         std::printf("          (CPU path: arena_extend_strategy is a CUDA option and was not requested)\n");
     }
 
+    // Backlog row 98: a second instance shares the first one's session, and the
+    // session is freed when the last holder lets go - the other end of the same
+    // policy, and the reason a host's memory is not released at the end of a
+    // render while one instance of the node is alive.
+    {
+        const std::string modelPath = dir + "/test_conv.onnx";
+        bool createdFirst = false;
+        bool createdSecond = false;
+        std::shared_ptr<aiofx::ModelRunner> first =
+            aiofx::AcquireSharedRunner(modelPath, 1, &createdFirst);
+        std::shared_ptr<aiofx::ModelRunner> second =
+            aiofx::AcquireSharedRunner(modelPath, 1, &createdSecond);
+        Check(first.get() == second.get(), "two instances share one session");
+        Check(createdFirst && !createdSecond,
+              "the second instance does not load the model again");
+        Check(aiofx::AcquireSharedRunner(modelPath, 2).get() != first.get(),
+              "a different thread count gets a session of its own");
+        std::weak_ptr<aiofx::ModelRunner> witness = first;
+        first.reset();
+        second.reset();
+        Check(witness.expired(), "the session is freed with the last instance");
+        bool createdThird = false;
+        std::shared_ptr<aiofx::ModelRunner> third =
+            aiofx::AcquireSharedRunner(modelPath, 1, &createdThird);
+        Check(createdThird, "the next instance loads it again");
+    }
+
     TestPremultiplication();
 
     TestPacking(planar, channels, width, height);

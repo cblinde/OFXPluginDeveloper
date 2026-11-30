@@ -992,4 +992,39 @@ void ModelRunner::Run(const float* input, int channels, int height, int width, f
     std::memcpy(output, data, elements * sizeof(float));
 }
 
+std::shared_ptr<ModelRunner> AcquireSharedRunner(const std::string& modelPath,
+                                                 int intraThreads,
+                                                 bool* created)
+{
+    // One session per (model, thread count) for the whole process. The key is
+    // the path as the caller spelled it: resolving symlinks here would put a
+    // filesystem call in front of every render, and two spellings of one file
+    // costing two sessions is the smaller error.
+    struct Registry {
+        std::mutex mutex;
+        std::map<std::string, std::weak_ptr<ModelRunner>> byKey;
+    };
+    static Registry registry;
+
+    const std::string key = modelPath + "|" + std::to_string(intraThreads);
+    std::lock_guard<std::mutex> lock(registry.mutex);
+    std::map<std::string, std::weak_ptr<ModelRunner>>::iterator found =
+        registry.byKey.find(key);
+    if (found != registry.byKey.end()) {
+        std::shared_ptr<ModelRunner> live = found->second.lock();
+        if (live) {
+            if (created != nullptr) {
+                *created = false;
+            }
+            return live;
+        }
+    }
+    std::shared_ptr<ModelRunner> fresh = std::make_shared<ModelRunner>(modelPath, intraThreads);
+    registry.byKey[key] = fresh;
+    if (created != nullptr) {
+        *created = true;
+    }
+    return fresh;
+}
+
 } // namespace aiofx

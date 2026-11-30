@@ -291,9 +291,14 @@ std::shared_ptr<ModelRunner> InferencePlugin::AcquireRunner(const std::string& p
         return _runner;
     }
     try {
-        std::shared_ptr<ModelRunner> fresh = std::make_shared<ModelRunner>(path, 1);
-        OFX::Log::print("%s: loaded %s (%d input channels)", kPluginName, path.c_str(),
-                        fresh->InputChannels());
+        // Shared, not per instance: a timeline with three copies of this node
+        // parses and allocates the model once (backlog row 98). The session lives
+        // as long as any copy does, which is the price of sharing it.
+        bool created = false;
+        std::shared_ptr<ModelRunner> fresh = aiofx::AcquireSharedRunner(path, 1, &created);
+        OFX::Log::print("%s: %s %s (%d input channels)", kPluginName,
+                        created ? "loaded" : "reusing the shared session for",
+                        path.c_str(), fresh->InputChannels());
         _runner = fresh;
         _loadedPath = path;
         // Say which provider this session got. A CPU fallback leaves the

@@ -82,6 +82,24 @@ private:
     std::unique_ptr<Impl> _impl;
 };
 
+/// A session shared by every instance that asks for the same model and thread
+/// count. Process-wide: the first caller creates it, later ones get the same
+/// session, and it is destroyed when the last holder lets go.
+///
+/// Why: a host timeline can carry several copies of one node, and a
+/// per-instance session parses the graph, resolves the provider and allocates
+/// the arenas once per copy - a 201 MB model in three instances costs three of
+/// them. The other side of the same policy has to be stated with the pattern:
+/// while one instance lives, the session's memory is not released at the end
+/// of a render, which is the opposite of what a host's per-frame lifecycle
+/// suggests.
+///
+/// `created` (optional) reports whether this call built the session, so a
+/// caller can log "loaded" once and "reusing" afterwards.
+std::shared_ptr<ModelRunner> AcquireSharedRunner(const std::string& modelPath,
+                                                 int intraThreads,
+                                                 bool* created = nullptr);
+
 } // namespace aiofx
 
 #endif // AIOFX_MODEL_RUNNER_H
