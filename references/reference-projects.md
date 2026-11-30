@@ -668,7 +668,9 @@ as fact.
 ### Artifacts the build pulls in
 
 Everything below is obtained at build time and is **not** stored in this
-repository. Versions are what upstream served when this was verified (November
+repository - except the last row, which is fetched on demand by the script it
+names, because a Windows build needs it and the Linux bootstrap does not.
+Versions are what upstream served when this was verified (November
 2026); the bootstrap deliberately resolves the newest package in the `12.9`
 series from the repository index instead of pinning exact versions, so a later
 run may pick up a newer patch release.
@@ -683,6 +685,7 @@ run may pick up a newer patch release.
 | `cuda-cudart-dev-12-9` | 12.9.37-1 | bootstrap | `include/cuda_runtime.h` and friends — the only CUDA header the template includes — plus the link-time `libcudart.so` stub. |
 | `cuda-crt-12-9` | 12.9.41-1 | bootstrap | `include/crt/*.h` device-runtime headers nvcc needs for `<<<>>>` launches and vector types. |
 | `CUDA::cudart` or `CUDA::cudart_static` | from the toolkit above | `find_package(CUDAToolkit REQUIRED)` plus `target_link_libraries` | The import target the module links. Default is the shared runtime (`NEEDED libcudart.so.12`); `OFXPLUGIN_CUDA_STATIC_RUNTIME=ON` swaps in `libcudart_static.a`, which ships in `cuda-cudart-dev`. |
+| ONNX Runtime GPU package | `microsoft.ml.onnxruntime.gpu.windows` 1.32.0, SHA-256 `485c1af4e5719d7336c2f1cdf6d3342a3fcec88d3bad9621e33a283fff77c4c7` pinned in the script | `tools/fetch-ort.ps1` on demand, from the NuGet flat container | The headers, `onnxruntime.dll` and the CUDA/TensorRT providers `templates/onnx-inference-ofx` builds against: `ONNXRUNTIME_ROOT` points at the unpacked directory. An unpinned version exits 2, a hash mismatch exits 1 and removes the file. Measured 2026-11-30: 16 headers, 4 DLLs, `check-runtime.py` reads CUDA major 13 and a plugin EP out of the provider, and the template builds against it ([`fetch-ort.log`](../evidence/2026-11-30-windows/fetch-ort.log)) |
 
 **Nothing else is fetched.** There are no git submodules (`git submodule status`
 is empty), no `.patch` files, no vendored third-party directory, and no package

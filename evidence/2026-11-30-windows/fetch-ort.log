@@ -55,3 +55,39 @@ all checks passed
 # which hosts can load it (packaging-and-install.md section 2). Only the gpu
 # variant is pinned, and the download path itself - no cached file - was not
 # exercised by these runs, because the package was already in the cache.
+
+## Re-run against a fresh destination, cache hit                          exit 0
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/fetch-ort.ps1 -Destination .validation/ort-row111
+onnxruntime 1.32.0 (gpu): sha256 ok
+  headers : 16 .h from buildTransitive
+ative\include
+  dlls    : 4 under bin\ -> .validation/ort-row111
+  next    : set ONNXRUNTIME_ROOT=.validation/ort-row111 and run templates\onnx-inference-ofx	est	est.bat
+LICENSE  bin  include
+bin: onnxruntime.dll  onnxruntime_providers_cuda.dll  onnxruntime_providers_shared.dll  onnxruntime_providers_tensorrt.dll
+include: 16 headers
+
+## The fetched root inspected                                       exit 0
+python3 tools/check-runtime.py .validation/ort-row111
+core: onnxruntime.dll
+provider onnxruntime_providers_cuda.dll: 3 exports, plugin EP
+        exports: CreateEpFactories, ReleaseEpFactory
+        imports: cuBLASLt 13, cuBLAS 13
+        imports the core by name: no
+        CUDA major: 13 (cuBLAS and the CUDA runtime agree; a host ships that major or refuses this provider)
+provider onnxruntime_providers_tensorrt.dll: 1 exports, built-in provider
+        imports: cuBLAS 13, cuDNN 9
+        imports the core by name: no
+        CUDA major: 13 (cuBLAS and the CUDA runtime agree; a host ships that major or refuses this provider)
+other providers: onnxruntime_providers_shared.dll
+
+## The template configured and built against it                     exit 0
+build.bat Release, ONNXRUNTIME_ROOT=.validation/ort-row111
+-- ONNX Runtime include: Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ort-row111/include
+  Bundling ONNX Runtime next to the .ofx as onnxruntime-ofx.dll
+Bundle: ...	emplates\onnx-inference-ofxuildundle\OnnxInference.ofx.bundle
+
+# Not run here: the suite against this GPU root. That build ships the core only -
+# a provider beside the .ofx needs OFXPLUGIN_BUNDLE_CUDA_PROVIDER=ON and a runtime
+# directory - so test.bat's CUDA stage cannot run on it; the CPU-root suite run is
+# the section above.
