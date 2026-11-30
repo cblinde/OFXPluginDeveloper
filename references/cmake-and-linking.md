@@ -408,13 +408,25 @@ not just the `.ofx` path.
 Release` is the Windows counterpart of `test/run-tests.sh`: it validates
 `ONNXRUNTIME_ROOT` (a raw NuGet extraction is accepted and normalised into
 `build\_ort`), puts the runtime's `bin\` on `PATH`, builds unless the second
-argument is `nobuild`, runs `ai_pipeline_test models`, then the contract harness
+argument is `nobuild`, runs `ai_pipeline_test models` - and again from the bundle's
+own `Contents\Win64` when that bundle ships the CUDA provider, which is the only
+way the pipeline test reports a device session - then the contract harness
 twice — exact golden, then the plug-in's own tiling at tolerance 0.02 — and ends
 with the fixture list and `check-ofx-artifact.bat --strict`. It has run in this
 checkout on Windows 11 since 2026-11-24 - green on the CPU runtime and on the
 CUDA provider, both logs under `evidence/2026-11-25-windows/` - so it is **[V]**
 now; the steps mirror the Linux script, and a failure there is as likely to be
 this script as the plug-in.
+
+**Getting ONNX Runtime onto the machine.** `tools/fetch-ort.ps1` fetches the
+package the template's Windows runs use (`microsoft.ml.onnxruntime.gpu.windows`),
+checks its SHA-256 against a hash pinned in the script, and unpacks `include\` and
+`bin\` into a directory `ONNXRUNTIME_ROOT` can point at. An unpinned version is
+refused, and so is a package whose hash does not match - the file is removed, so the
+next run downloads it again. The header directory moved between versions (1.20.1 has
+`build\native\include`, 1.32.0 `buildTransitive\native\include`), so the script
+finds either and prints which one it used (**[V]**, three verdicts and the build the
+extracted root produced in [`fetch-ort.log`](../evidence/2026-11-30-windows/fetch-ort.log)).
 
 **What stays Linux-only.** The CPU-emulated kernel suite
 (`test/kernel_equivalence.cpp`) calls `posix_memalign`, which MSVC does not have,

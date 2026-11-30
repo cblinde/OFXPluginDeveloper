@@ -1,0 +1,57 @@
+# tools/fetch-ort.ps1, 2026-11-30, Windows 11, PowerShell 5.1.
+#
+# Backlog row 111: ONNXRUNTIME_ROOT had to point at an unpacked package and nothing
+# here fetched one; the GitHub release asset name the README era implies returns
+# 404 for current versions, and NuGet works. The script pins one package's SHA-256,
+# refuses an unpinned version, and finds the header directory wherever the package
+# puts it - 1.20.1 uses build\native\include, 1.32.0 uses
+# buildTransitive\native\include, which is why the note that said the first was
+# already wrong for the version this repository runs.
+#
+# The pinned hash is of the .nupkg as nuget.org served it, downloaded on this
+# machine and hashed here:
+#   curl -fsSL -o ort-gpu-win.nupkg \
+#     https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.gpu.windows/1.32.0/microsoft.ml.onnxruntime.gpu.windows.1.32.0.nupkg
+#   155,209,053 bytes, sha256 485c1af4e5719d7336c2f1cdf6d3342a3fcec88d3bad9621e33a283fff77c4c7
+
+## Cached package, correct hash                                  exit 0
+onnxruntime 1.32.0 (gpu): sha256 ok
+  headers : 16 .h from buildTransitive\native\include
+  dlls    : 4 under bin\ -> ...\.validation\ort-fetched
+  next    : set ONNXRUNTIME_ROOT=...\.validation\ort-fetched and run templates\onnx-inference-ofx\test\test.bat
+
+## Truncated cached package                                  exit 1
+FAIL: ...\ort-cache-bad\microsoft.ml.onnxruntime.gpu.windows.1.32.0.nupkg is not the package this script pins
+  expected 485c1af4e5719d7336c2f1cdf6d3342a3fcec88d3bad9621e33a283fff77c4c7
+  actual   5b30d13a8232e50d1c17d535cc960f4043b580b59e472b191411fc7eea13b07a
+  The file was removed, so the next run downloads it again.
+
+## Version without a pinned hash                             exit 2
+error: no pinned SHA-256 for microsoft.ml.onnxruntime.gpu.windows/1.20.1
+  Pinned packages:
+    microsoft.ml.onnxruntime.gpu.windows/1.32.0
+  Download the package, check what it contains, then add its hash here.
+
+## The extracted root builds the template                      exit 0
+-- ONNX Runtime include: .../.validation/ort-fetched/include
+-- ONNX Runtime library: not linked (loaded from beside the .ofx)
+  Bundling ONNX Runtime next to the .ofx as onnxruntime-ofx.dll
+
+## ... and the plug-in it built passes the suite, CPU root      exit 0
+  pipeline on CUDA      : NOT RUN - this bundle ships no CUDA provider
+contract_test: 150 checks, 0 failed   x3
+contract_test: 152 checks, 0 failed
+contract_test: 86 checks, 0 failed
+all checks passed
+
+# With ONNXRUNTIME_ROOT at the fetched GPU package the build is green too, and the
+# suite then stops at its own GPU-label assertion ("a CUDA label without tf32 off")
+# because the bundle was configured without the provider - test.bat asks a bundle
+# built against a GPU root to show a CUDA label, which is the behaviour it has had
+# since 2026-11-25 and not a property of the fetched root.
+#
+# What this does not prove: that 1.32.0 is a good version to ship. It is the one
+# this repository's Windows runs use; the CUDA major in its provider still decides
+# which hosts can load it (packaging-and-install.md section 2). Only the gpu
+# variant is pinned, and the download path itself - no cached file - was not
+# exercised by these runs, because the package was already in the cache.

@@ -12,7 +12,7 @@ python3 tools/check-docs.py                 # documentation drift, ~4 s
 python3 tools/probe-env.py                  # which toolchain this machine has
 ```
 
-The rest - `check-runtime.py`, `bench_ep.py`, `model_probe.py`,
+The rest - `check-runtime.py`, `bench_ep.py`, `model_probe.py`, `fetch-ort.ps1`,
 `make-testmodels.py`, `measure-halo.sh`, `sweep-vram.sh` - each with its
 arguments, and the `ONNXRUNTIME_ROOT`, `CPU_ONLY` and `.venv/` rules:
 `references/testing-layers.md` §13, "The tools on their own".
