@@ -1,0 +1,51 @@
+# standardised frame benchmark: the same protocol over every gain bundle
+#
+# Windows 11, MSVC 14.50.35717, NVIDIA GeForce RTX 3060 (driver 621.40, 12288 MiB),
+# 2026-11-30. Command:
+#
+#   python3 tools/bench-frames.py --frames 20 --warmup 3 --opencl
+#       --out .validation/bench-table.md --json .validation/bench.json
+#
+# Every row is one process: testkit/bench_main.cpp loads the bundle through
+# testkit/fake_host.cpp, describes it, creates an instance, renders 3 warm-up
+# frames and then times 20 render() calls. `Path` is the plug-in's own device
+# label, printed by the plug-in and read back through the property suite, so a
+# silent fallback is visible in the table instead of passing for a device run.
+#
+# What this run did not measure, and the label says so per row:
+#   * CUDA - the fake host supplies no kOfxImageEffectPropCudaEnabled, so the CUDA
+#     template takes its CPU path (backlog row 116). The kernel-against-CPU-loop
+#     numbers live in the kernel harness, runtime-comparison.md section 3.
+#   * VRAM - nvidia-smi answers [N/A] for per-process memory on this WDDM machine
+#     and the machine-wide counter did not move measurably inside a run; the
+#     column is n/a rather than a guess (backlog row 117).
+#   * host stream against own stream - no stream property is supplied (row 116).
+#   * OpenCL was given a device by the host (--opencl, FakeHost::setOpenCL), and
+#     the numbers are the host's queue including both copies.
+#   * Vulkan ran on the real device (the label carries the adapter and the Vulkan
+#     version), through staging: the frame crosses PCIe twice.
+
+| Plug-in | Size | Path | Median ms | p90 | p99 | FPS | GB/s | VRAM MiB |
+|---|---|---|---|---|---|---|---|---|
+| ReferenceGain (CPU) | 7680x4320 | unlabelled | 59.459 | 64.364 | 67.854 | 16.8 | 17.9 | n/a |
+| ReferenceGain (CPU) | 3840x2160 | unlabelled | 15.278 | 16.642 | 17.021 | 65.5 | 17.4 | n/a |
+| ReferenceGain (CPU) | 1920x1080 | unlabelled | 4.066 | 4.522 | 4.892 | 245.9 | 16.3 | n/a |
+| ReferenceGain (CPU) | 256x256 | unlabelled | 0.475 | 0.603 | 1.263 | 2106.2 | 4.4 | n/a |
+| ReferenceGain (CPU) | 96x54 | unlabelled | 0.023 | 0.031 | 0.036 | 44247.8 | 7.3 | n/a |
+| MinimalCudaGain | 7680x4320 | CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers | 51.524 | 53.781 | 57.915 | 19.4 | 20.6 | n/a |
+| MinimalCudaGain | 3840x2160 | CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers | 13.015 | 13.580 | 15.331 | 76.8 | 20.4 | n/a |
+| MinimalCudaGain | 1920x1080 | CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers | 3.511 | 4.299 | 4.388 | 284.8 | 18.9 | n/a |
+| MinimalCudaGain | 256x256 | CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers | 0.365 | 0.438 | 0.664 | 2742.7 | 5.8 | n/a |
+| MinimalCudaGain | 96x54 | CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers | 0.028 | 0.028 | 0.029 | 35714.3 | 5.9 | n/a |
+| OpenCLGain | 7680x4320 | OpenCL - the host's OpenCL queue | 209.747 | 224.436 | 283.229 | 4.8 | 5.1 | n/a |
+| OpenCLGain | 3840x2160 | OpenCL - the host's OpenCL queue | 47.858 | 49.204 | 50.297 | 20.9 | 5.5 | n/a |
+| OpenCLGain | 1920x1080 | OpenCL - the host's OpenCL queue | 12.316 | 13.163 | 15.143 | 81.2 | 5.4 | n/a |
+| OpenCLGain | 256x256 | OpenCL - the host's OpenCL queue | 0.625 | 0.758 | 1.000 | 1600.0 | 3.4 | n/a |
+| OpenCLGain | 96x54 | OpenCL - the host's OpenCL queue | 0.124 | 0.132 | 0.136 | 8045.1 | 1.3 | n/a |
+| VulkanGain | 7680x4320 | NVIDIA GeForce RTX 3060 (Vulkan 1.4.357, queue family 0, 4294967040 px per dispatch) | 1755.386 | 1870.333 | 1873.376 | 0.6 | 0.6 | n/a |
+| VulkanGain | 3840x2160 | NVIDIA GeForce RTX 3060 (Vulkan 1.4.357, queue family 0, 4294967040 px per dispatch) | 468.315 | 527.505 | 555.041 | 2.1 | 0.6 | n/a |
+| VulkanGain | 1920x1080 | NVIDIA GeForce RTX 3060 (Vulkan 1.4.357, queue family 0, 4294967040 px per dispatch) | 108.330 | 111.483 | 117.463 | 9.2 | 0.6 | n/a |
+| VulkanGain | 256x256 | NVIDIA GeForce RTX 3060 (Vulkan 1.4.357, queue family 0, 4294967040 px per dispatch) | 3.588 | 4.232 | 4.364 | 278.7 | 0.6 | n/a |
+| VulkanGain | 96x54 | NVIDIA GeForce RTX 3060 (Vulkan 1.4.357, queue family 0, 4294967040 px per dispatch) | 0.376 | 0.560 | 0.646 | 2656.0 | 0.4 | n/a |
+
+VRAM: a bare number is this process's own allocation; `*` is the machine-wide delta, an upper bound that can include another application; `n/a` means nvidia-smi answered neither.

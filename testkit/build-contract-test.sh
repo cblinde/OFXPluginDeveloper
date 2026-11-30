@@ -4,7 +4,10 @@
 # Compiles the shared contract harness (fake_host.cpp + contract_main.cpp) into
 # one binary. Both templates call this; the harness itself is not duplicated.
 #
-#   testkit/build-contract-test.sh <out-binary> [openfx-checkout]
+#   testkit/build-contract-test.sh <out-binary> [openfx-checkout] [main-source]
+#
+# [main-source] defaults to contract_main.cpp; pass bench_main.cpp to build the
+# frame benchmark, which links the same fake host and times one render per frame.
 #
 # The openfx checkout defaults to OFX_SOURCE_DIR from ./build/CMakeCache.txt,
 # then ../.ofx-ref, so a template's test script does not have to know where the
@@ -18,6 +21,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="${1:?usage: build-contract-test.sh <out-binary> [openfx-checkout]}"
 INC="${2:-}"
+MAIN="${3:-contract_main.cpp}"
 
 if [[ -z "${INC}" && -f "${PWD}/build/CMakeCache.txt" ]]; then
   INC="$(sed -n 's/^OFX_SOURCE_DIR:PATH=//p' "${PWD}/build/CMakeCache.txt" | head -1)"
@@ -42,4 +46,4 @@ else
 fi
 
 "${CXX:-g++}" "${FLAGS[@]}" -I "${HERE}" -I "${INC}" \
-  "${HERE}/fake_host.cpp" "${HERE}/contract_main.cpp" -o "${OUT}" -ldl
+  "${HERE}/fake_host.cpp" "${HERE}/${MAIN}" -o "${OUT}" -ldl

@@ -97,6 +97,53 @@ what is inside its number, because that is the whole argument.
 | CPU loop, in the Vulkan suite | 3.25 | the same fallback, measured by another harness | `suite-timings.log` |
 | OpenCL, host queue | not printed | `opencl_suite` has no clock; it asserts pixels and refusals | [`testing-layers.md`](testing-layers.md) §13 |
 
+### The standardised frame benchmark
+
+The rows above come from three harnesses that each picked their own size and their
+own sample, so none of them answers "what does a frame cost at 8K". Since
+2026-11-30 `tools/bench-frames.py` puts every path through one protocol: the same
+fake host (`testkit/fake_host.cpp`), the same source frame, 3 warm-up renders and
+20 timed `render()` calls per row, and the plug-in's own device label printed
+beside the number so a silent fallback cannot pass for a device run. Median
+milliseconds, one process per row, RTX 3060 and the CPU of the same machine:
+
+| Path | 96x54 | 256x256 | 1080p | 4K | 8K | GB/s at 1080p |
+|---|---|---|---|---|---|---|
+| CPU loop (the reference plug-in) | 0.023 | 0.475 | **4.07** | **15.3** | **59.5** | 16.3 |
+| OpenCL, the host's queue | 0.124 | 0.625 | 12.3 | 47.9 | 209.7 | 5.4 |
+| Vulkan, staged to device memory | 0.376 | 3.59 | 108.3 | 468.3 | 1755.4 | 0.6 |
+| CUDA | not measured - the fake host sets no `kOfxImageEffectPropCudaEnabled`, so the bundle takes its CPU path (backlog row 107) | | | | | |
+
+- **The CPU row is linear**: 4.07 -> 15.3 -> 59.5 ms for 4x and 16x the pixels, 16-18
+  GB/s at every size. A row that stops scaling is measuring something else than the
+  loop.
+- **Every GPU path loses at every size here**, and the reason is the same one §4
+  gives: the frame starts and ends in host memory. OpenCL pays both copies through
+  the host's queue (5.4 GB/s), Vulkan stages them (0.6 GB/s), and at 8K the Vulkan
+  row is 1.76 s against 59.5 ms.
+- **Small frames are where the overhead shows**: at 96x54 the CPU loop is 0.023 ms
+  and Vulkan 0.376 ms, 16x the work for the same 5,184 pixels. A thumbnail pass that
+  looks free on a GPU is not free; it is a dispatch and two copies per 4 KB.
+- **Latency is reported as percentiles, not a mean**: at 1080p the CPU row is p50
+  4.07, p90 4.52, p99 4.89 ms, so a stall lands in p99 instead of being averaged
+  away. Every row in
+  [`frame-benchmark.log`](../evidence/2026-11-30-windows/frame-benchmark.log) carries
+  min/median/p90/p99/max.
+
+What that run could not answer, and what would answer it:
+
+| Benchmark | Where it stands |
+|---|---|
+| CPU vs CUDA | not measured through the plug-in: the fake host presents no CUDA device (backlog row 107). The kernel harness does measure kernel against CPU loop at 1080p - 0.20-0.31 ms against 3.26-3.92, table above - which is the same question one layer down |
+| CPU vs OpenCL | measured: 4.07 against 12.3 ms at 1080p, 16.3 against 5.4 GB/s |
+| CUDA vs Vulkan | not as a pair; the Vulkan side is measured, the CUDA side is the row above |
+| 1080p / 4K / 8K | measured for all three paths that render |
+| GPU memory | not measured: `nvidia-smi` answers `[N/A]` for per-process memory on this WDDM machine and the machine-wide counter did not move measurably inside a run (backlog row 108) |
+| Latency per frame | measured: min/median/p90/p99/max |
+| Throughput | measured: frames per second and GB/s read+written |
+| Host stream vs own stream | not measured: no stream property is supplied (backlog row 107) |
+| Small images / thumbnails | measured: 256x256 and 96x54 per path |
+
 ## 4. Reading that table without fooling yourself
 
 - **The CUDA row is not a transfer-free version of the Vulkan row, it is a
@@ -125,10 +172,13 @@ what is inside its number, because that is the whole argument.
   the run it came from rather than pretending to one number. Any comparison finer
   than "the shader is a rounding error next to the transfer" does not survive that
   spread.
-- **OpenCL is not in the comparison, on purpose.** The template renders through
-  the host's queue and its suite asserts 38 checks worth of pixels, refusals and
-  lifecycle; it prints no clock, so no throughput is claimed for it. Adding one
-  would be a code change with its own evidence, not a table entry.
+- **OpenCL is in the comparison since 2026-11-30, and it is the slowest of the
+  portable paths**: 12.3 ms against 4.07 ms for the CPU loop at 1080p, 5.4 GB/s
+  against 16.3. That number is the host's queue including both copies, measured by
+  `tools/bench-frames.py` through the same host as every other row (§3,
+  [`frame-benchmark.log`](../evidence/2026-11-30-windows/frame-benchmark.log)). The
+  OpenCL suite itself still asserts pixels and refusals and prints no clock; the
+  throughput claim is the benchmark's, not the suite's.
 
 ## 5. Inference runtimes: compared where they were measured
 

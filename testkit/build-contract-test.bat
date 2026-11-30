@@ -4,7 +4,10 @@ rem ---------------------------------------------------------------------------
 rem Windows counterpart of build-contract-test.sh: compiles the shared contract
 rem harness (fake_host.cpp + contract_main.cpp) into one binary with MSVC.
 rem
-rem   build-contract-test.bat <out-binary> <ofx-include-dir>
+rem   build-contract-test.bat <out-binary> <ofx-include-dir> [main-source]
+rem
+rem [main-source] defaults to contract_main.cpp; pass bench_main.cpp to build the
+rem frame benchmark, which links the same fake host and times one render per frame.
 rem
 rem <ofx-include-dir> is the directory that contains ofxCore.h, i.e. the
 rem "include" subdirectory of an openfx checkout (the templates pass the value
@@ -18,6 +21,8 @@ setlocal
 set "HERE=%~dp0"
 set "OUT=%~1"
 set "INC=%~2"
+set "MAIN=%~3"
+if "%MAIN%"=="" set "MAIN=contract_main.cpp"
 
 if "%OUT%"=="" (
   echo usage: build-contract-test.bat ^<out-binary^> ^<ofx-include-dir^>
@@ -71,7 +76,7 @@ rem pushd, not /Fo: every path passed to cl below is absolute, so the current
 rem directory only decides where the .obj files land.
 pushd "%OBJDIR%" || exit /b 1
 cl /nologo /std:c++17 /O2 /EHsc /W3 /D_CRT_SECURE_NO_WARNINGS /I "%HERE%." /I "%INC%" ^
-  "%HERE%fake_host.cpp" "%HERE%contract_main.cpp" ^
+  "%HERE%fake_host.cpp" "%HERE%%MAIN%" ^
   /Fe:"%OUT%" /link /SUBSYSTEM:CONSOLE
 set "CL_STATUS=%ERRORLEVEL%"
 popd
