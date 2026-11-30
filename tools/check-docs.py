@@ -97,6 +97,14 @@ What it checks, and why each one exists:
     is deliberately about the *name*: a directory reference (`evidence/2026-.../`)
     is not a citation, because it does not say which file to open. A log that no
     longer backs anything is deleted rather than cited to satisfy the checker.
+17. Counts of the tree itself. Documents, tracked shell scripts, workflows, the
+    negative controls and the size of a testkit file all have an authority in the
+    checkout, and none of them was compared with the prose. So the
+    negative-control count reached 723 in one document while another still said
+    fifteen, `check-provenance.py` printed 114 SPDX files while the suite table
+    quoted 109, and two line counts in the testkit table were off by 2x and 4x.
+    A line that carries a date records a run and is left alone - it says what a
+    run printed then, not what the tree is now.
 """
 
 import argparse
@@ -157,6 +165,8 @@ PROVENANCE_MARKS = ("[V]", "[M]")
 NUMBER_WORDS = {
     "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
     "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
+    "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17,
+    "eighteen": 18, "nineteen": 19, "twenty": 20,
 }
 
 
@@ -1402,6 +1412,118 @@ ORT_RELEASE_PATH = re.compile(r"onnxruntime-linux-x64-(?:gpu_cuda\d+-)?(\d+\.\d+
 ORT_VERSION = re.compile(r"(\d+\.\d+\.\d+)")
 
 
+def tree_counts(root):
+    """The counts about the checkout itself that a document may quote."""
+    workflows_dir = os.path.join(root, ".github", "workflows")
+    workflows = (len([name for name in os.listdir(workflows_dir)
+                      if name.endswith((".yml", ".yaml"))])
+                 if os.path.isdir(workflows_dir) else 0)
+    scripts = 0
+    for directory, _, filenames in os.walk(root):
+        relative = os.path.relpath(directory, root).replace(os.sep, "/")
+        parts = [] if relative == "." else relative.split("/")
+        if any(part in SKIP_DIRS or part in (".validation", ".venv")
+               for part in parts):
+            continue
+        scripts += len([name for name in filenames if name.endswith(".sh")])
+    controls, variants = 0, 0
+    runner = os.path.join(root, "testkit", "run-negative-controls.sh")
+    if os.path.exists(runner):
+        text = read(runner)
+        for line in text.splitlines():
+            # A call puts a quoted title after the name; the definitions start with
+            # the same word and `()` - counting those made the runner look like it
+            # ran nineteen controls.
+            if re.match(r"^(run_control|run_pass|run_pass_mentioning) \"", line):
+                controls += 1
+            if "negative-controls/stub_roi_context.c" in line:
+                variants += 1
+    stubs = 0
+    stub_dir = os.path.join(root, "testkit", "negative-controls")
+    if os.path.isdir(stub_dir):
+        stubs = len([name for name in os.listdir(stub_dir) if name.endswith(".c")])
+    return {"documents": len(markdown_files(root)), "scripts": scripts,
+            "workflows": workflows, "controls": controls,
+            "stubs": stubs, "variants": variants}
+
+
+def check_tree_counts(root, files, texts, report):
+    """Numbers about this checkout, compared with the checkout.
+
+    Every count here has a file it is derived from, and each one had already
+    drifted while a green gate said nothing: the negative controls were "fifteen"
+    in one document and sixteen in the runners, the SPDX line count was 109 in the
+    suite table and 114 in the tool's own output, and the testkit table's line
+    counts were a quarter of the files they describe. The comparison is on the
+    number, not on the wording, and a line carrying a date is skipped: a dated row
+    records what a run printed on that day.
+
+    File sizes are compared within 30%, because the table writes them as
+    approximations (`~1,100`) and an exact rule would be a second source of truth
+    for a number nobody needs to know precisely. A 2x miss is still a miss.
+    """
+    counts = tree_counts(root)
+    dated = re.compile(r"\b20\d\d-\d\d-\d\d\b")
+    for path in files:
+        for number, line in enumerate(texts[path].splitlines(), 1):
+            if dated.search(line):
+                continue
+            plain = mask_code(line)
+
+            match = re.search(r"\b(\d[\d,]*) documents?, 0 problems", plain)
+            if match and int(match.group(1).replace(",", "")) != counts["documents"]:
+                report.error(path, number,
+                             f"says {match.group(1)} documents but the tree holds "
+                             f"{counts['documents']} markdown files")
+
+            match = re.search(r"\b(\d[\d,]*) scripts?\b", plain, re.I)
+            if match and int(match.group(1).replace(",", "")) != counts["scripts"]:
+                report.error(path, number,
+                             f"says {match.group(1)} scripts but {counts['scripts']} "
+                             f"tracked *.sh files exist")
+
+            match = re.search(r"\b(\d[\d,]*) workflows?\b", plain, re.I)
+            if match and int(match.group(1).replace(",", "")) != counts["workflows"]:
+                report.error(path, number,
+                             f"says {match.group(1)} workflows but "
+                             f".github/workflows holds {counts['workflows']}")
+
+            match = re.search(r"\b(\d[\d,]*) controls?\b", plain, re.I)
+            if match and int(match.group(1).replace(",", "")) != counts["controls"]:
+                report.error(path, number,
+                             f"says {match.group(1)} controls but "
+                             f"testkit/run-negative-controls.sh runs {counts['controls']}")
+
+            match = re.search(r"\b(\d+) stubs? \+ (\d+) ([a-z]+)-way", plain, re.I)
+            if match:
+                ways = match.group(3).lower()
+                wanted_ways = num(ways) if ways in NUMBER_WORDS else None
+                if int(match.group(1)) != counts["stubs"] - 1:
+                    report.error(path, number,
+                                 f"says {match.group(1)} separate stubs but "
+                                 f"testkit/negative-controls holds {counts['stubs']} files")
+                if wanted_ways is not None and wanted_ways != counts["variants"]:
+                    report.error(path, number,
+                                 f"says the ROI stub is built {ways}-way but the runner "
+                                 f"builds it {counts['variants']} ways")
+
+            # File sizes, when the row names the file it is describing.
+            # The path is inside backticks, so this part reads the raw line: mask_code
+            # replaces inline code, and the target would be gone.
+            size = (re.search(r"\|\s*~\s*(\d[\d,]*)\s*\|", line) or
+                    re.search(r"about\s+(\d[\d,]*)\s+lines", line))
+            target = re.search(r"`(testkit/[\w./+-]+)`", line)
+            if size and target and not target.group(1).endswith("/"):
+                candidate = os.path.join(root, target.group(1))
+                if os.path.isfile(candidate):
+                    actual = len(read(candidate).splitlines())
+                    stated = int(size.group(1).replace(",", ""))
+                    if abs(stated - actual) > 0.3 * actual:
+                        report.error(path, number,
+                                     f"says {target.group(1)} is about {stated} lines; "
+                                     f"it is {actual}")
+
+
 # Suffixes whose files may cite an evidence log. A log is evidence for prose
 # (markdown, the host matrix) or for a script that produces or reads it; nothing
 # else in this tree has a reason to name one.
@@ -1580,7 +1702,8 @@ def selftest():
         "templates/c/CMakeLists.txt": "",
         "run-tests.sh": "templates/a/test/run-tests.sh\ntemplates/b/test/run-tests.sh\n"
                         "templates/c/test/run-tests.sh\n",
-        "README.md": "| `templates/a/` | the CPU one |\n\nreferences/verification-matrix.tsv\n",
+        "README.md": "| `templates/a/` | the CPU one |\n\nreferences/verification-matrix.tsv\n\n"
+                     "There are 2 workflows here.\n",
         "AGENTS.md": "# Router\n\nNo scaffold is named here. references/verification-matrix.tsv\n",
         "SKILL.md": "| Copy a scaffold | `templates/a/` |\n\n"
                     "- Not verified: a GPU path inside any host.\n\n"
@@ -1602,7 +1725,8 @@ def selftest():
     clean.update({
         "README.md": "| `templates/a/` | CPU |\n| `templates/b/` | the other |\n\n"
                      "The CUDA one is `templates/c/`.\n\n"
-                     "references/verification-matrix.tsv\n",
+                     "references/verification-matrix.tsv\n\n"
+                     "There are 3 workflows here.\n",
         "AGENTS.md": "# Router\n\nCopy `templates/a/`, `templates/b/` or `templates/c/`. "
                      "references/verification-matrix.tsv\n",
         # A row in README covers a and b, a row in SKILL covers c: one document is
@@ -1639,6 +1763,7 @@ def selftest():
         (".github/workflows/w.yml", "not templates/c/"),
         ("SKILL.md", "a gpu path unverified in a host"),
         ("evidence/lonely.log", "no tracked text names this file"),
+        ("README.md", "says 2 workflows"),
     )
     failures = []
     with tempfile.TemporaryDirectory() as directory:
@@ -1654,6 +1779,7 @@ def selftest():
             check_ci_template_coverage(base, files, texts, report)
             check_host_run_claims(base, files, texts, report)
             check_evidence_citations(base, files, texts, report)
+            check_tree_counts(base, files, texts, report)
             problems = report.problems
             for path, text in wanted:
                 if not any(path == problem[0] and text.lower() in problem[2].lower()
@@ -1790,6 +1916,7 @@ def main():
     check_reference_paths(root, files, texts, report)
     check_ci_template_coverage(root, files, texts, report)
     check_evidence_citations(root, files, texts, report)
+    check_tree_counts(root, files, texts, report)
     check_tool_inventory(root, files, texts, report)
     check_ort_pin(root, files, texts, report)
     check_llms_txt(root, report)

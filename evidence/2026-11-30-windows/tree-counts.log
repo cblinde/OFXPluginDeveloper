@@ -1,0 +1,55 @@
+# Numbers that no gate checked, and what happened to them, Windows 11, 2026-11-30.
+#
+# The sweep: every `<number> <noun>` in the documents where the noun is something
+# this checkout owns - documents, scripts, workflows, checks, controls, cases,
+# stubs, template files, tools - plus the `~N` line counts in the tables that
+# describe a testkit file. Each candidate was then judged by one question: does the
+# tree, or a tool's own output, give an authority the checker can read?
+
+## Candidates with an authority in the tree, now checked (item 17 of check-docs)
+
+  N documents, 0 problems        -> len(markdown_files(root))
+  N scripts / N script(s)        -> every tracked *.sh outside the skip list
+  N workflows                    -> .github/workflows/*.yml
+  N controls                     -> calls in testkit/run-negative-controls.sh
+  N stubs + 1 N-way              -> files under testkit/negative-controls and the
+                                    stub_roi_context.c build lines in the runner
+  '~N' cell beside `testkit/<f>` -> the file's line count, within 30%
+  a line carrying a date           -> skipped: a dated row records what a run
+                                    printed then, not what the tree is now
+
+## What the rule found on its first run: five numbers, all stale or wrong
+
+references/field-evidence.md:273: says 15 controls but testkit/run-negative-controls.sh runs 16
+references/testing-layers.md:411: says testkit/fake_host.cpp is about 1100 lines; it is 2391
+references/testing-layers.md:412: says testkit/contract_main.cpp is about 500 lines; it is 2007
+references/testing-layers.md:414: says the ROI stub is built ten-way but the runner builds it 11 ways
+references/verification-status.md:309: says 30 documents but the tree holds 33 markdown files
+
+# (A sixth, `109 files with an SPDX line` in runtime-comparison.md, is quoted tool
+# output rather than a tree count - backlog row 95.)
+
+## After the corrections
+
+check-docs: 33 documents, 0 problems
+
+$ python3 tools/check-docs.py
+check-docs: 33 documents, 0 problems
+
+$ python3 tools/check-docs.py --selftest
+selftest: 9 faults reported, the clean tree accepted
+
+## Candidates with no authority in the tree: backlog rows 92-96
+
+  OFX suite function counts (18 / 13 / 8)     headers live in .ofx-ref, not tracked
+  reference-project line counts (2,055 ...)   external checkouts
+  Resolve API numbers (225 entries, 3,645)    a Resolve install
+  28 cases / grid launches / components       hardware runs the gate never does
+  '109 files with an SPDX line', 'six idioms' tool output check-docs does not run
+  the nine seconds in the suite table         a stopwatch reading, compared to nothing
+
+# What this does not prove: that a number is right because something counts the same
+# thing. The control count is the count of calls in one script; a control written
+# twice under different names would still count as one run. The rule closes the
+# drift class - a number that changes in the tree while the prose keeps the old
+# value - and nothing else.

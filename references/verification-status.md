@@ -306,7 +306,7 @@ Every line below came out of that run; the logs are in
 
 | What | Command | Result |
 | --- | --- | --- |
-| Documentation | `python3 tools/check-docs.py` | 30 documents, 0 problems; includes the ONNX Runtime pin **[V]** |
+| Documentation | `python3 tools/check-docs.py` | 33 documents, 0 problems; includes the ONNX Runtime pin **[V]** |
 | Reference plug-in | `templates/minimal-ofx/test/run-tests.sh` | build, artifact and contract: 118 checks × 3 profiles plus 90 on the tiled pass, 0 failed **[V]** |
 | CUDA template, CPU path | `CPU_ONLY=1 templates/minimal-cuda-ofx/test/run-tests.sh` | 144 checks × 3 profiles, 0 failed; memcheck skipped, no valgrind **[V]** |
 | Inference template | `ONNXRUNTIME_ROOT=… ./build.sh`, then `test/run-tests.sh` | 168 checks per host profile plus 90 on the tiled pass, 0 failed **[V]** |
