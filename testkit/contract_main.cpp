@@ -48,11 +48,22 @@
 namespace {
 
 int g_checks = 0;
+int g_skips = 0;
 int g_failed = 0;
 
 void ok(const std::string& what) {
   ++g_checks;
   std::printf("ok %d - %s\n", g_checks, what.c_str());
+}
+
+// A check that did not run is not a check that passed (2026-11-30). It gets
+// its own line and its own counter, so "N checks" is an assertion count and a
+// reader can see what the run did not exercise. The TAP line is `skip N - ...`,
+// numbered in the same stream as the passes, and the summary prints the three
+// numbers separately.
+void skip(const std::string& what) {
+  ++g_skips;
+  std::printf("skip %d - %s\n", g_skips, what.c_str());
 }
 
 bool check(const std::string& what, bool condition, const std::string& detail = std::string()) {
@@ -482,7 +493,7 @@ double deviationFromScaledSource(const std::vector<float>& pixels, const std::ve
 bool runMultiInstance(const Spec& spec, testkit::FakeHost& host, const std::string& safety,
                       const std::vector<float>& srcRGBA) {
   if (spec.concurrencyThreads <= 0) {
-    ok("multi-instance and thread-safety checks skipped (--concurrency-threads 0)");
+    skip("multi-instance and thread-safety checks (--concurrency-threads 0)");
     return true;
   }
   stage("concurrency");
@@ -1672,8 +1683,8 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
         declared.x1 == requested.x1 && declared.y1 == requested.y1 &&
         declared.x2 == requested.x2 && declared.y2 == requested.y2;
     if (declaresNoContext) {
-      ok("roi context: second half skipped - the plug-in declares no context region "
-         "(it answers with the region it was asked about)");
+      skip("roi context: second half - the plug-in declares no context region "
+           "(it answers with the region it was asked about)");
     } else {
       host.setSourceCroppedToWindow(true);
       st = host.render(0.0, inner);
@@ -2022,7 +2033,8 @@ int main(int argc, char** argv) {
   std::printf("- host profile: %s (%s)\n", testkit::hostProfileName(spec.profile),
               testkit::hostShape(spec.profile).key);
   if (!runCycle(spec, std::string())) {
-    std::printf("contract_test: %d checks, %d failed\n", g_checks, g_failed);
+    std::printf("contract_test: %d checks, %d skipped, %d failed\n", g_checks, g_skips,
+                g_failed);
     return 1;
   }
 
@@ -2033,10 +2045,11 @@ int main(int argc, char** argv) {
   // end(), so an unload for a plug-in that was never described crashes inside
   // the library, not in the plug-in.
   if (!runCycle(spec, spec.id)) {
-    std::printf("contract_test: %d checks, %d failed\n", g_checks, g_failed);
+    std::printf("contract_test: %d checks, %d skipped, %d failed\n", g_checks, g_skips,
+                g_failed);
     return 1;
   }
 
-  std::printf("contract_test: %d checks, %d failed\n", g_checks, g_failed);
+  std::printf("contract_test: %d checks, %d skipped, %d failed\n", g_checks, g_skips, g_failed);
   return g_failed == 0 ? 0 : 1;
 }

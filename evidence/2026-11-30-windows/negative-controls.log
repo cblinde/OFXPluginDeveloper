@@ -4,13 +4,15 @@
 # machine), 15 s wall clock, exit 0. Kept because runtime-comparison.md quotes the
 # assertion count the suite reaches and the number of controls it runs, and
 # neither had a log behind it: the document said 737 across sixteen runs, which no
-# pass in evidence/ prints. This one prints 723 from the fifteen `contract_test`
+# pass in evidence/ prints. This one prints 769 from the fifteen `contract_test`
 # runs, nine `caught (exit ...)` lines among sixteen controls. The sixteenth
 # control is the destination canary: it exits before its own summary, so it is
 # counted by its `caught` line and not by a `contract_test` line.
 #
 # Section headers and the two kinds of result line are kept; the per-assertion
-# `ok N - ...` lines are dropped, one per assertion, 723 of them.
+# `ok N - ...` lines are dropped, one per assertion, 769 of them, and the eighteen
+# `skip N - ...` lines are printed as they came (a broken stub does not exercise
+# what it cannot reach, so those runs skip by design and say so).
 
 ## The stages
 
@@ -20,42 +22,42 @@
 == [3/4] varying source fixture ==
 == [4/4] sixteen controls ==
 --- negative control: describe returns kOfxStatReplyDefault ---
-contract_test: 15 checks, 1 failed
+contract_test: 17 checks, 0 skipped, 1 failed
   caught (exit 1) with: FAIL kOfxActionDescribe: kOfxStatReplyDefault
 --- negative control: parameter declared with the wrong type ---
-contract_test: 20 checks, 1 failed
+contract_test: 22 checks, 0 skipped, 1 failed
   caught (exit 1) with: FAIL param 'gain' type: OfxParamTypeInteger (expected OfxParamTypeDouble)
 --- negative control: declared context region ignored by render ---
-contract_test: 32 checks, 1 failed
+contract_test: 34 checks, 1 skipped, 1 failed
   caught (exit 1) with: FAIL roi context: the inset window matches the whole frame bit for bit
 --- negative control: declared context region honoured by render ---
-contract_test: 74 checks, 0 failed
+contract_test: 78 checks, 2 skipped, 0 failed
 --- negative control: global effect declares no context ---
-contract_test: 72 checks, 0 failed
+contract_test: 74 checks, 4 skipped, 0 failed
 --- negative control: internally tiled render ignores the declared context ---
-contract_test: 32 checks, 1 failed
+contract_test: 34 checks, 1 skipped, 1 failed
   caught (exit 1) with: FAIL roi context: the inset window stays within the tolerance of the whole frame
 --- negative control: internally tiled render honours the declared context ---
-contract_test: 74 checks, 0 failed
+contract_test: 78 checks, 2 skipped, 0 failed
 --- negative control: label parameter declared and never written ---
-contract_test: 28 checks, 1 failed
+contract_test: 31 checks, 0 skipped, 1 failed
   caught (exit 1) with: FAIL label parameter 'provider' = 
 --- negative control: label parameter written by the plug-in ---
-contract_test: 64 checks, 0 failed
+contract_test: 68 checks, 2 skipped, 0 failed
 --- negative control: clip property change reaches a plug-in that re-reads it ---
-contract_test: 72 checks, 0 failed
+contract_test: 76 checks, 2 skipped, 0 failed
 --- negative control: plug-in caches the clip property on the handle ---
-contract_test: 32 checks, 1 failed
+contract_test: 35 checks, 0 skipped, 1 failed
   caught (exit 1) with: FAIL label parameter 'mediaId' follows the clip property
 --- negative control: mark drawn in a bottom-up frame arrives where the frame says ---
-contract_test: 72 checks, 0 failed
+contract_test: 76 checks, 2 skipped, 0 failed
 --- negative control: mark drawn with a bottom-up, negative-pitch frame ---
-contract_test: 72 checks, 0 failed
+contract_test: 76 checks, 2 skipped, 0 failed
 --- negative control: mark drawn into a top-down frame is mirrored ---
-contract_test: 32 checks, 1 failed
+contract_test: 35 checks, 0 skipped, 1 failed
   caught (exit 1) with: FAIL overlay mark at (24,8)
 --- negative control: mark drawn into a top-down, negative-pitch frame is mirrored ---
-contract_test: 32 checks, 1 failed
+contract_test: 35 checks, 0 skipped, 1 failed
   caught (exit 1) with: FAIL overlay mark at (24,8)
 --- negative control: a write one row past the render window ---
   caught (exit -1073740791) with: destination canary broken

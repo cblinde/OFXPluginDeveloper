@@ -1,0 +1,54 @@
+# What the exhaustive run costs: one pass, eight stages, and the counts that
+# pass printed. Windows 11 10.0.26300, RTX 3060, warm build directories
+# (every template had been built already), 2026-11-30.
+#
+# This pass was taken after testkit/contract_main.cpp stopped counting a skip as
+# a pass (backlog row 90): the counts below are assertions, and the run that
+# skips two concurrency blocks says so on its own line instead of adding two.
+#
+# One pass, in this order. Each stage was stopped on its own with
+# `date +%s%N` around it, and one stopwatch ran from the first stage to the
+# last, so the rows and the total describe the same sitting.
+##
+## Wall clock, and what each stage printed
+
+docs                      4.7 s      0 check(s)  check-docs: 33 documents, 0 problems; check-workflows: 4 workflow(s) and 1 action(s), every remote action pinned; check-shell: 27 script(s) parse
+provenance                9.0 s      0 check(s)  check-provenance: 0 problems
+minimal-ofx              20.1 s    592 check(s)  all Windows checks passed
+minimal-cuda-ofx         30.3 s    608 check(s)  all Windows checks passed
+minimal-opencl-ofx       26.3 s    539 check(s)  OK: the OpenCL template passed on this machine
+minimal-vulkan-ofx       28.5 s    947 check(s)  all Windows checks passed
+onnx-inference-ofx       21.0 s    706 check(s)  all checks passed
+negative-controls        14.1 s    769 in 15    every fault detected, the pattern still passes,
+                                          lines       harness is not a rubber stamp (8 controls,
+                                                      one intended failure each)
+# sum of the eight rows, each stopped on its own:      154.0 s
+# one stopwatch around the block:                    154.3 s
+# the 0.3 s between them is the eight `date` calls and the shell that starts
+# each stage.
+
+## The commands, as the stages were run
+
+Environment: OFX_SOURCE_DIR=./.ofx-ref, ONNXRUNTIME_ROOT=.validation/ort-1.32.0,
+VULKAN_SDK=.validation/vk/sdk, no CPU_ONLY, no SANITIZE, no RUN_VALGRIND. Windows
+route: the .bat runners, one per template. Stage commands:
+
+  docs                   check-docs.py, its --selftest, check-workflows.py, check-shell.sh
+  provenance             check-provenance.py --self-test, then the scan
+  minimal-ofx            build, artifact, contract x5, install/load
+  minimal-cuda-ofx       build, artifact, GPU harness, contract x3, the gpux run, mode gates
+  minimal-opencl-ofx     build, path policy, artifact, contract x3 + the forced-CPU pass, opencl_suite
+  minimal-vulkan-ofx     build, path policy, artifact, contract x7 + device label, vulkan_suite
+  onnx-inference-ofx     build.bat, then test/test.bat
+  negative-controls      testkit/run-negative-controls.bat
+
+## What this pass does not say
+
+# A cold checkout additionally compiles four templates and the inference
+# plug-in, which is the larger cost and depends on the toolchain. Nothing was
+# measured inside a host or on a second GPU here.
+#
+# The two skips of the inference template's tiled pass (`--concurrency-threads
+# 0`) are printed as `skip 1`/`skip 2` and are not in the 706. The eighteen in
+# the negative controls are by design: the stubs are broken, so the property
+# they would have exercised is not exercised.

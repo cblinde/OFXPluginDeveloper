@@ -18,56 +18,63 @@ below is the checks, not the compiler.
 
 | Suite | Wall clock | Assertions | Verdict |
 |---|---|---|---|
-| docs: `check-docs.py` + its `--selftest`, `check-workflows.py`, `check-shell.sh` | 5.4 s | 33 documents, 4 workflows, 27 scripts | 0 problems |
-| provenance: `check-provenance.py --self-test`, then the scan | 9.3 s | every source file with an SPDX line, every line of 45+ characters compared against the SDK, each allowlisted idiom re-checked against it | 0 problems |
-| `minimal-ofx`: build, artifact, contract ×5, install/load | 11.4 s | 562 | `all Windows checks passed` |
-| `minimal-cuda-ofx`: build, artifact, GPU harness, contract ×3, the `gpux` run, mode gates | 24.8 s | 486 + 98 | `all Windows checks passed` |
-| `minimal-opencl-ofx`: build, path policy, artifact, contract ×3 + the forced-CPU pass, `opencl_suite` | 20.8 s | 354 + 29 + 94 + 38 | `OK: the OpenCL template passed on this machine` |
-| `minimal-vulkan-ofx`: build, path policy, artifact, contract ×7 + device label, `vulkan_suite` | 20.6 s | 750 + 29 + 26 + 94 | `all Windows checks passed` |
-| `onnx-inference-ofx`: `build.bat`, then `test/test.bat` | 15.8 s | 678 | `all checks passed` |
-| negative controls: `testkit/run-negative-controls.bat` | 15.2 s | 16 controls, 9 of them broken; 723 checks from the 15 `contract_test` runs | every fault detected, the pattern still passes |
-| **total** | **124.2 s** (one stopwatch; the rows add up to 123.3 s) | **3,238 passing + 723 across the sixteen control runs** | - |
+| docs: `check-docs.py` + its `--selftest`, `check-workflows.py`, `check-shell.sh` | 4.7 s | 33 documents, 4 workflows, 27 scripts | 0 problems |
+| provenance: `check-provenance.py --self-test`, then the scan | 9.0 s | every source file with an SPDX line, every line of 45+ characters compared against the SDK, each allowlisted idiom re-checked against it | 0 problems |
+| `minimal-ofx`: build, artifact, contract ×5, install/load | 20.1 s | 592 | `all Windows checks passed` |
+| `minimal-cuda-ofx`: build, artifact, GPU harness, contract ×3, the `gpux` run, mode gates | 30.3 s | 504 + 104 | `all Windows checks passed` |
+| `minimal-opencl-ofx`: build, path policy, artifact, contract ×3 + the forced-CPU pass, `opencl_suite` | 26.3 s | 372 + 100 + 29 + 38 | `OK: the OpenCL template passed on this machine` |
+| `minimal-vulkan-ofx`: build, path policy, artifact, contract ×7 + device label, `vulkan_suite` | 28.5 s | 496 + 300 + 96 + 29 + 26 | `all Windows checks passed` |
+| `onnx-inference-ofx`: `build.bat`, then `test/test.bat` | 21.0 s | 706 | `all checks passed` |
+| negative controls: `testkit/run-negative-controls.bat` | 14.1 s | 16 controls, 9 of them broken; 769 checks from the 15 `contract_test` runs, 18 skipped | every fault detected, the pattern still passes |
+| **total** | **154.3 s** (one stopwatch; the rows add up to 154.0 s) | **3,392 assertions + 2 skipped, and 769 + 18 across the sixteen control runs** | - |
 
 **Two numbers, and which one is which.** The eight rows are eight stages of one
-pass, each stopped on its own: they add up to **123.3 s**. The review pass that produced them, with the suite output behind each row, is
-[`review-full-cycle.log`](../evidence/2026-11-28-windows/review-full-cycle.log). One stopwatch around
-the same pass, from the first stage to the last, reads **124.2 s** - the 0.9 s
+pass, each stopped on its own: they add up to **154.0 s**. One stopwatch around
+the same pass, from the first stage to the last, reads **154.3 s** - the 0.3 s
 between them is the eight `date` calls and the shell that starts each stage, so
 the sum of the rows is the work and the stopwatch is the sitting. Both are
 recorded in
-[`../evidence/2026-11-28-windows/suite-timings.log`](../evidence/2026-11-28-windows/suite-timings.log),
+[`../evidence/2026-11-30-windows/suite-timings.log`](../evidence/2026-11-30-windows/suite-timings.log),
 and the counts printed in the same pass are the counts this table shows, the
-CUDA row included: 162 × 3 + 98 = 584, which is the suite that grew its `gpux`
-contract run on 2026-11-28. The earlier readings live in
+CUDA row included: 168 × 3 + 104 = 608, which is the suite that grew its entry
+guard and its `gpux` contract run. The earlier readings live in
+[`../evidence/2026-11-28-windows/suite-timings.log`](../evidence/2026-11-28-windows/suite-timings.log)
+and
 [`../evidence/2026-11-27-windows/suite-timings.log`](../evidence/2026-11-27-windows/suite-timings.log)
-and are not rows of this table: that file's last pass read 127.3 s on its
-stopwatch with the CUDA suite at **486** checks, so adding its seconds to these
-counts would mix two trees. The rows move with the machine as much as with the
-code - that pass is 3.1 s slower than this one on 98 fewer CUDA checks, which is
-the machine's load and not the work. The table quotes the stopwatch number
-because it is elapsed wall clock for the whole set (**V**).
+and are not rows of this table: the 2026-11-28 pass read 124.2 s on its
+stopwatch with the CUDA suite at **584** checks, and adding its seconds to these
+counts would mix two trees. That pass's output, row by row, is
+[`review-full-cycle.log`](../evidence/2026-11-28-windows/review-full-cycle.log). The rows move with the machine as much as with the
+code - this pass is slower on 30 more CUDA checks and on a compiler cache that
+is not warm the same way twice - so the table quotes the stopwatch number as
+elapsed wall clock for the whole set and not as a target (**V**).
 
 A cold checkout is a different number, and the difference is the compiler: this
 table was taken after the run that built all five templates, which is the larger
 cost and depends on the toolchain rather than on the tests. What the table is
-good for is the shape: the five template suites are 93 s of the 124.2, the two
-documentation gates 15 s, the negative controls 15 s - and no single suite needs
+good for is the shape: the five template suites are 126 s of the 154.3, the two
+documentation gates 14 s, the negative controls 14.1 s - and no single suite needs
 long enough that a contributor would skip it.
 
 ## 2. How the counters add up
 
-**3,238** is 562 + (486 + 98) + (354 + 29 + 94 + 38) + (750 + 29 + 26 + 94) + 678, every one printed
-by the suite that ran it as `contract_test: N checks, 0 failed` or
-`opencl_suite:` / `vulkan_suite:` / `vulkan_mode_test: N checks, 0 failed`. The
-inference row is 148 x 3 + 150 + 84: three host profiles, the step that renders
-the model the bundle ships, and the tiled pass. A check is one assertion: one
-struct field, one action answer, one pixel comparison, one label.
+**3,392** is 592 + (504 + 104) + (372 + 100 + 29 + 38) + (496 + 300 + 96 + 29 + 26) + 706, every
+one printed by the suite that ran it as `contract_test: N checks, M skipped, 0
+failed` or `opencl_suite:` / `vulkan_suite:` / `vulkan_mode_test: N checks, 0
+failed`. The inference row is 154 x 3 + 156 + 88: three host profiles, the step
+that renders the model the bundle ships, and the tiled pass. A check is one
+assertion: one struct field, one action answer, one pixel comparison, one label.
+**A skip is not in the 3,392.** `contract_main.cpp` prints it as `skip N - ...`
+on its own numbered line with a counter of its own (2026-11-30), because a
+property the run did not exercise must not look like one it asserted: two
+skips in this pass, both in the inference template's tiled run, where
+`--concurrency-threads 0` means no concurrent render was attempted at all.
 
-**723 across the fifteen `contract_test` runs of the sixteen controls** is the
+**769 across the fifteen `contract_test` runs of the sixteen controls** is the
 negative-control suite, which is not a count of passes: nine of the controls drive
 a deliberately broken plug-in and assert that the harness prints a `FAIL` or a
 canary line and exits non-zero, and the other seven drive the pattern the checks
-exist to accept. The 723 are the assertions those fifteen runs reach, one
+exist to accept. The 769 are the assertions those fifteen runs reach, one
 `contract_test` line each; the sixteenth control, the destination canary, exits
 before its own summary and is counted by its `caught (exit -1073740791)` line
 instead ([`negative-controls.log`](../evidence/2026-11-30-windows/negative-controls.log)). It exists
@@ -76,10 +83,12 @@ because a suite that has never been seen failing is a suite nobody has tested
 the canary control joined it on 2026-11-30 with the destination guard
 ([`destination-canary.log`](../evidence/2026-11-30-windows/destination-canary.log)).
 The count moves a little between runs because the suite draws its concurrency
-count per run; it was 223 before the overlay and mirror controls were added, and
-723 in the fifteen-control pass of 2026-11-28. It is not a number to compare with
-3,238: the canary added on 2026-11-30 prints no summary line, so it changed the
-number of controls and not the assertion count.
+count per run; it was 223 before the overlay and mirror controls were added, 723
+in the fifteen-control pass of 2026-11-28 and 769 in the one of 2026-11-30, where
+eighteen skips are printed on their own lines instead of being counted as
+assertions. It is not a number to compare with 3,392: the canary added on
+2026-11-30 prints no summary line, so it changed the number of controls and not
+the assertion count.
 
 ## 3. The same 1080p gain pass, through each runtime
 
