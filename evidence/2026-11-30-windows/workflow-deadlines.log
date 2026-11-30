@@ -1,0 +1,52 @@
+# Workflow deadlines and the check that refuses a job without one, Windows 11,
+# 2026-11-30.
+#
+# Row 83 of the backlog: none of the four workflows carried timeout-minutes, so a
+# hang - a toolkit install waiting on a mirror, a suite waiting on a device,
+# valgrind on a slow runner - ran to GitHub's 360-minute default and ended as
+# `cancelled`, which names nothing. Every job now carries one.
+
+## Every deadline in the tree
+
+.github/workflows/canary.yml:36: timeout-minutes: 30
+.github/workflows/docs.yml:27: timeout-minutes: 15
+.github/workflows/linux.yml:62: timeout-minutes: 60
+.github/workflows/linux.yml:159: timeout-minutes: 60
+.github/workflows/linux.yml:220: timeout-minutes: 60
+.github/workflows/linux.yml:271: timeout-minutes: 90
+.github/workflows/windows.yml:55: timeout-minutes: 120
+
+## The rule, and the fixtures that show it rejecting something
+#
+# tools/check-workflows.py --selftest keeps one canned workflow per fault it
+# claims to catch. `notimeout.yml` has a job without a deadline, `baddeadline.yml`
+# has one with 0, and good.yml (the clean file that must be accepted) carries 15.
+
+.github/workflows/baddeadline.yml              checked
+.github/workflows/block.yml                    checked
+.github/workflows/both.yml                     checked
+.github/workflows/dup.yml                      checked
+.github/workflows/flow.yml                     checked
+.github/workflows/good.yml                     checked
+.github/workflows/nocomment.yml                checked
+.github/workflows/norun.yml                    checked
+.github/workflows/notimeout.yml                checked
+.github/workflows/oddquote.yml                 checked
+.github/workflows/quote.yml                    checked
+.github/workflows/tab.yml                      checked
+.github/workflows/tag.yml                      checked
+selftest: 12 faults reported, the clean file accepted, the empty root named
+## The real tree
+
+.github/workflows/canary.yml                   checked
+.github/workflows/docs.yml                     checked
+.github/workflows/linux.yml                    checked
+.github/workflows/windows.yml                  checked
+.github/actions/onnx-runtime/action.yml        checked
+
+check-workflows: 4 workflow(s) and 1 action(s), every remote action pinned
+
+# What is not proven: that 120 minutes is right for the windows job. No runner has
+# executed it yet; the number is a ceiling picked above the local run, which takes
+# about five minutes for all five templates, and it is written down here as a
+# choice rather than a measurement.

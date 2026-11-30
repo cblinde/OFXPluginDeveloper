@@ -19,6 +19,11 @@ What it checks, and nothing more:
   value that opens on a line has to close on that line, a block scalar's content
   is indented deeper than its key, every job has `runs-on` or a job-level `uses:`
   but not both, and the jobs are found by the indentation they actually use.
+* **Deadlines.** Every job carries `timeout-minutes: N` with N a positive whole
+  number. Without one a hang - a toolkit install waiting on a mirror, a suite
+  waiting on a device, valgrind on a slow runner - runs to GitHub's 360-minute
+  default and ends as `cancelled`, which names nothing. A deadline turns it into
+  a red step in the job that hung.
 
 Two rules keep this from growing into a parser, and both were paid for by false
 positives. A value is only looked at when it *starts* with a quote or a flow
@@ -215,7 +220,11 @@ def check_shape(path, text, report):
             elif indent == job_indent + 2 and job_line is not None:
                 job_keys[job_line].add(name)
 
-    for start, names in job_keys.items():
+    starts = sorted(job_keys)
+    for index, start in enumerate(starts):
+        names = job_keys[start]
+        end = starts[index + 1] if index + 1 < len(starts) else len(lines) + 1
+        block = lines[start - 1:end - 1]
         if "runs-on" not in names and "uses" not in names:
             report.error(path, start,
                          "this job has neither runs-on nor uses, so it cannot start")
@@ -223,6 +232,18 @@ def check_shape(path, text, report):
             report.error(path, start,
                          "this job has both runs-on and a job-level uses:, so it is a "
                          "run and a reusable-workflow call at once")
+        if "timeout-minutes" not in names:
+            report.error(path, start,
+                         "this job has no timeout-minutes, so a hang runs to GitHub's "
+                         "360-minute default and ends as 'cancelled' instead of as a "
+                         "named failure")
+            continue
+        deadline = next((value_of(body) for body in block
+                         if body.lstrip(" -").startswith("timeout-minutes:")), "")
+        if not deadline.isdigit() or int(deadline) <= 0:
+            report.error(path, start,
+                         "this job's timeout-minutes is %r; it has to be a positive "
+                         "whole number of minutes" % deadline)
 
     for number, raw in enumerate(lines, 1):
         match = USES.match(raw)
@@ -267,6 +288,7 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
@@ -312,6 +334,14 @@ jobs:
                 "name: block\non: push\njobs:\n  a:\n    runs-on: x\n    steps:\n"
                 "      - run: |\n        echo hi\n",
                 "not indented deeper than its key"),
+            "notimeout.yml": (
+                "name: notimeout\non: push\njobs:\n  a:\n    runs-on: x\n    steps:\n"
+                "      - uses: ./local\n",
+                "no timeout-minutes"),
+            "baddeadline.yml": (
+                "name: baddeadline\non: push\njobs:\n  a:\n    runs-on: x\n"
+                "    timeout-minutes: 0\n    steps:\n      - uses: ./local\n",
+                "has to be a positive whole number"),
         }
         for name, (text, _) in cases.items():
             (root / ".github" / "workflows" / name).write_text(text, encoding="utf-8")
@@ -367,8 +397,8 @@ def main(argv=None):
         print("check-workflows: %d problem(s) in %d workflow(s) and %d action(s)"
               % (len(report.problems), len(workflows), len(actions)), file=sys.stderr)
         return 1
-    print("check-workflows: %d workflow(s) and %d action(s), every remote action pinned"
-          % (len(workflows), len(actions)))
+    print("check-workflows: %d workflow(s) and %d action(s), every remote action pinned "
+          "and every job under a deadline" % (len(workflows), len(actions)))
     return 0
 
 

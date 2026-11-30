@@ -4,13 +4,15 @@ rem
 rem Windows counterpart of run-negative-controls.sh: proves that contract_test
 rem detects faults instead of merely passing.
 rem
-rem Fifteen controls are fed to the same harness the templates use. Two are
+rem Sixteen controls are fed to the same harness the templates use. Two are
 rem separate broken plug-ins (stub_bad_status.c answers describe with
 rem ReplyDefault, stub_bad_type.c declares the wrong parameter type). The rest
 rem are one stub built several ways: plain or internally tiled with the declared
 rem context read or ignored, a global effect that declares no context at all, a
 rem label that is never written and one that is, a mark in the four pointer
-rem layouts, and a clip property that is re-read or cached.
+rem layouts, a clip property that is re-read or cached, and one row written past
+rem the render window - the one fault only the destination's 0xa5 canary bytes
+rem can see, which is why this platform needs them most.
 rem
 rem The script succeeds only if every broken build exits non-zero *and* names the
 rem assertion, and every context-reading build passes. Those pairs are what make
@@ -92,6 +94,9 @@ call :stub clip_stale "/DCLIP_ECHO_ONCE" stub_roi_context.c || goto :bad_stub
 rem The drawing control: a box filter plus one mark at a fixed position, so the
 rem four pointer-origin/stride layouts stop being a claim in a README.
 call :stub roi_mark "/DDRAW_MARK" stub_roi_context.c || goto :bad_stub
+rem The canary control: one whole row past the render window. Nothing inside the
+rem buffer changes, so the guard bytes are the only check that can fail here.
+call :stub dst_past_window "/DPAST_WINDOW" stub_roi_context.c || goto :bad_stub
 
 echo == [3/4] varying source fixture ==
 >  "%TMPDIR%\fixture.ps1" echo $w = New-Object IO.BinaryWriter([IO.File]::Create('%TMPDIR%\roi_source.bin'))
@@ -103,7 +108,7 @@ for %%I in ("%TMPDIR%\roi_source.bin") do set "FIXSIZE=%%~zI"
 if not "%FIXSIZE%"=="36864" goto :bad_fixture
 echo   3 x 48 x 64 float32 = %FIXSIZE% bytes
 
-echo == [4/4] fifteen controls ==
+echo == [4/4] sixteen controls ==
 set "SRC=%TMPDIR%\roi_source.bin"
 set "ROI=--clip Source --clip Output --concurrency-threads 0 --roi-context --size 64x48 --src ""%SRC%"""
 set "TILED=--clip Source --clip Output --concurrency-threads 0 --roi-context-tolerance 0.02 --size 64x48 --src ""%SRC%"""
@@ -158,6 +163,10 @@ call :control fail "mark drawn into a top-down frame is mirrored" "FAIL overlay 
 
 set ARGV="%TMPDIR%\roi_mark.ofx" --id com.testkit.control.mark --image-origin top --negative-pitch %MARK%
 call :control fail "mark drawn into a top-down, negative-pitch frame is mirrored" "FAIL overlay mark at (24,8)"
+
+set PAST="%TMPDIR%\dst_past_window.ofx" --id com.testkit.negative.pastwindow --clip Source --clip Output --concurrency-threads 0 --size 64x48 --src "%TMPDIR%\roi_source.bin"
+set ARGV=%PAST%
+call :control fail "a write one row past the render window" "destination canary broken"
 
 echo.
 rmdir /s /q "%TMPDIR%" >nul 2>&1

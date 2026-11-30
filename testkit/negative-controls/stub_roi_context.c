@@ -50,6 +50,12 @@
  * handle does when nobody invalidates it: the harness must reject the stale
  * second value and name the check that caught it.
  *
+ * -DPAST_WINDOW is the canary control: the same box filter, then one whole row
+ * written past the last row of the render window. Every ordinary check reads
+ * inside the buffer and Windows has no AddressSanitizer, so the destination's
+ * 0xa5 guard bytes are the only thing that sees it - the harness must abort with
+ * "destination canary broken", naming the side and the byte.
+ *
  * The render window is read with -1 pixel of context on every side and no
  * intermediate rounding, so the arithmetic per pixel does not depend on where
  * the tile or window starts.
@@ -67,7 +73,9 @@
 /* Four builds come out of this one file: plain and internally tiled, each in a
  * context-reading and a context-ignoring form. The ids have to differ because
  * the harness is told which plug-in to expect. */
-#if defined(ROI_SELF)
+#if defined(PAST_WINDOW)
+#define PLUGIN_ID "com.testkit.negative.pastwindow"
+#elif defined(ROI_SELF)
 #define PLUGIN_ID "com.testkit.control.globalroi"
 #elif defined(CLIP_ECHO)
 #define PLUGIN_ID "com.testkit.control.clipecho"
@@ -252,6 +260,36 @@ static void drawMark(OfxPropertySetHandle dstProps)
 }
 #endif
 
+#ifdef PAST_WINDOW
+/* The write that lands outside the allocation, and the reason the harness has
+ * canary bytes at all: one whole row past the last row of the render window, at
+ * the destination's own pitch. Every ordinary check reads inside the buffer, and
+ * Windows has no AddressSanitizer, so without the 0xa5 guards this is silent.
+ *
+ * The row index is counted from the published bounds, not from the top of the
+ * buffer, so the same source describes the fault in the bottom-up and the
+ * top-down layouts: one direction writes past the last row, the other past the
+ * first, and both are outside the allocation.
+ */
+static void writePastWindow(OfxPropertySetHandle dstProps, const int window[4])
+{
+  void* dstData = 0;
+  int dstRowBytes = 0;
+  int db[4] = {0, 0, 0, 0};
+  g_props->propGetPointer(dstProps, kOfxImagePropData, 0, &dstData);
+  g_props->propGetInt(dstProps, kOfxImagePropRowBytes, 0, &dstRowBytes);
+  g_props->propGetIntN(dstProps, kOfxImagePropBounds, 4, db);
+  char* row = (char*)dstData + (long long)(window[3] - db[1]) * dstRowBytes;
+  for (int x = db[0]; x < db[2]; ++x) {
+    float* out = (float*)(row + (long long)(x - db[0]) * 16);
+    out[0] = 0.25f;
+    out[1] = 0.25f;
+    out[2] = 0.25f;
+    out[3] = 1.0f;
+  }
+}
+#endif
+
 #ifdef ROI_SELF
 /* What a global effect answers: the region it was asked about, per clip, under
  * the name Support uses for the outArgs entry. */
@@ -335,6 +373,9 @@ static OfxStatus render(void* handle, OfxPropertySetHandle inArgs)
   filterWindow(srcProps, dstProps, window);
 #ifdef DRAW_MARK
   drawMark(dstProps);
+#endif
+#ifdef PAST_WINDOW
+  writePastWindow(dstProps, window);
 #endif
 
   g_effects->clipReleaseImage(srcProps);

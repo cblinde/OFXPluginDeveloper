@@ -52,6 +52,7 @@ concurrency:
 jobs:
   suites:
     runs-on: windows-latest
+    timeout-minutes: 120
     env:
       # The first CUDA step builds through the template's CPU shim; the nvcc
       # step clears this per invocation, so a shim build that silently needed a

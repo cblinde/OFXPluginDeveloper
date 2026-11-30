@@ -1,0 +1,69 @@
+# The destination canary and the fourth negative control, Windows 11 + RTX 3060,
+# 2026-11-30.
+#
+# What was built: testkit/fake_host.cpp gives the destination image a run of 0xa5
+# bytes either side of the pixels, inside the same allocation (a run is one row
+# wide, so the row-past write this guards against stays inside it and the check
+# can name the byte instead of the allocator dying first). The first 64 bytes of
+# each run are compared after every render - in render(), renderThumbnail(), the
+# OpenCL readback, renderConcurrently() per record, destination() and
+# destinationBuffer() - and a breach prints the side and the byte to stderr, then
+# aborts.
+#
+# Why abort and not a status: a write past the allocation is not the plug-in's
+# answer to the render, and a suite that carried on would read memory the write
+# already stepped on. stdout is flushed first, so the check stream stops at the
+# last check that ran.
+#
+# Found on the way: the first version dereferenced a null destination, because a
+# render that stops before it asks for output has no image (the --byte-dst-rejected
+# path does exactly that). canaryIntact() now treats "no image yet" as nothing to
+# check, and the minimal-ofx suite that hit the crash is the run below.
+
+## The control: one whole row written past the render window
+#
+# testkit/negative-controls/stub_roi_context.c -DPAST_WINDOW. Everything inside the
+# buffer is unchanged, so no in-buffer check can see it; only the guard can.
+
+--- negative control: a write one row past the render window ---
+[stage] render
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-309403623\dst_past_window.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(0) returns a plug-in
+ok 6 - pluginApi
+ok 7 - apiVersion
+ok 8 - pluginIdentifier is non-empty
+ok 9 - pluginIdentifier
+ok 10 - pluginIdentifier stable across loads
+ok 11 - pluginVersion
+ok 12 - setHost is non-null
+ok 13 - mainEntry is non-null
+ok 14 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-309403623\roi_source.bin
+ok 15 - kOfxActionLoad
+ok 16 - kOfxActionDescribe
+ok 17 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 18 - descriptor lists the requested context
+ok 19 - descriptor sets a legal render thread safety
+ok 20 - clip 'Source' declared
+ok 21 - clip 'Output' declared
+ok 22 - kOfxActionCreateInstance
+fake_host: destination canary broken after a render: byte 0 of 64 after the last row is 0x00, not 0xa5
+  caught (exit -1073740791) with: destination canary broken
+
+negative controls: every fault detected, the pattern still passes, harness is not a rubber stamp
+
+## The harness still passes the plug-ins that stay inside the buffer
+#
+# Same build of contract_test, templates/minimal-ofx/test/run-tests.bat, after the
+# canary was added: the counts are the ones the tree total is made of, so a canary
+# that misfired would show up here as a smaller number or an abort.
+
+contract_test: 118 checks, 0 failed   (host profile nuke)
+contract_test: 118 checks, 0 failed   (host profile resolve)
+contract_test: 118 checks, 0 failed   (host profile natron)
+contract_test: 118 checks, 0 failed   (the installed copy)
+contract_test: 90 checks, 0 failed    (the inner-window pass)
+all Windows checks passed

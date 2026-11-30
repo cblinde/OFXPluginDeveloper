@@ -246,6 +246,12 @@ The artifact inspection in `testing-layers.md` §3 proves the module is loadable
 registration hook produces the expected `OfxPlugin`. It cannot prove what a host
 does with it.
 
+The fake host's canary narrows one of these gaps and none of the others: 64 bytes
+of 0xa5 before and after the destination allocation turn a row written past the
+pixels into a named failure on every platform, including the ones without a
+sanitizer, but a write *inside* the buffer stays invisible to it, and nothing here
+proves what a host's allocator does with a write past the end.
+
 ---
 
 ## 6. Anti-patterns, by symptom

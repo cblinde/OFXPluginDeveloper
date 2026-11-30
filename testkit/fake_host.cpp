@@ -140,6 +140,10 @@ struct ImageObj {
   // kOfxImageEffectPropOpenCLImage. Mutually exclusive with clBuffer.
   testkit::cl::cl_mem clImage = nullptr;
   long long allocBytes = 0;
+  // Byte offset from the start of `floats`/`raw` to the first pixel, non-zero
+  // for a destination image with canary bytes either side of the pixels. Zero
+  // for every source image, so `data`/`readData` need no change.
+  long long guardOffset = 0;
 };
 
 // One effect instance. Parameters live here, not in Impl: two live instances
@@ -297,6 +301,69 @@ char* allocatePixels(ImageObj* img, long long bytes)
   }
   img->raw.assign(static_cast<size_t>(bytes) + 16, 0);
   return reinterpret_cast<char*>(img->raw.data());
+}
+
+/// How many bytes of canary sit either side of a destination allocation, and
+/// what they hold. 0xa5 is not a float that a gain can produce and not a byte
+/// code value a render would write, so "still 0xa5" means untouched.
+constexpr long long kCanaryBytes = 64;
+constexpr unsigned char kCanaryByte = 0xa5;
+
+/// The allocation's first pixel byte: past the leading canary when there is one.
+char* pixelStorage(ImageObj* img)
+{
+  char* block = img->depth == ImageDepth::Float
+                    ? reinterpret_cast<char*>(img->floats.data())
+                    : reinterpret_cast<char*>(img->raw.data());
+  return block + img->guardOffset;
+}
+
+/// Whether both canary runs still hold 0xa5. A breach names the side and the
+/// byte: "the buffer moved" is not a report anyone can act on.
+bool canaryIntact(const ImageObj* img, std::string* detail)
+{
+  // No destination yet is the ordinary case for a render that stopped before it
+  // asked for output, and for every source image: no canary to read.
+  if (img == nullptr || img->guardOffset <= 0) return true;
+  const unsigned char* block = img->depth == ImageDepth::Float
+                                   ? reinterpret_cast<const unsigned char*>(img->floats.data())
+                                   : img->raw.data();
+  const unsigned char* after = block + img->guardOffset + img->allocBytes;
+  char text[200];
+  for (long long i = 0; i < kCanaryBytes; ++i) {
+    if (block[i] != kCanaryByte) {
+      std::snprintf(text, sizeof text,
+                    "byte %lld of %lld before the first row is 0x%02x, not 0xa5" ,
+                    i, kCanaryBytes, block[i]);
+      *detail = text;
+      return false;
+    }
+    if (after[i] != kCanaryByte) {
+      std::snprintf(text, sizeof text,
+                    "byte %lld of %lld after the last row is 0x%02x, not 0xa5" ,
+                    i, kCanaryBytes, after[i]);
+      *detail = text;
+      return false;
+    }
+  }
+  return true;
+}
+
+/// The assertion every render goes through. It aborts rather than returning a
+/// status: a write past the allocation is not the plug-in's answer to the
+/// render, it is a fault in the plug-in's buffer arithmetic, and a suite that
+/// carried on would be reading memory the write already stepped on. stdout is
+/// flushed first so the check stream stops at the last check that ran, and the
+/// line names the side and the byte so the run says what happened.
+void assertCanary(const ImageObj* img, const char* after)
+{
+  std::string detail;
+  if (canaryIntact(img, &detail)) return;
+  std::fflush(stdout);
+  std::fprintf(stderr, "fake_host: destination canary broken after %s: %s\n", after,
+               detail.c_str());
+  std::fflush(stderr);
+  std::abort();
 }
 
 } // namespace
@@ -953,7 +1020,7 @@ void attachClBuffer(ImageObj* img, bool seed)
   cl::cl_int err = cl::CL_SUCCESS;
   img->clBuffer = g->clInfo.api.CreateBuffer(
       g->clContext, cl::CL_MEM_READ_WRITE | cl::CL_MEM_COPY_HOST_PTR,
-      static_cast<std::size_t>(img->allocBytes), img->floats.data(), &err);
+      static_cast<std::size_t>(img->allocBytes), pixelStorage(img), &err);
   if (err != cl::CL_SUCCESS) {
     img->clBuffer = nullptr;
     return;
@@ -1038,7 +1105,24 @@ void buildDstImage(ImageObj* img) {
   const long long bytesPerRow = static_cast<long long>(pitchPixels) * img->bpp;
   const bool negative = g->negativePitch;
   const bool reversed = (g->origin == ImageOrigin::Top) != negative;
-  char* base = allocatePixels(img, static_cast<long long>(pitchPixels) * rows * img->bpp);
+  // The pixels get 0xa5 either side, inside the same allocation so that a write
+  // past the first or last row lands in the canary instead of in another object.
+  // On Windows there is no AddressSanitizer to catch it, and every ordinary
+  // check reads inside the buffer, so without these bytes the one-row-past
+  // mistake is silent on the platform whose suites run last.
+  //
+  // A run is at least one whole row wide, not just 64 bytes: the fault this
+  // guards against writes a row, and 64 bytes of canary followed by free heap
+  // would corrupt the allocator before the check could name it. The first 64
+  // bytes of each run are the ones compared, so the report still points at the
+  // byte a write stepped on.
+  const long long pixelBytes = static_cast<long long>(pitchPixels) * rows * img->bpp;
+  const long long runBytes = bytesPerRow > kCanaryBytes ? bytesPerRow : kCanaryBytes;
+  char* block = allocatePixels(img, runBytes + pixelBytes + runBytes);
+  std::memset(block, kCanaryByte, static_cast<size_t>(runBytes));
+  std::memset(block + runBytes + pixelBytes, kCanaryByte, static_cast<size_t>(runBytes));
+  img->guardOffset = runBytes;
+  char* base = block + runBytes;
   const int dataRow = negative ? (rows - 1) : 0;
   img->data = base + static_cast<size_t>(dataRow) * bytesPerRow;
   img->rowBytes = negative ? -bytesPerRow : bytesPerRow;
@@ -1048,8 +1132,9 @@ void buildDstImage(ImageObj* img) {
   const int readRow = reversed ? (img->h - 1) : 0;
   img->readData = base + static_cast<long long>(readRow + inset) * bytesPerRow;
   img->readPitch = bytesPerRow * (reversed ? -1 : 1);
-  img->allocBytes = static_cast<long long>(pitchPixels) * rows * img->bpp;
+  img->allocBytes = pixelBytes;
   attachClBuffer(img, /*seed=*/true);
+  assertCanary(img, "the allocation itself");
 }
 
 ImageObj* imageFor(ClipObj* clip) {
@@ -1676,6 +1761,10 @@ OfxStatus FakeHost::render(double time, const OfxRectI& window) {
   fillTimeArgs(&inArgs, time, window);
   const OfxStatus st = mainEntry(kOfxImageEffectActionRender, &outArgs, &inArgs);
   if (impl_->clOn) readBackOpenCL();
+  // After every render, before any check reads the pixels: a write past the
+  // allocation is a fault of the plug-in's buffer arithmetic, not a render
+  // result, and the line names the side and the byte it stepped on.
+  assertCanary(impl_->dstImage, "a render");
   return st;
 }
 
@@ -1730,7 +1819,8 @@ void FakeHost::readBackOpenCL() {
     }
   }
   impl_->clDstWritten = !untouched;
-  std::memcpy(dst->floats.data(), read.data(), read.size());
+  std::memcpy(pixelStorage(dst), read.data(), read.size());
+  assertCanary(dst, "the OpenCL readback");
 }
 
 OfxStatus FakeHost::renderThumbnail(double time, const OfxRectI& window) {
@@ -1744,7 +1834,9 @@ OfxStatus FakeHost::renderThumbnail(double time, const OfxRectI& window) {
   setString(&inArgs, kOfxImageEffectPropThumbnailRender, 0, "true");
   setString(&inArgs, kOfxImageEffectPropNoSpatialAwareness, 0, "true");
   fillTimeArgs(&inArgs, time, window);
-  return mainEntry(kOfxImageEffectActionRender, &outArgs, &inArgs);
+  const OfxStatus st = mainEntry(kOfxImageEffectActionRender, &outArgs, &inArgs);
+  assertCanary(impl_->dstImage, "a thumbnail render");
+  return st;
 }
 
 OfxStatus FakeHost::getRegionsOfInterest(double time, const OfxRectD& requested,
@@ -1995,7 +2087,15 @@ std::vector<float> FakeHost::destinationBuffer() const {
   if (!impl_->dstImage || impl_->dstImage->depth != ImageDepth::Float) return {};
   // The whole allocation in memory order, margins included. destination() walks
   // the declared bounds; this one shows a write that landed outside them.
-  return impl_->dstImage->floats;
+  // The canary bytes either side are not part of the answer - they are checked
+  // by the guard, and a caller comparing sizes wants the pixels.
+  assertCanary(impl_->dstImage, "destinationBuffer()");
+  const std::vector<float>& all = impl_->dstImage->floats;
+  const size_t first = static_cast<size_t>(impl_->dstImage->guardOffset / 4);
+  const size_t count = static_cast<size_t>(impl_->dstImage->allocBytes / 4);
+  if (first + count > all.size()) return {};
+  return std::vector<float>(all.begin() + static_cast<long>(first),
+                            all.begin() + static_cast<long>(first + count));
 }
 
 void FakeHost::setSourceCroppedToWindow(bool on) {
@@ -2075,7 +2175,10 @@ std::vector<float> snapshotImage(const ImageObj* img) {
 
 } // namespace
 
-std::vector<float> FakeHost::destination() const { return snapshotImage(impl_->dstImage); }
+std::vector<float> FakeHost::destination() const {
+  assertCanary(impl_->dstImage, "destination()");
+  return snapshotImage(impl_->dstImage);
+}
 
 std::vector<FakeHost::RenderRecord> FakeHost::renderConcurrently(
     const std::vector<int>& instances, int iterations, const OfxRectI& window) {
@@ -2100,6 +2203,10 @@ std::vector<FakeHost::RenderRecord> FakeHost::renderConcurrently(
         // and a plug-in that caches per-time state shows up here.
         record.time = 1.0 + static_cast<double>(k) + 0.125 * static_cast<double>(t);
         record.status = render(record.time, window);
+        // render() checks its own thread's image; the record keeps the pixels,
+        // so a breach that happened between the render and this copy would go
+        // unseen without a second look at this thread's destination.
+        assertCanary(tlsImages.dst, "a concurrent render");
         record.pixels = snapshotImage(tlsImages.dst);
         perWorker[t].push_back(std::move(record));
       }

@@ -3,13 +3,14 @@
 #
 # Proves that contract_test detects faults instead of merely passing.
 #
-# Fifteen controls are fed to the same harness the templates use. Two are
+# Sixteen controls are fed to the same harness the templates use. Two are
 # separate broken plug-ins (stub_bad_status.c answers describe with ReplyDefault,
 # stub_bad_type.c declares the wrong parameter type). The rest are one stub built
 # several ways: plain or internally tiled with the declared context read or
 # ignored, a global effect that declares no context at all, a label that is never
-# written and one that is, a mark in the four pointer layouts, and a clip
-# property that is re-read or cached.
+# written and one that is, a mark in the four pointer layouts, a clip property
+# that is re-read or cached, and one row written past the render window, which
+# only the destination's canary bytes can see.
 #
 # The script succeeds only if every broken build exits non-zero *and* names the
 # assertion, and every context-reading build passes. Those pairs are what make
@@ -82,6 +83,13 @@ cc -shared -fPIC -std=c99 -I "${INC}" \
 # so the four pointer-origin/stride layouts stop being a claim in a README.
 cc -shared -fPIC -std=c99 -I "${INC}" \
    -o "${TMP}/roi_mark.ofx" -DDRAW_MARK "${HERE}/negative-controls/stub_roi_context.c"
+# And the canary control: the same box filter, then one whole row past the last
+# row of the render window. Nothing inside the buffer changes, so only the 0xa5
+# guard bytes either side of the destination allocation can see it - which is the
+# property the guard exists for, and the one an ASan-less platform has no other
+# way to check.
+cc -shared -fPIC -std=c99 -I "${INC}" \
+   -o "${TMP}/dst_past_window.ofx" -DPAST_WINDOW "${HERE}/negative-controls/stub_roi_context.c"
 
 # The harness's default source is one constant colour, and a box filter over a
 # constant image has no seam to find: every window would agree no matter what
@@ -247,6 +255,13 @@ run_control "mark drawn into a top-down, negative-pitch frame is mirrored" \
   "FAIL overlay mark at (24,8)" \
   "${TMP}/roi_mark.ofx" --id com.testkit.control.mark --image-origin top \
   --negative-pitch "${MARK_ARGS[@]}"
+
+PAST_ARGS=(--clip Source --clip Output --concurrency-threads 0
+           --size 64x48 --src "${TMP}/roi_source.bin")
+
+run_control "a write one row past the render window" \
+  "destination canary broken" \
+  "${TMP}/dst_past_window.ofx" --id com.testkit.negative.pastwindow "${PAST_ARGS[@]}"
 
 echo
 if [[ ${fail} -ne 0 ]]; then
