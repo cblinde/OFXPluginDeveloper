@@ -1,0 +1,79 @@
+# Evidence with no citation, before and after the rule, Windows 11, 2026-11-30.
+#
+# Row 86 of the backlog: 20 of the 135 logs under evidence/ were named by no
+# document, matrix row or script, so a reader following the prose never saw them.
+# `tools/check-docs.py` now refuses any file under evidence/ that no tracked text
+# names: a directory reference does not count, because it names no file.
+
+## What the checker reports before the cleanup: 26 files
+##
+## The first run, on the committed tree with the rule added and nothing else
+## changed, printed 22. Four more appeared once the backlog row that asked for
+## this work was deleted: that row was itself the only text naming them, which
+## is the failure the rule exists for, found by the rule while cleaning up.
+
+evidence/2026-11-22-windows/t1-buildbat.log
+evidence/2026-11-22-windows/t1d-incremental.log
+evidence/2026-11-22-windows/t8-minimal-bat.log
+evidence/2026-11-22-windows/t8b-incremental.log
+evidence/2026-11-22-windows/t8c-debug.log
+evidence/2026-11-22-windows/t8d-ninja.log
+evidence/2026-11-24-windows/t6-sanitizer.log
+evidence/2026-11-24-windows/t6-throughput.log
+evidence/2026-11-25-windows/paket-b.log
+evidence/2026-11-26-linux/glibc-gate-control.log
+evidence/2026-11-26-linux/model-shape.log
+evidence/2026-11-26-linux/sanitizers/asan-minimal-cuda-ofx.log
+evidence/2026-11-26-linux/sanitizers/asan-minimal-ofx.log
+evidence/2026-11-26-linux/sanitizers/asan-onnx-inference-ofx.log
+evidence/2026-11-26-linux/sanitizers/tsan-minimal-cuda-ofx.log
+evidence/2026-11-26-linux/sanitizers/tsan-minimal-ofx.log
+evidence/2026-11-26-linux/sanitizers/tsan-onnx-inference-ofx.log
+evidence/2026-11-26-windows/msvc-toolset-pin.log
+evidence/2026-11-27-windows/cuda-preflight-local.log
+evidence/2026-11-27-windows/opencl-suite-threads.log
+evidence/2026-11-27-windows/windows-nvcc-step-local.log
+evidence/2026-11-28-windows/review-full-cycle.log
+evidence/2026-11-26-linux/analysis.log
+evidence/2026-11-26-linux/opencl-pocl.log
+evidence/2026-11-26-linux/pin-in-check-docs.log
+evidence/2026-11-26-linux/tsan-cuda.log
+
+## What happened to each: 25 cited where they still back a claim, 1 deleted
+
+evidence/2026-11-22-windows/t1-buildbat.log          field-evidence.md, T1
+evidence/2026-11-22-windows/t1d-incremental.log      field-evidence.md, T1
+evidence/2026-11-22-windows/t8-minimal-bat.log       field-evidence.md, T5
+evidence/2026-11-22-windows/t8b-incremental.log      field-evidence.md, T5
+evidence/2026-11-22-windows/t8c-debug.log            field-evidence.md, T5
+evidence/2026-11-22-windows/t8d-ninja.log            field-evidence.md, T5
+evidence/2026-11-24-windows/t6-sanitizer.log         testing-layers.md, the compute-sanitizer row
+evidence/2026-11-24-windows/t6-throughput.log        performance-model.md, the benchmark paragraph
+evidence/2026-11-26-linux/glibc-gate-control.log     testing-layers.md, the self-test paragraph
+evidence/2026-11-26-linux/model-shape.log            testing-layers.md, the _model_shape.py row
+evidence/2026-11-26-linux/sanitizers/*.log (6)       testing-layers.md, the 2026-11-26 sanitizer row
+evidence/2026-11-26-windows/msvc-toolset-pin.log     versions.md, the MSVC toolset row
+evidence/2026-11-27-windows/cuda-preflight-local.log testing-layers.md, the windows.yml replay row
+evidence/2026-11-27-windows/opencl-suite-threads.log testing-layers.md, the SUITE_THREADS=random paragraph
+evidence/2026-11-27-windows/windows-nvcc-step-local.log testing-layers.md, the windows.yml replay row
+evidence/2026-11-28-windows/review-full-cycle.log    runtime-comparison.md, the "two numbers" paragraph
+evidence/2026-11-26-linux/analysis.log              testing-layers.md, the run-analysis.sh paragraph
+evidence/2026-11-26-linux/opencl-pocl.log           testing-layers.md, the pocl paragraph
+evidence/2026-11-26-linux/pin-in-check-docs.log     testing-layers.md, the ONNX Runtime pin row
+evidence/2026-11-26-linux/tsan-cuda.log             testing-layers.md, the sanitizer row
+
+deleted: evidence/2026-11-25-windows/paket-b.log
+  a research-review note that backs no sentence in any document; its findings
+  are in the documents that carried them, so the log was an archive entry.
+
+## After the cleanup
+
+$ python3 tools/check-docs.py
+check-docs: 33 documents, 0 problems
+
+$ python3 tools/check-docs.py --selftest
+selftest: 8 faults reported, the clean tree accepted
+
+# The selftest's broken tree now carries evidence/lonely.log, which nothing names,
+# and the clean tree cites it from references/one.md - so the rule is shown
+# rejecting a real file, not only described.

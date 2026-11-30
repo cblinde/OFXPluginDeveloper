@@ -1,0 +1,58 @@
+# --keep-going, Windows 11 + RTX 3060, 2026-11-30.
+#
+# Row 84 of the backlog: ./run-tests.sh runs under `set -euo pipefail` and
+# dispatches the templates in a line, so the first failure ended the run and the
+# templates after it were never built. `--keep-going` records each stage's status,
+# runs the rest anyway, and exits non-zero with the names at the end; the default
+# stays fail-fast.
+#
+# The proof is three runs. Two compile errors were planted - an `#error` line
+# appended to templates/minimal-ofx/src/Plugin.cpp and to
+# templates/minimal-vulkan-ofx/src/Plugin.cpp - and both files were restored from a
+# copy afterwards (git diff empty for both).
+
+## 1. The broken tree, default (fail-fast): stops at the first failure
+
+$ ./run-tests.sh      # exit 1
+
+== reference plug-in: minimal-ofx (build, artifact, contract) ==
+BUILD FAILED (see the cmake output above)
+FAILED (see the step above)
+
+# The section after it never starts: no `== test: minimal-cuda-ofx` line exists in
+# this log, which is the behaviour the flag exists to change.
+
+## 2. The same broken tree, --keep-going: every stage runs, both failures named
+
+$ ./run-tests.sh --keep-going      # exit 1
+
+== reference plug-in: minimal-ofx (build, artifact, contract) ==
+  not ok: minimal-ofx (exit 1)
+== test: minimal-cuda-ofx (build, artifact, contract) ==
+== test: minimal-opencl-ofx (build, artifact, contract, OpenCL suite) ==
+== build + test: onnx-inference-ofx ==
+== test: minimal-vulkan-ofx (build, path policy, artifact, contract, device) ==
+  not ok: minimal-vulkan-ofx (exit 1)
+keep-going: 2 stage(s) failed:
+  FAILED minimal-ofx (exit 1)
+  FAILED minimal-vulkan-ofx (exit 1)
+keep-going: every other stage ran - that is the point of the flag.
+
+# Both failures are the two planted ones; the CUDA template, its CPU-only compile
+# check, the OpenCL suite, the ONNX template and the negative controls all ran
+# (45 `contract_test` count lines in the log, the same as a green run).
+
+## 3. A healthy tree, --keep-going: the flag does not change a passing run
+
+$ ./run-tests.sh --keep-going      # exit 0
+
+all suites passed, every template that was built:
+  docs drift check                (tools/check-docs.py, incl. the ONNX Runtime pin)
+  reference build + artifact      (minimal-ofx, dumpbin)
+  CPU-only compile check          (minimal-cuda-ofx with CPU_ONLY=1: compiles, no device)
+  negative controls               (testkit/run-negative-controls.bat)
+
+# What it does not prove: that a stage after a failure is meaningful. A template
+# that builds against the broken template's bundle still fails on its own merits,
+# and the summary lists each stage once - it does not attempt to explain which
+# failure caused which. Every stage that can run, runs.

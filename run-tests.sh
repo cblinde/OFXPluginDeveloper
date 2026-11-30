@@ -41,6 +41,72 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# --keep-going: one invocation reports every template, not just the first one
+# that broke. The default stays fail-fast - `set -e` ends the run at the first
+# failure, which is what a question about one template wants. With the flag each
+# stage runs through `run_template`, a failure is recorded and the rest still
+# runs, so a full local gate does not cost one invocation per defect found.
+KEEP_GOING=0
+failed_stages=()
+
+record_failure() {
+  failed_stages+=("$1")
+  echo "  not ok: $1" >&2
+}
+
+run_template() {
+  local name="$1"
+  shift
+  if [[ "${KEEP_GOING}" != "1" ]]; then
+    "$@"
+    return
+  fi
+  local status=0
+  "$@" || status=$?
+  if [[ ${status} -ne 0 ]]; then
+    record_failure "${name} (exit ${status})"
+  fi
+  return 0
+}
+
+# The stages whose runner does two things in a row, so that a keep-going run
+# still reports them as one name.
+win_onnx_stage() {
+  ( cd "${ROOT}/templates/onnx-inference-ofx" &&
+      cmd //c "$(cygpath -w "${ROOT}/templates/onnx-inference-ofx/build.bat")" Release ) &&
+    cmd //c "$(cygpath -w "${ROOT}/templates/onnx-inference-ofx/test/test.bat")"
+}
+
+posix_build_cuda() { ( cd "${ROOT}/templates/minimal-cuda-ofx" && ./build.sh ); }
+posix_build_onnx() { ( cd "${ROOT}/templates/onnx-inference-ofx" && ./build.sh ); }
+posix_cpu_only() {
+  ( cd "${ROOT}/templates/minimal-cuda-ofx" &&
+      CPU_ONLY=1 OFXPLUGIN_BUILD_DIR="${ROOT}/templates/minimal-cuda-ofx/build-cpu-only" ./build.sh ) &&
+    OFXPLUGIN_BUILD_DIR="${ROOT}/templates/minimal-cuda-ofx/build-cpu-only" \
+      "${ROOT}/templates/minimal-cuda-ofx/test/run-tests.sh"
+}
+posix_test_minimal() { "${ROOT}/templates/minimal-ofx/test/run-tests.sh"; }
+posix_test_cuda() { "${ROOT}/templates/minimal-cuda-ofx/test/run-tests.sh"; }
+posix_test_onnx() { "${ROOT}/templates/onnx-inference-ofx/test/run-tests.sh"; }
+posix_test_vulkan() { "${ROOT}/templates/minimal-vulkan-ofx/test/run-tests.sh"; }
+
+# Every exit of a keep-going run goes through here, after the summary has been
+# printed: the recorded failures are the report, and the exit code says red.
+keep_going_exit() {
+  local code="$1"
+  if [[ ${#failed_stages[@]} -eq 0 ]]; then
+    exit "${code}"
+  fi
+  echo >&2
+  echo "keep-going: ${#failed_stages[@]} stage(s) failed:" >&2
+  local stage
+  for stage in "${failed_stages[@]}"; do
+    echo "  FAILED ${stage}" >&2
+  done
+  echo "keep-going: every other stage ran - that is the point of the flag." >&2
+  exit 1
+}
+
 # The three decisions the plan and the run share. A second copy of these
 # conditions would drift from the run, and --dry-run would then describe a run
 # that does not exist.
@@ -70,17 +136,21 @@ DRY_RUN=0
 for argument in "$@"; do
   case "${argument}" in
     --dry-run) DRY_RUN=1 ;;
+    --keep-going) KEEP_GOING=1 ;;
     --help|-h)
-      echo "usage: ./run-tests.sh [--dry-run]"
+      echo "usage: ./run-tests.sh [--dry-run] [--keep-going]"
       echo "  --dry-run  print the plan - which template runs in which mode, and"
       echo "             which hole the summary will name - and stop before the"
       echo "             first build. The environment is read exactly as a real run"
       echo "             reads it (ONNXRUNTIME_ROOT, VULKAN_SDK, OFXPLUGIN_VULKAN,"
       echo "             CPU_ONLY, nvcc on PATH)."
+      echo "  --keep-going  run every template even when one fails, then exit non-zero"
+      echo "             and name each stage that failed. The default stops at the"
+      echo "             first failure."
       exit 0
       ;;
     *)
-      echo "error: unknown argument '${argument}'; try --dry-run or --help" >&2
+      echo "error: unknown argument '${argument}'; try --dry-run, --keep-going or --help" >&2
       exit 2
       ;;
   esac
@@ -439,11 +509,13 @@ if [[ "${windows}" == "1" ]]; then
   echo "[platform] Windows: using the .bat runners (no nm, readelf or g++ here)"
   echo
   echo "== reference plug-in: minimal-ofx (build, artifact, contract) =="
-  cmd //c "$(cygpath -w "${ROOT}/templates/minimal-ofx/test/run-tests.bat")" Release
+  run_template "minimal-ofx" \
+    cmd //c "$(cygpath -w "${ROOT}/templates/minimal-ofx/test/run-tests.bat")" Release
 
   echo
   echo "== test: minimal-cuda-ofx (build, artifact, contract) =="
-  cmd //c "$(cygpath -w "${ROOT}/templates/minimal-cuda-ofx/test/run-tests.bat")" Release
+  run_template "minimal-cuda-ofx" \
+    cmd //c "$(cygpath -w "${ROOT}/templates/minimal-cuda-ofx/test/run-tests.bat")" Release
 
   echo
   echo "== compile check: minimal-cuda-ofx with CPU_ONLY=1 =="
@@ -456,7 +528,8 @@ if [[ "${windows}" == "1" ]]; then
   # its bundle passes the artifact check without device code, and its contract
   # suite passes. What it does not: no kernel runs, no cubin is demanded, and the
   # CUDA branch of the Device label stays unproven.
-  CPU_ONLY=1 OFXPLUGIN_BUILD_DIR="${ROOT}/templates/minimal-cuda-ofx/build-cpu-only" \
+  run_template "minimal-cuda-ofx CPU_ONLY=1" \
+    env CPU_ONLY=1 OFXPLUGIN_BUILD_DIR="${ROOT}/templates/minimal-cuda-ofx/build-cpu-only" \
     cmd //c "$(cygpath -w "${ROOT}/templates/minimal-cuda-ofx/test/run-tests.bat")" Release
 
   echo
@@ -464,14 +537,15 @@ if [[ "${windows}" == "1" ]]; then
   # Exit 2 means "no OpenCL device on this machine", which the runner prints as
   # NOT A PASS. It is not a build failure, so the run continues and the summary
   # carries the distinction instead of the exit code deciding it.
+  set +e
   cmd //c "$(cygpath -w "${ROOT}/templates/minimal-opencl-ofx/test/run-tests.bat")"
   opencl_win=$?
+  set -e
 
   if [[ "${onnx}" == "1" ]]; then
     echo
     echo "== build + test: onnx-inference-ofx =="
-    ( cd "${ROOT}/templates/onnx-inference-ofx" && cmd //c "$(cygpath -w "${ROOT}/templates/onnx-inference-ofx/build.bat")" Release )
-    cmd //c "$(cygpath -w "${ROOT}/templates/onnx-inference-ofx/test/test.bat")"
+    run_template "onnx-inference-ofx" win_onnx_stage
   else
     echo
     echo "== test: onnx-inference-ofx (skipped: ONNXRUNTIME_ROOT unset) =="
@@ -480,7 +554,8 @@ if [[ "${windows}" == "1" ]]; then
   if [[ "${vulkan}" == "ran" ]]; then
     echo
     echo "== test: minimal-vulkan-ofx (build, path policy, artifact, contract, device) =="
-    cmd //c "$(cygpath -w "${ROOT}/templates/minimal-vulkan-ofx/test/run-tests.bat")" Release
+    run_template "minimal-vulkan-ofx" \
+      cmd //c "$(cygpath -w "${ROOT}/templates/minimal-vulkan-ofx/test/run-tests.bat")" Release
   else
     echo
     echo "== test: minimal-vulkan-ofx (skipped: no Vulkan SDK) =="
@@ -543,9 +618,16 @@ if [[ "${windows}" == "1" ]]; then
   require_onnx_in_ci
   require_opencl_in_ci
   # 2 is "no device on this machine", which the summary already names; anything
-  # else non-zero is a failed suite and has to leave the script red.
-  [[ "${opencl_win:-0}" == "0" || "${opencl_win:-0}" == "2" ]] || exit 1
-  exit 0
+  # else non-zero is a failed suite and has to leave the script red - which under
+  # --keep-going means recorded now and reported after the summary.
+  if [[ "${opencl_win:-0}" != "0" && "${opencl_win:-0}" != "2" ]]; then
+    if [[ "${KEEP_GOING}" == "1" ]]; then
+      record_failure "minimal-opencl-ofx (exit ${opencl_win})"
+    else
+      exit 1
+    fi
+  fi
+  keep_going_exit 0
 fi
 
 # ---------------------------------------------------------------------------
@@ -553,12 +635,12 @@ fi
 # ---------------------------------------------------------------------------
 echo
 echo "== build: minimal-cuda-ofx (${gpu_mode}) =="
-( cd "${ROOT}/templates/minimal-cuda-ofx" && ./build.sh )
+run_template "build: minimal-cuda-ofx" posix_build_cuda
 
 echo
 if [[ "${onnx}" == "1" ]]; then
   echo "== build: onnx-inference-ofx =="
-  ( cd "${ROOT}/templates/onnx-inference-ofx" && ./build.sh )
+  run_template "build: onnx-inference-ofx" posix_build_onnx
 else
   echo "== build: onnx-inference-ofx (skipped: ONNXRUNTIME_ROOT unset) =="
 fi
@@ -571,21 +653,18 @@ fi
 # kernel maths.
 echo
 echo "== reference plug-in: minimal-ofx (build, artifact, contract) =="
-"${ROOT}/templates/minimal-ofx/test/run-tests.sh"
+run_template "minimal-ofx" posix_test_minimal
 
 echo
 echo "== test: minimal-cuda-ofx =="
-"${ROOT}/templates/minimal-cuda-ofx/test/run-tests.sh"
+run_template "minimal-cuda-ofx" posix_test_cuda
 
 echo
 echo "== compile check: minimal-cuda-ofx with CPU_ONLY=1 =="
 # The same check as the Windows route: the fallback path must compile and its
 # checks must pass, in a tree of its own so the CUDA build beside it keeps its
 # cache. A device is not involved either way - see the Windows route's comment.
-( cd "${ROOT}/templates/minimal-cuda-ofx" \
-    && CPU_ONLY=1 OFXPLUGIN_BUILD_DIR="${ROOT}/templates/minimal-cuda-ofx/build-cpu-only" ./build.sh )
-OFXPLUGIN_BUILD_DIR="${ROOT}/templates/minimal-cuda-ofx/build-cpu-only" \
-  "${ROOT}/templates/minimal-cuda-ofx/test/run-tests.sh"
+run_template "minimal-cuda-ofx CPU_ONLY=1" posix_cpu_only
 
 # The OpenCL template asks the machine for a device, and a machine without one
 # has not failed - it has not run the suite. Exit 2 is the suite's word for that,
@@ -600,13 +679,18 @@ set -e
 if [[ "${status}" == "2" ]]; then
   opencl="no-device"
 elif [[ "${status}" != "0" ]]; then
-  exit "${status}"
+  if [[ "${KEEP_GOING}" == "1" ]]; then
+    record_failure "minimal-opencl-ofx (exit ${status})"
+    opencl="failed"
+  else
+    exit "${status}"
+  fi
 fi
 
 echo
 if [[ "${onnx}" == "1" ]]; then
   echo "== test: onnx-inference-ofx =="
-  "${ROOT}/templates/onnx-inference-ofx/test/run-tests.sh"
+  run_template "onnx-inference-ofx" posix_test_onnx
 else
   echo "== test: onnx-inference-ofx (skipped: ONNXRUNTIME_ROOT unset) =="
 fi
@@ -614,7 +698,7 @@ fi
 echo
 if [[ "${vulkan}" == "ran" ]]; then
   echo "== test: minimal-vulkan-ofx (build, path policy, artifact, contract, device) =="
-  "${ROOT}/templates/minimal-vulkan-ofx/test/run-tests.sh"
+  run_template "minimal-vulkan-ofx" posix_test_vulkan
 else
   echo "== test: minimal-vulkan-ofx (skipped: no Vulkan SDK) =="
 fi
@@ -644,6 +728,13 @@ glibc_gate() {
   local bundle
   for bundle in "$@"; do
     if [[ ! -d "${bundle}" ]]; then
+      # A keep-going run already knows why: the build stage that should have
+      # produced it is in the failure list. Skipping keeps the report to one
+      # entry per defect instead of one per downstream gate.
+      if [[ "${KEEP_GOING}" == "1" ]]; then
+        record_failure "${name}: no bundle at ${bundle}"
+        continue
+      fi
       echo "error: ${name}: no bundle at ${bundle}" >&2
       echo "       the build stage did not produce it, so nothing was checked" >&2
       exit 2
@@ -691,6 +782,10 @@ artifact_check() {
   local candidates=( "${ROOT}/templates/${name}/build/bundle/"*.ofx.bundle/Contents/*/*.ofx )
   local ofx="${candidates[0]}"
   if [[ ! -f "${ofx}" ]]; then
+    if [[ "${KEEP_GOING}" == "1" ]]; then
+      record_failure "${name}: no .ofx under build/bundle"
+      return 0
+    fi
     echo "error: ${name}: no .ofx under build/bundle" >&2
     echo "       the build stage did not produce it, so nothing was checked" >&2
     exit 2
@@ -745,6 +840,8 @@ echo "  unit/equivalence  (cuda)        image/golden      (cuda, inference)"
 echo "  artifact + fake host (all)      memory            (all)"
 if [[ "${opencl}" == "ran" ]]; then
   echo "  OpenCL device path (PoCL)       render through a real context and queue"
+elif [[ "${opencl}" == "failed" ]]; then
+  echo "  FAILED: OpenCL device path      (minimal-opencl-ofx, see the log above)"
 else
   echo "  NOT RUN: OpenCL device path     (no OpenCL device on this machine)"
 fi
@@ -775,3 +872,4 @@ report_skipped_gpu
 report_skipped_opencl
 require_onnx_in_ci
 require_opencl_in_ci
+keep_going_exit 0

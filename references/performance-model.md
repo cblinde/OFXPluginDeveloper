@@ -25,7 +25,7 @@ cannot reproduce.
 Only the gain kernel is benchmarked, and only on one RTX 3060 (2026-11-24): its
 throughput, the CPU loop it replaces and the cost of a frame copy are tabulated in
 [`../README.md`](../README.md) §"What has actually been verified", with the raw run in
-`evidence/2026-11-24-windows/`. Every other performance statement here — about a
+[`t6-throughput.log`](../evidence/2026-11-24-windows/t6-throughput.log). Every other performance statement here — about a
 model, a tiled inference, another GPU, a host's scheduling — is reasoning, and the
 **[U]** grade marks it as such.
 

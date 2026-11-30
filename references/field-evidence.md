@@ -47,11 +47,11 @@ not here, and not reproducible on this machine.
 
 | # | Test | Result |
 |---|---|---|
-| T1 | documented Windows build, `build.bat Release` | failed at four independent points, passed after the fixes |
+| T1 | documented Windows build, `build.bat Release` | failed at four independent points, passed after the fixes logs: [`t1-buildbat.log`](../evidence/2026-11-22-windows/t1-buildbat.log), [`t1d-incremental.log`](../evidence/2026-11-22-windows/t1d-incremental.log) |
 | T2 | artifact contract: `dumpbin /exports`, `/dependents`, `cuobjdump -lelf` | 2 exports, 7 cubins, no CUDA runtime import |
 | T3 | host contract harness ported to `LoadLibraryExW` | 74 checks, 0 failed |
 | T4 | CPU-only build through the Visual Studio generator | passes, `.ofx` in `Contents\\Win64`, no `/Release` suffix |
-| T5 | reference template's new `build.bat`: VS, cached, Debug, Ninja | all four land in `Contents\\Win64` |
+| T5 | reference template's new `build.bat`: VS, cached, Debug, Ninja | all four land in `Contents\\Win64` logs: [`t8-minimal-bat.log`](../evidence/2026-11-22-windows/t8-minimal-bat.log), [`t8b-incremental.log`](../evidence/2026-11-22-windows/t8b-incremental.log), [`t8c-debug.log`](../evidence/2026-11-22-windows/t8c-debug.log), [`t8d-ninja.log`](../evidence/2026-11-22-windows/t8d-ninja.log) |
 | T6 | `test/gpu-kernel-test.cu` on the GPU | 28/28 launcher cases, bit-exact |
 | T7 | throughput, `cudaEvent` | vec4 0.212 ms, scalar 0.222 ms at 1080p |
 | T8 | `ctypes.WinDLL` load and enumerate | 1 plug-in, correct id/version |

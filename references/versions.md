@@ -19,7 +19,7 @@ developed on; the verbatim output is
 | CMake | 3.21 minimum | `cmake_minimum_required(VERSION 3.21)`, line 1 of all five | older CMake refuses the configure |
 | ONNX Runtime, what CI downloads | 1.32.0 | `inputs.version.default` in [`.github/actions/onnx-runtime/action.yml`](../.github/actions/onnx-runtime/action.yml) | `tools/check-docs.py` fails every other version in a release-layout path |
 | ONNX Runtime, what a bundle ships | 1.20.1 for the CUDA 12 pairing | chosen by `ONNXRUNTIME_ROOT` at configure; the pairing decision is [`packaging-and-install.md`](packaging-and-install.md) §2 | `tools/check-runtime.py` reads `ORT_API_VERSION` and the provider's imports before a render |
-| MSVC toolset for `.cu` | 14.44 | `MSVC_PIN` in `templates/minimal-cuda-ofx/build.bat`, passed to `vcvars64 -vcvars_ver` | a Visual Studio generator newer than CUDA 13 accepts stops the configure with the reason ([`cmake-and-linking.md`](cmake-and-linking.md) §5) |
+| MSVC toolset for `.cu` | 14.44 | `MSVC_PIN` in `templates/minimal-cuda-ofx/build.bat`, passed to `vcvars64 -vcvars_ver` | a Visual Studio generator newer than CUDA 13 accepts stops the configure with the reason ([`cmake-and-linking.md`](cmake-and-linking.md) §5) the pin and what the build does when the installation carries only a newer one: [`msvc-toolset-pin.log`](../evidence/2026-11-26-windows/msvc-toolset-pin.log) |
 | GitHub Actions | commit SHAs, no moving tags | `.github/workflows/*.yml`, `.github/actions/*/action.yml` | `tools/check-workflows.py` |
 | Python for the tools' self-tests | no pin; `.venv/` is local | `tests/`, `tools/` | `python3 tools/probe-env.py` reports what it found |
 

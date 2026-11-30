@@ -89,6 +89,14 @@ What it checks, and why each one exists:
     `;`-separated item is judged on its own, and only the host it names can
     contradict it - "unverified in Natron" is true while Resolve is the only GPU
     row - with "any host" read as every host.
+16. Evidence citations. Every file under `evidence/` is named by at least one
+    tracked text - a document, the host matrix, or a script. A fact that lives
+    only in one place is a fact nobody finds: twenty of the 135 logs were named
+    by no file, so a reader following the prose never saw them and nothing could
+    tell a log that backs a claim from one left behind by an experiment. The rule
+    is deliberately about the *name*: a directory reference (`evidence/2026-.../`)
+    is not a citation, because it does not say which file to open. A log that no
+    longer backs anything is deleted rather than cited to satisfy the checker.
 """
 
 import argparse
@@ -1394,6 +1402,57 @@ ORT_RELEASE_PATH = re.compile(r"onnxruntime-linux-x64-(?:gpu_cuda\d+-)?(\d+\.\d+
 ORT_VERSION = re.compile(r"(\d+\.\d+\.\d+)")
 
 
+# Suffixes whose files may cite an evidence log. A log is evidence for prose
+# (markdown, the host matrix) or for a script that produces or reads it; nothing
+# else in this tree has a reason to name one.
+CITING_SUFFIXES = (".md", ".tsv", ".sh", ".bat", ".py", ".yml", ".yaml", ".ps1")
+
+
+def check_evidence_citations(root, files, texts, report):
+    """Every log under evidence/ has to be named by something a reader reads.
+
+    The folder is evidence, not an archive: a file nobody names is a file nobody
+    finds, and the prose around it has no way to say whether it still holds. The
+    first version of this rule did not exist, and twenty logs - whole build
+    experiments and every sanitizer transcript - were reachable only by someone
+    who already knew their names.
+
+    The comparison is on the file's name, not its path: `docs.yml` names
+    `run-tests-full.log` the way a reader would, and a directory reference
+    (`evidence/2026-11-27-windows/`) deliberately does not count, because it
+    names no file. `llms.txt` is skipped - it is generated from the documents, so
+    counting it would let every quoted log cite itself.
+    """
+    evidence = os.path.join(root, "evidence")
+    if not os.path.isdir(evidence):
+        return
+    citing = dict(texts)
+    for directory, names, filenames in os.walk(root):
+        relative_dir = os.path.relpath(directory, root).replace(os.sep, "/")
+        parts = [] if relative_dir == "." else relative_dir.split("/")
+        if any(part in SKIP_DIRS or part in ("evidence", ".validation", ".venv")
+               for part in parts):
+            continue
+        for name in filenames:
+            if not name.lower().endswith(CITING_SUFFIXES) or name == LLMS_TXT:
+                continue
+            relative = name if not parts else "/".join(parts + [name])
+            if relative in citing:
+                continue
+            citing[relative] = read(os.path.join(directory, name))
+    blob = "\n".join(citing.values())
+    for directory, _, filenames in os.walk(evidence):
+        for name in sorted(filenames):
+            path = os.path.join(directory, name)
+            relative = os.path.relpath(path, root).replace(os.sep, "/")
+            if name in blob:
+                continue
+            report.error(relative, 1,
+                         "no tracked text names this file: cite it where it backs a "
+                         "claim, or delete it - an evidence file nobody names is one "
+                         "nobody finds")
+
+
 def read_ort_pin(root):
     """The `default:` of the `version` input, and the reason when there is none.
 
@@ -1531,6 +1590,8 @@ def selftest():
         "references/verification-matrix.tsv": matrix,
         "references/verification-status.md": record,
         "evidence/run.json": "{}\n",
+        # Named by nothing: the host record above cites run.json, not this one.
+        "evidence/lonely.log": "camera was here\n",
         # Two of three: a workflow that enumerates the family has to finish the
         # list.
         ".github/workflows/w.yml":
@@ -1552,7 +1613,8 @@ def selftest():
                     "Read `references/one.md` and `references/verification-status.md`.\n",
         # Reached only from the reference that owns the subject, not from an entry
         # document: a routed document all the same.
-        "references/one.md": "# one\n\nDetails in references/two.md.\n",
+        "references/one.md": "# one\n\nDetails in references/two.md.\n\n"
+                             "The run is in evidence/lonely.log.\n",
         ".github/workflows/w.yml":
             "name: w\njobs:\n  a:\n    runs-on: x\n    steps:\n"
             "      - run: templates/a/build.sh && templates/b/build.sh "
@@ -1576,6 +1638,7 @@ def selftest():
         ("references/two.md", "is named by no document"),
         (".github/workflows/w.yml", "not templates/c/"),
         ("SKILL.md", "a gpu path unverified in a host"),
+        ("evidence/lonely.log", "no tracked text names this file"),
     )
     failures = []
     with tempfile.TemporaryDirectory() as directory:
@@ -1590,6 +1653,7 @@ def selftest():
             check_reference_paths(base, files, texts, report)
             check_ci_template_coverage(base, files, texts, report)
             check_host_run_claims(base, files, texts, report)
+            check_evidence_citations(base, files, texts, report)
             problems = report.problems
             for path, text in wanted:
                 if not any(path == problem[0] and text.lower() in problem[2].lower()
@@ -1725,6 +1789,7 @@ def main():
     check_template_selection(root, files, texts, report)
     check_reference_paths(root, files, texts, report)
     check_ci_template_coverage(root, files, texts, report)
+    check_evidence_citations(root, files, texts, report)
     check_tool_inventory(root, files, texts, report)
     check_ort_pin(root, files, texts, report)
     check_llms_txt(root, report)

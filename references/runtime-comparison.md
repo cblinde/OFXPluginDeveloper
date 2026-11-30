@@ -29,7 +29,8 @@ below is the checks, not the compiler.
 | **total** | **124.2 s** (one stopwatch; the rows add up to 123.3 s) | **3,238 passing + 723 in the eight deliberately broken runs** | - |
 
 **Two numbers, and which one is which.** The eight rows are eight stages of one
-pass, each stopped on its own: they add up to **123.3 s**. One stopwatch around
+pass, each stopped on its own: they add up to **123.3 s**. The review pass that produced them, with the suite output behind each row, is
+[`review-full-cycle.log`](../evidence/2026-11-28-windows/review-full-cycle.log). One stopwatch around
 the same pass, from the first stage to the last, reads **124.2 s** - the 0.9 s
 between them is the eight `date` calls and the shell that starts each stage, so
 the sum of the rows is the work and the stopwatch is the sitting. Both are
