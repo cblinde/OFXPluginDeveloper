@@ -230,7 +230,10 @@ target_include_directories(${PLUGIN_TARGET} PRIVATE
 
 target_compile_features(${PLUGIN_TARGET} PRIVATE cxx_std_17)
 if(MSVC)
-  target_compile_options(${PLUGIN_TARGET} PRIVATE /W3)
+  # The language guard matters: a plain `/W3` on a target that also compiles a
+  # `.cu` reaches nvcc, which answers "A single input file is required for a
+  # non-link phase" and names nothing useful.
+  target_compile_options(${PLUGIN_TARGET} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/W3>)
 else()
   target_compile_options(${PLUGIN_TARGET} PRIVATE -Wall -Wextra)
 endif()
@@ -850,7 +853,7 @@ target_include_directories(ai_pipeline_test PRIVATE
   "${ONNXRUNTIME_INCLUDE_DIR}")
 target_compile_features(ai_pipeline_test PRIVATE cxx_std_17)
 if(MSVC)
-  target_compile_options(ai_pipeline_test PRIVATE /W3)
+  target_compile_options(ai_pipeline_test PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/W3>)
 else()
   target_compile_options(ai_pipeline_test PRIVATE -Wall -Wextra)
 endif()

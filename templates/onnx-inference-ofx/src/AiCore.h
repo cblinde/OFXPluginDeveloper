@@ -39,10 +39,21 @@ struct TileRect {
 
 /// rgba[x0..x0+w, y0..y0+h] -> planar [3][h][w], tightly packed.
 /// `rowBytes` is bytes per row of `rgba` and may be negative.
-void PackRGB(const float* rgba, long long rowBytes, int x0, int y0, int w, int h, float* planar);
+///
+/// `unpremultiply` divides RGB by the pixel's alpha first, leaving `A == 0` at
+/// zero. A model trained on photographs expects straight colour, and feeding it
+/// `RGB*A` teaches it that soft edges are dark; the artefact looks like a model
+/// problem and is not one.
+void PackRGB(const float* rgba, long long rowBytes, int x0, int y0, int w, int h, float* planar,
+             bool unpremultiply = false);
 
 /// planar [3][w*h] -> rgba[x0..x0+w, y0..y0+h]; alpha is left untouched.
-void UnpackRGB(const float* planar, int w, int h, float* rgba, long long rowBytes, int x0, int y0);
+///
+/// `premultiply` is the inverse of PackRGB's flag: the written RGB is multiplied
+/// by the alpha already in `rgba`, so the frame leaves in the state the host
+/// handed it over in.
+void UnpackRGB(const float* planar, int w, int h, float* rgba, long long rowBytes, int x0, int y0,
+               bool premultiply = false);
 
 // ----------------------------------------------------------------------- tiling
 
@@ -96,7 +107,7 @@ struct TiledOptions {
 /// One model evaluation over the whole frame. Fastest for small images and for
 /// models whose memory use is bounded; the caller must know the image fits.
 void RunWhole(ModelRunner& runner, const float* rgba, int channels, int width, int height,
-              long long rowBytes, float* planarOut);
+              long long rowBytes, float* planarOut, bool unpremultiply = false);
 
 /// Model evaluation over tiles of `opts.tileSize` with `opts.halo` context,
 /// blended back together. It bounds the model's working set (one tile plus its
@@ -104,7 +115,8 @@ void RunWhole(ModelRunner& runner, const float* rgba, int channels, int width, i
 /// two full-frame planes per channel - 24 bytes/pixel at three channels, about
 /// 800 MB at 8K - on top of the caller's output.
 void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, int height,
-              long long rowBytes, const TiledOptions& opts, float* planarOut);
+              long long rowBytes, const TiledOptions& opts, float* planarOut,
+              bool unpremultiply = false);
 
 } // namespace aiofx
 

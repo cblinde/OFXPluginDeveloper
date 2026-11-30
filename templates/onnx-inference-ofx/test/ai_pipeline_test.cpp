@@ -120,6 +120,50 @@ TestImage MakeImage(const std::vector<float>& planar, int channels, int width, i
     return img;
 }
 
+/// Premultiplied input: RGB*A in, straight colour out to the model, RGB*A out.
+/// A model trained on photographs is the reason this exists; the halo it
+/// otherwise produces looks like a model bug.
+void TestPremultiplication()
+{
+    std::printf("[1b/4] premultiplied frame: divided on the way in, restored on the way out\n");
+
+    const float straight[3] = { 0.2f, 0.4f, 0.8f };
+    const float alpha[2] = { 0.5f, 0.0f };
+    std::vector<float> rgba(8, 0.0f);
+    for (int i = 0; i < 2; ++i) {
+        for (int c = 0; c < 3; ++c) {
+            rgba[static_cast<size_t>(i) * 4 + static_cast<size_t>(c)] = straight[c] * alpha[i];
+        }
+        rgba[static_cast<size_t>(i) * 4 + 3] = alpha[i];
+    }
+
+    std::vector<float> packed(6, -1.0f);
+    aiofx::PackRGB(rgba.data(), 2 * 4 * static_cast<long long>(sizeof(float)), 0, 0, 2, 1,
+                   packed.data(), true);
+
+    double worst = 0.0;
+    for (int c = 0; c < 3; ++c) {
+        worst = std::max(worst, std::fabs(static_cast<double>(packed[static_cast<size_t>(c) * 2]) -
+                                          straight[c]));
+        // A == 0 has no colour to recover; it must stay 0 rather than divide.
+        worst = std::max(worst,
+                         std::fabs(static_cast<double>(packed[static_cast<size_t>(c) * 2 + 1])));
+    }
+    Check(worst < 1e-7, "pack(unpremultiply): RGB/A, and A==0 stays 0", worst);
+
+    // The model output is the straight colour; premultiply back.
+    std::vector<float> dst = rgba;
+    aiofx::UnpackRGB(packed.data(), 2, 1, dst.data(), 2 * 4 * static_cast<long long>(sizeof(float)),
+                     0, 0, true);
+    double back = 0.0;
+    for (int c = 0; c < 3; ++c) {
+        back = std::max(back, std::fabs(static_cast<double>(dst[static_cast<size_t>(c)]) -
+                                        straight[c] * alpha[0]));
+    }
+    Check(back < 1e-7, "unpack(premultiply): RGB*A again", back);
+    Check(dst[3] == 0.5f, "unpack: alpha untouched", dst[3]);
+}
+
 void TestPacking(const std::vector<float>& planar, int channels, int width, int height)
 {
     std::printf("[1/4] PackRGB / UnpackRGB round-trip\n");
@@ -367,6 +411,8 @@ int main(int argc, char** argv)
     } else {
         std::printf("          (CPU path: arena_extend_strategy is a CUDA option and was not requested)\n");
     }
+
+    TestPremultiplication();
 
     TestPacking(planar, channels, width, height);
     TestWhole(*runner, planar, golden, channels, width, height);

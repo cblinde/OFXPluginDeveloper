@@ -25,32 +25,42 @@ inline float* RowOf(float* base, long long rowBytes, int y)
 
 } // namespace
 
-void PackRGB(const float* rgba, long long rowBytes, int x0, int y0, int w, int h, float* planar)
+void PackRGB(const float* rgba, long long rowBytes, int x0, int y0, int w, int h, float* planar,
+             bool unpremultiply)
 {
     const size_t plane = static_cast<size_t>(w) * static_cast<size_t>(h);
     for (int y = 0; y < h; ++y) {
         const float* row = RowOf(rgba, rowBytes, y0 + y) + static_cast<long long>(x0) * kComponents;
         for (int x = 0; x < w; ++x, row += kComponents) {
             const size_t i = static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x);
-            planar[i] = row[0];
-            planar[plane + i] = row[1];
-            planar[2 * plane + i] = row[2];
+            const float alpha = row[3];
+            // Straight colour out of a premultiplied frame. `A == 0` stays 0:
+            // dividing there would invent colour that is not in the frame.
+            const float scale = (unpremultiply && alpha > 0.0f) ? 1.0f / alpha : 1.0f;
+            const float keep = (unpremultiply && alpha <= 0.0f) ? 0.0f : 1.0f;
+            planar[i] = row[0] * scale * keep;
+            planar[plane + i] = row[1] * scale * keep;
+            planar[2 * plane + i] = row[2] * scale * keep;
         }
     }
 }
 
 // cppcheck-suppress constParameterPointer
 // (false positive: this function writes RGB through `rgba` via RowOf)
-void UnpackRGB(const float* planar, int w, int h, float* rgba, long long rowBytes, int x0, int y0)
+void UnpackRGB(const float* planar, int w, int h, float* rgba, long long rowBytes, int x0, int y0,
+               bool premultiply)
 {
     const size_t plane = static_cast<size_t>(w) * static_cast<size_t>(h);
     for (int y = 0; y < h; ++y) {
         float* row = RowOf(rgba, rowBytes, y0 + y) + static_cast<long long>(x0) * kComponents;
         for (int x = 0; x < w; ++x, row += kComponents) {
             const size_t i = static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x);
-            row[0] = planar[i];
-            row[1] = planar[plane + i];
-            row[2] = planar[2 * plane + i];
+            // The alpha in the destination was copied from the source before
+            // this call, so it is the alpha to premultiply by.
+            const float scale = premultiply ? row[3] : 1.0f;
+            row[0] = planar[i] * scale;
+            row[1] = planar[plane + i] * scale;
+            row[2] = planar[2 * plane + i] * scale;
             // row[3] (alpha) is deliberately not touched.
         }
     }
@@ -165,7 +175,7 @@ void TileAccumulator::Resolve(float* planarOut) const
 }
 
 void RunWhole(ModelRunner& runner, const float* rgba, int channels, int width, int height,
-              long long rowBytes, float* planarOut)
+              long long rowBytes, float* planarOut, bool unpremultiply)
 {
     const size_t elements = static_cast<size_t>(channels) * static_cast<size_t>(width) *
                             static_cast<size_t>(height);
@@ -173,12 +183,12 @@ void RunWhole(ModelRunner& runner, const float* rgba, int channels, int width, i
         return;
     }
     std::vector<float> input(elements);
-    PackRGB(rgba, rowBytes, 0, 0, width, height, input.data());
+    PackRGB(rgba, rowBytes, 0, 0, width, height, input.data(), unpremultiply);
     runner.Run(input.data(), channels, height, width, planarOut);
 }
 
 void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, int height,
-              long long rowBytes, const TiledOptions& opts, float* planarOut)
+              long long rowBytes, const TiledOptions& opts, float* planarOut, bool unpremultiply)
 {
     // A negative halo does not mean "no context": Expand() would cut the data
     // rect below the core rect and Add() would read the tile buffer out of
@@ -193,7 +203,7 @@ void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, i
     if (tiles.size() == 1 && halo <= 0) {
         // Nothing to blend and nothing to add: skip the copy through the
         // accumulator.
-        RunWhole(runner, rgba, channels, width, height, rowBytes, planarOut);
+        RunWhole(runner, rgba, channels, width, height, rowBytes, planarOut, unpremultiply);
         return;
     }
 
@@ -206,7 +216,7 @@ void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, i
                                 static_cast<size_t>(data.h);
         in.resize(elements);
         out.resize(elements);
-        PackRGB(rgba, rowBytes, data.x, data.y, data.w, data.h, in.data());
+        PackRGB(rgba, rowBytes, data.x, data.y, data.w, data.h, in.data(), unpremultiply);
         runner.Run(in.data(), channels, data.h, data.w, out.data());
         acc.Add(data, core, out.data(), channels, halo);
     }

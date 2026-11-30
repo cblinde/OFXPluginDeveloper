@@ -102,6 +102,19 @@ constexpr std::int64_t kPixelBytes = 4 * sizeof(float); // RGBA float
 // Alpha only: the model has three channels and alpha is not its business.
 // 16 bytes per pixel is correct because render() rejects every other layout:
 // float RGBA is the only format this plug-in accepts.
+// The source image's premultiplication, read without trusting that a host
+// publishes it: a host that omits the property is treated as straight, which is
+// the safer answer for an effect that copies alpha through unchanged.
+bool IsPremultiplied(const OFX::Image* image)
+{
+    try {
+        return image->getPropertySet().propGetString(kOfxImageEffectPropPreMultiplication, 0) ==
+               kOfxImagePreMultiplied;
+    } catch (...) {
+        return false;
+    }
+}
+
 void CopyAlpha(const OFX::Image* src, OFX::Image* dst, const OfxRectI& window)
 {
     const long long srcPitch = src->getRowBytes();
@@ -405,6 +418,11 @@ void InferencePlugin::render(const OFX::RenderArguments& args)
 
     CopyAlpha(src.get(), dst.get(), window);
 
+    // A model trained on photographs expects straight colour. Give it that, and
+    // put the frame back the way the host handed it over, or every soft edge
+    // reaches the network as a dark fringe and comes back as a halo.
+    const bool premultiplied = IsPremultiplied(src.get());
+
     std::shared_ptr<ModelRunner> runner = AcquireRunner(path);
     const int channels = runner->InputChannels();
     if (channels != 3) {
@@ -464,11 +482,11 @@ void InferencePlugin::render(const OFX::RenderArguments& args)
             // Same byte-to-float contract as above: float32 clip, byte pointer.
             // cppcheck-suppress invalidPointerCast
             RunWhole(*runner, reinterpret_cast<const float*>(inBase), channels, inW, inH,
-                     srcPitch, inferenceOut);
+                     srcPitch, inferenceOut, premultiplied);
         } else {
             // cppcheck-suppress invalidPointerCast
             RunTiled(*runner, reinterpret_cast<const float*>(inBase), channels, inW, inH,
-                     srcPitch, opts, inferenceOut);
+                     srcPitch, opts, inferenceOut, premultiplied);
         }
         if (hasContext) {
             const int dx = window.x1 - ctx.x1;
@@ -487,7 +505,8 @@ void InferencePlugin::render(const OFX::RenderArguments& args)
             }
         }
         // cppcheck-suppress invalidPointerCast
-        UnpackRGB(planar.data(), width, height, reinterpret_cast<float*>(dstBase), dstPitch, 0, 0);
+        UnpackRGB(planar.data(), width, height, reinterpret_cast<float*>(dstBase), dstPitch, 0, 0,
+                  premultiplied);
     } catch (const std::exception& e) {
         OFX::Log::print("%s: inference failed: %s", kPluginName, e.what());
         OFX::throwSuiteStatusException(kOfxStatFailed);
