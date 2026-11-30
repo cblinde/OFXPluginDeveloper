@@ -47,6 +47,10 @@ setlocal EnableExtensions EnableDelayedExpansion
 set "HERE=%~dp0"
 for %%I in ("%HERE%..") do set "ROOT=%%~fI"
 set "BUILD=%ROOT%\build"
+rem A second build of this template - a provider bundle, say - is what
+rem OFXPLUGIN_BUILD_DIR selects, the same variable the CUDA template's runner
+rem uses. Its bundle is then the thing the steps below test.
+if defined OFXPLUGIN_BUILD_DIR set "BUILD=%OFXPLUGIN_BUILD_DIR%"
 set "CONFIG=Release"
 if not "%~1"=="" set "CONFIG=%~1"
 set "NOBUILD=0"
@@ -120,6 +124,36 @@ if not exist "%AI%" (
   exit /b 1
 )
 "%AI%" "%ROOT%\models" || goto :error
+
+rem The console harness loads onnxruntime-ofx.dll from beside the module, which
+rem is the rule the plug-in follows too - so the bundle's own directory is the one
+rem place it can be given a device session, and that is how a pipeline test says
+rem CUDA at all. A bundle that ships the CUDA provider runs the same harness again
+rem from inside Contents\Win64 and asserts the provider line; a CPU bundle names
+rem the hole instead of passing silently.
+set "BUNDLEWIN=%BUILD%\bundle\OnnxInference.ofx.bundle\Contents\Win64"
+if not exist "%BUNDLEWIN%\onnxruntime_providers_cuda.dll" (
+  echo   pipeline on CUDA      : NOT RUN - this bundle ships no CUDA provider
+  goto :pipedone
+)
+copy /Y "%AI%" "%BUNDLEWIN%\ai_pipeline_test.exe" >nul || goto :error
+set "PIPE_LOG=%BUILD%\pipeline-cuda.log"
+"%BUNDLEWIN%\ai_pipeline_test.exe" "%ROOT%\models" > "%PIPE_LOG%" 2>&1
+set "PIPE_EXIT=%ERRORLEVEL%"
+del "%BUNDLEWIN%\ai_pipeline_test.exe" >nul 2>&1
+findstr /C:"provider: CUDA" "%PIPE_LOG%" >nul
+if errorlevel 1 (
+  echo   FAIL: the pipeline ran from the bundle and did not report CUDA
+  findstr /C:"provider:" "%PIPE_LOG%"
+  goto :error
+)
+if not "%PIPE_EXIT%"=="0" (
+  echo   FAIL: the pipeline exited %PIPE_EXIT% on the device session
+  goto :error
+)
+echo   pipeline on CUDA      : the bundle directory gave it a device session
+echo   ^(provider line in %PIPE_LOG%^)
+:pipedone
 
 echo.
 echo == [3/6] host contract (LoadLibraryExW + fake host), exact golden ==

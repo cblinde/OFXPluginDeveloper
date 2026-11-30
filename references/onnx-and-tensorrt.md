@@ -263,7 +263,7 @@ same bundle" below) — that is a change to this template, not a second one.
 | OFX glue | `src/Plugin.{h,cpp}` | window/origin addressing, alpha pass-through, lazy session load under a mutex, `InstanceSafe`, no CUDA advertised |
 | Fixtures | `models/` | a 611-byte 3×3 conv plus a Python-generated golden tensor (36 KB + 36 KB), committed so tests need no Python |
 | Generator | `tools/make-testmodels.py` | rebuilds model and golden (`onnx` + `onnxruntime`) |
-| Tests | `test/run-tests.sh`, `test/ai_pipeline_test.cpp` | 5 stages, exit-code gated, `SANITIZE=` support |
+| Tests | `test/run-tests.sh`, `test/ai_pipeline_test.cpp` | 6 stages, exit-code gated, `SANITIZE=` support; a bundle that ships the CUDA provider runs the pipeline again from inside its own directory, where it can report a device session (`test/test.bat`) |
 
 The version in that path is the version `linux.yml` installs: it is a single
 `default:` in [`.github/actions/onnx-runtime/action.yml`](../.github/actions/onnx-runtime/action.yml),
