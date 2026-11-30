@@ -1,0 +1,51 @@
+# tools/stage-bundle.ps1 and the failures it exists for (backlog row 103)
+#
+# Windows 11 10.0.26300, PowerShell 5.1 (Windows PowerShell), 2026-11-30.
+# `powershell -NoProfile -ExecutionPolicy Bypass -File tools/stage-bundle-test.ps1`
+# builds its fixtures under %TEMP%, runs the stager in a child PowerShell and
+# asserts the exit code, the message and the state of the target afterwards.
+
+== stage-bundle-test.ps1 ==
+ok 1 - a complete source stages into the target
+ok 2 - the previous target is replaced
+ok 3 - the staged module is the source module
+ok 4 - the licence travelled with the files
+ok 5 - no staging directory is left behind
+ok 6 - no backup directory is left behind
+ok 7 - an incomplete source falls through to the next complete one
+ok 8 - the fallthrough names the file it was missing
+ok 9 - the target came from the second source
+ok 10 - a mid-copy read failure falls through to the next source
+ok 11 - the reading failure is named, not swallowed
+ok 12 - the target is the complete second source, not a half copy
+ok 13 - no staging directory survives the failed attempt
+ok 14 - a wrong cudnn generation fails
+ok 15 - the failure names the file and the generation it imports
+ok 16 - the previous target survives a refused stage
+ok 17 - no staging directory survives a refused stage
+ok 18 - a source without its licence is refused
+ok 19 - the refusal names the licence path
+ok 20 - nothing is created when no source is complete
+
+stage-bundle-test: 20 checks, 0 failed
+
+# The five modes, and how each fixture produces one:
+#
+#   complete            two sources with the full manifest and the licence; the
+#                       target is replaced, no `.staging` or `.previous` remains
+#   incomplete source   one file removed from the first source; it is skipped by
+#                       name ("missing cudnn64_9.dll") and the second one is used
+#   mid-copy failure    the first source keeps every file but one is opened by the
+#                       test with FileShare.None, so Copy-Item throws; the staging
+#                       directory is removed and the next source is staged
+#   wrong generation    cudnn64_8.dll with -ExpectGeneration 9: "found cudnn64_8.dll,
+#                       this build imports cudnn 9", the previous target survives
+#   missing licence     the licence path is checked per source, never assumed; with
+#                       one source and no licence nothing is created at all
+#
+# What this does not prove: that ORT, a host or Windows would load the bundle the
+# script produced. It proves the staging step - the copy, the hash, the rename and
+# the messages - and the bundle tests remain `testkit/verify-bundle.bat` and
+# `testkit/check-ofx-artifact.bat`. The script is also not wired into the
+# template builds: those copy a handful of files with CMake, and this is the tool
+# for the packaging script a released bundle needs.

@@ -80,6 +80,25 @@ with the model's name and the path it expected. A bundle with no model in
 `Contents/Resources` is not asked for one (**[V]**, the four failures and passes
 in [`model-licence-gate.log`](../evidence/2026-11-30-windows/model-licence-gate.log)).
 
+**Staging is transactional, and every failure is named.** A bundle assembled by
+copying files into the final folder has one bad state between the first copy and
+the last: a directory a host can load, that is missing a runtime file, and that
+crashes on the first frame instead of failing to load. `tools/stage-bundle.ps1`
+takes a manifest of files, an ordered list of source folders, a target and the
+licence path, and does five things a `Copy-Item` loop does not: it picks the
+first source that has **every** manifest file and the licence (a skipped source is
+printed with the file it lacks), copies into `<target>.staging` and verifies each
+copy by SHA-256, refuses a `cudnn64_<n>.dll` whose `<n>` is not the generation the
+build imports (`found cudnn64_8.dll, this build imports cudnn 9`), falls through to
+the next complete source when one loses a file between the check and the copy, and
+swaps the staging directory into place with a rename, so a failure leaves the
+previous target exactly as it was. The licence is checked per source, never copied
+from a path that is assumed ([`stage-bundle.log`](../evidence/2026-11-30-windows/stage-bundle.log),
+20 checks: `tools/stage-bundle-test.ps1`). **What it does not do:** it is not wired
+into the template builds, which copy a handful of files with CMake, and it says
+nothing about whether a host loads the result - that is `check-ofx-artifact.bat`
+and `verify-bundle.bat`.
+
 **A bundled ONNX Runtime raises the bundle's glibc floor.** The 2.17 baseline in
 [`cmake-and-linking.md`](cmake-and-linking.md) §5 belongs to the bundle the
 repository builds itself: on 2026-11-26 `tools/check-glibc.sh --max 2.17` found
