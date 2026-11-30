@@ -63,7 +63,7 @@
 #   97  multi-input models             A#1
 #   98  session sharing                A#6
 #   99  provider truth                 B G3, §5b.1
-#   100 headless host property set     B G1
+#   100 host property set            B G1  (document list done; harness part open)
 #   101 provider import order          B G2
 #   102 warm-up proof, device_mode     A#8
 #   103 staging transactions           B G8

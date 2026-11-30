@@ -17,7 +17,10 @@
 // and can render them from several threads, because the declared render thread
 // safety is a claim about exactly that.
 //
-// What it is not: a conformant host. See references/testing-layers.md L3 for what it
+// The property set it publishes is the subset its own suites read; the full
+// list an OFX 1.4 plug-in may read is in references/testing-layers.md §5 item 6,
+// and a plug-in that probes past this host gets a missing property, not a wrong
+// one. What it is not: a conformant host. See references/testing-layers.md L3 for what it
 // cannot prove (clip preferences, proxy arithmetic, and how a real host presents
 // errors). The host shape is an input, not a constant - setHostProfile presents
 // the tiles + multi-resolution host or the one that reports neither - but a

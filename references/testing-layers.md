@@ -295,6 +295,28 @@ What a minimal fake host must do:
 5. Assert the **status code** for every failure path: unsupported pixel depth,
    null clip, missing parameter, bad model path. A plug-in that returns
    `kOfxStatOK` on failure is invisible in a host.
+6. Publish the properties the Support library validates **at load**, before the
+   plug-in is asked for anything, because a missing one is reported as a plug-in
+   failure and names no property. The set an OFX 1.4 plug-in may read: on the
+   host, `kOfxPropType` = `kOfxTypeImageEffectHost`, name and label,
+   `kOfxPropAPIVersion`, `kOfxPropVersion`, `kOfxPropIsBackground`,
+   `kOfxImageEffectHostPropIsBackground`,
+   `kOfxImageEffectPropSupportedComponents`,
+   `kOfxImageEffectPropSupportedContexts`,
+   `kOfxImageEffectPropTemporalClipAccess`,
+   `kOfxImageEffectPropSupportsStrChoiceAnimation`,
+   `kOfxParamHostPropMaxParameters`, `kOfxParamHostPropMaxPages` and
+   `kOfxParamHostPropPageRowColumnCount`; on each instance,
+   `kOfxImageEffectPropPluginHandle`, `kOfxPropIsInteractive` and
+   `kOfxImageEffectInstancePropEffectDuration`; on each image and render,
+   `kOfxImageEffectPropPixelDepth`, `kOfxImageEffectPropComponents`,
+   `kOfxImageEffectPropPreMultiplication` and `kOfxImageEffectPropRenderScale`.
+   `testkit/fake_host.cpp` publishes the subset its suites read and a plug-in
+   that probes further ones gets their absence; adding the rest is backlog
+   row 100. Six host builds in an external project failed in six different
+   suites before the list existed, each message naming the plug-in rather than
+   the property
+   ([`skill-feedback-sam3.txt`](../evidence/2026-11-30-feedback/skill-feedback-sam3.txt) G1)
 
 What a fake host cannot prove, and must not be credited with: real host image
 lifetimes and caching, real thread scheduling, host-specific RoD/proxy behaviour,
