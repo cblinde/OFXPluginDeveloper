@@ -5,7 +5,8 @@ rem Windows counterpart of the artifact checks in build.sh (nm, readelf, file).
 rem
 rem   check-ofx-artifact.bat <plugin.ofx> [--cuda] [--strict]
 rem
-rem dumpbin /exports      ~ nm -D --defined-only : exactly the two entry points
+rem dumpbin /exports      ~ nm -D --defined-only : two entry points, or three
+rem                                               with the optional OfxSetHost
 rem dumpbin /dependents   ~ readelf -d           : what must be found at load time
 rem cuobjdump -lelf       ~ readelf -S | grep nv_fatbin : device code is present
 rem Contents\Resources    ~ the same directory on Linux : one notice per runtime,
@@ -262,14 +263,31 @@ rem
 rem Count the matching rows, one `set /a` per line (see TOOL SHADOWING above).
 set "NAMES=0"
 for /f "delims=" %%C in ('findstr /r /c:"^ *[0-9][0-9]* *[0-9][0-9]* *[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f] *[A-Za-z_?]" "%TMPEXP%"') do set /a NAMES+=1
-if not "%NAMES%"=="2" (
-  echo FAIL: dumpbin reports %NAMES% exported names, expected 2
+if not "%NAMES%"=="2" if not "%NAMES%"=="3" (
+  echo FAIL: dumpbin reports %NAMES% exported names, expected 2 or 3
   findstr /r /c:"^ *[0-9][0-9]* *[0-9][0-9]* *[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f] *[A-Za-z_?]" "%TMPEXP%"
   del "%TMPEXP%" >nul 2>&1
   exit /b 1
 )
+rem OfxSetHost is declared in ofxCore.h:577 and a plug-in may define it; a
+rem host that dlsyms it before falling back to plugin->setHost finds it. It is
+rem the only third export this gate accepts, and a set of three that is not
+rem those names is still a FAIL - a leaked symbol must not hide behind it
+rem (cmake-and-linking.md section 3.6).
+if "%NAMES%"=="3" (
+  findstr /c:"OfxSetHost" "%TMPEXP%" >nul
+  if errorlevel 1 (
+    echo FAIL: the third export is not OfxSetHost, the only optional name accepted
+    del "%TMPEXP%" >nul 2>&1
+    exit /b 1
+  )
+)
 del "%TMPEXP%" >nul 2>&1
-echo   exports: 2 ^(OfxGetNumberOfPlugins, OfxGetPlugin^)
+if "%NAMES%"=="3" (
+  echo   exports: 3 ^(OfxGetNumberOfPlugins, OfxGetPlugin, OfxSetHost^)
+) else (
+  echo   exports: 2 ^(OfxGetNumberOfPlugins, OfxGetPlugin^)
+)
 
 echo   dependents:
 "%DUMPBIN%" /nologo /dependents "%OFX%" | findstr /i /c:".dll"

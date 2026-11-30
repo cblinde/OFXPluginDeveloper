@@ -216,11 +216,16 @@ here].
 
 Exporting `OfxSetHost` yourself is therefore optional and legal: four lines that
 call `OFX::Private::setHost(host)` reach the same place the struct field does.
-This repository's templates do not, and their artifact gate treats a third
-export as a mistake - that is a policy for these templates, chosen so a leaked
-Support symbol cannot hide behind a legitimate one, not a reading of the spec. A
-plug-in that ships the third symbol needs a gate that accepts two or three and
-names which one it found (backlog row 113).
+This repository's templates do not, and that is a policy for these templates,
+chosen so a leaked Support symbol cannot hide behind a legitimate one, not a
+reading of the spec. The gate follows the spec rather than the policy: since
+2026-11-30 `testkit/check-ofx-artifact.bat` and `templates/minimal-ofx/build.sh`
+accept two exports, or three when the third is `OfxSetHost`, and print which set
+they found - three names that are not that set still fail, at the name and not
+only at the count. `exports.map` is untouched and the templates still pin two
+(**[V]** for the Windows gate, on a two-export DLL, a three-export DLL and a DLL
+whose third name is a helper, [`third-export-gate.log`](../evidence/2026-11-30-windows/third-export-gate.log);
+the ELF branch of `build.sh` is unrun here, because this machine has no `nm`, **[U]**).
 
 ### 3.7 Registration: one function, and it is required at link time
 
