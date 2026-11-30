@@ -1,0 +1,756 @@
+# Skill feedback — `cblinde/OFXPluginDeveloper`
+
+Written after using the skill to design and build **SAM3Segmenter**, a C++/OpenFX
+segmenter for DaVinci Resolve Studio on Windows that runs Meta's SAM 3 as local
+ONNX graphs (CPU + CUDA), and then to prove it: engine gate, OFX instance gate,
+smoke suite, packaging.
+
+Evidence below is from that work only. Numbers and messages are observed, not
+recalled from documentation.
+
+---
+
+## 1. Verdict
+
+The skill's core advice is strong and saved the project from the failures that
+are hardest to diagnose: the ONNX Runtime collision with the host, the provider
+generation pin, and the `cudaDeviceSynchronize` prohibition were all correct,
+specific to this host, and each one would have cost days to find by symptoms.
+
+The gaps are all in **the last mile**: proving what you shipped actually ran the
+way the status string says, and packaging the runtime so the plugin can load it
+at all. That is where a plugin either dies silently in a host or ships a bundle
+that quietly runs on CPU forever. The skill currently gives you the code and the
+layout, but not the acceptance tests.
+
+Four kinds of change would pay for themselves immediately:
+
+1. a **minimum OFX test-host contract** (the property set OFX Support validates),
+2. a **provider-truth procedure** (how to prove a kernel ran on the GPU, and how
+   not to name a provider you never asked a session for),
+3. a **measurement discipline** (§5c): per-node shapes and a node sum that closes
+   against wall time, the ceiling of a candidate computed before it is built,
+   every internal cache switchable, and memory measured as three separate numbers
+   — because an aggregate summary of this project's own trace sent a week of work
+   at a bottleneck that measured 4 % when checked properly, and a "memory leak"
+   that dominated two sessions turned out to be an allocator high-water mark plus
+   one unguarded cache budget,
+4. a **crash-forensics section** (§5d): how to read the exception code, how to
+   get a stack out of a 1.4 GB minidump with no debugger installed, and why two
+   GPU plugins in one host process share more than a directory.
+
+---
+
+## 2. What the skill got right
+
+Keep all of this; it is the reason the project finished.
+
+| Advice | Why it mattered here |
+|---|---|
+| Never link ORT on Windows; `LoadLibraryExW` a **private name** from the module dir, `Ort::InitApi`, never `FreeLibrary` | Resolve ships its own `onnxruntime.dll`; a base-name match returns it and the first ORT call faults with nothing naming the plugin. The two neighbouring bundles (`ONNXLoader` → `onnxruntime-ofx.dll`, `OFX-YOLO` → `onnxruntime-yolo.dll`) are the proof, and pointing at them made the rule convincing rather than theoretical. |
+| Pin ORT **1.20.1**, not latest | 1.20.x pairs with cuBLAS 12 / cuDNN 9, which the installed neighbours already carry. 1.32 wants cuBLAS 13 and dies with error 1114. This one line removed an entire class of "why does the provider not load". |
+| Never preload `onnxruntime_providers_cuda.dll` yourself (1114); its missing import is 126 | Both numbers reproduced exactly. Saved an afternoon of guessing at the difference between "not found" and "found but its imports are not". |
+| Do **not** advertise CUDA render; `CudaRenderSupported = "false"`, `setSupportsCudaStream(false)`, no `cudaDeviceSynchronize` | Correct reading of the OFX rule, and the consequence ("so the host hands you host pointers; ORT's end-of-`Run()` sync is the only ordering you need") is the part a reader would otherwise miss. |
+| `kOfxImagePropData` addresses `bounds.y1`; rebase once onto the top row with a negated stride | Played out exactly as described. One rebase, no per-pixel flip, no `width*4*sizeof(float)` pitch. |
+| Binary stem must equal the bundle name; runtime beside the `.ofx`; models in `Contents\Resources` resolved from `GetModuleFileNameW`; log in `%LOCALAPPDATA%` | All necessary. The private-name loader is useless without the matching file name in the matching directory. |
+| CLIP-style tokenizer, `</w>` is part of the token; a hand-rolled BPE is a trap | Confirmed twice. A Python sidecar avoided the trap for a year; reimplementing it natively became safe only once the reference ids were frozen into a fixture. The first native version was still wrong — canonical ordering dragged combining marks past the next starter, so `naïve` became `naiv` + `ë` — and the 50-prompt fixture caught it in one run. Nothing else would have. |
+| `kOfxImageEffectActionGetFramesNeeded` exists in the 1.4 header (`ofxImageEffect.h:281`) | Checked against the Resolve-shipped SDK before relying on temporal access. |
+
+---
+
+## 3. Gaps, in order of what they cost
+
+### G1. No minimum OFX test host — six build/validation failures in a row
+
+The skill explains the action sequence but not the **property contents that make
+the sequence legal**. Building a headless host from scratch failed six times,
+each time in a different suite, each time with a message that does not name the
+prop:
+
+| Failure | What was actually missing |
+|---|---|
+| `kOfxActionLoad` refused | Host prop set lacked `kOfxPropType` (`kOfxTypeImageEffectHost`), `kOfxImageEffectPropSupportedComponents`, `…SupportedContexts`, `kOfxImageEffectPropSupportsStrChoiceAnimation`, `kOfxParamHostPropPageRowColumnCount` |
+| instance creation refused | instance props `kOfxImageEffectPropPluginHandle`, `kOfxPropIsInteractive`, `kOfxImageEffectInstancePropEffectDuration` |
+| render refused | image props `kOfxImageEffectPropPreMultiplication`, `kOfxImageEffectPropRenderScale` |
+| param reads returned the wrong type/shape | `paramGetValueAtTime` for a `double2D` writes **two** doubles; `paramGetValue` takes two `OfxTime` args in 1.4 |
+| plugin "loaded" but never rendered | `kOfxImageEffectActionDescribeInContext` must be answered per context, and the host must advertise `TemporalClipAccess` |
+| strings truncated / crash on unload | `AllocatedStringPtr` is `unique_ptr<char>` on every platform in 1.20, and structs must outlive `kOfxActionUnload` |
+
+**Suggested addition**: a "headless test host" checklist in the skill with the
+exact property list above, and the note that OFX Support validates host props
+*at load*, so a missing prop looks like a plugin bug. Ten lines of checklist
+would have saved six rebuild-and-rerun cycles.
+
+### G2. Provider runtime import topology is one level too shallow
+
+The skill says "preload cuBLAS/cuDNN, never preload the provider". Running it for
+real exposed what `dumpbin /dependents` shows:
+
+* `onnxruntime_providers_cuda.dll` imports **only `cudnn64_9.dll`** — the cuDNN
+  dispatcher — plus `cublas{,Lt}64_12`, `cufft64_11`, `cudart64_12` and
+  `onnxruntime_providers_shared.dll`.
+* `cudnn64_9.dll` loads its per-capability libraries (`cudnn_graph64_9`,
+  `cudnn_ops64_9`, `cudnn_cnn64_9`, `cudnn_adv64_9`, `cudnn_heuristic64_9`,
+  `cudnn_engines_*64_9`) **lazily, with a plain `LoadLibrary`, whose search does
+  not include the module directory**.
+
+So preloading the sub-libraries *after* the dispatcher is a race the bundle can
+lose to a `PATH` copy — and, worse, preloading none of them still "works" until
+the first convolution. The working order is sub-libraries first, dispatcher last,
+and preload `onnxruntime_providers_shared.dll` (safe; it is not the provider).
+
+**Suggested addition**: the dependency diagram above, the ordering rule, and one
+line on why error 1114 and error 126 mean different things.
+
+### G3. Nothing tells you how to prove the GPU actually ran
+
+This was the largest conceptual gap. A session that silently falls back to CPU
+still renders pixels, writes a correct mask, and reports success. Three separate
+false claims were live in this project before they were caught:
+
+1. `status_info` named `DmlExecutionProvider` on a host with DirectML but no DML
+   append in the code — a provider that never ran a kernel.
+2. One `cudaAppended` flag was shared by four sessions, so vision-on-GPU plus a
+   PCS fallback still reported a clean CUDA engine.
+3. The frame matte unioned **all 200 queries**, including ones the model scored
+   near zero, so it covered 99.8 % of every frame regardless of prompt.
+
+The skill should require, as an acceptance test rather than a suggestion:
+
+* **Per-session accounting**: CUDA is appended per graph. Report
+  `MixedExecutionProviders` (naming the graphs that fell back) rather than
+  rounding up, and clear the provider name on any early `configure()` failure so
+  a stale value cannot survive.
+* **Never name a provider you do not append**: DirectML/TensorRT are detectable
+  and tempting to put in the auto table; if `openGraph()` appends only CUDA, the
+  table must select only CUDA or CPU.
+* **Kernel-level proof**: `EnableProfiling` + count `"provider"` values in the
+  Chrome trace, and **compare it with the advertised provider** — fail when they
+  disagree in either direction (status CUDA / 0 CUDA kernels, or status CPU with
+  CUDA kernels). Without the comparison, the profile and the status line can
+  contradict each other and both still look like evidence.
+* **Instance-level proof**: after a render through the real OFX actions, read the
+  `engine configured: … provider=…` line the plugin instance wrote — from a byte
+  offset recorded **before** `kOfxActionLoad`, so an earlier session's CUDA line
+  cannot green-light a failed run — and fail naming the observed provider.
+
+### G4. Host-process environment variables do not reach a static-CRT plugin
+
+`SetEnvironmentVariableA` from the test host is not reliably visible to the
+plugin's own CRT copy; `getenv("SAM3_MODEL_DIR")` inside `render()` kept seeing
+the old value until the variable was exported by the **parent process** before
+launch. Any test host or harness the skill suggests should say this explicitly,
+because the symptom (plugin finds no models, passes pixels through) looks like a
+plugin bug.
+
+### G5. "The output image" is not "the second image fetched"
+
+The plugin fetches dst before src. Comparing "the second fetch" against the input
+compares the source to itself, and a pass-through render looks like a success.
+Identify the output by **clip identity** (`isOutput`, as the host would), never by
+fetch order. This belongs next to the `kOfxImagePropData` advice — it is the same
+"the API does not mean what you assume" genre.
+
+### G6. Parameter defaults: `0` is a value
+
+A harness that treats "value is zero" as "not assigned" silently converts
+`mode = 0` into the declared default (Debug Overlay) and then renders the wrong
+thing while reporting success. Track assignment explicitly per parameter. Related:
+enum params need their default documented per param in the skill's parameter
+checklist, because `0` is usually a valid mode.
+
+### G7. SDK header drift inside the same "1.4" SDK
+
+Resolve's bundled `OpenFX-1.4` headers do **not** define
+`kOfxImageEffectPropCudaRenderSupported` / `…OpenCLRenderSupported` /
+`…MetalRenderSupported`, even though the property is what the skill tells you to
+set. The descriptor therefore needs the literal strings, and the `cudaDeviceSynchronize`
+rule lives in `ofxGPURender.h`, not in the image-effect header. A one-line "these
+macros may be absent; use the literal" would have saved a compile-and-search
+cycle.
+
+### G8. Packaging: the runtime set is all-or-nothing, and neighbours move
+
+Staging advice in the skill is layout-only. Running a staging script for real
+showed what it must also do:
+
+* Stage the **complete** set (runtime under its private name, provider, shim,
+  twelve CUDA/cuDNN libraries), not just the CUDA generation.
+* Verify each copy by **SHA-256**, and stage transactionally (copy to
+  `<target>.staging`, verify, then move) so a failure never leaves a partial set
+  — a copy into a blocked path was observed leaving a half-written directory.
+* Fail by **name**: wrong generation (`cudnn: found cudnn64_8.dll, but this build's
+  ONNX Runtime 1.20.1 imports cudnn 9`), missing file, absent target directory.
+  Do not create a bundle-shaped directory by typo.
+* A neighbour bundle **changes underneath you** — `OFX-YOLO` lost
+  `cublas64_12.dll` mid-copy and later regained it. A staging script must fall
+  through to the next complete source, not abort on the first.
+* Licences are not where you expect: `ONNXLoader.ofx.bundle\Contents\Resources\`
+  has a `licenses` directory, not `NVIDIA-cuDNN-SLA.txt` at the path a script
+  would guess. Do not write a copy step against an assumed path.
+* The wheel fallback needs **four** packages (`nvidia-cudnn-cu12`,
+  `nvidia-cublas-cu12`, `nvidia-cufft-cu12`, `nvidia-cuda-runtime-cu12`); cuDNN +
+  cuBLAS alone cannot produce a complete set. "Just cuDNN and cuBLAS" is the
+  intuitive but wrong mental model.
+
+### G9. Interpreter selection on Windows is not `py -3.12`
+
+On this machine `py -3.12` fails: the Astral CPython installs are not registered
+with the `py` launcher (`py -0` lists 3.14 / 3.11 / 3.10 only). The reliable form
+is an explicit path — a project-local `.venv312\Scripts\python.exe` created by a
+setup script — and every script that needs Python should resolve that, not a
+version selector. The skill's plan-level note ("interpreter selection must be
+fixed at M2 start") is right; it just needs the resolution spelled out.
+
+### G10. Verification design: per-instance, not union
+
+The single most valuable bug this project found came from insisting on
+per-instance comparison instead of union masks. Union hides per-query errors,
+and an all-query union hides everything: it produced a full-frame matte that
+scored a perfect "100 % of pixels changed" pass. Recommended gate shape:
+
+* reference = PyTorch run of the same checkpoint, dumped per query with scores;
+* plugin = per-query mask planes + scores;
+* assert **IoU per instance** against the reference survivors, plus the instance
+  count, not just "a mask came out".
+
+### G11. Report cold and warm timings separately
+
+An OFX instance render is not comparable to an engine call: the same photograph
+took 13.5 s through the plugin instance and 4.8 s through the engine, because the
+instance also pays `.ofx` load, first-session cuDNN initialisation and PNG IO.
+Quoting one number as "the plugin's speed" is misleading in either direction; the
+skill should ask for both.
+
+---
+
+## 4. Suggested additions, ready to paste
+
+**A. Minimum host property set for a headless OFX test host**
+
+```
+host  : kOfxPropType=kOfxTypeImageEffectHost, name/label, kOfxPropAPIVersion="1.4",
+        kOfxPropVersion="1.0.0", kOfxPropIsBackground=1,
+        kOfxImageEffectHostPropIsBackground=1, no overlays/tiles/multi-res,
+        kOfxImageEffectPropTemporalClipAccess=1,
+        kOfxParamHostPropMaxParameters=-1, kOfxParamHostPropMaxPages=-1,
+        kOfxParamHostPropPageRowColumnCount=(1,1),
+        kOfxImageEffectPropSupportsStrChoiceAnimation=1,
+        kOfxImageEffectPropSupportedContexts=[kOfxImageEffectContextFilter],
+        kOfxImageEffectPropSupportedComponents=[kOfxImageEffectPropComponentsRGBA]
+clip  : kOfxImageEffectPropSupportedComponents, kOfxImageEffectPropPixelDepth,
+        kOfxImageEffectPropComponents, kOfxImageEffectPropPreMultiplication,
+        kOfxImageEffectPropRenderScale
+inst  : kOfxImageEffectPropPluginHandle, kOfxPropIsInteractive,
+        kOfxImageEffectInstancePropEffectDuration
+```
+
+**B. Provider assertion after an instance render**
+
+```
+offset = filesize(pluginLog)          # before kOfxActionLoad
+... load, describe, describeInContext, createInstance, render ...
+provider = last "engine configured: ... provider=<X>" line appended since offset
+if required and provider != required: exit 7, print both names
+```
+
+**C. Provider truth inside the engine**
+
+```
+cuda = { appended: 0, failed: [] }
+for each graph: on AppendExecutionProvider_CUDA success ++appended,
+                on throw append graph name to failed
+if advertised == CUDA and failed non-empty:
+    appended == 0  -> CPUExecutionProvider
+    else           -> MixedExecutionProviders (name the graphs)
+```
+
+**D. Acceptance tests the skill should list as required for any GPU plugin**
+
+1. CPU run, CUDA run, both produce a matte; IoU vs a reference implementation.
+2. Profiling shows N CUDA kernels and 0 CPU kernels for the CUDA run; the check
+   fails if the advertised provider and the kernel counts disagree.
+3. Remove the provider's dependencies → CUDA request still renders on CPU, logs
+   the reason, and exits 0; a check that required CUDA exits non-zero naming the
+   observed provider.
+4. The plugin instance (not the engine) reports the same provider, read from its
+   own log.
+5. Missing/corrupt graph → status line, pass-through, no exception across the C
+   boundary, no crash on unload.
+
+---
+
+## 5. What the skill could trim
+
+* The "explicitly synchronize in `render()`" line reads as an instruction until
+  the correction says it is forbidden. Lead with **do not advertise CUDA render**
+  and mention the synchronisation trap second.
+* Any scripted step that "copies the cuDNN licence from the neighbouring bundle"
+  — the path does not exist in the bundles this skill itself recommends; say the
+  licence text has to be vendored deliberately.
+* Template layouts that assume the runtime is downloaded from one place. Here the
+  runtime came from neighbouring bundles, the provider from the ORT zip, and the
+  cuDNN set from either neighbours or wheels — three sources, one directory.
+
+---
+
+## 5b. Automated verification in Resolve Studio — headless first, host second
+
+The skill says "test in the host" and stops there. It never says that the host is
+the *slowest* place to find a bug, that most of the host's behaviour can be
+reproduced without it, or that a Resolve pass can be automated at all. Three
+levels, and they should be run in this order:
+
+| Level | What it runs | Needs a desktop? | What it proves |
+|---|---|---|---|
+| 1. engine / CLI | your engine's own command line: manifest check, one image, one prompt | no | shapes, manifest contract, ORT session and provider, mask quality |
+| 2. **own OFX host (headless)** | the same binary in an `--ofx-instance` mode: a minimal host compiled into your own CLI, implementing the action sequence OFX Support validates | **no, no GUI** | the real `kOfxAction*` sequence, parameter plumbing, the pixels `render()` returns, and the provider the *instance* logged |
+| 3. Resolve itself | Resolve's in-process scripting API (`fusionscript.dll`) | **yes** — scripting drives Resolve, it does not replace it | that this host really enumerates, instantiates and renders the plugin inside the product |
+
+Being explicit about level 3 matters: Resolve on Windows has no supported
+GUI-less mode. A script can start it, add the effect and render without a human
+touching the mouse, but there must be a desktop session for Resolve to draw in
+(an interactive RDP/virtual-display session works; a bare service session does
+not). Do not let a reader believe "scripted" means "headless".
+
+### 5b.1 The headless OFX host — the steps that actually catch bugs
+
+1. **Static checks first**, no model needed: give your CLI a
+   `--check-plugin <bundle>\Contents\Win64\<name>.ofx` mode — identity,
+   `pluginApi`, host protocol entry points. A binary that fails here will not even
+   be enumerated by Resolve.
+2. **Manifest against the graphs**: `--check-models --models <set>` — shapes,
+   dtypes, graph names. Catches a half-copied model directory before any host is
+   involved.
+3. **One frame through the real actions**, with your CLI in instance mode:
+   ```
+   your-cli --ofx-instance <bundle>\Contents\Win64\<name>.ofx \
+     --image <frame>.png --instance-mode 1 --text "car" \
+     --token-dir <tokens> --instance-frames 1 \
+     --require-provider CUDAExecutionProvider --out <out>.png
+   ```
+   `--instance-frames N` runs N consecutive frames through **one** instance, which
+   is the only way to exercise `kOfxImageEffectActionGetFramesNeeded`, the
+   temporal reset and the cache from the host side.
+4. **Assert the provider, not just the pixels.** A CPU fallback still renders.
+   `--require-provider` must read the `engine configured: … provider=<X>` line the
+   instance wrote, from a byte offset taken **before** `kOfxActionLoad`, so an
+   earlier session's line cannot green-light this run; mismatch is a non-zero exit
+   that names both values. This is G3 in executable form.
+5. **Assert the matte, not the file.** "PNG written" passes on a pass-through.
+   Compare coverage and per-instance IoU against the reference dump; keep the
+   expected refusal (missing or corrupt model → status line, pixels unchanged, no
+   crash on unload) as a positive test of its own.
+
+What this host buys, measured here: the same frame through the engine took 4.8 s
+and through the instance 13.5 s (cold `.ofx` load + first cuDNN init + PNG IO), and
+the instance's matte matched PyTorch at IoU 0.992475 — so the host path is
+verified on real pixels without opening Resolve at all. What it cannot prove: that
+Resolve's own parameter UI, presets, undo and render pipeline behave. That is what
+level 3 is for, and it is a handful of checks, not a test suite.
+
+Two host-side traps already documented above apply here and are worth repeating
+where the reader will look for them: environment variables must be exported by the
+**parent process** before launch (G4 — in-process `SetEnvironmentVariableA` does
+not reach a static-CRT plugin), and the output image is identified by clip
+identity, never by fetch order (G5).
+
+### 5b.2 Driving Resolve Studio by script — the sequence and its traps
+
+Environment (Windows, Resolve Studio; scripting must be enabled under
+*Preferences → System → General → Local scripting using: Local*):
+
+```
+RESOLVE_SCRIPT_API=C:\ProgramData\Blackmagic Design\DaVinci Resolve\Support\Developer\Scripting
+RESOLVE_SCRIPT_LIB=<Resolve install>\fusionscript.dll
+PYTHONPATH=%RESOLVE_SCRIPT_API%\Modules
+```
+
+```python
+import DaVinciResolveScript as dvr
+resolve = dvr.scriptapp("Resolve")          # None when Resolve is not running
+pm = resolve.GetProjectManager()
+project = pm.LoadProject("untitled") or pm.CreateProject("SAM3 smoke")
+mp = project.GetMediaPool()
+items = mp.ImportMedia([r"C:\path\frame.png"])
+timeline = mp.CreateEmptyTimeline("SAM3 smoke")
+mp.AppendToTimeline(items)
+item = timeline.GetItemListInTrack("video", 1)[0]
+ok = item.AddEffect("ofx", "Open FX/SAM 3/SAM 3 Segmenter")   # menu path, exact
+assert ok, "effect id not found: read GetEffectsList() and copy the string"
+```
+
+Then render through the product and verify the result, not the call:
+`project.SetRenderSettings({...})`, `project.AddRenderJob()`,
+`project.StartRendering(...)`, then assert the job left the queue and the file
+exists with a non-zero size and a fresh timestamp.
+
+Traps observed in this project's Resolve Studio runs:
+
+* **`GetEffectsList()` is empty unless a project is open.** Enumerate after
+  `CreateProject`/`LoadProject`, not before; an empty list reads like "the plugin
+  is not installed" and sends you looking in the wrong directory.
+* **`AddEffect` needs the exact menu path** (`"Open FX/SAM 3/SAM 3 Segmenter"`),
+  and returns a bool. Assert it — a wrong identifier is silent at the call site and
+  shows up only as an unmodified frame.
+* **The scripting API cannot set OFX parameters** (Resolve 20). The API adds the
+  effect with its defaults, so a plugin whose default is pass-through renders a
+  passthrough and "succeeds". Prove the plugin actually ran from its **own log**
+  (`%LOCALAPPDATA%\<Product>\<Product>.log`), read from an offset recorded before
+  the render: the `resources resolved …`, `manifest loaded` and
+  `Ready, provider=…` lines are the evidence, and their absence is the failure.
+* **A modal dialog freezes the script.** Loading a project that references an
+  uninstalled or renamed OFX tool raises "Warning: Unknown tool found — …" and the
+  script blocks forever with no exception. Put a watchdog around every call that
+  can open a dialog, dismiss it through UI Automation, and treat "no return within
+  N seconds" as a failure with the dialog's caption printed.
+* **Delete the project after closing it.** `DeleteProject` on the open project
+  fails; `CloseProject` first, then `DeleteProject`. Leave the machine on a clean
+  empty project, not on a half-deleted one.
+* **Check for crashes out of band.** `AddEffect` + `StartRendering` can take Resolve
+  down without the script noticing — a job that "finished" and a process that died
+  look the same from Python. Count `Application Error` events for the Resolve
+  executable and the bundle in the Windows event log before and after the run.
+  Interpreting the resulting exception code, dump and module list is §5d; the
+  short version: the `0xc0000409` inside `cudnn64_9.dll` seen here was a
+  host-Runtime DLL mismatch, not a plugin bug.
+
+### 5b.3 What the skill should carry
+
+* The three-level table above, with the sentence "scripted ≠ headless" spelled
+  out, and the order (static → headless host → product) as the required sequence.
+* The `--check-plugin` / `--check-models` / `--ofx-instance --require-provider`
+  triad as the acceptance loop, including the negative cases (missing model,
+  corrupt tokenizer, provider absent).
+* The Resolve snippet and the trap list, because every item on it cost a cycle
+  here: empty effect list without a project, menu-path identifier, parameters not
+  settable through the API, modal dialogs, project cleanup, and the event-log
+  crash check.
+
+## 5c. Performance work after it ships — the measurement rules the skill is missing
+
+Everything here was learned while turning a working plugin into a fast one (a
+second FP16 model set, a decode memo, provider options, and one export
+investigation that was correctly abandoned). Each rule exists because the
+opposite happened first.
+
+### 5c.1 An aggregate trace summary is not a measurement
+
+A summary of this project's own ORT trace reported "66 % of the FP32 vision
+encoder's node time in `Transpose` kernels, 954 ms of 1 455 ms". That claim went
+into the docs and shaped the roadmap. Re-measuring with the per-node **shapes**
+printed next to the durations gave **32 ms of 839 ms, 4 %** (and 20 ms of 340 ms
+in FP16). The sanity check that would have caught it in a minute: 246 transposes
+of 21 MB tensors move 5 GB; a second for that is ~5 GB/s, far below the card's
+bandwidth.
+
+What the skill should ask for, every time:
+
+* the **top nodes with shape, dtype and duration**, not only rolled-up families;
+* the node sum against that graph's measured wall time (839 ms of nodes against
+  ~880 ms wall here) — a summary that does not close against wall is suspect;
+* the **ceiling** of a candidate computed from bytes and bandwidth before any
+  work starts. Here it was 32 ms, which is why no export was built: it could not
+  have paid for itself, and the cold-run noise on this machine is ±30 %.
+* the finding that survived: the ViT attends in 24×24 windows and only one layer
+  attends globally, where a single `Softmax` over `[1,16,5184,5184]` float32
+  (1.7 GB) is 540 of the 839 ms in FP32 and 14 ms in FP16.
+
+### 5c.2 Cold/warm is not enough once the plugin caches
+
+G11 says report both. Add: say **what each pass contains** and give every cache
+an off switch. With an encoder cache the warm pass still ran the decoder; with a
+decode memo (frame + prompt + parameters) the warm pass became 18 ms with
+`decoder=0.00 ms`, so `cold − warm` no longer yields encoder time at all. A
+plugin that ships a cache must ship a documented way to disable it for
+measurement (`--no-decode-memo` here) or its own benchmarks measure its cache.
+
+### 5c.3 A cache key has to be argued from the data flow, and proved by output
+
+The decode memo keys on a **content hash** of the frame (never a timecode:
+re-linking media keeps the timecode and changes the pixels), the model/clip hash,
+the prompt hash *including* the negative concept, points and box, and the
+temporal prior; thresholds and feather go into the composite key only. The proof
+is not the argument but the artefact: the same render with and without the memo
+produced **byte-identical** PNGs (`cmp`). State the cost as well — 85 MB per
+engine instance, multiplied by the instances on the timeline.
+
+### 5c.4 A second precision set is packaging plus a gate
+
+FP16 was the only real win in this project: the decoder went from 4 320 ms to
+241 ms (~18×) and the first decode from 3 062 ms to 431 ms. What the skill
+should spell out: one directory per precision with its own manifest and graphs,
+one descriptor parameter selecting it, **the default set in code** (factory and
+instance fallbacks), and a gate that compares dumped logits rather than only the
+final matte — top query index, per-survivor IoU, score delta (0.999939 and
+2.57e-4 here). The gate must run with every cache disabled, or it grades the
+cache.
+
+### 5c.5 Provider options are usually below the noise floor
+
+Interleaved, repeated A/B runs of `prefer_nhwc`, `tunable_op_enable`,
+`cudnn_conv_algo_search=EXHAUSTIVE`, `arena_extend_strategy` and
+`enable_cuda_graph` moved the warm decoder between 615 and 634 ms against a
+622 ms baseline (±3 %), with identical masks. Shipping them would have been a
+config surface with no measured effect; the skill should say to interleave
+configurations (a drifting GPU then hits every candidate equally) and to fail the
+comparison if the mask changes.
+
+### 5c.6 Perturbations that cost a cycle each
+
+* **ORT profile files are per session**: `EnableProfiling(prefix)` writes
+  `<prefix>_<timestamp>.json`, so one CLI run leaves several files (vision,
+  decoder, tokenizer). Summarise each and pick the one with `/vis/` events; a
+  missing profile usually means the prefix is a path, not a file.
+* **The installed `.ofx` is held by the running host.** Replacing it needs
+  `mv` the old module aside first (`.ofx.previous`, `.previous2`, …), then copy;
+  verify with SHA-256 that bundle and build match, because the host will happily
+  render with yesterday's binary if the copy silently failed.
+* **A descriptor default cannot be verified through a test host.** A minimal
+  host reports `0` for parameters the user never touched (see G6), so "the
+  default is FP16" is only checkable in the descriptor/factory code and in the
+  installed binary's hash — not by asking the host.
+* **A plugin-internal CPU thread policy is worth a measurement**: the CPU
+  fallback at `intra_op=1` took 7 990 ms where `hardware_concurrency()/2` (capped
+  at 8) took 2 951 ms, while the CUDA path must stay at 1 because the host
+  already renders on several threads.
+
+### 5c.7 Memory is three numbers, and every instrument in the chain lies
+
+Nothing in 5c.1–5c.6 catches a leak. Two questions were asked about this
+plugin — "RAM climbs and never comes down" and "is VRAM held needlessly" — and
+both first answers were wrong, because the instrument named the wrong quantity.
+
+**Host RAM, process commit and device memory are not the same number.** One
+frame, one process:
+
+| Instrument | Value | What it actually is |
+|---|---|---|
+| `Get-Process … WorkingSet64` | 2.05 GB | physical pages resident for this process |
+| `Get-Process … PrivateMemorySize64` | 12–13 GB | commit, including device-backed CUDA allocations on WDDM |
+| `nvidia-smi memory.used` | 573 MiB, per-process `[N/A]` | blind here: the run held ~11 GB |
+| `\GPU Process Memory(pid_*)\Dedicated Usage` | 11.4 GB | the number to quote for device memory |
+
+So a report that quotes private bytes and calls it RAM overstates by ~6×, and one
+that quotes `nvidia-smi` on a WDDM machine understates to near zero. The skill
+should name the counter, not the word "memory". For a CPU fallback the same frame
+committed 21.5 GB, because ORT runs the 1008² graph in fp32 with its arena — a
+backend comparison that omits this hides a 10 GB difference in footprint.
+
+**One frame count cannot tell a leak from a high-water mark.** Run at least two,
+and preferably a decade apart:
+
+| Thing measured | 20 frames | 60 frames | Verdict |
+|---|---|---|---|
+| device memory | 11.4 GB | 11.4 GB | plateau, not a leak |
+| host feature cache, 8 GiB cap | — | +1 364 MB at 64 frames, 0 evictions | unbounded in practice |
+| host feature cache, 512 MiB cap | +649 MB at 64 | +705 MB at 160, 132 evictions | bounded |
+
+**A memory step that cannot fail is not a test.** This suite already had a step
+called "memory stability over 200 frames"; it asserted that each iteration
+produced a matte, so the cache grew by 21 MB per distinct frame (8 GiB cap, ~400
+frames before anything was released) with a green check mark for weeks. Replace
+the proxy with the bound: the step now fails when the cache's own accounting
+exceeds its budget (`bytesHost` 506.2 of 512 MB at the end of a 200-frame loop)
+and prints the working-set delta for the human. Assert the invariant you control,
+print the number you do not.
+
+**Sizes worth knowing before believing a leak report** (2646×1764 project, FP16):
+21.2 MB per 1008² feature set — as one host copy and as one `.embed` file; 85 MB
+decoder memo per engine instance; about 6 GB of vision-session arena; 4.2 GB
+loaded baseline.
+
+**Provider options do not cap device memory.** `gpu_mem_limit` at 9, 8 and 7 GB
+left the 11.4 GB peak untouched and raised no OOM, because the multi-gigabyte
+buffers are allocated outside ORT's arena — which also explains why
+`arena_extend_strategy=kSameAsRequested` and every `cudnn_conv_algo_search` value
+changed nothing here (5c.5 measured latency; this measures the footprint). A
+plugin that needs a ceiling gets it from session lifetime, not from a provider
+option.
+
+**Two manifest slots can name the same file.** Here `pvs_decoder` and
+`pcs_decoder` both pointed at `sam3_pcs_decoder.onnx` and the engine opened it
+twice: 2× 734 MB of weights, two arenas, two model loads at configure. Sharing
+one session took exactly 1.0 GB off the baseline (5.3 → 4.2 GB) and left the
+plateau unchanged, since the vision arena grows into whatever is freed. Worth a
+line in the skill: when a manifest has several slots, either every slot names a
+distinct export or the loader must be able to prove it is the same graph.
+
+### 5c.8 A standard performance pass, in the order that finds problems
+
+What a reviewer or the skill should run before "optimized" is claimed. Each line
+has a pass criterion, and each one exists because skipping it produced a wrong
+number here.
+
+1. **Ceiling first** (5c.1). Compute the candidate's floor from bytes and
+   bandwidth. 32 ms against a 1455 ms pass does not pay for an export cycle.
+2. **Phase split, never wall alone.** wall = session creation + encode + decode +
+   bridge/resample + upload. Here: decoder 0.6 s, resample 288² → frame ~124 ms,
+   encoder 68–78 ms warm. A single total cannot say which one to attack.
+3. **Cold and warm, every cache switchable** (5c.2), and say what each pass
+   contains. The 59 ms patch-embedding node measured 0.2 ms warm (~30 TFLOPS):
+   the cold number *was* the finding, and it was a startup effect, not a kernel.
+4. **Steady state over a real sequence**, not repeats of one frame. At least 20
+   frames with changing content, report the series and the worst frame. One
+   1752 ms outlier under VRAM pressure moved the mean more than any tuning did.
+5. **Resolution scaling.** Model cost is fixed at 1008², the bridge and the matte
+   are frame-sized: measure 1080p and 6K, or "fine at 4K" is untested.
+6. **The cache-hit path** (5c.3) — the path the user feels. 18 ms memo hit,
+   124 ms re-composite, 600 ms decode: those are three different products.
+7. **Memory plateau on both sides** (5c.7), at two frame counts, with the bound
+   asserted by the suite instead of eyeballed in Task Manager.
+8. **Two instances, not one.** The host renders several instances on several
+   threads; each engine instance multiplies the memo (85 MB) and the device
+   footprint (11.4 GB measured per instance, no idle release).
+9. **Environment honesty.** Record free VRAM before every run and discard runs
+   under ~8 GB free on a 12 GB card. With the desktop holding 11.2 GB the same
+   encode took 4.7–56 s — WDDM paging, which reads as a plugin problem and is
+   not. Interleave configurations rather than running them in blocks.
+10. **Numbers stay with the code.** One table per claim, instrument named, beside
+    the code that produced it, plus a suite step that fails on regression. Both
+    wrong numbers in 5c.1 and 5c.7 survived because they were paraphrased into
+    prose and never re-measured.
+
+## 5d. When the host dies: reading a crash without a debugger
+
+A plugin can render correctly and still take the host down, and the host's crash
+report points at almost nothing. Two Resolve Studio crashes happened during this
+project's own test runs, both *after* a successful render, both `0xc0000374` — and
+one of them in a process where the plugin's inference had never run at all.
+
+### 5d.1 Read the exception code before you read any log
+
+From `C:\ProgramData\Microsoft\Windows\WER\ReportArchive\AppCrash_<exe>_*\Report.wer`
+(the file is UTF-16; `iconv -f UTF-16LE` makes it readable), the fields that matter
+are `Sig[3]` (module) and `Sig[6]` (code):
+
+| Code | Meaning | What it does not mean |
+|---|---|---|
+| `0xc0000374` | STATUS_HEAP_CORRUPTION — a heap block's metadata was overwritten, ntdll notices at the *next* allocation | not an OOM, not a CUDA failure; the module named is the detector, usually `ntdll` |
+| `0xc0000409` | FAST_FAIL_* (stack buffer overrun, invalid parameter, fail-fast abort) | the module named is where the abort happened, not necessarily who caused it |
+| `0xc0000005` | access violation | read the faulting address: `0x0` is a null deref, a small value is a bad member read |
+| `0x80000003` | breakpoint / debug assert | usually a runtime or driver `__debugbreak` |
+| event ID 4101, source `Display` | TDR: the GPU stopped responding and was reset | a real GPU timeout, not a plugin crash |
+| event ID 153, source `nvlddmkm` | GPU engine fault | driver side; compare timestamps with the crash |
+
+Out-of-memory looks different: an ONNX Runtime allocation failure is an exception
+the plugin can catch and report, and device OOM shows up in the plugin's own status
+line. In this project the crashes were graded "out of memory" twice — by the agent
+and by the user — and both times the code said `0xc0000374`, the plugin's log held
+no allocation error at all, and NVML reported 10.5 GB of 12 GB free.
+
+### 5d.2 A full dump is readable without WinDbg
+
+Resolve writes one next to its logs (`…\Support\logs\<exe>.<pid>.dmp`; 1.4 GB
+here). With no `cdb`/WinDbg installed, a ~60-line Python parser gets the useful
+part: the header and stream directory, the **exception stream** (thread id, code,
+address), the **module list** (base, size, path) and every **thread stack** (start,
+size, RVA). Scan each stack for 8-byte values inside a module and print
+`module+offset`.
+
+What that gives, and what it does not:
+
+* the faulting thread's stack is **only the reporting path** —
+  `RtlReportCriticalFailure` → `RaiseException`, frame after frame in ntdll — so it
+  names no culprit;
+* the *other* threads are the evidence: here they sat in `nvcuda64.dll` and
+  `cublasLt64_12.dll`, i.e. the GPU runtime was busy;
+* module+offset without symbols still separates "our `.ofx`", "our ONNX Runtime",
+  "the host's runtime" and "another plugin's runtime", which is enough to decide
+  whose presence matters — and enough to know whether a code change is worth making.
+
+### 5d.3 Two GPU plugins in one process share more than a directory
+
+The module list of one crashed process held:
+
+* **three ONNX Runtime cores** — the host's own `onnxruntime.dll`, a neighbouring
+  plugin's `onnxruntime-ofx.dll`, and ours;
+* **three different `cudnn64_9.dll` builds** (three distinct SHA-256: host's,
+  neighbour's, ours), the neighbour's newer (it also shipped `cudnn_ext64_9.dll`
+  and `cudnn_engines_tensor_ir64_9.dll`, which our set does not have);
+* cuBLAS **12 and 13** (the 13 pair from a CUDA 13 toolkit install), cudart 11 and 12;
+* two `onnxruntime_providers_shared.dll` and two `onnxruntime_providers_cuda.dll`,
+  all under the **standard** base names.
+
+`onnxruntime_providers_cuda.dll` imports `cudnn64_9.dll`, `cublas{,Lt}64_12.dll`,
+`cudart64_12.dll` and `onnxruntime_providers_shared.dll` **by base name**. In a
+host that already has a `cudnn64_9.dll`, the loader binds the provider to *that*
+build — so every benchmark run in a clean process tested a different cuDNN than
+the one the host actually used.
+
+Rules the skill should state:
+
+* **A clean-process test is not a host test.** Whatever runtime the host already
+  has is what your provider will call. Add a test that preloads a *foreign*
+  `cudnn64_9.dll` into the process before the session is created, and run the
+  numeric gate in exactly that configuration.
+* **Standard provider names are process-global**, in both directions: yours can
+  serve a neighbour, theirs can serve you. Private names for the ORT core (which
+  the skill already requires) do not extend to the provider — ONNX Runtime fixes
+  those names.
+* **Do not preload the CUDA runtime at instance creation.** Doing it when an
+  instance probes the hardware puts `onnxruntime_providers_shared.dll` into the
+  host even if the user never selects CUDA. Load the set immediately before the
+  first `AppendExecutionProvider_CUDA`, and skip it entirely on the CPU path.
+* **Reusing the host's cuDNN is a decision, not a default.** It is defensible (the
+  alternative — a host dispatcher above your sub-libraries — fails fast), but it is
+  not defensible *silently*: log the resolved path, and consider refusing CUDA with
+  a status line, instead of crashing, when the resident build is not the one you
+  ship.
+
+### 5d.4 The isolation order that answers "is it us?"
+
+Answerable in three runs. Guessing in code first is how a week disappears:
+
+1. disable your bundle (rename it to `.disabled`), restart the host, repeat the
+   test — still crashing means it is not you;
+2. restore yours, disable the neighbour that ships its own ORT/cuDNN, repeat;
+3. with both installed, force your plugin's CPU backend and repeat — stable means
+   the CUDA-runtime mix is implicated, crashing anyway means it is not your CUDA path.
+
+Only after that is a code change a fix rather than a coin flip. Record each outcome
+with its exception code and module list; "it crashed again" is not data.
+
+### 5d.5 What not to do
+
+* Do not "fix" heap corruption with a guard, a retry or a bigger buffer. The write
+  already happened somewhere else; the crash is only where it was noticed.
+* Do not attribute a crash from the faulting module name. `ntdll`, `KERNELBASE` and
+  `StackHash` are detectors and placeholders.
+* Do not ship a runtime assembled from three sources without hashing it and knowing
+  what it contains. The module list of a crash dump is the only place you will ever
+  see what actually loaded.
+
+## 6. Priorities
+
+1. **G3** (provider truth) — without it, every performance and GPU claim is
+   unverifiable, and the failure mode is a green check mark.
+2. **G1** (test-host property contract) — unblocks headless verification for
+   anyone who does not want to open Resolve to test.
+3. **G2** (preload order) — silent, intermittent, and only reproducible on the
+   first convolution.
+4. **G8 / G9** (packaging and interpreter) — the difference between "builds on my
+   machine" and "loads in the host".
+5. **G10 / G11** (verification shape, timings) — keeps the numbers honest once the
+   rest works.
+6. **New §5b** (headless-vs-host test split) — the section that turns "test it in
+   the host" into a loop a build server can run, and keeps Resolve for the few
+   checks only Resolve can answer.
+7. **New §5c** (measurement rules) — the one that keeps a performance claim from
+   being wrong in the docs for a week: per-node shapes, sum-against-wall, ceiling
+   before work, caches switchable and their keys proved by byte-identical output.
+8. **New §5c.7–5c.8** (memory and the standard pass) — the counter that measures
+   the right quantity, two frame counts before calling something a leak, and a
+   suite step that fails on the bound. A "memory stability" step that cannot fail
+   is how an 8 GiB growth stays green.
+9. **New §5d** (crash forensics) — exception code before logs, a dump parsed
+   without a debugger, and the shared-runtime facts that a clean-process benchmark
+   cannot show. Without it the honest answer to "why did the host die" is a guess,
+   and the guess here was "out of memory" twice, wrongly.
+
+## 7. The performance section, condensed to what the skill can paste
+
+§5c above is written to be pasted as-is: each rule carries the rule, the failure
+that produced it and the check to run, with no paths or project documents. Nothing
+is added here — a second copy would only drift out of sync. Use §5c directly;
+its subsections are already at the right heading level for a skill document.

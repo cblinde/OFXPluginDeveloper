@@ -715,7 +715,10 @@ def run_cpu_gpu_comparison(render, load, backend_of, cpu_project, gpu_project,
     return result
 ```
 
-### 13.8 H - PowerShell entry point (`tests/resolve/run_resolve_tests.ps1`)
+### 13.8 H - PowerShell entry point (a sketch, not committed)
+
+Nothing in this tree implements this file: it is here as the entry point a
+Windows seat would start from, and the `# NOT RUN.` on its first line says so.
 
 ```powershell
 # NOT RUN.

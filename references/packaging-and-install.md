@@ -64,6 +64,16 @@ cleanup, and make a missing ledger a `message(WARNING)` so a source tree without
 it still builds. A bundle of AGPL weights that installs and renders without its
 notice has shipped for eight builds in a field-tested plug-in **[B]**.
 
+**The model is a third-party item of its own, with its own licence.** The
+licence gate above is usually written for the code and the runtime; the weights
+are commonly the largest file in the bundle and frequently under a different
+licence from the code that loads them (Apache-2.0 weights shipped inside an MIT
+plug-in, for instance), and Apache-2.0 requires its notice to travel with a
+redistribution. Add the model's licence text to the same ledger the runtime uses,
+and make the check fail on a `.onnx` (or `.engine`) in `Contents/Resources` with
+no licence file beside it - the most commonly forgotten notice is the one the
+check does not look for (backlog row 115).
+
 **A bundled ONNX Runtime raises the bundle's glibc floor.** The 2.17 baseline in
 [`cmake-and-linking.md`](cmake-and-linking.md) §5 belongs to the bundle the
 repository builds itself: on 2026-11-26 `tools/check-glibc.sh --max 2.17` found

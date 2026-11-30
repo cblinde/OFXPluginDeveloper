@@ -1,0 +1,238 @@
+# Feedback on `cblinde/OFXPluginDeveloper`
+
+Written after using the skill, as intended by `SKILL.md` §4, to build a real
+plug-in: a two-input LaMa inpainting effect (`RemObj`, this repository). Every
+item below is something that cost time here, with the evidence that shows it is
+the skill's gap rather than this project's mistake.
+
+Not a review of the writing, which is the best part: the ground rules in
+`SKILL.md` §1, the `kOfxImagePropRowBytes` widening rule, the "advertise only
+what `render()` accepts" rule, the guarded `kOfxImageEffectPropCPURenderSupported`
+write (Resolve 21.2 does throw), and the Windows private-DLL-name trick all
+prevented bugs here before they happened. §8 below lists what to keep.
+
+---
+
+## 1. The ONNX template cannot express a two-input model
+
+`templates/onnx-inference-ofx/src/ModelRunner.cpp` throws unless the graph has
+**exactly one input and one output**:
+
+```cpp
+if (inputCount != 1 || outputCount != 1) {
+    throw std::runtime_error("ModelRunner: expected exactly one input and one output, got " ...);
+}
+```
+
+and `Run()` takes one tensor and requires the output shape to equal the input
+shape. LaMa — the canonical "automatic object removal" model, and probably the
+most common two-input image model anyone would bring to a host — needs
+`[1,3,H,W]` + `[1,1,H,W]` and is exactly the shape of plug-in `SKILL.md` §3
+routes to this template ("ONNX model per frame").
+
+`AI_MODEL_INTEGRATION.md` §7 covers a model with a **non-image output** (detection,
+classification, embedding). Nothing covers a model with **more than one input**,
+which is a different problem: input ordering, per-input channel counts, and two
+shapes that must agree. The result is that the "reference implementation" is a
+dead end for a whole class of models, and the reader has to discover the
+`inputCount != 1` throw by hitting it.
+
+**Suggested fix:** a `ModelRunner::Run(std::vector<Ort::Value>)` overload behind
+the existing one, an `InputCount()`/`InputChannels(i)` pair, and a note in
+`SKILL.md` §3's table that a two-input model starts from this template *for the
+session and packaging shape only* (the wording already used for non-image
+outputs).
+
+## 2. Two exported symbols is stated as a requirement; a compliant plug-in needs three
+
+`SKILL.md` §6 and both build scripts assert **exactly two** dynamic symbols, and
+`testkit/check-ofx-artifact` (with `--strict`) fails an artifact that exports
+more. Meanwhile `ofxCore.h` declares three, and the header's own comment gives
+the call order:
+
+```
+OfxExport OfxStatus OfxSetHost(const OfxHost *host);   // "First thing host should call"
+OfxExport int OfxGetNumberOfPlugins(void);
+OfxExport OfxPlugin *OfxGetPlugin(int nth);
+```
+
+The Support library exports only the two `OfxGet*` ones — verified: they are
+generated from `OFX::Plugin::getPluginIDs`, and `Support/Library/ofxsCore.cpp`
+contains none of the three. `ofxsSupportPrivate.h` exposes
+`OFX::Private::setHost(OfxHost*)`, so a plug-in *can* define `OfxSetHost`
+correctly in four lines — but the skill never says so, and its own artifact gate
+would reject the result. Anyone following the skill literally ships a binary
+that ignores the OFX 1.4+ handshake and cannot pass a `--strict` check while
+being more compliant.
+
+**Suggested fix:** document the third symbol and the `OfxEntry.cpp` pattern, and
+make `check-ofx-artifact` accept 2 **or** 3 (with `OfxSetHost` required when the
+plug-in claims 1.4+).
+
+## 3. No way to obtain ONNX Runtime, unlike CUDA
+
+`build.sh --bootstrap-cuda` fetches a CUDA toolkit without root. There is no
+equivalent for ONNX Runtime, and `templates/onnx-inference-ofx/README`-by-way-of-
+`SKILL.md` only says "Windows needs `ONNXRUNTIME_ROOT`". In practice:
+
+- the GitHub release URL that the README's era implies
+  (`.../releases/download/v1.32.0/onnxruntime-win-x64-1.32.0.zip`) answers **404**
+  for current versions — the release tag exists, the asset does not;
+- the NuGet package (`microsoft.ml.onnxruntime`) does have headers
+  (`build/native/include`) and DLLs (`runtimes/win-x64/native`), but the GPU
+  package is now a **metapackage** (319 KB, no natives) and the real one is
+  `microsoft.ml.onnxruntime.gpu.windows`.
+
+Two hours of this project's setup went into that discovery. A
+`tools/fetch-ort.ps1` in the skill (which this repository now has, as
+`tools/fetch-deps.ps1`) plus a sentence about the GPU metapackage would remove it
+entirely.
+
+## 4. `SKILL.md`'s routing table links resolve to nothing
+
+`SKILL.md` opens with a table of the "deep-dive companion documents":
+
+```
+| [`ARCHITECTURE_AND_CUDA_PIPELINE.md`](ARCHITECTURE_AND_CUDA_PIPELINE.md) |
+| [`BUILD_PLAYBOOK.md`](BUILD_PLAYBOOK.md) |
+| [`AI_MODEL_INTEGRATION.md`](AI_MODEL_INTEGRATION.md) |
+...
+```
+
+The repository root contains `AGENTS.md`, `README.md`, `SKILL.md`, `llms.txt`,
+`THIRD_PARTY_NOTICES.md` and the directories — **none of those files**. They live
+under `references/`. So every "read it when" link in the entry point is a 404,
+which is the one link an agent is most likely to follow. `README.md`'s own
+"Where everything lives" table says `references/`, so the two documents disagree
+with each other.
+
+**Suggested fix:** `references/<name>.md` in the table, plus a CI check
+(`tools/check-docs.py` already exists — extend it to relative links).
+
+## 5. Model weights have no place in the licence gate
+
+`CMakeLists.txt` has a real, careful licence mechanism for the *runtime*: it
+refuses a configure that bundles `onnxruntime_providers_cuda` without NVIDIA's
+EULA, and it copies ONNX Runtime's MIT text into `Contents/Resources`. Nothing
+in the skill says anything about the **model**. It is usually the largest file in
+the bundle, frequently under a different licence from the code (LaMa's weights
+are Apache-2.0 while the Fuse that ships them is MIT), and Apache-2.0 requires
+its notice to travel with a redistribution.
+
+A sentence in `packaging-and-install.md` §2 plus a line in the artifact check
+("a `.onnx` in the bundle with no licence text beside it fails") would make the
+most commonly forgotten notice impossible to forget.
+
+## 6. No pattern for sharing a session between instances
+
+The template creates one session per plug-in instance, which is right for a
+611-byte test model and wrong for anything real: this model is 201 MB, Resolve
+users routinely have three copies of a node in a comp, and the skill's own
+`BEST_PRACTICES_AND_PERFORMANCE.md` warns about VRAM budgeting elsewhere. The
+obvious pattern — a process-wide `map<key, weak_ptr<Runner>>` under a mutex, so
+N instances share one session and the last one frees it — appears nowhere, and
+`desc.setSingleInstance(false)` (the default the templates set) actively
+encourages the expensive case.
+
+## 7. Premultiplied alpha is undefined for model inputs
+
+Every template copies alpha through and feeds RGB, but none says what to do when
+`kOfxImageEffectPropPreMultiplication` is `premultiplied`. A model trained on
+photographs expects unpremultiplied colour; feeding it `c*a` teaches it that
+edges are dark, and the artifact is a halo that looks like a model problem. One
+paragraph — divide out alpha on the way in, multiply back on the way out — plus
+a line in the checklist would settle it. (`AI_MODEL_INTEGRATION.md` has a section
+on "the host hands you something that is not float RGBA"; this is the adjacent
+case.)
+
+## 8. Two different CUDA stories share one name
+
+`SKILL.md` §5 is precise that `kOfxImageEffectPropCudaEnabled` decides where the
+pixels are, and that the plug-in must not advertise CUDA render support it does
+not implement. The ONNX template then sets `desc.setSupportsCudaRender(false)`
+while requesting the CUDA **execution provider** — correct, but the two are
+called "CUDA" in the same document with no visual distinction, and the
+`device_mode` pattern (Auto / CUDA / CPU as a *parameter*, with the provider
+label stating what was granted) is not written down anywhere. That pattern is
+what users actually need: a per-frame GPU-vs-CPU decision that survives a
+machine without cuDNN.
+
+Measured while building it, and worth adding to the template: the CUDA provider
+**loads without cuDNN** and fails only when the first convolution reaches for it
+(`LoadLibrary failed for cudnn64_9.dll`), so a provider chosen by "did the DLL
+load" lies. The label has to be proven by executing the model once — a warm-up
+inference during construction — and the CUDA session dropped if that run fails.
+The version pairing is also a trap: ONNX Runtime's default GPU package since
+1.27 is a **CUDA 13** build, so it needs cuDNN 9 built for CUDA 13 (the
+`..._cuda13-archive.zip` redistributable, ~1.3 GB unpacked), not the CUDA 12
+build that most guides still describe.
+
+## 9. What to keep exactly as it is
+
+- `SKILL.md` §1's ground rules, especially: never dereference the pixel pointer
+  when CUDA is on; widen `rowBytes`; `unique_ptr` at `fetchImage`; throw specific
+  `kOfxStat*` codes instead of returning silently.
+- The **private DLL name** trick. Resolve does ship `onnxruntime.dll`, and
+  `LoadLibrary` by base name does return the host's copy — this project shipped
+  as `onnxruntime-ofx.dll` because of that paragraph.
+- The guarded `kOfxImageEffectPropCPURenderSupported` write with the Resolve
+  21.2 evidence. It throws, an unguarded throw takes the descriptor down, and
+  the plug-in then never renders at all.
+- The bundle-layout rule (folder name == binary stem == `<Name>.ofx`, architecture
+  directory decides discoverability) and the "one list drives the copies" habit.
+- The provider *label*. A CPU fallback is invisible until someone times a frame;
+  writing the reason into a parameter is the cheapest observability a plug-in
+  can have.
+- `testkit/`'s idea of checking the artifact without a host. This repository's
+  `test/artifact_test.cpp` is that idea minus the fake host: load, resolve the
+  three entry points, check the enumeration bounds, and never call `mainEntry`
+  (its first action dereferences the host pointer).
+
+## 10. Bugs the build found that no document warns about
+
+Four things cost real time here and belong in the checklist, because each one
+produces a plausible-looking wrong result rather than an error.
+
+**a. `OfxGetPlugin` has no bounds check in the Support library.** Its body is
+`OFX::Log::error(nth >= numPlugs, ...); if(OFX::ofxPlugs[nth] == nullptr)`, and
+`ofxPlugs` is a `std::vector`. Measured: `OfxGetPlugin(1)` on a one-plugin binary
+and `OfxGetPlugin(-1)` both returned **non-null** pointers — out-of-bounds reads
+the host then dereferences. OFX requires NULL out of range, and hosts do walk one
+past the count. Section 10 of `SKILL.md`'s checklist says "`dlopen`/`LoadLibraryEx`
+succeeds and the plugin enumerates" but never "and indices outside 0..n-1 return
+NULL". Fixing it without forking the SDK means compiling a generated copy of
+that one file with a guard inserted (this repository does, in `CMakeLists.txt`
+§1b), which is worth documenting as the pattern.
+
+**b. MSVC compile options leak into `nvcc` as input files.**
+`target_compile_options(tgt PRIVATE /W3 /MP)` reaches a `.cu` source as
+`/W3 /MP` on the nvcc command line, and nvcc answers
+`A single input file is required for a non-link phase when an outputfile is specified`
+— a message about the wrong thing entirely. Every template here sets
+`/W3`-style flags on the whole target and would hit this the moment a `.cu` is
+added to the same target. The fix is one generator expression:
+`"$<$<COMPILE_LANGUAGE:CXX>:/W3>"`. `BUILD_PLAYBOOK.md` §3 could carry that line.
+
+**c. Model output range is not a constant.** The LaMa export the Fuse ships
+returns **0..255**, not 0..1. A pipeline that assumes 0..1 clamps every generated
+pixel to white, and every structural check still passes: the frame is finite, in
+range, changed inside the mask, untouched outside it. This port now measures the
+range on a warm-up run (mid-grey image, fully masked, mean of the output) and
+normalises. `AI_MODEL_INTEGRATION.md` talks about layouts and providers but never
+about "what numeric range does this graph actually emit", which is the first
+thing that bites when the weights come from someone else.
+
+**d. `AppendExecutionProvider_CUDA` needs an `Ort::Env` first, and fails
+unhelpfully without one.** Called before any `Ort::Env` exists, it throws
+`Attempt to use DefaultLogger but none has been registered` — no mention of CUDA,
+the provider, or the missing environment, and it *looks* like a missing-DLL
+failure, so the obvious response (bundle more DLLs) is the wrong one. Construct
+the environment before touching provider options; the label then reports the
+real reason (here: `Failed to load shared library`).
+
+## 11. One thing the skill gets right that is easy to miss
+
+`SKILL.md` §12's "still not verified" section. It is the reason this project's
+`README.md` says in-host rendering is unverified instead of implying otherwise.
+Documentation that states its own evidence level is worth copying, not just
+reading.

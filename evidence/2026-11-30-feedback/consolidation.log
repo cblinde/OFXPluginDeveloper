@@ -1,0 +1,81 @@
+# External feedback on this repository, two reviews, consolidated 2026-11-30.
+#
+# Two projects used this skill end to end - a two-input LaMa inpainting effect
+# (feedback A) and a SAM3 segmenter run as ONNX graphs in Resolve (feedback B) -
+# and wrote down what cost them time. Both are kept verbatim under
+# evidence/2026-11-30-feedback/ because a backlog row that paraphrases a review
+# loses the reproduction that makes it actionable.
+#
+# # What was checked before a row was written
+#
+# Every claim about *this* tree was verified, not taken on trust:
+#
+#   A#1  two-input model          -> CONFIRMED: ModelRunner.cpp throws on
+#                                    inputCount != 1 || outputCount != 1.
+#   A#2  third export             -> ALREADY DOCUMENTED: cmake-and-linking.md
+#                                    §3.6 names all three declarations and says
+#                                    Support defines two. Checklist D2 was absolute
+#                                    ("exactly two"); softened in this pass.
+#   A#3  fetch ONNX Runtime       -> CONFIRMED absent: no tools/fetch-*.ps1.
+#   A#4  routing links            -> PARTLY STALE: this repo's table is code
+#                                    spans under references/, not root links. The
+#                                    residue - a path that does not exist - had no
+#                                    gate; closed by item 19 of check-docs.
+#   A#5  model licence            -> PARTLY COVERED: packaging-and-install.md §2
+#                                    already requires the ledger; the weights as
+#                                    their own third-party item is now explicit.
+#   A#6  shared session           -> CONFIRMED absent.
+#   A#7  premultiplication        -> ALREADY COVERED: onnx-and-tensorrt.md §4
+#                                    "What the host hands you is not float RGBA".
+#   A#8  device_mode, cuDNN lazy  -> CONFIRMED absent as a written pattern.
+#   A#10b MSVC flags into nvcc    -> LATENT: the onnx target has no .cu file, so
+#                                    nothing breaks today; the flag line is still
+#                                    the wrong shape for a target that grows one.
+#   A#10c output range            -> covered as advice, strengthened to "measure".
+#   B    G1-G11, §5b-§5d          -> no counterpart in this tree for G1 (host
+#                                    property set), G3 (provider truth), G8
+#                                    (transactions), G9 (interpreter), §5c/§5d.
+#
+# # Items that were already right here, and stay
+#
+#   - the private DLL name loader and the host's own onnxruntime.dll
+#   - the provider label, the fallback reason, and the row in SKILL §3 that says
+#     a model that does not fit this template keeps the template for packaging
+#   - "advertise only what render() accepts", rowBytes widening, the guarded
+#     CPURenderSupported write
+#   - the artifact gate with no host (testkit/check-ofx-artifact)
+#
+# # What changed in the tree in this pass (not backlog)
+#
+#   1. check-docs item 19: a workspace path in backticks must exist. First run
+#      found three: tools/make-test-model.py (real: make-testmodels.py), 
+#      models/cpu_node.onnx (real: templates/onnx-inference-ofx/models/),
+#      tests/resolve/run_resolve_tests.ps1 (a sketch, now labelled as one).
+#   2. onnx-and-tensorrt.md §4: items 7 and 8 - multi-input models and the
+#      per-instance session - both pointing at their backlog rows.
+#   3. checklists.md D2 + cmake-and-linking.md §3.6: OfxSetHost is optional, not
+#      forbidden; the two-export pin is this repository's policy, stated as one.
+#   4. packaging-and-install.md §2: the weights are a third-party item with their
+#      own licence, and the check must look for it.
+#
+# # What is a row
+#
+#   97  multi-input models             A#1
+#   98  session sharing                A#6
+#   99  provider truth                 B G3, §5b.1
+#   100 headless host property set     B G1
+#   101 provider import order          B G2
+#   102 warm-up proof, device_mode     A#8
+#   103 staging transactions           B G8
+#   104 OfxGetPlugin bounds            A#10a
+#   105 interpreter selection          B G9
+#   106 per-instance verification      B G10
+#   107 cold/warm, memory counters     B G11, §5c.7
+#   108 measurement rules              B §5c.1-§5c.8
+#   109 crash forensics                B §5d
+#   110 test levels, Resolve traps     B §5b
+#   111 ONNX Runtime bootstrap         A#3
+#   112 environment and output clip    B G4, G5, G6
+#   113 optional third export          A#2
+#   114 MSVC flags into nvcc           A#10b
+#   115 model weights licence gate     A#5

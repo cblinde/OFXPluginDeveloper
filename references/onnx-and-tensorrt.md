@@ -262,7 +262,7 @@ same bundle" below) — that is a change to this template, not a second one.
 | Tensor plumbing | `src/AiCore.{h,cpp}` | `PackRGB`/`UnpackRGB` through a signed stride, tile planning, feathered accumulation, whole and tiled inference |
 | OFX glue | `src/Plugin.{h,cpp}` | window/origin addressing, alpha pass-through, lazy session load under a mutex, `InstanceSafe`, no CUDA advertised |
 | Fixtures | `models/` | a 611-byte 3×3 conv plus a Python-generated golden tensor (36 KB + 36 KB), committed so tests need no Python |
-| Generator | `tools/make-test-model.py` | rebuilds model and golden (`onnx` + `onnxruntime`) |
+| Generator | `tools/make-testmodels.py` | rebuilds model and golden (`onnx` + `onnxruntime`) |
 | Tests | `test/run-tests.sh`, `test/ai_pipeline_test.cpp` | 5 stages, exit-code gated, `SANITIZE=` support |
 
 The version in that path is the version `linux.yml` installs: it is a single
@@ -316,7 +316,13 @@ is external (**B**).
    convolutions with stride 1 that is `n` pixels; for a U-Net it is larger than
    you think — compute it, do not guess.
 3. Match the value range and channel order the training code used, and write
-   both down next to the model file.
+   both down next to the model file. **Measure the output range, do not assume
+   it**: an export that returns 0..255 instead of 0..1 clamps every generated
+   pixel to white, and every structural check still passes - the frame is finite,
+   in range, changed inside the mask and untouched outside it. A warm-up run on a
+   mid-grey frame with the mean of the output printed is a one-line check that
+   catches it (observed in a production LaMa export with its weights from a
+   different project **[B]**).
 4. If the model is not translation-invariant (normalisation over the whole
    frame, attention across the image), tiling changes the result — run the whole
    frame, or accept that tiles are an approximation and say so in the UI.
@@ -335,6 +341,22 @@ is external (**B**).
    template for its session lifetime, thread budget, bundling and packing, and
    write the head decoder yourself; nothing in the runner or the unpacker
    applies.
+
+7. A model with **more than one input** - LaMa's `[1,3,H,W]` image plus its
+   `[1,1,H,W]` mask is the canonical case - is refused by `ModelRunner`: it reads
+   the graph's input and output count at construction and throws unless both are
+   one. The refusal is deliberate (one tensor in, one tensor out is the shape
+   `AiCore` unpacks), but it means the template is a dead end for a class of
+   models its own row in `../SKILL.md` §3 routes here. Starting from it for such a
+   model is still right for the session lifetime, thread budget, provider label
+   and bundling; the runner and the packer have to be extended. Backlog row 97
+   carries what that extension costs.
+8. One session per plug-in **instance** is what the template does, and it is
+   wrong for a large model on a timeline that holds three copies of the node: a
+   201 MB session allocated three times, while `desc.setSingleInstance(false)`
+   invites exactly that. A process-wide `map<key, std::weak_ptr<Runner>>` under a
+   mutex, keyed by model path and provider, lets the instances share one session
+   and frees it when the last one goes (backlog row 98).
 
 #### What the host hands you is not float RGBA
 
@@ -1037,7 +1059,7 @@ both platforms, and a failure that prints the label it read.
 **Both halves of the second row are now produced, not just described.** Until
 2026-11-27 the only fixture in the tree was a one-node Conv, which the provider
 covers, so every run could only print `all nodes on CUDA` - the answer a real
-model trips had never been observed here. `models/cpu_node.onnx` is `Hardmax`,
+model trips had never been observed here. `templates/onnx-inference-ofx/models/cpu_node.onnx` is `Hardmax`,
 which the CUDA EP of ONNX Runtime 1.20.1 does not implement; both runners feed
 it to the contract harness without a golden, and the label reads
 `CUDA (device 0, 1 thread, bundled CUDA, tf32 off, arena kSameAsRequested,

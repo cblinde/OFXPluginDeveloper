@@ -205,6 +205,14 @@ gets NULL and must fall back to calling `plugin->setHost(&host)` [V for the
 absence of the symbol; I for the host-side fallback, since no host is installed
 here].
 
+Exporting `OfxSetHost` yourself is therefore optional and legal: four lines that
+call `OFX::Private::setHost(host)` reach the same place the struct field does.
+This repository's templates do not, and their artifact gate treats a third
+export as a mistake - that is a policy for these templates, chosen so a leaked
+Support symbol cannot hide behind a legitimate one, not a reading of the spec. A
+plug-in that ships the third symbol needs a gate that accepts two or three and
+names which one it found (backlog row 113).
+
 ### 3.7 Registration: one function, and it is required at link time
 
 The plug-in defines exactly one hook:

@@ -1,0 +1,42 @@
+# Paths named in backticks, check-docs item 19, Windows 11, 2026-11-30.
+#
+# Two external reviews opened with the same symptom: a document named a file,
+# the file was not there, and nothing noticed because the name was a code span
+# rather than a link. The link check owns links; this owns the backticked paths a
+# routing table is made of.
+#
+# The rule: `references/...`, `templates/...`, `tools/...`, `testkit/...`,
+# `tests/...`, `models/...`, `.github/...` in backticks must resolve, from the
+# repository root or relative to the document. A `:line` suffix is allowed, a
+# directory is a path, a glob/brace/placeholder span is not a claim, and files
+# under evidence/ are skipped because what lives there is another project's text.
+#
+# ## What the first run found (three, all real)
+#
+#   references/onnx-and-tensorrt.md:265   tools/make-test-model.py
+#   references/testing-layers.md:632      tools/make-test-model.py
+#   README.md:187                         tools/make-test-model.py
+#     -> the file is tools/make-testmodels.py
+#
+#   references/onnx-and-tensorrt.md:1040  models/cpu_node.onnx
+#   references/testing-layers.md:1172     models/cpu_node.onnx
+#     -> the model is templates/onnx-inference-ofx/models/cpu_node.onnx
+#
+#   references/resolve-automation.md:718  tests/resolve/run_resolve_tests.ps1
+#     -> a sketch, never committed; the heading now says so
+#
+# ## The negative control: a typo in a file:line citation
+#
+#   $ python3 tools/check-docs.py            # kernel_equivalence.cpp -> kernal_...
+#   references/checklists.md:113: anchor templates/minimal-cuda-ofx/test/kernal_equivalence.cpp:76 names a file that does not exist
+#   references/checklists.md:113: names 'templates/minimal-cuda-ofx/test/kernal_equivalence.cpp:76', which does not exist in the tree
+#   check-docs: 2 problem(s) in 33 documents
+#
+#   $ python3 tools/check-docs.py            # typo removed
+#   check-docs: 33 documents, 0 problems
+#
+#   $ python3 tools/check-docs.py --selftest
+#   selftest: 11 faults reported, the clean tree accepted
+#
+# What this does not prove: that a path which exists is the right file. It proves
+# that a reader who follows the name lands on something.

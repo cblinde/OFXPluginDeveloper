@@ -112,6 +112,12 @@ What it checks, and why each one exists:
     13.6 s against the log's 15.2 s. The eight stage rows are compared with the
     log's eight stage rows, the total with its row sum and its stopwatch, and the
     paragraph quoting an earlier pass with the passes under `evidence/`.
+19. Paths named in backticks. The routing table is a list of code spans, so the
+    link check never saw it and a row could name a file that does not exist - a
+    reader following the table finds nothing, and an agent following it literally
+    finds nothing either. Two external reviews opened with that symptom; the first
+    run here found three live cases, one of them a generator named
+    `make-test-model.py` against the real `make-testmodels.py`.
 """
 
 import argparse
@@ -1742,6 +1748,49 @@ def newest_evidence(root, name):
     return found[-1] if found else None
 
 
+# ---------------------------------------------------------- paths in backticks
+DOC_PATH = re.compile(
+    r"`((?:\.github|evidence|models|references|templates|testkit|tests|tools)/[^`\s]+)`")
+# Not paths a reader can open: globs, brace lists, alternations, placeholders.
+DOC_PATH_EXOTIC = set("*<>{}$|")
+
+
+def check_doc_paths(root, files, texts, report):
+    """Every workspace path a document names in backticks has to be there.
+
+    The routing table in SKILL.md is a list of paths in code spans, not links, so
+    the link check never saw it: a row could name `references/whatever.md` and a
+    reader - or an agent, which follows the table literally - would find nothing.
+    Two rounds of external feedback began with exactly that, and a probe of this
+    tree found three live cases: `tools/make-test-model.py` (the file is
+    make-testmodels.py), `models/cpu_node.onnx` (it lives under
+    templates/onnx-inference-ofx/) and a PowerShell entry point that exists only
+    as a sketch in the document.
+
+    A citation may carry a `:line` suffix, and a directory is a path too, so both
+    are accepted. Evidence folders are skipped: what lives there is another
+    project's text, quoted, and its paths are not this tree's claims.
+    """
+    for path in files:
+        if path.startswith("evidence/"):
+            continue
+        text = texts[path].replace("\r\n", "\n")
+        for match in DOC_PATH.finditer(text):
+            span = match.group(1)
+            if any(char in span for char in DOC_PATH_EXOTIC):
+                continue
+            target = re.sub(r":\d+(?:-\d+)?$", "", span)
+            target = target.rstrip(".,;:")
+            if not target or target.endswith("..."):
+                continue
+            candidates = [os.path.join(root, target),
+                          os.path.join(root, os.path.dirname(path), target)]
+            if any(os.path.exists(candidate) for candidate in candidates):
+                continue
+            report.error(path, text.count("\n", 0, match.start()) + 1,
+                         f"names '{span}', which does not exist in the tree")
+
+
 # Suffixes whose files may cite an evidence log. A log is evidence for prose
 # (markdown, the host matrix) or for a script that produces or reads it; nothing
 # else in this tree has a reason to name one.
@@ -1926,7 +1975,8 @@ def selftest():
         "AGENTS.md": "# Router\n\nNo scaffold is named here. references/verification-matrix.tsv\n",
         "SKILL.md": "| Copy a scaffold | `templates/a/` |\n\n"
                     "- Not verified: a GPU path inside any host.\n\n"
-                    "Read `references/one.md` and `references/missing.md`.\n",
+                    "Read `references/one.md` and `references/missing.md`.\n\n"
+                    "The generator is `tools/no-such-generator.py`.\n",
         "references/one.md": "# one\n",
         "references/two.md": "# two\n",
         "references/verification-matrix.tsv": matrix,
@@ -2001,6 +2051,7 @@ def selftest():
         ("SKILL.md", "a gpu path unverified in a host"),
         ("evidence/lonely.log", "no tracked text names this file"),
         ("README.md", "says 2 workflows"),
+        ("SKILL.md", "names 'tools/no-such-generator.py', which does not exist"),
         ("references/runtime-comparison.md", "where evidence/timing/suite-timings.log recorded 1 s"),
     )
     failures = []
@@ -2019,6 +2070,7 @@ def selftest():
             check_evidence_citations(base, files, texts, report)
             check_tree_counts(base, files, texts, report)
             check_runtime_section(base, texts, report)
+            check_doc_paths(base, files, texts, report)
             problems = report.problems
             for path, text in wanted:
                 if not any(path == problem[0] and text.lower() in problem[2].lower()
@@ -2157,6 +2209,7 @@ def main():
     check_evidence_citations(root, files, texts, report)
     check_tree_counts(root, files, texts, report)
     check_runtime_section(root, texts, report)
+    check_doc_paths(root, files, texts, report)
     check_tool_inventory(root, files, texts, report)
     check_ort_pin(root, files, texts, report)
     check_llms_txt(root, report)

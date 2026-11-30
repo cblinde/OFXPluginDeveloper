@@ -184,7 +184,7 @@ templates/onnx-inference-ofx/
   src/ModelRunner.h  src/ModelRunner.cpp   one ORT session behind a pimpl
   src/AiCore.h  src/AiCore.cpp       packing, tiling, whole/tiled inference
   models/                            committed 611-byte model + golden tensor
-  tools/make-test-model.py           regenerates model and golden
+  tools/make-testmodels.py           regenerates model and golden
   test/run-tests.sh                  packing, golden, tiling, negative control, bundle
   test/ai_pipeline_test.cpp          the harness
   build.sh  build.bat                configure + build + report (Windows needs
