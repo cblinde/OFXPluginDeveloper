@@ -157,6 +157,13 @@ public:
   // destroyInstance; -1 (or an out-of-range index) selects none.
   void selectInstance(int index);
   int instanceCount() const;
+  // What the host wrote on the current instance's property set, read back
+  // through the property suite a plug-in uses (backlog row 100).
+  bool instanceHas(const char* property) const;
+  std::string instanceString(const char* property, int index = 0) const;
+  int instanceInt(const char* property, int index = 0) const;
+  double instanceDouble(const char* property) const;
+  const void* instancePointer(const char* property) const;
   OfxStatus destroyInstanceAt(int index);
 
   // Sets a parameter on one instance without changing the selected instance.

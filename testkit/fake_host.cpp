@@ -1485,6 +1485,14 @@ void initHostProps(PropSet* s, HostProfile profile) {
   const char* depths[] = {kOfxBitDepthFloat, kOfxBitDepthHalf, kOfxBitDepthByte};
   for (int i = 0; i < 3; ++i) setString(s, kOfxImageEffectPropSupportedPixelDepths, i, depths[i]);
   setString(s, kOfxImageEffectPropSupportedComponents, 0, kOfxImageComponentRGBA);
+  // The parameter-host half. A plug-in that probes these got a missing property
+  // here and a working value in a real host, which is a difference the contract
+  // should not have (backlog row 100). The paged layout is one column, ten rows:
+  // a shape a plug-in has to survive rather than the widest one.
+  setHostInteger(s, kOfxParamHostPropSupportsStrChoice, 1);
+  setHostInteger(s, kOfxParamHostPropSupportsStrChoiceAnimation, 1);
+  setInt(s, kOfxParamHostPropPageRowColumnCount, 0, 1);
+  setInt(s, kOfxParamHostPropPageRowColumnCount, 1, 10);
 }
 
 } // namespace
@@ -1694,6 +1702,12 @@ int FakeHost::createInstanceIndexed(const char* context) {
   const std::string name = "testkit-instance-" + std::to_string(impl_->instances.size());
   setString(&effect->props, kOfxImageEffectPropContext, 0, context);
   setString(&effect->props, kOfxPropName, 0, name.c_str());
+  // Both are plugin-instance properties the host owns: the handle is the same
+  // for every instance of a plug-in, and the duration is the effect's length in
+  // frames. A plug-in that reads either one at createInstance met a missing
+  // property before this line (backlog row 100).
+  setPointer(&effect->props, kOfxImageEffectPropPluginHandle, 0, &impl_->pluginDesc.props);
+  setDouble(&effect->props, kOfxImageEffectInstancePropEffectDuration, 0, 1.0);
   impl_->instances.push_back(effect);
   impl_->current = effect;
   const int index = static_cast<int>(impl_->instances.size()) - 1;
@@ -1713,6 +1727,60 @@ void FakeHost::selectInstance(int index) {
 }
 
 int FakeHost::instanceCount() const { return static_cast<int>(impl_->instances.size()); }
+
+// Read back what the host wrote, through the suite a plug-in uses, so a test
+// cannot pass on a value that only this file's bookkeeping knows about.
+namespace {
+// OfxPropertySetHandle is `struct OfxPropertySetStruct*`, and this file's PropSet
+// is its own type, so the handle is a reinterpret_cast - the same one mainEntry
+// makes when it hands the property set to the plug-in.
+OfxPropertySetHandle currentHandle(Impl* impl) {
+  return impl->current
+             ? reinterpret_cast<OfxPropertySetHandle>(&impl->current->props)
+             : nullptr;
+}
+} // namespace
+
+bool FakeHost::instanceHas(const char* property) const {
+  OfxPropertySetHandle handle = currentHandle(impl_);
+  int dimension = 0;
+  return handle &&
+         impl_->propSuite.propGetDimension(handle, property, &dimension) == kOfxStatOK &&
+         dimension > 0;
+}
+
+std::string FakeHost::instanceString(const char* property, int index) const {
+  OfxPropertySetHandle handle = currentHandle(impl_);
+  char* value = nullptr;
+  if (!handle || impl_->propSuite.propGetString(handle, property, index, &value) != kOfxStatOK ||
+      !value) {
+    return std::string();
+  }
+  return std::string(value);
+}
+
+int FakeHost::instanceInt(const char* property, int index) const {
+  OfxPropertySetHandle handle = currentHandle(impl_);
+  int value = 0;
+  if (!handle || impl_->propSuite.propGetInt(handle, property, index, &value) != kOfxStatOK) return 0;
+  return value;
+}
+
+double FakeHost::instanceDouble(const char* property) const {
+  OfxPropertySetHandle handle = currentHandle(impl_);
+  double value = 0.0;
+  if (!handle || impl_->propSuite.propGetDouble(handle, property, 0, &value) != kOfxStatOK) return 0.0;
+  return value;
+}
+
+const void* FakeHost::instancePointer(const char* property) const {
+  OfxPropertySetHandle handle = currentHandle(impl_);
+  void* value = nullptr;
+  if (!handle || impl_->propSuite.propGetPointer(handle, property, 0, &value) != kOfxStatOK) {
+    return nullptr;
+  }
+  return value;
+}
 
 OfxStatus FakeHost::destroyInstanceAt(int index) {
   if (index < 0 || index >= static_cast<int>(impl_->instances.size())) return kOfxStatErrBadHandle;
@@ -1737,6 +1805,9 @@ OfxStatus FakeHost::isIdentity(double time, const OfxRectI& window, std::string*
   setInt(&inArgs, kOfxImageEffectPropCudaEnabled, 0, 0);
   setInt(&inArgs, kOfxImageEffectPropMetalEnabled, 0, 0);
   fillTimeArgs(&inArgs, time, window);
+  // A full sequence render, not a GUI scrub: the property the spec puts in the
+  // action's inArgs and that a plug-in may branch on (backlog row 100).
+  setInt(&inArgs, kOfxPropIsInteractive, 0, 0);
   OfxStatus st = mainEntry(kOfxImageEffectActionIsIdentity, &outArgs, &inArgs);
   if (st == kOfxStatOK && identityClip) {
     char* name = nullptr;
@@ -1759,6 +1830,7 @@ OfxStatus FakeHost::render(double time, const OfxRectI& window) {
   }
   impl_->clDstWritten = false;
   fillTimeArgs(&inArgs, time, window);
+  setInt(&inArgs, kOfxPropIsInteractive, 0, 0);
   const OfxStatus st = mainEntry(kOfxImageEffectActionRender, &outArgs, &inArgs);
   if (impl_->clOn) readBackOpenCL();
   // After every render, before any check reads the pixels: a write past the
@@ -1834,6 +1906,7 @@ OfxStatus FakeHost::renderThumbnail(double time, const OfxRectI& window) {
   setString(&inArgs, kOfxImageEffectPropThumbnailRender, 0, "true");
   setString(&inArgs, kOfxImageEffectPropNoSpatialAwareness, 0, "true");
   fillTimeArgs(&inArgs, time, window);
+  setInt(&inArgs, kOfxPropIsInteractive, 0, 0);
   const OfxStatus st = mainEntry(kOfxImageEffectActionRender, &outArgs, &inArgs);
   assertCanary(impl_->dstImage, "a thumbnail render");
   return st;

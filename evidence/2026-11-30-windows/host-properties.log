@@ -1,0 +1,699 @@
+== [1/4] build (Release) ==
+[build] generator: Visual Studio 18 2026
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26300.
+-- OpenFX SDK: ab779510b265 from 'Z:/Tools-DEV/OFXPluginDeveloper_Local/.ofx-ref'
+-- Default gain: 2.0
+-- OFX plugin : ReferenceGain
+-- Bundle     : Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle
+-- Configuring done (0.1s)
+-- Generating done (0.1s)
+-- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-ofx/build
+MSBuild-Version 18.4.0+6e61e96ac für .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-ofx/CMakeLists.txt
+  ReferenceGain.vcxproj -> Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-ofx\build\bundle\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-ofx/CMakeLists.txt
+
+Bundle: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-ofx\build\bundle\ReferenceGain.ofx.bundle
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-ofx\build\bundle\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx
+  CPU only: this plug-in has no CUDA path.
+  layout: ReferenceGain.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents:
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    KERNEL32.dll
+
+== [2/4] artifact (exports, dependents) ==
+  layout: ReferenceGain.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents:
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    KERNEL32.dll
+
+== [3/4] host contract (LoadLibraryExW + fake host) ==
+Der Befehl "vswhere.exe" ist entweder falsch geschrieben oder
+konnte nicht gefunden werden.
+fake_host.cpp
+contract_main.cpp
+Code wird generiert...
+  host profile: nuke
+[stage] render
+[stage] thumbnail render
+[stage] concurrency
+[stage] byte destination
+[stage] unload
+[stage] render
+[stage] thumbnail render
+[stage] concurrency
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-ofx\build\bundle\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(0) returns a plug-in
+ok 6 - pluginApi
+ok 7 - apiVersion
+ok 8 - pluginIdentifier is non-empty
+ok 9 - pluginIdentifier
+ok 10 - pluginIdentifier stable across loads
+ok 11 - pluginVersion
+ok 12 - setHost is non-null
+ok 13 - mainEntry is non-null
+ok 14 - kOfxActionLoad
+ok 15 - kOfxActionDescribe
+ok 16 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 17 - descriptor lists the requested context
+ok 18 - descriptor sets a legal render thread safety
+ok 19 - param 'gain' declared
+ok 20 - param 'gain' type
+ok 21 - clip 'Source' declared
+ok 22 - clip 'Output' declared
+ok 23 - kOfxActionCreateInstance
+ok 24 - host publishes the properties a probing plug-in reads
+ok 25 - kOfxImageEffectActionRender
+ok 26 - descriptor declares CPURenderSupported
+ok 27 - descriptor declares NoSpatialAwareness
+ok 28 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 29 - thumbnail render produces the same frame as a full render
+ok 30 - a second instance can be created
+ok 31 - two instances are live at the same time
+ok 32 - instance 0 accepts its own gain
+ok 33 - instance 1 accepts a different gain
+ok 34 - render instance 0 while instance 1 is alive
+ok 35 - render instance 1 with its own settings
+ok 36 - instance 0 used its own value, not its neighbour's
+ok 37 - instance 1 used its own value, not its neighbour's
+ok 38 - instance for parallel worker 2
+ok 39 - instance for parallel worker 3
+ok 40 - set gain on the instance of parallel worker 0
+ok 41 - set gain on the instance of parallel worker 1
+ok 42 - set gain on the instance of parallel worker 2
+ok 43 - set gain on the instance of parallel worker 3
+ok 44 - concurrent renders produced every record
+ok 45 - every concurrent render returned kOfxStatOK
+ok 46 - every concurrent render produced a readable destination
+ok 47 - concurrent instances kept their own parameter values
+ok 48 - destroy instance 3
+ok 49 - destroy instance 2
+ok 50 - destroy instance 1
+ok 51 - render rejects a byte image
+ok 52 - baseline render before the rejected window
+ok 53 - render rejects a window outside the source bounds
+ok 54 - destination is unchanged after the rejected render
+ok 55 - baseline render inside the destination bounds
+ok 56 - render rejects a window outside the destination bounds
+ok 57 - destination is unchanged after the rejected render
+ok 58 - kOfxActionDestroyInstance
+ok 59 - kOfxActionUnload
+ok 60 - unload cycle completed
+ok 61 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-ofx\build\bundle\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx)
+ok 62 - OfxGetNumberOfPlugins is exported
+ok 63 - OfxGetPlugin is exported
+ok 64 - OfxGetNumberOfPlugins() >= 1
+ok 65 - OfxGetPlugin(0) returns a plug-in
+ok 66 - pluginApi
+ok 67 - apiVersion
+ok 68 - pluginIdentifier is non-empty
+ok 69 - pluginIdentifier
+ok 70 - pluginIdentifier stable across loads
+ok 71 - pluginVersion
+ok 72 - setHost is non-null
+ok 73 - mainEntry is non-null
+ok 74 - kOfxActionLoad
+ok 75 - kOfxActionDescribe
+ok 76 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 77 - descriptor lists the requested context
+ok 78 - descriptor sets a legal render thread safety
+ok 79 - param 'gain' declared
+ok 80 - param 'gain' type
+ok 81 - clip 'Source' declared
+ok 82 - clip 'Output' declared
+ok 83 - kOfxActionCreateInstance
+ok 84 - host publishes the properties a probing plug-in reads
+ok 85 - kOfxImageEffectActionRender
+ok 86 - descriptor declares CPURenderSupported
+ok 87 - descriptor declares NoSpatialAwareness
+ok 88 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 89 - thumbnail render produces the same frame as a full render
+ok 90 - a second instance can be created
+ok 91 - two instances are live at the same time
+ok 92 - instance[stage] byte destination
+[stage] unload
+ 0 accepts its own gain
+ok 93 - instance 1 accepts a different gain
+ok 94 - render instance 0 while instance 1 is alive
+ok 95 - render instance 1 with its own settings
+ok 96 - instance 0 used its own value, not its neighbour's
+ok 97 - instance 1 used its own value, not its neighbour's
+ok 98 - instance for parallel worker 2
+ok 99 - instance for parallel worker 3
+ok 100 - set gain on the instance of parallel worker 0
+ok 101 - set gain on the instance of parallel worker 1
+ok 102 - set gain on the instance of parallel worker 2
+ok 103 - set gain on the instance of parallel worker 3
+ok 104 - concurrent renders produced every record
+ok 105 - every concurrent render returned kOfxStatOK
+ok 106 - every concurrent render produced a readable destination
+ok 107 - concurrent instances kept their own parameter values
+ok 108 - destroy instance 3
+ok 109 - destroy instance 2
+ok 110 - destroy instance 1
+ok 111 - render rejects a byte image
+ok 112 - baseline render before the rejected window
+ok 113 - render rejects a window outside the source bounds
+ok 114 - destination is unchanged after the rejected render
+ok 115 - baseline render inside the destination bounds
+ok 116 - render rejects a window outside the destination bounds
+ok 117 - destination is unchanged after the rejected render
+ok 118 - kOfxActionDestroyInstance
+ok 119 - kOfxActionUnload
+ok 120 - unload cycle completed
+contract_test: 120 checks, 0 failed
+  host profile: resolve
+[stage] render
+[stage] thumbnail render
+[stage] concurrency
+[stage] byte destination
+[stage] unload
+[stage] render
+[stage] thumbnail render
+[stage] concurrency
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-ofx\build\bundle\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(0) returns a plug-in
+ok 6 - pluginApi
+ok 7 - apiVersion
+ok 8 - pluginIdentifier is non-empty
+ok 9 - pluginIdentifier
+ok 10 - pluginIdentifier stable across loads
+ok 11 - pluginVersion
+ok 12 - setHost is non-null
+ok 13 - mainEntry is non-null
+ok 14 - kOfxActionLoad
+ok 15 - kOfxActionDescribe
+ok 16 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 17 - descriptor lists the requested context
+ok 18 - descriptor sets a legal render thread safety
+ok 19 - param 'gain' declared
+ok 20 - param 'gain' type
+ok 21 - clip 'Source' declared
+ok 22 - clip 'Output' declared
+ok 23 - kOfxActionCreateInstance
+ok 24 - host publishes the properties a probing plug-in reads
+ok 25 - kOfxImageEffectActionRender
+ok 26 - descriptor declares CPURenderSupported
+ok 27 - descriptor declares NoSpatialAwareness
+ok 28 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 29 - thumbnail render produces the same frame as a full render
+ok 30 - a second instance can be created
+ok 31 - two instances are live at the same time
+ok 32 - instance 0 accepts its own gain
+ok 33 - instance 1 accepts a different gain
+ok 34 - render instance 0 while instance 1 is alive
+ok 35 - render instance 1 with its own settings
+ok 36 - instance 0 used its own value, not its neighbour's
+ok 37 - instance 1 used its own value, not its neighbour's
+ok 38 - instance for parallel worker 2
+ok 39 - instance for parallel worker 3
+ok 40 - set gain on the instance of parallel worker 0
+ok 41 - set gain on the instance of parallel worker 1
+ok 42 - set gain on the instance of parallel worker 2
+ok 43 - set gain on the instance of parallel worker 3
+ok 44 - concurrent renders produced every record
+ok 45 - every concurrent render returned kOfxStatOK
+ok 46 - every concurrent render produced a readable destination
+ok 47 - concurrent instances kept their own parameter values
+ok 48 - destroy instance 3
+ok 49 - destroy instance 2
+ok 50 - destroy instance 1
+ok 51 - render rejects a byte image
+ok 52 - baseline render before the rejected window
+ok 53 - render rejects a window outside the source bounds
+ok 54 - destination is unchanged after the rejected render
+ok 55 - baseline render inside the destination bounds
+ok 56 - render rejects a window outside the destination bounds
+ok 57 - destination is unchanged after the rejected render
+ok 58 - kOfxActionDestroyInstance
+ok 59 - kOfxActionUnload
+ok 60 - unload cycle completed
+ok 61 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-ofx\build\bundle\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx)
+ok 62 - OfxGetNumberOfPlugins is exported
+ok 63 - OfxGetPlugin is exported
+ok 64 - OfxGetNumberOfPlugins() >= 1
+ok 65 - OfxGetPlugin(0) returns a plug-in
+ok 66 - pluginApi
+ok 67 - apiVersion
+ok 68 - pluginIdentifier is non-empty
+ok 69 - pluginIdentifier
+ok 70 - pluginIdentifier stable across loads
+ok 71 - pluginVersion
+ok 72 - setHost is non-null
+ok 73 - mainEntry is non-null
+ok 74 - kOfxActionLoad
+ok 75 - kOfxActionDescribe
+ok 76 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 77 - descriptor lists the requested context
+ok 78 - descriptor sets a legal render thread safety
+ok 79 - param 'gain' declared
+ok 80 - param 'gain' type
+ok 81 - clip 'Source' declared
+ok 82 - clip 'Output' declared
+ok 83 - kOfxActionCreateInstance
+ok 84 - host publishes the properties a probing plug-in reads
+ok 85 - kOfxImageEffectActionRender
+ok 86 - descriptor declares CPURenderSupported
+ok 87 - descriptor declares NoSpatialAwareness
+ok 88 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 89 - thumbnail render produces the same frame as a full render
+ok 90 - a second instance can be created
+ok 91 - two instances are live at the same time
+ok 9[stage] byte destination
+[stage] unload
+2 - instance 0 accepts its own gain
+ok 93 - instance 1 accepts a different gain
+ok 94 - render instance 0 while instance 1 is alive
+ok 95 - render instance 1 with its own settings
+ok 96 - instance 0 used its own value, not its neighbour's
+ok 97 - instance 1 used its own value, not its neighbour's
+ok 98 - instance for parallel worker 2
+ok 99 - instance for parallel worker 3
+ok 100 - set gain on the instance of parallel worker 0
+ok 101 - set gain on the instance of parallel worker 1
+ok 102 - set gain on the instance of parallel worker 2
+ok 103 - set gain on the instance of parallel worker 3
+ok 104 - concurrent renders produced every record
+ok 105 - every concurrent render returned kOfxStatOK
+ok 106 - every concurrent render produced a readable destination
+ok 107 - concurrent instances kept their own parameter values
+ok 108 - destroy instance 3
+ok 109 - destroy instance 2
+ok 110 - destroy instance 1
+ok 111 - render rejects a byte image
+ok 112 - baseline render before the rejected window
+ok 113 - render rejects a window outside the source bounds
+ok 114 - destination is unchanged after the rejected render
+ok 115 - baseline render inside the destination bounds
+ok 116 - render rejects a window outside the destination bounds
+ok 117 - destination is unchanged after the rejected render
+ok 118 - kOfxActionDestroyInstance
+ok 119 - kOfxActionUnload
+ok 120 - unload cycle completed
+contract_test: 120 checks, 0 failed
+  host profile: natron
+[stage] render
+[stage] thumbnail render
+[stage] concurrency
+[stage] byte destination
+[stage] unload
+[stage] render
+[stage] thumbnail render
+[stage] concurrency
+- host profile: Testkit Fake Host (natron: tiles, background renderer) (natron)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-ofx\build\bundle\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(0) returns a plug-in
+ok 6 - pluginApi
+ok 7 - apiVersion
+ok 8 - pluginIdentifier is non-empty
+ok 9 - pluginIdentifier
+ok 10 - pluginIdentifier stable across loads
+ok 11 - pluginVersion
+ok 12 - setHost is non-null
+ok 13 - mainEntry is non-null
+ok 14 - kOfxActionLoad
+ok 15 - kOfxActionDescribe
+ok 16 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 17 - descriptor lists the requested context
+ok 18 - descriptor sets a legal render thread safety
+ok 19 - param 'gain' declared
+ok 20 - param 'gain' type
+ok 21 - clip 'Source' declared
+ok 22 - clip 'Output' declared
+ok 23 - kOfxActionCreateInstance
+ok 24 - host publishes the properties a probing plug-in reads
+ok 25 - kOfxImageEffectActionRender
+ok 26 - descriptor declares CPURenderSupported
+ok 27 - descriptor declares NoSpatialAwareness
+ok 28 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 29 - thumbnail render produces the same frame as a full render
+ok 30 - a second instance can be created
+ok 31 - two instances are live at the same time
+ok 32 - instance 0 accepts its own gain
+ok 33 - instance 1 accepts a different gain
+ok 34 - render instance 0 while instance 1 is alive
+ok 35 - render instance 1 with its own settings
+ok 36 - instance 0 used its own value, not its neighbour's
+ok 37 - instance 1 used its own value, not its neighbour's
+ok 38 - instance for parallel worker 2
+ok 39 - instance for parallel worker 3
+ok 40 - set gain on the instance of parallel worker 0
+ok 41 - set gain on the instance of parallel worker 1
+ok 42 - set gain on the instance of parallel worker 2
+ok 43 - set gain on the instance of parallel worker 3
+ok 44 - concurrent renders produced every record
+ok 45 - every concurrent render returned kOfxStatOK
+ok 46 - every concurrent render produced a readable destination
+ok 47 - concurrent instances kept their own parameter values
+ok 48 - destroy instance 3
+ok 49 - destroy instance 2
+ok 50 - destroy instance 1
+ok 51 - render rejects a byte image
+ok 52 - baseline render before the rejected window
+ok 53 - render rejects a window outside the source bounds
+ok 54 - destination is unchanged after the rejected render
+ok 55 - baseline render inside the destination bounds
+ok 56 - render rejects a window outside the destination bounds
+ok 57 - destination is unchanged after the rejected render
+ok 58 - kOfxActionDestroyInstance
+ok 59 - kOfxActionUnload
+ok 60 - unload cycle completed
+ok 61 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-ofx\build\bundle\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx)
+ok 62 - OfxGetNumberOfPlugins is exported
+ok 63 - OfxGetPlugin is exported
+ok 64 - OfxGetNumberOfPlugins() >= 1
+ok 65 - OfxGetPlugin(0) returns a plug-in
+ok 66 - pluginApi
+ok 67 - apiVersion
+ok 68 - pluginIdentifier is non-empty
+ok 69 - pluginIdentifier
+ok 70 - pluginIdentifier stable across loads
+ok 71 - pluginVersion
+ok 72 - setHost is non-null
+ok 73 - mainEntry is non-null
+ok 74 - kOfxActionLoad
+ok 75 - kOfxActionDescribe
+ok 76 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 77 - descriptor lists the requested context
+ok 78 - descriptor sets a legal render thread safety
+ok 79 - param 'gain' declared
+ok 80 - param 'gain' type
+ok 81 - clip 'Source' declared
+ok 82 - clip 'Output' declared
+ok 83 - kOfxActionCreateInstance
+ok 84 - host publishes the properties a probing plug-in reads
+ok 85 - kOfxImageEffectActionRender
+ok 86 - descriptor declares CPURenderSupported
+ok 87 - descriptor declares NoSpatialAwareness
+ok 88 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 89 - thumbnail render produces the same frame as a full render
+ok 90 - a second instance can be created
+ok 91 - two instances are live at the same time
+ok 92 - instance 0[stage] byte destination
+[stage] unload
+ accepts its own gain
+ok 93 - instance 1 accepts a different gain
+ok 94 - render instance 0 while instance 1 is alive
+ok 95 - render instance 1 with its own settings
+ok 96 - instance 0 used its own value, not its neighbour's
+ok 97 - instance 1 used its own value, not its neighbour's
+ok 98 - instance for parallel worker 2
+ok 99 - instance for parallel worker 3
+ok 100 - set gain on the instance of parallel worker 0
+ok 101 - set gain on the instance of parallel worker 1
+ok 102 - set gain on the instance of parallel worker 2
+ok 103 - set gain on the instance of parallel worker 3
+ok 104 - concurrent renders produced every record
+ok 105 - every concurrent render returned kOfxStatOK
+ok 106 - every concurrent render produced a readable destination
+ok 107 - concurrent instances kept their own parameter values
+ok 108 - destroy instance 3
+ok 109 - destroy instance 2
+ok 110 - destroy instance 1
+ok 111 - render rejects a byte image
+ok 112 - baseline render before the rejected window
+ok 113 - render rejects a window outside the source bounds
+ok 114 - destination is unchanged after the rejected render
+ok 115 - baseline render inside the destination bounds
+ok 116 - render rejects a window outside the destination bounds
+ok 117 - destination is unchanged after the rejected render
+ok 118 - kOfxActionDestroyInstance
+ok 119 - kOfxActionUnload
+ok 120 - unload cycle completed
+contract_test: 120 checks, 0 failed
+  host profile: resolve, refusing both capability writes
+[stage] render
+[stage] thumbnail render
+[stage] concurrency
+[stage] byte destination
+[stage] unload
+[stage] render
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+host refuses a write of kOfxImageEffectPropCPURenderSupported
+host refuses a write of kOfxImageEffectPropNoSpatialAwareness
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-ofx\build\bundle\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(0) returns a plug-in
+ok 6 - pluginApi
+ok 7 - apiVersion
+ok 8 - pluginIdentifier is non-empty
+ok 9 - pluginIdentifier
+ok 10 - pluginIdentifier stable across loads
+ok 11 - pluginVersion
+ok 12 - setHost is non-null
+ok 13 - mainEntry is non-null
+ok 14 - kOfxActionLoad
+ok 15 - kOfxActionDescribe
+ok 16 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 17 - descriptor lists the requested context
+ok 18 - descriptor sets a legal render thread safety
+ok 19 - param 'gain' declared
+ok 20 - param 'gain' type
+ok 21 - clip 'Source' declared
+ok 22 - clip 'Output' declared
+ok 23 - kOfxActionCreateInstance
+ok 24 - host publishes the properties a probing plug-in reads
+ok 25 - kOfxImageEffectActionRender
+ok 26 - descriptor: CPURenderSupported refused by this host, the plug-in still described
+ok 27 - descriptor: NoSpatialAwareness refused by this host, the plug-in still described
+ok 28 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 29 - thumbnail render produces the same frame as a full render
+ok 30 - a second instance can be created
+ok 31 - two instances are live at the same time
+ok 32 - instance 0 accepts its own gain
+ok 33 - instance 1 accepts a different gain
+ok 34 - render instance 0 while instance 1 is alive
+ok 35 - render instance 1 with its own settings
+ok 36 - instance 0 used its own value, not its neighbour's
+ok 37 - instance 1 used its own value, not its neighbour's
+ok 38 - instance for parallel worker 2
+ok 39 - instance for parallel worker 3
+ok 40 - set gain on the instance of parallel worker 0
+ok 41 - set gain on the instance of parallel worker 1
+ok 42 - set gain on the instance of parallel worker 2
+ok 43 - set gain on the instance of parallel worker 3
+ok 44 - concurrent renders produced every record
+ok 45 - every concurrent render returned kOfxStatOK
+ok 46 - every concurrent render produced a readable destination
+ok 47 - concurrent instances kept their own parameter values
+ok 48 - destroy instance 3
+ok 49 - destroy instance 2
+ok 50 - destroy instance 1
+ok 51 - render rejects a byte image
+ok 52 - baseline render before the rejected window
+ok 53 - render rejects a window outside the source bounds
+ok 54 - destination is unchanged after the rejected render
+ok 55 - baseline render inside the destination bounds
+ok 56 - render rejects a window outside the destination bounds
+ok 57 - destination is unchanged after the rejected render
+ok 58 - kOfxActionDestroyInstance
+ok 59 - kOfxActionUnload
+ok 60 - unload cycle completed
+host refuses a write of kOfxImageEffectPropCPURenderSupported
+host refuses a write of kOfxImageEffectPropNoSpatialAwareness
+ok 61 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-ofx\build\bundle\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx)
+ok 62 - OfxGetNumberOfPlugins is exported
+ok 63 - OfxGetPlugin is exported
+ok 64 - OfxGetNumberOfPlugins() >= 1
+ok 65 - OfxGetPlugin(0) returns a plug-in
+ok 66 - pluginApi
+ok 67 - apiVersion
+ok 68 - pluginIdentifier is non-empty
+ok 69 - pluginIdentifier
+ok 70 - pluginIdentifier stable across loads
+ok 71 - pluginVersion
+ok 72 - setHost is non-null
+ok 73 - mainEntry is non-null
+ok 74 - kOfxActionLoad
+ok 75 - kOfxActionDescribe
+ok 76 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 77 - descriptor lists the requested context
+ok 78 - descriptor sets a legal render thread safety
+ok 79 - param 'gain' declared
+ok 80 - param 'gain' type
+ok 81 - clip 'Source' declared
+ok 82 - clip 'Output' declared
+ok 83 - kOfxActionCreateInstance
+ok 84 - host publishes the properties a probing plug-in reads
+ok 85 - kOfxImageEffectA[stage] thumbnail render
+[stage] concurrency
+[stage] byte destination
+[stage] unload
+ctionRender
+ok 86 - descriptor: CPURenderSupported refused by this host, the plug-in still described
+ok 87 - descriptor: NoSpatialAwareness refused by this host, the plug-in still described
+ok 88 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 89 - thumbnail render produces the same frame as a full render
+ok 90 - a second instance can be created
+ok 91 - two instances are live at the same time
+ok 92 - instance 0 accepts its own gain
+ok 93 - instance 1 accepts a different gain
+ok 94 - render instance 0 while instance 1 is alive
+ok 95 - render instance 1 with its own settings
+ok 96 - instance 0 used its own value, not its neighbour's
+ok 97 - instance 1 used its own value, not its neighbour's
+ok 98 - instance for parallel worker 2
+ok 99 - instance for parallel worker 3
+ok 100 - set gain on the instance of parallel worker 0
+ok 101 - set gain on the instance of parallel worker 1
+ok 102 - set gain on the instance of parallel worker 2
+ok 103 - set gain on the instance of parallel worker 3
+ok 104 - concurrent renders produced every record
+ok 105 - every concurrent render returned kOfxStatOK
+ok 106 - every concurrent render produced a readable destination
+ok 107 - concurrent instances kept their own parameter values
+ok 108 - destroy instance 3
+ok 109 - destroy instance 2
+ok 110 - destroy instance 1
+ok 111 - render rejects a byte image
+ok 112 - baseline render before the rejected window
+ok 113 - render rejects a window outside the source bounds
+ok 114 - destination is unchanged after the rejected render
+ok 115 - baseline render inside the destination bounds
+ok 116 - render rejects a window outside the destination bounds
+ok 117 - destination is unchanged after the rejected render
+ok 118 - kOfxActionDestroyInstance
+ok 119 - kOfxActionUnload
+ok 120 - unload cycle completed
+contract_test: 120 checks, 0 failed
+
+== [4/4] install and load the installed copy ==
+  C:\Users\cblinde\AppData\Local\Temp\ofx-install-326568754\OFX\Plugins\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx
+[stage] render
+[stage] thumbnail render
+[stage] concurrency
+[stage] unload
+[stage] render
+[stage] thumbnail render
+[stage] concurrency
+[stage] unload
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-install-326568754\OFX\Plugins\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(0) returns a plug-in
+ok 6 - pluginApi
+ok 7 - apiVersion
+ok 8 - pluginIdentifier is non-empty
+ok 9 - pluginIdentifier
+ok 10 - pluginIdentifier stable across loads
+ok 11 - pluginVersion
+ok 12 - setHost is non-null
+ok 13 - mainEntry is non-null
+ok 14 - kOfxActionLoad
+ok 15 - kOfxActionDescribe
+ok 16 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 17 - descriptor lists the requested context
+ok 18 - descriptor sets a legal render thread safety
+ok 19 - param 'gain' declared
+ok 20 - param 'gain' type
+ok 21 - clip 'Source' declared
+ok 22 - clip 'Output' declared
+ok 23 - kOfxActionCreateInstance
+ok 24 - host publishes the properties a probing plug-in reads
+ok 25 - kOfxImageEffectActionRender
+ok 26 - descriptor declares CPURenderSupported
+ok 27 - descriptor declares NoSpatialAwareness
+ok 28 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 29 - thumbnail render produces the same frame as a full render
+ok 30 - a second instance can be created
+ok 31 - two instances are live at the same time
+ok 32 - render instance 0 while instance 1 is alive
+ok 33 - render instance 1 with its own settings
+ok 34 - two instances with identical settings produce identical pixels
+ok 35 - instance for parallel worker 2
+ok 36 - instance for parallel worker 3
+ok 37 - concurrent renders produced every record
+ok 38 - every concurrent render returned kOfxStatOK
+ok 39 - every concurrent render produced a readable destination
+ok 40 - concurrent renders with identical settings are identical
+ok 41 - destroy instance 3
+ok 42 - destroy instance 2
+ok 43 - destroy instance 1
+ok 44 - kOfxActionDestroyInstance
+ok 45 - kOfxActionUnload
+ok 46 - unload cycle completed
+ok 47 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-install-326568754\OFX\Plugins\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx)
+ok 48 - OfxGetNumberOfPlugins is exported
+ok 49 - OfxGetPlugin is exported
+ok 50 - OfxGetNumberOfPlugins() >= 1
+ok 51 - OfxGetPlugin(0) returns a plug-in
+ok 52 - pluginApi
+ok 53 - apiVersion
+ok 54 - pluginIdentifier is non-empty
+ok 55 - pluginIdentifier
+ok 56 - pluginIdentifier stable across loads
+ok 57 - pluginVersion
+ok 58 - setHost is non-null
+ok 59 - mainEntry is non-null
+ok 60 - kOfxActionLoad
+ok 61 - kOfxActionDescribe
+ok 62 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 63 - descriptor lists the requested context
+ok 64 - descriptor sets a legal render thread safety
+ok 65 - param 'gain' declared
+ok 66 - param 'gain' type
+ok 67 - clip 'Source' declared
+ok 68 - clip 'Output' declared
+ok 69 - kOfxActionCreateInstance
+ok 70 - host publishes the properties a probing plug-in reads
+ok 71 - kOfxImageEffectActionRender
+ok 72 - descriptor declares CPURenderSupported
+ok 73 - descriptor declares NoSpatialAwareness
+ok 74 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 75 - thumbnail render produces the same frame as a full render
+ok 76 - a second instance can be created
+ok 77 - two instances are live at the same time
+ok 78 - render instance 0 while instance 1 is alive
+ok 79 - render instance 1 with its own settings
+ok 80 - two instances with identical settings produce identical pixels
+ok 81 - instance for parallel worker 2
+ok 82 - instance for parallel worker 3
+ok 83 - concurrent renders produced every record
+ok 84 - every concurrent render returned kOfxStatOK
+ok 85 - every concurrent render produced a readable destination
+ok 86 - concurrent renders with identical settings are identical
+ok 87 - destroy instance 3
+ok 88 - destroy instance 2
+ok 89 - destroy instance 1
+ok 90 - kOfxActionDestroyInstance
+ok 91 - kOfxActionUnload
+ok 92 - unload cycle completed
+contract_test: 92 checks, 0 failed
+
+all Windows checks passed

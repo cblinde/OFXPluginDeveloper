@@ -1101,6 +1101,26 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     return failCycle(host);
   }
 
+  {
+    // Properties the spec says the host owns and that this harness did not
+    // publish, so a plug-in that probes one met a missing property here and a
+    // working value in a real host (backlog row 100). Read back through the
+    // property suite, from the handle the plug-in was given.
+    const bool handle = host.instancePointer(kOfxImageEffectPropPluginHandle) != nullptr;
+    const double duration = host.instanceDouble(kOfxImageEffectInstancePropEffectDuration);
+    const int columns = host.hostInteger(kOfxParamHostPropPageRowColumnCount, 0);
+    const int rows = host.hostInteger(kOfxParamHostPropPageRowColumnCount, 1);
+    const int strChoice = host.hostInteger(kOfxParamHostPropSupportsStrChoiceAnimation);
+    if (!check("host publishes the properties a probing plug-in reads",
+               handle && duration > 0.0 && columns > 0 && rows > 0 && strChoice == 1,
+               std::string("pluginHandle=") + (handle ? "set" : "missing") +
+                   " effectDuration=" + std::to_string(duration) + " pageColumns=" +
+                   std::to_string(columns) + " pageRows=" + std::to_string(rows) +
+                   " strChoiceAnimation=" + std::to_string(strChoice))) {
+      return failCycle(host);
+    }
+  }
+
   const OfxRectI window = {0, 0, spec.width, spec.height};
 
   if (spec.expectNonIdentity) {

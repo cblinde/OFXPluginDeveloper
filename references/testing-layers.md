@@ -311,9 +311,15 @@ What a minimal fake host must do:
    `kOfxImageEffectInstancePropEffectDuration`; on each image and render,
    `kOfxImageEffectPropPixelDepth`, `kOfxImageEffectPropComponents`,
    `kOfxImageEffectPropPreMultiplication` and `kOfxImageEffectPropRenderScale`.
-   `testkit/fake_host.cpp` publishes the subset its suites read and a plug-in
-   that probes further ones gets their absence; adding the rest is backlog
-   row 100. Six host builds in an external project failed in six different
+   `testkit/fake_host.cpp` now publishes every property in that list: the
+   paged-layout numbers and the StrChoice pair on the host, the plugin
+   handle and the effect duration on each instance, `kOfxPropIsInteractive`
+   in the render and isIdentity arguments, and the image properties it
+   already carried. The contract suite asserts them from the plug-in's side,
+   through the property suite rather than through the harness's own
+   bookkeeping ("host publishes the properties a probing plug-in reads",
+   [`host-properties.log`](../evidence/2026-11-30-windows/host-properties.log)).
+   Six host builds in an external project failed in six different
    suites before the list existed, each message naming the plug-in rather than
    the property
    ([`skill-feedback-sam3.txt`](../evidence/2026-11-30-feedback/skill-feedback-sam3.txt) G1)
