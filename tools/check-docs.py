@@ -118,6 +118,15 @@ What it checks, and why each one exists:
     finds nothing either. Two external reviews opened with that symptom; the first
     run here found three live cases, one of them a generator named
     `make-test-model.py` against the real `make-testmodels.py`.
+20. `path:line` citations must point at code. `check_anchors` validated the file
+    and the end of it, so a citation that survived three refactors landed on
+    `{`, `}`, `};`, `return;` or a blank line and still passed: eight of the
+    tree's citations did. A reader who follows a citation learns nothing from a
+    brace, and the citation is the navigation aid the library is built on.
+21. The OFX suite member counts against the headers. "All 18 `OfxPropertySuiteV1`
+    functions" was a claim about a header that is not tracked, so nothing read
+    it; an SDK release that adds a member would leave the document claiming
+    coverage it no longer has. Silent without `.ofx-ref`, like the anchors.
 """
 
 import argparse
@@ -797,6 +806,24 @@ def check_counts(root, files, texts, report):
         for line_number, line in enumerate(texts[path].splitlines(), 1):
             plain = mask_code(line)
 
+            # Only the phrases that claim the template set: "two plug-ins in one
+            # binary", "84 plug-ins" in a contract log and "32 plug-ins" of a
+            # reference project are counts of something else.
+            for match in re.finditer(
+                    r"\b(two|three|four|five|six|seven|eight|nine|ten|\d+) "
+                    r"(?:buildable|complete) (?:OpenFX )?plug-?ins?\b", plain, re.I):
+                try:
+                    stated = num(match.group(1).lower())
+                except KeyError:
+                    continue
+                # "two-input plug-ins" is a model shape, not a count.
+                if re.search(r"input plug-?ins?$", match.group(0), re.I):
+                    continue
+                if stated != template_count:
+                    report.error(path, line_number,
+                                 f"says {match.group(1)} plug-ins but templates/ holds "
+                                 f"{template_count} with a CMakeLists.txt")
+
             if re.search(r"\b(both|two) templates\b", plain, re.I) and template_count != 2:
                 report.error(path, line_number,
                              f"says 'both templates' but there are {template_count} templates "
@@ -1004,6 +1031,25 @@ def check_anchors(root, files, texts, report):
                 report.error(path, line_number,
                              f"anchor {target}:{number} is past the end of the file "
                              f"({total} lines)")
+                continue
+            # Existing and inside the file is not the same as pointing at
+            # something: eight citations in this tree landed on `{`, `}`, `};`,
+            # `return;` or a blank line after the code moved, and a reader who
+            # follows one learns nothing. Only this tree's sources are checked;
+            # an external header's formatting is not this repository's claim.
+            if target.startswith(".ofx-ref/") or resolved.startswith(
+                    os.path.join(root, "testkit", "official-host")):
+                continue
+            if not target.endswith((".cpp", ".h", ".hpp", ".c", ".py", ".sh", ".bat", ".ps1",
+                                    ".yml", ".yaml", ".cmake", ".txt")):
+                continue
+            with open(resolved, encoding="utf-8", errors="replace") as handle:
+                lines = handle.read().replace("\r\n", "\n").split("\n")
+            content = lines[number - 1].strip()
+            if not content or content in ("{", "}", "};", "});", "return;", "return 0;"):
+                report.error(path, line_number,
+                             f"anchor {target}:{number} points at "
+                             f"{'a blank line' if not content else repr(content)}, not at code")
 
 
 def check_link_shape(root, files, texts, report):
@@ -1755,6 +1801,43 @@ DOC_PATH = re.compile(
 DOC_PATH_EXOTIC = set("*<>{}$|")
 
 
+# ---------------------------------------------------- OFX suite member counts
+SUITE_CLAIM = re.compile(r"\b(\d+)\s*\*{0,2}\s*`?(Ofx\w+SuiteV\d)`?\s+functions\b")
+SUITE_STRUCT = re.compile(r"typedef struct (Ofx\w+SuiteV\d)\s*\{(.*?)\}\s*\1;", re.S)
+
+
+def check_suite_members(root, files, texts, report):
+    """`all N Ofx…SuiteV1 functions` against the SDK header that defines them.
+
+    `testing-layers.md` claims full coverage of 18 property-suite and 13
+    image-effect-suite functions. Those numbers live in the header, which is not
+    tracked, so nothing read them: an SDK release that adds a function leaves the
+    document claiming complete coverage while the new member is untested.
+    Silent on a clone without `.ofx-ref`, the same rule the anchors follow.
+    """
+    include = os.path.join(root, ".ofx-ref", "include")
+    if not os.path.isdir(include):
+        return
+    counts = {}
+    for name in sorted(os.listdir(include)):
+        if not name.endswith(".h"):
+            continue
+        text = read(os.path.join(include, name))
+        for match in SUITE_STRUCT.finditer(text):
+            suite = match.group(1)
+            counts[suite] = len(re.findall(r"\(\s*\*\s*\w+\s*\)", match.group(2)))
+    if not counts:
+        return
+    for path in files:
+        for number, line in enumerate(texts[path].splitlines(), 1):
+            for match in SUITE_CLAIM.finditer(line):
+                stated, suite = int(match.group(1)), match.group(2)
+                if suite in counts and counts[suite] != stated:
+                    report.error(path, number,
+                                 f"says {stated} {suite} functions; "
+                                 f".ofx-ref/include defines {counts[suite]}")
+
+
 def check_doc_paths(root, files, texts, report):
     """Every workspace path a document names in backticks has to be there.
 
@@ -1977,7 +2060,14 @@ def selftest():
                     "- Not verified: a GPU path inside any host.\n\n"
                     "Read `references/one.md` and `references/missing.md`.\n\n"
                     "The generator is `tools/no-such-generator.py`.\n",
-        "references/one.md": "# one\n",
+        "references/one.md": "# one\n\nA brace: `templates/a/CMakeLists.txt:2`.\n\n"
+                             "Coverage: all **3** `OfxFakeSuiteV1` functions.\n",
+        ".ofx-ref/include/ofxFake.h":
+            "typedef struct OfxFakeSuiteV1 {\n"
+            "    OfxStatus (*a)(void);\n"
+            "    OfxStatus (*b)(void);\n"
+            "} OfxFakeSuiteV1;\n",
+        "templates/a/CMakeLists.txt": "# a\n\n{\n",
         "references/two.md": "# two\n",
         "references/verification-matrix.tsv": matrix,
         "references/verification-status.md": record,
@@ -2052,6 +2142,8 @@ def selftest():
         ("evidence/lonely.log", "no tracked text names this file"),
         ("README.md", "says 2 workflows"),
         ("SKILL.md", "names 'tools/no-such-generator.py', which does not exist"),
+        ("references/one.md", "anchor templates/a/CMakeLists.txt:2 points at"),
+        ("references/one.md", "says 3 OfxFakeSuiteV1 functions"),
         ("references/runtime-comparison.md", "where evidence/timing/suite-timings.log recorded 1 s"),
     )
     failures = []
@@ -2068,9 +2160,11 @@ def selftest():
             check_ci_template_coverage(base, files, texts, report)
             check_host_run_claims(base, files, texts, report)
             check_evidence_citations(base, files, texts, report)
+            check_anchors(base, files, texts, report)
             check_tree_counts(base, files, texts, report)
             check_runtime_section(base, texts, report)
             check_doc_paths(base, files, texts, report)
+            check_suite_members(base, files, texts, report)
             problems = report.problems
             for path, text in wanted:
                 if not any(path == problem[0] and text.lower() in problem[2].lower()
@@ -2210,6 +2304,7 @@ def main():
     check_tree_counts(root, files, texts, report)
     check_runtime_section(root, texts, report)
     check_doc_paths(root, files, texts, report)
+    check_suite_members(root, files, texts, report)
     check_tool_inventory(root, files, texts, report)
     check_ort_pin(root, files, texts, report)
     check_llms_txt(root, report)

@@ -535,6 +535,13 @@ make the choice visible — and the consequence is packaging, not a second build
     (**[V]**, [`../evidence/2026-11-27-windows/row19-host-cuda-bundle.log`](../evidence/2026-11-27-windows/row19-host-cuda-bundle.log)).
     Read the label as "which stack the preload saw", never as "my bundle's
     copies are the ones in use".
+  * **Order: components first, dispatcher last.** A dispatcher loaded before its
+    components resolves them lazily, through a plain `LoadLibrary` whose search
+    does not include the plug-in's directory - the component load is what fails,
+    one frame later, with no line in any log. Preload the components, then the
+    dispatcher. Preload `onnxruntime_providers_shared.dll` too: it sits beside the
+    CUDA provider, it is safe to load on its own, and without it the provider's
+    import fails before any CUDA file is looked for (**B**).
   * **One unneeded file must not end the GPU attempt.** Keep loading the rest, let
     the session decide, and name the file that failed in the label if the provider
     then fails. The template records skipped and failed names and appends them to

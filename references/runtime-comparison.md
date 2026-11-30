@@ -19,7 +19,7 @@ below is the checks, not the compiler.
 | Suite | Wall clock | Assertions | Verdict |
 |---|---|---|---|
 | docs: `check-docs.py` + its `--selftest`, `check-workflows.py`, `check-shell.sh` | 5.4 s | 33 documents, 4 workflows, 27 scripts | 0 problems |
-| provenance: `check-provenance.py --self-test`, then the scan | 9.3 s | 109 files with an SPDX line, every line of 45+ characters compared against the SDK, six allowlisted idioms re-checked against it | 0 problems |
+| provenance: `check-provenance.py --self-test`, then the scan | 9.3 s | every source file with an SPDX line, every line of 45+ characters compared against the SDK, each allowlisted idiom re-checked against it | 0 problems |
 | `minimal-ofx`: build, artifact, contract ×5, install/load | 11.4 s | 562 | `all Windows checks passed` |
 | `minimal-cuda-ofx`: build, artifact, GPU harness, contract ×3, the `gpux` run, mode gates | 24.8 s | 486 + 98 | `all Windows checks passed` |
 | `minimal-opencl-ofx`: build, path policy, artifact, contract ×3 + the forced-CPU pass, `opencl_suite` | 20.8 s | 354 + 29 + 94 + 38 | `OK: the OpenCL template passed on this machine` |

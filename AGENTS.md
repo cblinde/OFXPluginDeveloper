@@ -1,6 +1,6 @@
 # AGENTS.md
 
-A plan library plus four buildable OpenFX plug-ins. This file routes; the
+A plan library plus five buildable OpenFX plug-ins. This file routes; the
 reasoning lives in the documents it points at. Keep it a router.
 
 ## Commands
@@ -8,7 +8,7 @@ reasoning lives in the documents it points at. Keep it a router.
 ```bash
 ./run-tests.sh                              # docs check + every build + every suite
 templates/minimal-ofx/build.sh              # one plug-in, from a clean checkout
-python3 tools/check-docs.py                 # documentation drift, ~1 s
+python3 tools/check-docs.py                 # documentation drift, ~4 s
 python3 tools/probe-env.py                  # which toolchain this machine has
 ```
 

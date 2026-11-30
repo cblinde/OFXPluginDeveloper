@@ -89,6 +89,15 @@ nothing embeds the source path in the output [V].
 
 ---
 
+**Every MSVC flag on a target that also compiles CUDA needs the language guard.**
+`target_compile_options(tgt PRIVATE /W3)` reaches the `.cu` as well, and nvcc
+answers `A single input file is required for a non-link phase` - a message about
+nothing that is in the file. Write `$<$<COMPILE_LANGUAGE:CXX>:/W3>` and the flag
+stops at the C++ sources (**[V]**, the ONNX template's warning level; **[B]** for
+the nvcc message). No target in this repository mixes the two today, so the
+unguarded form would pass every test here and fail in the first project that adds
+a kernel to a template with a warning level.
+
 ## 3. Compile-level requirements, with evidence
 
 ### 3.1 Two include directories, not three

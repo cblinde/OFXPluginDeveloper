@@ -988,6 +988,18 @@ and the Linux row [`v151-properties.log`](../evidence/2026-11-26-linux/v151-prop
 Windows log, so that row cannot drift silently. The OpenCL and Vulkan templates
 have no Linux row because those suites have never run there.
 
+### Choosing the interpreter
+
+`py -3.12` fails on a machine whose CPython installs are not registered with the
+launcher, which turns "no interpreter" into a connect error two steps later. This
+repository does not use the launcher: `run-tests.sh` takes the first of
+`.venv/Scripts/python.exe`, `.venv/bin/python`, `python3` and `python` that
+actually runs (Git Bash resolves `python3` to the Microsoft Store stub, which
+prints an install advert and exits non-zero), and hands that path to every
+`tools/` script. Create the environment once with `python -m venv .venv` and
+install the requirements into it; a version selector in a script is a dependency
+on the registry, not on Python (**B** for the failure, **[V]** for the probe).
+
 ### The tools on their own
 
 The commands above run everything; each of these answers one question and is
@@ -996,7 +1008,7 @@ worth reaching for while debugging rather than through the suite:
 | Command | Question it answers |
 |---|---|
 | `python3 tools/probe-env.py` | which compiler, generator, CUDA toolkit and Python this machine has, and whether the MSVC it found is one the CUDA toolkit accepts: the `_MSC_VER` window is read from that toolkit's `crt/host_config.h` (1920..1949 on 13.0, 1910..1949 on 12.x here) and compared with every `…\VC\Tools\MSVC\*` toolset on disk, so a too-new newest toolset prints the older one to pin instead of letting nvcc find out; `--self-test` removes a capability and has to report not-ready |
-| `python3 tools/check-docs.py` | documentation drift - links, anchors, counts, provenance labels, section references, the heading skeleton; ~1 s. Five of its checks are about the tree rather than the prose: every `templates/*/CMakeLists.txt` is named by README, AGENTS and SKILL (and every `templates/<name>` any document writes exists), every template is offered by a table row in SKILL and README, every `references/*.md` exists and is routed to, every template is built by `run-tests.sh` or by a workflow that builds templates - which may leave one out only by writing `not built here: templates/<name>` and why - and a sentence calling a GPU path "not verified" in a host is held against `verification-matrix.tsv`. Since 2026-11-27 it also adds up: the suite table in `runtime-comparison.md` §1 is compared with the counts in the committed full-run log, per template and in total - the inference row's `778` and the `2,929` above it were 100 high for a day and no check noticed - and a claimed count of templates is read past the two spelled words the rule used to know (`All four templates guard the write`), while a subset and a dated record stay legal. The lowercase half of that - `all three templates` mid-sentence - was walked by hand on 2026-11-27, fourteen sentences, and each one now names the templates it means (`the reference, CUDA and inference templates`) or carries its date as a record of the tree then; a bare `three templates` with no names is what the rule cannot see and what the next reader has to check. `--selftest` builds two synthetic trees, one with every fault, one clean. It also holds the ONNX Runtime pin: every document that names an `onnxruntime-linux-x64-<version>` path has to agree with the `default:` of the `version` input in `.github/actions/onnx-runtime/action.yml` (the input, not the first default in the file - `package` and `platform` carry defaults too). A file that no longer has that shape - no `inputs:` block, no `version` entry, no default under it, a default that is not a version - is a named failure, not a pass that checked nothing, and plain version mentions are measurements, not failed |
+| `python3 tools/check-docs.py` | documentation drift - links, anchors, counts, provenance labels, section references, the heading skeleton; ~4 s. Five of its checks are about the tree rather than the prose: every `templates/*/CMakeLists.txt` is named by README, AGENTS and SKILL (and every `templates/<name>` any document writes exists), every template is offered by a table row in SKILL and README, every `references/*.md` exists and is routed to, every template is built by `run-tests.sh` or by a workflow that builds templates - which may leave one out only by writing `not built here: templates/<name>` and why - and a sentence calling a GPU path "not verified" in a host is held against `verification-matrix.tsv`. Since 2026-11-27 it also adds up: the suite table in `runtime-comparison.md` §1 is compared with the counts in the committed full-run log, per template and in total - the inference row's `778` and the `2,929` above it were 100 high for a day and no check noticed - and a claimed count of templates is read past the two spelled words the rule used to know (`All four templates guard the write`), while a subset and a dated record stay legal. The lowercase half of that - `all three templates` mid-sentence - was walked by hand on 2026-11-27, fourteen sentences, and each one now names the templates it means (`the reference, CUDA and inference templates`) or carries its date as a record of the tree then; a bare `three templates` with no names is what the rule cannot see and what the next reader has to check. `--selftest` builds two synthetic trees, one with every fault, one clean. It also holds the ONNX Runtime pin: every document that names an `onnxruntime-linux-x64-<version>` path has to agree with the `default:` of the `version` input in `.github/actions/onnx-runtime/action.yml` (the input, not the first default in the file - `package` and `platform` carry defaults too). A file that no longer has that shape - no `inputs:` block, no `version` entry, no default under it, a default that is not a version - is a named failure, not a pass that checked nothing, and plain version mentions are measurements, not failed |
 | `python3 tools/check-workflows.py` | the workflows as files: every `uses:` in `.github/workflows/` and in a composite action names a 40-character commit with a `# vX.Y.Z` comment, and the shape faults a YAML error leaves behind (tab indentation, a quoted or flow value that does not close on its line, an odd number of double quotes in a plain scalar, a key twice in one mapping, a block scalar whose content sits at its key's column, a job with neither `runs-on` nor `uses`, a job with both). Two rules keep it small: a value is only read when it *starts* with a quote or a bracket, and a flow collection has to close on its own line - the tree writes them inline, a flow across lines is actionlint's job. `--selftest` feeds it ten broken workflows, a clean file that carries the two false positives the first version reported (`Don't break`, `]` inside a quoted string) and an empty root. Not a YAML parser: actionlint in `docs.yml` proves the schema and the shell in `run:` |
 | `python3 tools/check-runtime.py <ort-root>` | `ORT_API_VERSION`, the entry points this repository calls, and with `--detect-host-major <dir>` the CUDA major a host ships (read from its `cublas64_<n>.dll`), provider exports and the CUDA imports; `--require-api` and `--require-plugin-provider` gate a root, `--require-cuda-major N` gates the one fact a host reports as `Error 1114` - the CUDA major the provider's imports name, read from `cublas64_13.dll` / `libcublas.so.12` rather than from a version table - and `--self-test` proves the reading on fixtures it builds, including a 13-against-12 refusal and a 12-against-12 pass |
 | `python3 tools/check-provenance.py` | the two provenance claims as files: every tracked source file carries `SPDX-License-Identifier: BSD-3-Clause` in its first four lines (after the shebang, `@echo off` or `#version` where a comment cannot be first), and every line of 45 characters or more in this tree that also appears verbatim in the fetched OpenFX SDK is on a written-down list of API idioms - `throwSuiteStatusException`, `addSupportedContext`, `setRenderWindow`, the `getBounds()` call - with the reason for each. Measured 2026-11-27: 51 matches, six distinct, 0 problems; the line count it compared is printed by the tool, not quoted in prose because it moves with every edit. Every allowlisted line is also checked against the corpus it came from, so an SDK that respells one cannot leave a stale entry behind, and `OFX_PROVENANCE_CORPUS` (`:` or `;` separated) compares against more than one checkout - a directory named there that does not exist exits 1 instead of being skipped. Without `.ofx-ref/` the scan prints `NOT VERIFIED` and exits 0: a machine that has not fetched the SDK has not answered the question. `--self-test` proves the allowlist matches a stripped line, that a corpus without the idioms reports every entry, and that a plain copied line is reported |
@@ -1410,6 +1422,23 @@ What remains genuinely unbuilt is L7 (timings), the GPU execution path, and L8
 not verified, no matter how many unit and contract tests pass. That is stated in
 the same terms in [`../SKILL.md`](../SKILL.md) §5 and
 [`reference-projects.md`](reference-projects.md) §9.
+
+## 16. Three assumptions a harness makes that the API does not
+
+Each of these produced a green check on a wrong result **[B]**:
+
+- **Environment variables set inside the host are not always the plug-in's.** A
+  `SetEnvironmentVariableA` in the host process is invisible to a plug-in linked
+  against its own static CRT, which takes its copy of the environment at startup.
+  Export the variable from the parent process before launch; a harness that sets
+  it after `LoadLibrary` proves nothing about the plug-in's own debug path.
+- **"The second image fetched" is not "the output image".** A plug-in may fetch
+  dst before src. Identify images by clip identity, as the host does, not by the
+  order of `fetchImage` calls; this sits beside the pitch and pointer rules in
+  `checklists.md` section D.
+- **`0` is a value, not "not assigned".** A harness that treats zero as absent
+  turns `mode = 0` into the declared default and then compares the wrong path.
+  Write the default of every enum down and test the zero case explicitly.
 
 ## Provenance labels
 

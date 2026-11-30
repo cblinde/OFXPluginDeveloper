@@ -87,7 +87,7 @@ Three things the samples deliberately do not show, and where to look instead:
 | Missing from the samples | Look at |
 |---|---|
 | Packaging (bundle layout, exported symbols, `RUNPATH`) | `templates/minimal-cuda-ofx/CMakeLists.txt`, [`cmake-and-linking.md`](cmake-and-linking.md) §2 and §3 |
-| A render-thread-safety statement | `templates/minimal-cuda-ofx/src/Plugin.cpp:317` and the header default quoted in §3.2 |
+| A render-thread-safety statement | `templates/minimal-cuda-ofx/src/Plugin.cpp:652` and the header default quoted in §3.2 |
 | Tests that fail when the pitch, alpha or tiling is wrong | `templates/*/test/`, [§8](#8-how-the-numbers-here-are-reproduced) |
 
 One negative finding is worth recording because it is commonly assumed
@@ -199,15 +199,15 @@ their defaults are the opposite of what they assume:
   output images can contain pixel data that is only a subset of their full RoD",
   and if you say `false` the host "should supply full RoD images"
   (`.ofx-ref/include/ofxImageEffect.h:849`–`:857`). So `false` is the *deliberate* statement, and
-  the templates make it: `templates/minimal-cuda-ofx/src/Plugin.cpp:303` and
-  `templates/onnx-inference-ofx/src/Plugin.cpp:365` (`setSupportsTiles(false)`
+  the templates make it: `templates/minimal-cuda-ofx/src/Plugin.cpp:638` and
+  `templates/onnx-inference-ofx/src/Plugin.cpp:549` (`setSupportsTiles(false)`
   in `describe()`). `GPUGain` makes the same opt-out with a compile-time constant:
   `#define kSupportsTiles false` at `.ofx-ref/Support/Plugins/GPUGain/GPUGain.cpp:20`, applied at `:361`,
   `:411` and `:418`.
 - **`kOfxImageEffectPluginRenderThreadSafety` defaults to
   `kOfxImageEffectRenderInstanceSafe`** (`.ofx-ref/include/ofxImageEffect.h:623`–`:629`), not to
-  `Unsafe`. The templates set it anyway (`templates/minimal-cuda-ofx/src/Plugin.cpp:317`,
-  `templates/onnx-inference-ofx/src/Plugin.cpp:375`) because the value is a promise a
+  `Unsafe`. The templates set it anyway (`templates/minimal-cuda-ofx/src/Plugin.cpp:652`,
+  `templates/onnx-inference-ofx/src/Plugin.cpp:559`) because the value is a promise a
   reviewer must be able to check; the CUDA template's comment above `:317` states
   exactly what `InstanceSafe` buys and why `FullySafe` would be a lie for its
   per-render state.
@@ -301,7 +301,7 @@ further rules the template teaches by construction:
   errors are invisible until a synchronisation point, which is precisely why the
   sync policy above matters.
 - **Advertise the capability only when the path exists.** The whole block is
-  behind `#ifdef OFXPLUGIN_WITH_CUDA` (`templates/minimal-cuda-ofx/src/Plugin.cpp:319`);
+  behind `#ifdef OFXPLUGIN_WITH_CUDA` (`templates/minimal-cuda-ofx/src/Plugin.cpp:264`);
   a build without a toolkit must not tell the host it can take device pointers.
 
 ### 3.6 Region of interest and tiling
@@ -315,7 +315,7 @@ further rules the template teaches by construction:
   RoD" (`.ofx-ref/include/ofxImageEffect.h:849`–`:857`). Saying `true` means you accept partial
   images and must produce correct output for them; saying `false` asks the host
   for full-RoD fetches. The templates do their own tiling and therefore say
-  `false` (`templates/minimal-cuda-ofx/src/Plugin.cpp:303`), with a comment that spells out
+  `false` (`templates/minimal-cuda-ofx/src/Plugin.cpp:638`), with a comment that spells out
   the difference.
 - **Internal tiling requires a halo at least as large as the model's or kernel's
   receptive field radius.** The contract is documented at
@@ -559,11 +559,11 @@ the one-liner an index promises.
 
 | You need | Open |
 |---|---|
-| Several input clips, negotiated at render time | `Merge/Merge.cpp:1559` (`eContextGeneral`); the node is 2,055 lines |
+| Several input clips, negotiated at render time | `Merge/Merge.cpp:1559` (`eContextGeneral`) |
 | Time remapping, and telling the host which frames you will read | `Retime/Retime.cpp:428` (the comment that states the contract) and `:477` (`getFramesNeeded`) |
 | A different frame on every scanline | `SlitScan/SlitScan.cpp:296` (`getFramesNeededRange`), `:315` (`getFramesNeeded`) |
 | A frozen frame | `FrameHold/FrameHold.cpp:77` |
-| An RoI that follows a warp | `Distortion/Distortion.cpp:2980` (`getRegionsOfInterest`); the node is 6,634 lines |
+| An RoI that follows a warp | `Distortion/Distortion.cpp:2980` (`getRegionsOfInterest`) |
 | Writing parameters from inside `render` | `ImageStatistics/ImageStatistics.cpp:98` — the comment explains why the write is deferred |
 | An OpenGL render suite, with a GPU on/off parameter | `Shadertoy/Shadertoy.cpp:1240`, `:2296` (`setSupportsOpenGLRender`) |
 | Overlay interacts | 18 node sources use `OverlayInteract`; start with `Transform/Transform.cpp`, `Crop/Crop.cpp`, `Card3D/Card3D.cpp` |
@@ -580,7 +580,7 @@ index.
 | `ofxCUDAImageEffectSuite->getCudaStream(handle, &stream)` | There is no CUDA suite. `grep -rn "CUDA.*Suite" .ofx-ref/include/` matches a comment. The stream arrives as `kOfxImageEffectPropCudaStream` in the render inArgs (`ofxGPURender.h:617`), and only if the effect advertised `kOfxImageEffectPropCudaStreamSupported` (`:588`) |
 | "Ensure explicit stream synchronisation (`cudaStreamSynchronize`, or the host stream)" | Backwards. With a host stream, the plug-in SHOULD NOT wait and SHOULD NOT call `cudaDeviceSynchronize()` at any time (`ofxGPURender.h:608`–`:610`). Wait only when no stream was supplied — see [`ofx-lifecycle-and-threads.md`](ofx-lifecycle-and-threads.md) |
 | Transition progress parameter `TransitionMain` | `kOfxImageEffectTransitionParamName`, value `"Transition"` (`ofxImageEffect.h:1475`) |
-| "`ImageStatistics`: atomic GPU reduction kernels" | One CPU translation unit, `ImageStatistics/ImageStatistics.cpp` (2,959 lines). No GPU code exists anywhere in that repository |
+| "`ImageStatistics`: atomic GPU reduction kernels" | One CPU translation unit, `ImageStatistics/ImageStatistics.cpp`. No GPU code exists anywhere in that repository |
 | `GainPlugin`, `TemporalBlurPlugin`, … under `DaVinci-Resolve-OpenFX-Samples` | No public Blackmagic repository of that name; the only GitHub match is an archived third-party copy. The sample plug-ins ship inside the Resolve installer, which is why the public SDK is the ASWF `openfx` repository |
 
 Two habits follow. An index's *count* is nodes, not repositories: the "50" above

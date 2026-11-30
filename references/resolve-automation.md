@@ -1223,7 +1223,7 @@ down because two of these questions cost a failed attempt each, and a third
 ### 15.1 The `.pyi` is the authority, and the `README.md` is not
 
 `Support/Developer/Scripting/` ships three things worth opening: `README.md` (699
-lines of prose), `DaVinciResolveScript.pyi` (3645 lines of signatures with
+lines of prose), `DaVinciResolveScript.pyi` (thousands of signatures, each with
 docstrings) and `CHANGELOG.md` (dated, per release). They do not agree. Counted
 on 21.2.0.5:
 
@@ -1350,6 +1350,30 @@ plug-in's own buffer.
 - `tests/resolve/README.md` - how to repeat it, and what it does not prove.
 - `references/host-resolve.md` - what the **plug-in** may assume about the host,
   as opposed to what a **script** can make the host do.
+
+## 16. Three levels, and the traps that cost the most cycles
+
+The host is the slowest place to find a bug, and most host behaviour is
+reproducible without it **[B]**. Test at the lowest level that can answer the
+question:
+
+| Level | What runs | What it can prove | What it cannot |
+|---|---|---|---|
+| 1. the engine's own CLI | the runtime or kernel command, no OFX | numbers: throughput, a golden's error, a device's presence | anything about the host contract |
+| 2. a headless OFX host compiled into that CLI | `testkit/`: the fake host, the contract suite, the artifact check | the OFX contract - actions, property validation, exported entry points, pixels against a golden | the host's cache, its colour management, its menus |
+| 3. Resolve itself, driven by its scripting API | `tests/resolve/` | that the effect appears, applies and renders in a real timeline | anything repeatable on Windows, where it is never headless |
+
+Traps at level 3, each measured in the feedback's own runs **[B]**:
+
+- `GetEffectsList()` returns an empty list until a project is open.
+- `AddEffect` takes the exact menu path and returns a bool nobody asserts; a wrong
+  path is a silent no-op.
+- The scripting API cannot set OFX parameter values, so a plug-in whose defaults
+  are pass-through renders pass-through and looks broken.
+- A modal dialog freezes the script with no exception and no timeout.
+- `DeleteProject` fails unless `CloseProject` ran first.
+- A crash spoils the run invisibly: count the Windows event log before and after
+  the render, or a failed frame is just a short one.
 
 ## Provenance labels
 

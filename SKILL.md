@@ -82,8 +82,6 @@ crash with no stack trace.
 
 ---
 
----
-
 ## 2. Routing: which file to load
 
 Load **one** row's file, not the set. Every file is self-contained; the paths are
@@ -251,8 +249,10 @@ find build/bundle -name '*.ofx' -type f
 nm -D --defined-only <bundle>/Contents/Linux-x86-64/<Name>.ofx | grep ' T '
 ```
 
-The requirement is **exactly two exported entry-point names**,
-`OfxGetNumberOfPlugins` and `OfxGetPlugin`. Total dynamic-symbol count depends on
+The requirement is **two exported entry-point names**, `OfxGetNumberOfPlugins`
+and `OfxGetPlugin` - plus `OfxSetHost`, which is legal and optional and which
+`references/cmake-and-linking.md` §3.6 describes; the templates here do not
+define it, so their artifact checks pin two and a third export fails them. Total dynamic-symbol count depends on
 the build: `-fvisibility=hidden` alone still exports five weak `std::` helpers
 (measured: 7 symbols **[V]**); the version script in
 `templates/minimal-ofx/exports.map` removes those too, to 2. A count of 5 `T`
@@ -278,8 +278,6 @@ Copy the bundle into the host's plugin directory (`references/packaging-and-inst
 
 ---
 
----
-
 ## 4. Mandatory git workflow
 
 Commit and push continuously — after a new file compiles, a working build, a
@@ -297,8 +295,6 @@ the next reader ("use rowBytes so padded thumbnails do not shear", not "fix
 stride"); verify before pushing, not after. Types: `feat`, `fix`, `build`, `docs`,
 `refactor`, `perf`, `test`, `chore`; scopes: `template`, `kernel`, `cmake`,
 `skill`, `hosts`.
-
----
 
 ---
 

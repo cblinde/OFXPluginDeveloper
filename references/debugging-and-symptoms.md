@@ -204,7 +204,7 @@ registration hook or Support translation unit gets past `ld` and fails at
 | compile | `error: expected class-name before '{' token` on `public OFX::ImageProcessor` | `ofxsImageEffect.h` includes `ofxsParam.h`, `ofxsInteract.h`, `ofxsMessage.h` and the OFX C headers — never the processor header; `ImageProcessor` is declared at `Support/include/ofxsProcessing.h:28` | `#include "ofxsProcessing.h"` beside `ofxsImageEffect.h`. The message then changes to the real error (an `override` or constructor mismatch), which is progress, not a new problem |
 | compile | `fatal error C1189: -- unsupported Microsoft Visual Studio version!` | the toolkit's `host_config.h` predates the installed MSVC | `vcvars64.bat -vcvars_ver=14.44` (newest accepted), or `-allow-unsupported-compiler`; matrix in [`cmake-and-linking.md`](cmake-and-linking.md) §5 |
 | link | `relocation R_X86_64_PC32 against symbol ... can not be used when making a shared object; recompile with -fPIC` | an object in the module was compiled without position-independent code — a Support TU or a `.cu`. Reproduced by compiling `Support/Library/ofxsImageEffect.cpp` without `-fPIC` and linking it into a `.so` | `POSITION_INDEPENDENT_CODE ON` / `-fPIC` on the module and every translation unit, then rebuild from a clean directory |
-| link, or load without `-z defs` | `dlopen` fails with `undefined symbol: _ZN3OFX6Plugin12getPluginIDsERSt6vectorIPNS_13PluginFactoryESaIS3_EE`, and the host enumerates zero plug-ins. The module itself links; add `-Wl,--no-undefined` (`-z defs`) and it becomes `undefined reference to 'OFX::Plugin::getPluginIDs(std::vector<OFX::PluginFactory*, std::allocator<OFX::PluginFactory*> >&)'` | the hook is missing, has the wrong signature, or sits in an anonymous namespace; Support calls it at `Support/Library/ofxsImageEffect.cpp:3039` | define `void OFX::Plugin::getPluginIDs(OFX::PluginFactoryArray&)` at namespace scope and push a factory with static storage — working example at `templates/minimal-ofx/src/Plugin.cpp:261` |
+| link, or load without `-z defs` | `dlopen` fails with `undefined symbol: _ZN3OFX6Plugin12getPluginIDsERSt6vectorIPNS_13PluginFactoryESaIS3_EE`, and the host enumerates zero plug-ins. The module itself links; add `-Wl,--no-undefined` (`-z defs`) and it becomes `undefined reference to 'OFX::Plugin::getPluginIDs(std::vector<OFX::PluginFactory*, std::allocator<OFX::PluginFactory*> >&)'` | the hook is missing, has the wrong signature, or sits in an anonymous namespace; Support calls it at `Support/Library/ofxsImageEffect.cpp:3039` | define `void OFX::Plugin::getPluginIDs(OFX::PluginFactoryArray&)` at namespace scope and push a factory with static storage — working example at `templates/minimal-ofx/src/Plugin.cpp:322` |
 | load | `undefined symbol: OFX::…` at `dlopen`, or the same names as `undefined reference` once you link with `-z defs` | a Support translation unit is missing from the target, or one of your helpers is not in the source list | compile all eight `Support/Library/*.cpp` into the module (`file(GLOB …)`) and add every new file to `add_library` |
 | artifact check | `nm -D --defined-only` shows 5 weak `W void std::vector<OFX::…>::_M_realloc_insert<…>` helpers beside the two entry points, and `build.sh` stops with `FAIL: the dynamic symbol table has 7 defined symbols, expected exactly 2` | `-fvisibility=hidden` does not reach weak template instantiations | pin the export list with a version script — `templates/minimal-ofx/exports.map`; `cmake-and-linking.md` §3.5 |
 
@@ -297,6 +297,33 @@ list is ordered roughly by how often it is the cause.
 | Drawing the overlay before tiling | overlay drawn inside the tile loop | The overlay enters the model's receptive field and changes with tile size | Draw after inference, once per frame |
 
 ---
+
+## 8. Read the crash before the log
+
+Two host crashes were graded "out of memory" - once by an agent, once by a user -
+while the exception code was `0xc0000374` (heap corruption), the plug-in's log
+held no allocation failure, and 10.5 of 12 GB was free **[B]**. The exit code is
+the cheapest evidence in the session and it was read last.
+
+| Code | Name | What it usually means |
+|---|---|---|
+| `0xc0000374` | heap corruption | detected at the next allocation or free, **not caused there** - the write that broke it is earlier |
+| `0xc0000409` | stack buffer overrun, fast fail | a checked violation; the fail is deliberate, the cause is upstream |
+| `0xc0000005` | access violation | read the faulting address: near zero is a member read through a null pointer, `0xffff...` is a wild pointer |
+| `0xc00000fd` | stack overflow | recursion, or a large frame array in a thread with a small stack |
+
+Then, in this order, before any code change:
+
+1. The WER `Report.wer` beside the dump is **UTF-16**; `type` on Windows shows
+   mojibake until it is decoded, which is why it gets skipped.
+2. A minidump carries its exception stream, module list and every thread's stack.
+   Sixty lines of Python read all three, and the module list is what says whether
+   the crash was in our `.ofx`, in the runtime, or in the host.
+3. The faulting stack names the path that *reported*, not the one that caused: a
+   heap-corruption dump points at whichever `free` ran next.
+4. Three runs, in this order: disable our plug-in, disable the neighbour it shares
+   a process with, force the CPU path. A crash that follows the neighbour is not
+   ours, and no log will ever say so.
 
 ## Provenance labels
 

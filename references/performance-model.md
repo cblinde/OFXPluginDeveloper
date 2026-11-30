@@ -547,6 +547,60 @@ What the table says, and what it does not:
   (`onnxruntime-openvino`), which is the shape a plug-in would actually ship,
   and which is a different question from "OpenVINO's own runtime".
 
+## 7. Memory is three numbers, and frames come in two counts
+
+"Memory" in a host is not one reading, and the number a tool shows first is
+usually the least useful **[B]**. On one 1.4 GB GPU run the feedback measured
+three readings that disagree by an order of magnitude: 2.05 GB working set,
+12-13 GB private bytes (which include the device allocations on WDDM), and
+11.4 GB on the GPU process counter - while `nvidia-smi` read 573 MiB and saw none
+of it.
+
+| Counter | What it answers | What it hides |
+|---|---|---|
+| working set | what is resident and touchable | shared pages, and anything the driver keeps on the card |
+| private bytes / commit | what the process has claimed | memory reserved and never written |
+| GPU process counter | what the driver charged to this process | other processes on the same card |
+
+The rule that follows: **assert the number your code controls and print the ones
+it does not.** A plug-in controls the frames it allocates and the arena it asks
+the runtime for; it controls neither the host's cache nor the driver's staging.
+
+Two frame counts a decade apart - 20 and 200, not 199 and 200 - separate a leak
+from a plateau; one count cannot. A cache that grew 21 MB per frame sat behind a
+green "memory stable over 200 frames" check for weeks **[B]**, because the check
+asserted that a matte came out, which no allocation can prevent.
+
+## 8. A performance pass a reviewer can fail
+
+Adjectives cannot be reviewed; a table with a ceiling can. The order below is the
+one that caught the feedback's most expensive wrong number: an aggregate trace
+summary attributed 66 % of node time to `Transpose` and shaped a roadmap, and the
+same trace with shapes and dtypes printed beside the durations showed 4 % **[B]**.
+
+1. **State the ceiling first.** Bytes in, bytes out, and the bandwidth of the
+   memory the data actually lives in. A measured time far above a small multiple
+   of that is not a kernel to optimise but a copy to find.
+2. **Split the phases.** Session creation, encode, inference, decode, the bridge
+   to the host's buffer. One wall clock hides which of them grew; `bench_ep.py`
+   already reports session and steady state separately.
+3. **Cold and warm, with every cache switchable.** A run that reuses the
+   provider's kernel cache and the graph-optimised model is a different
+   measurement; say which one the table holds.
+4. **Steady state over changing content.** A short clip repeats the same frame and
+   a cache hit looks like a kernel win. Run long enough for the content to change.
+5. **Scale the resolution** - 1080p and 4K - and report the exponent, not the two
+   numbers: a per-pixel cost doubles with the pixel count, a per-dispatch cost
+   does not.
+6. **Measure the cache-hit path separately** from the miss.
+7. **Both memory plateaus** (section 7), with the free-VRAM reading taken
+   immediately before each run so a neighbouring process is not the explanation.
+8. **Two instances**, because a session per instance multiplies every number
+   above (backlog row 98).
+
+When a row of the table cannot be produced, say so in a column. A footnote is
+where these claims go to be forgotten.
+
 ## Provenance labels
 
 Tags in this document mean exactly what they meant in the document it came from:
