@@ -26,8 +26,13 @@ ok 17 - no staging directory survives a refused stage
 ok 18 - a source without its licence is refused
 ok 19 - the refusal names the licence path
 ok 20 - nothing is created when no source is complete
+ok 21 - the fixture stages a target to crash on
+ok 22 - an interrupted run is repaired before the next check
+ok 23 - the restored target is the previous bundle, not a half copy
+ok 24 - the run that could not stage still fails
+ok 25 - no backup directory is left after the repair
 
-stage-bundle-test: 20 checks, 0 failed
+stage-bundle-test: 25 checks, 0 failed
 
 # The five modes, and how each fixture produces one:
 #
@@ -42,6 +47,14 @@ stage-bundle-test: 20 checks, 0 failed
 #                       this build imports cudnn 9", the previous target survives
 #   missing licence     the licence path is checked per source, never assumed; with
 #                       one source and no licence nothing is created at all
+#   killed run          the target is moved to `<target>.previous` by hand to look
+#                       like a run killed between the two renames; the next run
+#                       restores it before its first check, and the incomplete
+#                       source that follows still exits 1 with the bundle in place
+#
+# The first version of the script deleted a leftover `.previous` at the start of
+# every attempt - which destroyed the only copy exactly in the state the
+# transaction exists for. That is the fault check 22 covers now.
 #
 # What this does not prove: that ORT, a host or Windows would load the bundle the
 # script produced. It proves the staging step - the copy, the hash, the rename and

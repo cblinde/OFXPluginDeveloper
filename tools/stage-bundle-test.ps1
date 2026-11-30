@@ -150,6 +150,24 @@ Check 'a source without its licence is refused' ($result.Code -eq 1) $result.Tex
 Check 'the refusal names the licence path' ($result.Text -match 'licence LICENSES/onnxruntime-LICENSE\.txt is not in this source') $result.Text
 Check 'nothing is created when no source is complete' (-not (Test-Path -LiteralPath $target))
 
+# 6. A run killed between the two renames: the target is missing and
+#    `<target>.previous` holds the only copy. The next run restores it before it
+#    does anything else, and an incomplete source then exits 1 with the target back.
+New-Source $sourceB 'b'
+$result = Invoke-Stager ($common + @('-Source', "$sourceB"))
+Check 'the fixture stages a target to crash on' ($result.Code -eq 0) $result.Text
+Move-Item -LiteralPath $target -Destination "$target.previous"
+$sourceBroken = Join-Path $root 'source-broken'
+New-Source $sourceBroken 'broken'
+Remove-Item -LiteralPath (Join-Path $sourceBroken 'onnxruntime-ofx.dll')
+$result = Invoke-Stager ($common + @('-Source', $sourceBroken))
+Check 'an interrupted run is repaired before the next check' `
+    ($result.Text -match 'restored .* from a previous run') $result.Text
+Check 'the restored target is the previous bundle, not a half copy' `
+    ((Get-Content -LiteralPath (Join-Path $target 'OnnxInference.ofx') -Raw) -eq 'module b')
+Check 'the run that could not stage still fails' ($result.Code -eq 1) $result.Text
+Check 'no backup directory is left after the repair' (-not (Test-Path -LiteralPath "$target.previous"))
+
 Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
 
 if ($script:failures -eq 0) {

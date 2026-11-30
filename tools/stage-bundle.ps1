@@ -118,6 +118,15 @@ $entries = Read-Manifest $Manifest
 $staging = "$Target.staging"
 $backup = "$Target.previous"
 
+# A previous run killed between the two renames leaves the target missing and the
+# backup holding the only copy. Restoring it comes first, before any check that can
+# exit: "a failure never leaves half a directory" has to include the process being
+# killed, not only an error this script catches.
+if ((Test-Path -LiteralPath $backup) -and -not (Test-Path -LiteralPath $Target)) {
+    Move-Item -LiteralPath $backup -Destination $Target
+    Say "stage-bundle: restored '$Target' from a previous run's backup"
+}
+
 $complete = @()
 $reasons = @()
 foreach ($root in $Source) {
@@ -150,7 +159,12 @@ foreach ($root in $complete) {
     try {
         Say "stage-bundle: staging from $root"
         if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
-        if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force }
+        # A backup next to an intact target is debris from an interrupted run; one
+        # next to a missing target was already restored above, so nothing here may
+        # delete the only copy.
+        if ((Test-Path -LiteralPath $backup) -and (Test-Path -LiteralPath $Target)) {
+            Remove-Item -LiteralPath $backup -Recurse -Force
+        }
         New-Item -ItemType Directory -Path $staging -Force | Out-Null
 
         foreach ($entry in $entries) {
@@ -179,6 +193,9 @@ foreach ($root in $complete) {
                 New-Item -ItemType Directory -Path $licenceDir -Force | Out-Null
             }
             Copy-Item -LiteralPath $licenceFrom -Destination $licenceTo -Force
+            if ((Get-Sha256 $licenceFrom) -ne (Get-Sha256 $licenceTo)) {
+                throw ("copy of the licence {0} does not match its source" -f $Licence)
+            }
         }
 
         Assert-Generation -Root $staging -Expected $ExpectGeneration

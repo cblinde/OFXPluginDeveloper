@@ -44,7 +44,18 @@ and
 and are not rows of this table: the 2026-11-28 pass read 124.2 s on its
 stopwatch with the CUDA suite at **584** checks, and adding its seconds to these
 counts would mix two trees. That pass's output, row by row, is
-[`review-full-cycle.log`](../evidence/2026-11-28-windows/review-full-cycle.log). The rows move with the machine as much as with the
+[`review-full-cycle.log`](../evidence/2026-11-28-windows/review-full-cycle.log).
+
+**What `run-tests-full.log` is for this pass, and what it is not.** It is not one
+end-to-end `./run-tests.sh` capture. After the skip counter landed, the file was
+re-recorded from the five `.bat` runners, per template: every `contract_test` and
+`skip` line they printed, which is what the count gate and §2 compare against. The
+end-to-end capture of the pass *before* that change is kept as
+[`run-tests-full-2026-11-30-before-the-skip-counter.log`](../evidence/2026-11-30-windows/run-tests-full-2026-11-30-before-the-skip-counter.log)
+(497 lines, section headers, host profiles, summary block, exit status), and its
+totals are the 3,238 this section no longer quotes. A fresh end-to-end capture of
+the current tree is owed; the machine's volume was full when the numbers were
+re-recorded, so the per-template lines are what exists. **[U]** until that run. The rows move with the machine as much as with the
 code - this pass is slower on 30 more CUDA checks and on a compiler cache that
 is not warm the same way twice - so the table quotes the stopwatch number as
 elapsed wall clock for the whole set and not as a target (**V**).
@@ -64,11 +75,16 @@ failed` or `opencl_suite:` / `vulkan_suite:` / `vulkan_mode_test: N checks, 0
 failed`. The inference row is 154 x 3 + 156 + 88: three host profiles, the step
 that renders the model the bundle ships, and the tiled pass. A check is one
 assertion: one struct field, one action answer, one pixel comparison, one label.
-**A skip is not in the 3,392.** `contract_main.cpp` prints it as `skip N - ...`
-on its own numbered line with a counter of its own (2026-11-30), because a
-property the run did not exercise must not look like one it asserted: two
-skips in this pass, both in the inference template's tiled run, where
-`--concurrency-threads 0` means no concurrent render was attempted at all.
+**Two skips are not in the 3,392.** `contract_main.cpp` prints one as `skip N -
+...` on its own numbered line with a counter of its own (2026-11-30), because a
+property the run did not exercise must not look like one it asserted: two such
+lines in this pass, both in the inference template's tiled run, where
+`--concurrency-threads 0` means no concurrent render was attempted at all. One
+skip-shaped line is still inside the total and named here rather than left to be
+found: `ok N - declared kOfxImageEffectRenderUnsafe: no concurrent render is
+promised, test skipped by name`, which asserts what the plug-in promised rather
+than measuring anything. The row that asked for the separation named the ROI and
+concurrency sites and left that one as an assertion, so the count keeps it.
 
 **769 across the fifteen `contract_test` runs of the sixteen controls** is the
 negative-control suite, which is not a count of passes: nine of the controls drive

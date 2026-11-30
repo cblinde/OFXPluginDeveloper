@@ -92,9 +92,11 @@ copy by SHA-256, refuses a `cudnn64_<n>.dll` whose `<n>` is not the generation t
 build imports (`found cudnn64_8.dll, this build imports cudnn 9`), falls through to
 the next complete source when one loses a file between the check and the copy, and
 swaps the staging directory into place with a rename, so a failure leaves the
-previous target exactly as it was. The licence is checked per source, never copied
-from a path that is assumed ([`stage-bundle.log`](../evidence/2026-11-30-windows/stage-bundle.log),
-20 checks: `tools/stage-bundle-test.ps1`). **What it does not do:** it is not wired
+previous target exactly as it was, and restores a `<target>.previous` left behind by
+a run that was killed between the two renames before it does anything else. The
+licence is checked per source, never copied from a path that is assumed, and the
+copied text is hash-compared like every other file ([`stage-bundle.log`](../evidence/2026-11-30-windows/stage-bundle.log),
+25 checks: `tools/stage-bundle-test.ps1`). **What it does not do:** it is not wired
 into the template builds, which copy a handful of files with CMake, and it says
 nothing about whether a host loads the result - that is `check-ofx-artifact.bat`
 and `verify-bundle.bat`.

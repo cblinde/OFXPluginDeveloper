@@ -380,8 +380,16 @@ is external (**B**).
    first frame runs; `session.save_model_format=ORT` writes the optimised graph
    beside the model and a session created from that file skips the optimiser,
    which is what `SessionRequest::cacheGraph` asks for and
-   `OFX_ONNX_GRAPH_CACHE=1` turns on in the plug-in (a folder that refuses a file
-   turns it off by itself). Measured on 2026-11-30 with the same binary at three
+   `OFX_ONNX_GRAPH_CACHE=1` turns on in the plug-in; the folder is probed for
+   whether a file can be *created* there, and a probe that fails turns the cache
+   off. The probe cannot see a full disk, so a write failure still throws out of
+   the constructor - with the switch on, that is a render that fails; with it off
+   (the default) the path is unchanged. Three limits are recorded rather than
+   hidden: the cache name carries no runtime version, so an ORT upgrade leaves a
+   `.ort` that is tried, refused, deleted and rebuilt once per model; the probe
+   file `<model>.onnx.ort.probe` is created and removed next to the model on every
+   construction while the switch is on; and only the model's mtime invalidates the
+   cache, so a model replaced by one with the same timestamp keeps the old graph. Measured on 2026-11-30 with the same binary at three
    sizes, loading the cached graph was slower than optimising the model every
    time: 1.2 against 0.8 ms at 4 KiB of graph, 7.3 against 1.9 ms at 303 KiB,
    13.0 against 10.4 ms at 3.4 MB (medians of three runs each, `plain` measured
