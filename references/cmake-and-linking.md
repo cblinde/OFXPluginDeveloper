@@ -227,6 +227,40 @@ only at the count. `exports.map` is untouched and the templates still pin two
 whose third name is a helper, [`third-export-gate.log`](../evidence/2026-11-30-windows/third-export-gate.log);
 the ELF branch of `build.sh` is unrun here, because this machine has no `nm`, **[U]**).
 
+#### OfxGetPlugin: the guard the configure generates
+
+`OfxGetPlugin` is the one export whose body is wrong for a host that scans plug-ins.
+`ofxsImageEffect.cpp:3066-3078` reports an out-of-range request with
+`OFX::Log::error(nth >= numPlugs, ...)` and then indexes `OFX::ofxPlugs[nth]`
+anyway: on this tree it answered with a non-null pointer for both `nth = 1` on a
+one-plugin binary and `nth = -1`, while `ofxCore.h:558-566` requires NULL for an
+index the binary does not have, and hosts do walk one past the count.
+
+Every template therefore generates that one translation unit at configure time. The
+glob that collects `Support/Library/*.cpp` leaves `ofxsImageEffect.cpp` out, and
+CMake writes `${CMAKE_CURRENT_BINARY_DIR}/ofx-entry/ofxsImageEffect-guarded.cpp`
+with a range check added after `init()`. The checkout stays byte-identical: a copy
+that can be diffed is a different thing from an edit inside a dependency that
+nobody reviews. The generation also refuses to run when the body it expects is not
+there - if the needle (`EXPORT OfxPlugin* OfxGetPlugin(int nth)`, the brace, and
+`  init();`) is missing, the configure stops with `OFXPLUGIN_ENTRY_GUARD: ... is not
+the shape this guard was written against` instead of shipping an unchecked entry
+point. The copy includes `ofxsSupportPrivate.h` from its own old directory, so the
+generated file gets `${OFX_SOURCE_DIR}/Support/Library` on its include path.
+
+`-DOFXPLUGIN_ENTRY_GUARD=OFF` compiles the library's own body and exists only to
+show the contract test failing on the break it guards. `testkit/contract_main.cpp`
+now asserts, in every run and right after the count, that `OfxGetPlugin(count)` and
+`OfxGetPlugin(-1)` are NULL - the stubs under `testkit/negative-controls/` already
+answer `nth == 0 ? &plugin : 0`, so the negative controls keep failing for their
+own fault and not for this one. **[V]**: with the guard off, `minimal-ofx` stops at
+`FAIL OfxGetPlugin(count) is NULL - one past the last plug-in: the module answered
+with a pointer`; with the default, the five Windows runners print `124`, `168`,
+`124`, `124` and `154` checks per profile, 0 failed, and the install runs `96`, `104`,
+`100`, `96` and `90` ([`entry-guard.log`](../evidence/2026-11-30-windows/entry-guard.log)).
+The ELF side is unrun here **[U]**: `ofxsImageEffect.cpp` is the same file, but this
+machine's suites are the `.bat` ones.
+
 ### 3.7 Registration: one function, and it is required at link time
 
 The plug-in defines exactly one hook:

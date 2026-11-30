@@ -937,6 +937,21 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     return failCycle(host);
   }
 
+  // OFX requires NULL for any index this binary does not have (ofxCore.h:558-566),
+  // and a host scanning plug-ins walks one past the count. Support's own body
+  // indexes `OFX::ofxPlugs[nth]` unchecked and answered with whatever pointer sat
+  // there - non-null for both `count` and -1 on a one-plugin binary - which is why
+  // each template compiles the guard this repository's configure generates
+  // (references/cmake-and-linking.md section 3.6).
+  if (!check("OfxGetPlugin(count) is NULL - one past the last plug-in",
+             module.plugin(count) == nullptr, "the module answered with a pointer")) {
+    return failCycle(host);
+  }
+  if (!check("OfxGetPlugin(-1) is NULL", module.plugin(-1) == nullptr,
+             "the module answered with a pointer")) {
+    return failCycle(host);
+  }
+
   OfxPlugin* p = module.plugin(0);
   if (!check("OfxGetPlugin(0) returns a plug-in", p != nullptr)) return failCycle(host);
 

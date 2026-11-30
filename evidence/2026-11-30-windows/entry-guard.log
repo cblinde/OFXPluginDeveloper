@@ -1,0 +1,65 @@
+# entry guard: OfxGetPlugin answers NULL for an index the binary does not have
+#
+# Windows 11, MSVC 14.50, 2026-11-30. `templates/minimal-ofx` configured once with
+# the guard off and once with the default, then the five `.bat` runners as they
+# ship. The lines below are copied from the run logs; the harness stops at the
+# first failure, so the unguarded run reaches check 5 and never check 6.
+
+== minimal-ofx, -DOFXPLUGIN_ENTRY_GUARD=OFF, host profile nuke ==
+FAIL OfxGetPlugin(count) is NULL - one past the last plug-in: the module answered with a pointer
+contract_test: 5 checks, 1 failed
+
+== minimal-ofx, default build ==
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 67 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 68 - OfxGetPlugin(-1) is NULL
+contract_test: 124 checks, 0 failed
+ok 53 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 54 - OfxGetPlugin(-1) is NULL
+contract_test: 96 checks, 0 failed
+
+== minimal-cuda-ofx (CPU_ONLY fallback), default build ==
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 90 - OfxGetPlugin(-1) is NULL
+contract_test: 168 checks, 0 failed
+ok 57 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 58 - OfxGetPlugin(-1) is NULL
+contract_test: 104 checks, 0 failed
+
+== minimal-opencl-ofx, default build ==
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 67 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 68 - OfxGetPlugin(-1) is NULL
+contract_test: 124 checks, 0 failed
+ok 55 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 56 - OfxGetPlugin(-1) is NULL
+contract_test: 100 checks, 0 failed
+
+== minimal-vulkan-ofx, default build ==
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 67 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 68 - OfxGetPlugin(-1) is NULL
+contract_test: 124 checks, 0 failed
+ok 55 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 56 - OfxGetPlugin(-1) is NULL
+contract_test: 100 checks, 0 failed
+ok 53 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 54 - OfxGetPlugin(-1) is NULL
+contract_test: 96 checks, 0 failed
+
+== onnx-inference-ofx, default build, CPU ONNX Runtime root ==
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 82 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 83 - OfxGetPlugin(-1) is NULL
+contract_test: 154 checks, 0 failed
+ok 83 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 84 - OfxGetPlugin(-1) is NULL
+contract_test: 156 checks, 0 failed
+ok 50 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 51 - OfxGetPlugin(-1) is NULL
+contract_test: 90 checks, 0 failed
