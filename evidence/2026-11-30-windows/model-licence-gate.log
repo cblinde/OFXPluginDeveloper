@@ -1,0 +1,44 @@
+# The model-licence rule in testkit/check-ofx-artifact.bat, 2026-11-30, Windows 11.
+#
+# Backlog row 115: weights are a third-party item of their own, and the notice is
+# the one nobody remembers (packaging-and-install.md section 2). The artifact check
+# now fails a bundle whose Contents\Resources holds a .onnx or .engine with no
+# licence text beside it, and names the model and the path it expected.
+#
+# Fixture: .validation/artifacts/model-unlicenced.ofx.bundle. Contents/Win64 holds a
+# copy of OpenCLGain.ofx and Contents/Resources a 12-byte stand-in for the weights,
+# so the layout stage, the runtime notices and the export count all pass and the run
+# reaches dumpbin once the licence is present - a wrong verdict elsewhere cannot be
+# mistaken for this rule.
+
+## Negative: model.onnx, no licence text beside it                       exit 1
+  layout: model-unlicenced.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+FAIL: the bundle ships model.onnx with no licence text beside it
+  expected "…\Contents\Resources\model-LICENSE.txt" beside the weights: a third-party
+  model's notice travels with the model (packaging-and-install.md section 2).
+
+## Positive: model-LICENSE.txt beside the weights                        exit 0
+  models: 1 model file(s), each with a licence text beside it
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+
+## Positive: the dot form, model.LICENSE.md                              exit 0
+  models: 1 model file(s), each with a licence text beside it
+
+## Negative: weights.engine, no licence text beside it                   exit 1
+FAIL: the bundle ships weights.engine with no licence text beside it
+  expected "…\Contents\Resources\weights-LICENSE.txt" beside the weights: a third-party
+  model's notice travels with the model (packaging-and-install.md section 2).
+
+## A bundle the rule does not fire on
+# .validation/build-sdk/bundle/ReferenceGain.ofx.bundle, whose Resources holds no
+# model: layout and exports pass, the models line is not printed, exit 0.
+
+## What this does not prove
+# That the text beside the weights is the right licence or names the model's own
+# terms - the check asks whether a file of that name exists, not what it says. It is
+# also the Windows gate only: build.sh's artifact stage has no equivalent, which is
+# why the Linux side stays a documentation rule.
+# The rule did fire on a bundle nobody built for it: .validation/build-gpu-selfcontained
+# carries model.onnx from the 2026-11-27 provider-only experiment with no licence
+# beside it and now fails, which is the case this rule exists for.

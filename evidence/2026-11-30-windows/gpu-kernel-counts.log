@@ -1,0 +1,36 @@
+# The CUDA harness's own summary line, 2026-11-30, Windows 11, RTX 3060 (sm_86).
+#
+# Backlog row 94: the "28 launcher cases" these documents quote came from a log of
+# the backlog era, so nothing compared it with anything. The harness now prints the
+# components it compared and the launches it submitted, in the same
+# `name: N <unit>, M failed` shape the contract harness uses, and this file keeps
+# that line beside the run it came from.
+#
+# Built the way templates/minimal-cuda-ofx/test/run-tests.bat builds it: vcvars64
+# with MSVC 14.44 pinned (CUDA 13 accepts nothing newer), then
+#   nvcc -DOFXPLUGIN_WITH_CUDA=1 -gencode arch=compute_86,code=sm_86 -O2 -std=c++17
+#        test/gpu-kernel-test.cu -o gpu-kernel-test.exe
+# so the toolchain is the template's, not two commands that happen to compile.
+
+== the minimal-cuda-ofx kernels on real hardware ==
+device 0: NVIDIA GeForce RTX 3060, compute capability 8.6, 28 SMs, 12287 MiB
+runtime : CUDA 13.5 (13050), unified addressing yes, host-mapped yes
+[1/6] geometry, pitch and routing through the launcher
+[2/6] stream semantics
+[3/6] concurrent launches from host threads
+[4/6] zero-copy on host-mapped memory
+[5/6] both kernels launched directly (bypassing the launcher)
+[6/6] throughput: the kernel, the CPU loop it replaces, and a copy
+
+gpu_kernel_test: 28 cases, 1399192 components, 4981 launches, 0 failed
+PASS: hardware matches the CPU reference bit for bit
+
+# What the two new numbers count
+#   components  one float compared against the CPU reference, four per pixel with
+#               alpha included, over every launcher case plus the mapped zero-copy
+#               frame and the two direct-kernel frames.
+#   launches    one grid submitted: the launcher cases, the 200 queued launches on
+#               one stream, the two direct kernels, and the throughput loops
+#               (7 sizes x 2 kernels x (5 warm-up + the timed iterations)).
+# The case count is unchanged at 28, so this line can be compared with the older
+# logs that printed only that number.

@@ -8,7 +8,8 @@ rem
 rem dumpbin /exports      ~ nm -D --defined-only : exactly the two entry points
 rem dumpbin /dependents   ~ readelf -d           : what must be found at load time
 rem cuobjdump -lelf       ~ readelf -S | grep nv_fatbin : device code is present
-rem Contents\Resources    ~ the same directory on Linux : one notice per runtime
+rem Contents\Resources    ~ the same directory on Linux : one notice per runtime,
+rem                        and one licence text per model beside the weights
 rem
 rem The tools are looked up, not assumed to be on PATH. A build with the Visual
 rem Studio generator never calls vcvars64.bat - MSBuild gets its environment
@@ -135,6 +136,33 @@ set "N_ORT_TEXT=0"
 for /f "delims=" %%L in ('findstr /i /c:"\Resources\ONNXRuntime-" "%TMPART%"') do set /a N_ORT_TEXT+=1
 set "N_NV_TEXT=0"
 for /f "delims=" %%L in ('findstr /i /c:"\Resources\NVIDIA-" "%TMPART%"') do set /a N_NV_TEXT+=1
+rem Weights are a third-party item of their own (packaging-and-install.md
+rem section 2): a .onnx or .engine in Contents\Resources carries its licence
+rem text beside it, named <stem>-LICENSE* or <stem>.LICENSE*, so
+rem model.onnx is covered by model-LICENSE.txt. The notice that travels with
+rem Apache-2.0 weights inside an MIT plug-in is the one nobody remembers, and
+rem it is a property of the artifact, not of the template that built it.
+set "N_MODELS=0"
+set "MODEL_UNLICENSED="
+for /f "delims=" %%L in ('findstr /i /r /c:"[.][Oo][Nn][Nn][Xx]$" /c:"[.][Ee][Nn][Gg][Ii][Nn][Ee]$" "%TMPART%"') do (
+  set /a N_MODELS+=1
+  set "RESDIR=%%~dpL"
+  set "MODEL=%%~nxL"
+  set "STEM=%%~nL"
+  set "FOUND=0"
+  dir /b /a-d "!RESDIR!!STEM!-LICENSE*" >nul 2>nul
+  if not errorlevel 1 set "FOUND=1"
+  if "!FOUND!"=="0" (
+    dir /b /a-d "!RESDIR!!STEM!.LICENSE*" >nul 2>nul
+    if not errorlevel 1 set "FOUND=1"
+  )
+  if "!FOUND!"=="0" (
+    echo FAIL: the bundle ships !MODEL! with no licence text beside it
+    echo   expected "!RESDIR!!STEM!-LICENSE.txt" beside the weights: a third-party
+    echo   model's notice travels with the model ^(packaging-and-install.md section 2^).
+    set "MODEL_UNLICENSED=1"
+  )
+)
 del "%TMPART%" >nul 2>&1
 if !N_RUNTIME! gtr 0 if !N_ORT_TEXT! equ 0 (
   echo FAIL: the bundle ships ONNX Runtime but Contents\Resources carries no notice
@@ -151,6 +179,8 @@ if !N_PROVIDER! gtr 0 if !N_NV_TEXT! equ 0 (
   exit /b 1
 )
 if !N_RUNTIME! gtr 0 echo   notices: !N_ORT_TEXT! ONNX Runtime text^(s^), !N_NV_TEXT! NVIDIA
+if !N_MODELS! gtr 0 if "!MODEL_UNLICENSED!"=="" echo   models: !N_MODELS! model file^(s^), each with a licence text beside it
+if "!MODEL_UNLICENSED!"=="1" exit /b 1
 
 rem ---- resolve dumpbin -------------------------------------------------------
 set "DUMPBIN="

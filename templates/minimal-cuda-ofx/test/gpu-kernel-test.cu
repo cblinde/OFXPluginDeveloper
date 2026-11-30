@@ -42,6 +42,12 @@ namespace {
 
 int g_failures = 0;
 int g_cases = 0;
+// What the run did, not only how many scenarios it walked: one component
+// is one float compared against the CPU reference, one launch is one grid
+// submitted. The summary line prints both so a log can be compared with
+// the next run without reading every stage above it (backlog row 94).
+long long g_components = 0;
+long long g_launches = 0;
 
 constexpr int kPixelBytes = 16;
 const float kGain[4] = { 1.75f, 0.5f, 2.25f, 1.0f };
@@ -173,6 +179,8 @@ void fillPattern(Fixture& f, unsigned int seed)
 void verifyPixels(const char* name, const Fixture& f)
 {
     const long long windowBytes = static_cast<long long>(f.w) * kPixelBytes;
+    // Four components per pixel, alpha included: the reference multiplies all four.
+    g_components += static_cast<long long>(f.w) * f.h * 4;
     for (int y = f.oy; y < f.oy + f.h; ++y) {
         const unsigned char* got = f.dstBase + static_cast<long long>(y) * f.dp +
                                    static_cast<long long>(f.ox) * kPixelBytes;
@@ -282,6 +290,7 @@ bool runCase(const char* name, int w, int h, int ox, int oy, int padX,
         return false;
     }
 
+    ++g_launches; // one grid, whatever path the launcher routed it to
     const int status = mcofx::LaunchGainRGBA32F(stream, srcOrigin, dstOrigin, w, h, f.sp, f.dp, kGain);
     if (status != mcofx::kLaunchOK) {
         std::printf("  FAIL launch %-30s %s\n", name, mcofx::StatusMessage(status));
@@ -425,6 +434,7 @@ void runStreamCases()
     cudaStreamDestroy(stream);
     cudaFree(src);
     cudaFree(dst);
+    g_launches += launches;
     std::printf("  %d queued launches on one non-blocking stream, one sync: ok\n", launches);
 }
 
@@ -503,6 +513,7 @@ void runZeroCopyCase()
         return;
     }
 
+    ++g_launches;
     const int status = mcofx::LaunchGainRGBA32F(nullptr, devSrc, devDst, w, h, pitch, pitch, kGain);
     if (status != mcofx::kLaunchOK) {
         std::printf("  FAIL mapped launch: %s\n", mcofx::StatusMessage(status));
@@ -510,6 +521,7 @@ void runZeroCopyCase()
     } else {
         mcofx::WaitForDefaultStream();
         size_t bad = 0;
+        g_components += static_cast<long long>(w) * h * 4;
         for (int i = 0; i < w * h * 4; ++i) {
             const int c = i % 4;
             if (hostDst[i] != hostSrc[i] * kGain[c]) {
@@ -554,6 +566,7 @@ void runDirectKernelCases()
     const char* names[2] = { "vec4 (direct)", "scalar (direct)" };
     for (int which = 0; which < 2; ++which) {
         cudaMemset(dst, 0x5a, bytes);
+        ++g_launches;
         if (which == 0) {
             GainKernelRGBA32FVec4<<<grid, block>>>(reinterpret_cast<const float*>(src),
                                                    reinterpret_cast<float*>(dst), w, h, pitch,
@@ -572,6 +585,7 @@ void runDirectKernelCases()
         mcofx::WaitForDefaultStream();
         cudaMemcpy(got.data(), dst, bytes, cudaMemcpyDeviceToHost);
         size_t bad = 0;
+        g_components += static_cast<long long>(w) * h * 4;
         for (int y = 0; y < h && bad == 0; ++y) {
             const float* s = reinterpret_cast<const float*>(host.data() + static_cast<size_t>(y) * pitch);
             const float* d = reinterpret_cast<const float*>(got.data() + static_cast<size_t>(y) * pitch);
@@ -682,6 +696,7 @@ void runThroughput()
             }
             cudaEventRecord(stop);
             cudaEventSynchronize(stop);
+            g_launches += 5 + size.gpuIterations; // warm-up plus the timed loop
             float ms = 0.0f;
             cudaEventElapsedTime(&ms, start, stop);
             const double perFrame = ms / size.gpuIterations;
@@ -765,7 +780,8 @@ int main()
     runDirectKernelCases();
     runThroughput();
 
-    std::printf("\n%d launcher cases, %d failure(s)\n", g_cases, g_failures);
+    std::printf("\ngpu_kernel_test: %d cases, %lld components, %lld launches, %d failed\n",
+                g_cases, g_components, g_launches, g_failures);
     if (g_failures == 0) {
         std::printf("PASS: hardware matches the CPU reference bit for bit\n");
         return 0;

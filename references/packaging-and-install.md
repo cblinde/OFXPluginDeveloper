@@ -72,7 +72,13 @@ plug-in, for instance), and Apache-2.0 requires its notice to travel with a
 redistribution. Add the model's licence text to the same ledger the runtime uses,
 and make the check fail on a `.onnx` (or `.engine`) in `Contents/Resources` with
 no licence file beside it - the most commonly forgotten notice is the one the
-check does not look for (backlog row 115).
+check does not look for. `testkit/check-ofx-artifact.bat` enforces it for Windows
+bundles: the text has to sit beside the weights and be named `<stem>-LICENSE*` or
+`<stem>.LICENSE*`, so `model.onnx` is covered by `model-LICENSE.txt` or
+`model.LICENSE.txt`, and a bundle that ships the weights without either fails
+with the model's name and the path it expected. A bundle with no model in
+`Contents/Resources` is not asked for one (**[V]**, the four failures and passes
+in [`model-licence-gate.log`](../evidence/2026-11-30-windows/model-licence-gate.log)).
 
 **A bundled ONNX Runtime raises the bundle's glibc floor.** The 2.17 baseline in
 [`cmake-and-linking.md`](cmake-and-linking.md) §5 belongs to the bundle the
