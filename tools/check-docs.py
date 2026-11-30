@@ -105,6 +105,13 @@ What it checks, and why each one exists:
     quoted 109, and two line counts in the testkit table were off by 2x and 4x.
     A line that carries a date records a run and is left alone - it says what a
     run printed then, not what the tree is now.
+18. Section 1 of `runtime-comparison.md` against the log it cites. It is the one
+    table whose counts and clocks must describe the same pass, and both had
+    drifted from the log while the gate stayed green: the negative-control row
+    said 737 across sixteen runs where the log printed 723 from fifteen, at
+    13.6 s against the log's 15.2 s. The eight stage rows are compared with the
+    log's eight stage rows, the total with its row sum and its stopwatch, and the
+    paragraph quoting an earlier pass with the passes under `evidence/`.
 """
 
 import argparse
@@ -1524,6 +1531,217 @@ def check_tree_counts(root, files, texts, report):
                                      f"it is {actual}")
 
 
+# --------------------------------------------------------------- §1 against its log
+TIMINGS_LOG = re.compile(r"evidence/[0-9a-z][\w-]*/suite-timings\.log")
+TIMINGS_ROW = re.compile(
+    r"^(?P<stage>[a-z][a-z0-9-]*)\s+(?P<sec>\d+(?:\.\d+)?)\s*s\s+(?P<rest>\S.*)$")
+
+
+def read_timings(path):
+    """The last pass a suite-timings.log records: stage -> seconds and what it printed.
+
+    A file may hold several passes (the 2026-11-27 one holds four), so the last row
+    for a stage wins, as does the last footer. Rows without a printed line after
+    the clock are not stage rows and are skipped.
+    """
+    stages, order = {}, []
+    footer = {}
+    for line in read(path).splitlines():
+        match = TIMINGS_ROW.match(line)
+        if match:
+            stage = match.group("stage")
+            if stage not in stages:
+                order.append(stage)
+            stages[stage] = (float(match.group("sec")), match.group("rest").strip())
+            continue
+        for key, needle in (("sum", "sum of the eight rows"),
+                            ("stopwatch", "one stopwatch around the block")):
+            if needle in line:
+                number = re.search(r":\s*(\d+(?:\.\d+)?)\s*s", line)
+                if number:
+                    footer[key] = float(number.group(1))
+    return order, stages, footer
+
+
+def check_runtime_section(root, texts, report):
+    """Section 1 of runtime-comparison.md, compared with the log it cites.
+
+    That table is the one place where a count and a clock are meant to describe the
+    same pass, and until now nothing compared either with the log the section
+    names: the negative-control row kept 737 across sixteen runs while the log
+    printed 723 from fifteen, and its clock said 13.6 s against the log's 15.2 s.
+    A reader could see the contradiction only by opening the log; the gate sees it
+    the same way, by parsing the eight stage rows and the two footers.
+
+    Three comparisons, all against the cited pass:
+
+    * every stage row's clock equals the log's clock for that stage;
+    * the assertions column adds up to the count the log prints for that stage
+      (the log prints the stage's total, the table its parts - `486 + 98` for the
+      584 the CUDA stage printed);
+    * the total row carries the log's row sum and its stopwatch.
+
+    Any other `N s` inside the section has to be a clock some pass in evidence/
+    recorded, or the difference between two of them: that is what makes the
+    paragraph quoting an earlier pass (127.3 s, 0.9 s, 3.1 s) checkable instead of
+    free text.
+    """
+    path = "references/runtime-comparison.md"
+    if path not in texts:
+        return
+    text = texts[path].replace("\r\n", "\n")
+    start = text.find("## 1.")
+    if start < 0:
+        return
+    end = text.find("\n## ", start + 1)
+    section = text[start:end if end > 0 else len(text)]
+    first_line = text[:start].count("\n") + 1
+
+    cited = TIMINGS_LOG.search(section)
+    if not cited:
+        report.error(path, first_line,
+                     "§1 quotes no suite-timings.log, so its table answers to nothing")
+        return
+    log = cited.group(0)
+    if not os.path.isfile(os.path.join(root, log)):
+        return  # the link check owns a path that is not there
+    order, stages, footer = read_timings(os.path.join(root, log))
+    if not stages:
+        report.error(path, first_line, f"§1 cites {log}, which records no pass")
+        return
+
+    rows = []
+    header_seen = False
+    for offset, line in enumerate(section.splitlines()):
+        if not line.startswith("|") or set(line) <= set("|-: \t"):
+            continue
+        if not header_seen:
+            header_seen = True
+            continue
+        rows.append([first_line + offset, line])
+
+    used = set()
+    for stage in order:
+        wanted = re.compile(r"\b" + re.escape(stage).replace("\\-", "[- ]") + r"\b")
+        index = next((i for i, (_, line) in enumerate(rows)
+                      if i not in used and wanted.search(line)), None)
+        if index is None:
+            continue
+        used.add(index)
+        number, line = rows[index]
+        seconds, printed = stages[stage]
+        clock = re.search(r"(\d+(?:\.\d+)?)\s*s\b", line)
+        if clock and abs(float(clock.group(1)) - seconds) > 0.05:
+            report.error(path, number,
+                         f"says {clock.group(1)} s for {stage} where {log} recorded "
+                         f"{seconds:g} s")
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if stage.startswith("negative"):
+            continue  # its count is a whole-suite figure, compared below
+        counted = re.search(r"^(\d[\d,]*)\s+check", printed)
+        if not counted or int(counted.group(1).replace(",", "")) == 0 or len(cells) < 3:
+            continue
+        wanted_total = int(counted.group(1).replace(",", ""))
+        parts = [int(part.replace(",", ""))
+                 for part in re.findall(r"\d[\d,]*", cells[2])]
+        if parts and sum(parts) != wanted_total:
+            report.error(path, number,
+                         f"the assertions for {stage} add up to {sum(parts)}, but "
+                         f"{log} printed {wanted_total}")
+
+    # The negative controls: the suite's own log is the authority, because the
+    # pass in suite-timings.log names only the row it summed.
+    controls_log = newest_evidence(root, "negative-controls.log")
+    if controls_log and "negative-controls" in stages:
+        text_of_log = read(controls_log)
+        runs = re.findall(r"^contract_test: (\d+) checks", text_of_log, re.M)
+        headers = len(re.findall(r"^--- negative control", text_of_log, re.M))
+        # The result line is indented; the log's own prose mentions the word too.
+        caught = len(re.findall(r"^\s+caught \(exit", text_of_log, re.M))
+        for index, (number, line) in enumerate(rows):
+            # The stage loop above already matched this row for its clock; the
+            # counts are a second question about the same line.
+            if "negative control" not in line.lower():
+                continue
+            used.add(index)
+            stated = {int(part.replace(",", ""))
+                      for part in re.findall(r"\d[\d,]*", line)}
+            for wanted, what in ((sum(int(r) for r in runs), "assertions"),
+                                 (headers, "controls"),
+                                 (caught, "intended failures")):
+                if wanted not in stated:
+                    report.error(path, number,
+                                 f"the negative-control row does not name {wanted} "
+                                 f"{what}; " + os.path.relpath(controls_log, root).replace(os.sep, "/") + " "
+                                 f"shows {wanted}")
+            break
+
+    # The total row: the pass's row sum and the stopwatch around it.
+    if footer:
+        for index, (number, line) in enumerate(rows):
+            if index in used:
+                continue
+            if "total" not in line.lower():
+                continue
+            used.add(index)
+            clocks = {float(value) for value in
+                      re.findall(r"\d+(?:\.\d+)?", line)}
+            for key, word in (("sum", "the rows add up to"),
+                              ("stopwatch", "the stopwatch read")):
+                if key in footer and not any(abs(value - footer[key]) < 0.05
+                                             for value in clocks):
+                    report.error(path, number,
+                                 f"says nothing that matches {footer[key]:g} s, where "
+                                 f"{log} recorded {word} {footer[key]:g} s")
+
+    # Every other clock in the section, against every pass in evidence/. A clock
+    # with a decimal is a stopwatch reading and has to match one to a tenth, or the
+    # difference between two that is stated beside it ("the 0.9 s between them");
+    # an integer is prose rounding ("the five template suites are 93 s") and may
+    # instead be the sum of the stages it names, so it gets the half second that
+    # rounding costs it.
+    from itertools import combinations
+
+    recorded = set()
+    stage_clocks = []
+    for candidate in evidence_logs(root, "suite-timings.log"):
+        _, known, known_footer = read_timings(candidate)
+        recorded.update(seconds for seconds, _ in known.values())
+        recorded.update(known_footer.values())
+        stage_clocks.extend(seconds for seconds, _ in known.values())
+    spread = set(recorded)
+    spread |= {round(abs(a - b), 1) for a in recorded for b in recorded if a != b}
+    sums = set(recorded)
+    for size in range(2, 7):
+        sums |= {round(sum(combo), 1)
+                 for combo in combinations(sorted(set(stage_clocks)), size)}
+    for offset, line in enumerate(section.splitlines()):
+        for value in re.findall(r"(\d+(?:\.\d+)?)\s*s\b", line):
+            clock = float(value)
+            if "." in value:
+                allowed = any(abs(clock - known) < 0.05 for known in spread)
+            else:
+                allowed = any(abs(clock - known) < 0.6 for known in sums)
+            if not allowed:
+                report.error(path, first_line + offset,
+                             f"quotes {value} s, which no pass under evidence/ recorded")
+
+
+def evidence_logs(root, name):
+    """Every evidence/<pass>/<name>, oldest first: the same walk the suite table does."""
+    evidence = os.path.join(root, "evidence")
+    if not os.path.isdir(evidence):
+        return []
+    return sorted(os.path.join(evidence, entry, name)
+                  for entry in os.listdir(evidence)
+                  if os.path.exists(os.path.join(evidence, entry, name)))
+
+
+def newest_evidence(root, name):
+    found = evidence_logs(root, name)
+    return found[-1] if found else None
+
+
 # Suffixes whose files may cite an evidence log. A log is evidence for prose
 # (markdown, the host matrix) or for a script that produces or reads it; nothing
 # else in this tree has a reason to name one.
@@ -1703,7 +1921,8 @@ def selftest():
         "run-tests.sh": "templates/a/test/run-tests.sh\ntemplates/b/test/run-tests.sh\n"
                         "templates/c/test/run-tests.sh\n",
         "README.md": "| `templates/a/` | the CPU one |\n\nreferences/verification-matrix.tsv\n\n"
-                     "There are 2 workflows here.\n",
+                     "There are 2 workflows here.\n\n"
+                     "The timings are in `references/runtime-comparison.md`.\n",
         "AGENTS.md": "# Router\n\nNo scaffold is named here. references/verification-matrix.tsv\n",
         "SKILL.md": "| Copy a scaffold | `templates/a/` |\n\n"
                     "- Not verified: a GPU path inside any host.\n\n"
@@ -1720,13 +1939,25 @@ def selftest():
         ".github/workflows/w.yml":
             "name: w\njobs:\n  a:\n    runs-on: x\n    steps:\n"
             "      - run: templates/a/build.sh && templates/b/build.sh\n",
+        # A table and the log it cites, one clock apart.
+        "references/runtime-comparison.md":
+            "# Runtime comparison\n\n## 1. The whole suite, timed\n\n"
+            "Every number comes from [`../evidence/timing/suite-timings.log`]"
+            "(../evidence/timing/suite-timings.log).\n\n"
+            "| Suite | Wall clock | Assertions |\n|---|---|---|\n"
+            "| docs: `check-docs.py` | 5.0 s | 0 |\n\n## 2. Next\n\nprose\n",
+        "evidence/timing/suite-timings.log":
+            "docs 1.0 s  0 check(s)  check-docs: 1 documents, 0 problems\n"
+            "# sum of the eight rows, each stopped on its own:      1.0 s\n"
+            "# one stopwatch around the block:                      2.0 s\n",
     }
     clean = dict(broken)
     clean.update({
         "README.md": "| `templates/a/` | CPU |\n| `templates/b/` | the other |\n\n"
                      "The CUDA one is `templates/c/`.\n\n"
                      "references/verification-matrix.tsv\n\n"
-                     "There are 3 workflows here.\n",
+                     "There are 3 workflows here.\n\n"
+                     "The timings are in `references/runtime-comparison.md`.\n",
         "AGENTS.md": "# Router\n\nCopy `templates/a/`, `templates/b/` or `templates/c/`. "
                      "references/verification-matrix.tsv\n",
         # A row in README covers a and b, a row in SKILL covers c: one document is
@@ -1753,6 +1984,12 @@ def selftest():
         ".github/workflows/s.yml":
             "name: s\njobs:\n  a:\n    runs-on: x\n    steps:\n"
             "      - run: templates/a/build.sh\n",
+        "references/runtime-comparison.md":
+            "# Runtime comparison\n\n## 1. The whole suite, timed\n\n"
+            "Every number comes from [`../evidence/timing/suite-timings.log`]"
+            "(../evidence/timing/suite-timings.log).\n\n"
+            "| Suite | Wall clock | Assertions |\n|---|---|---|\n"
+            "| docs: `check-docs.py` | 1.0 s | 0 |\n\n## 2. Next\n\nprose\n",
     })
     expected = (
         ("README.md", "does not name templates/b/"),
@@ -1764,6 +2001,7 @@ def selftest():
         ("SKILL.md", "a gpu path unverified in a host"),
         ("evidence/lonely.log", "no tracked text names this file"),
         ("README.md", "says 2 workflows"),
+        ("references/runtime-comparison.md", "where evidence/timing/suite-timings.log recorded 1 s"),
     )
     failures = []
     with tempfile.TemporaryDirectory() as directory:
@@ -1780,6 +2018,7 @@ def selftest():
             check_host_run_claims(base, files, texts, report)
             check_evidence_citations(base, files, texts, report)
             check_tree_counts(base, files, texts, report)
+            check_runtime_section(base, texts, report)
             problems = report.problems
             for path, text in wanted:
                 if not any(path == problem[0] and text.lower() in problem[2].lower()
@@ -1917,6 +2156,7 @@ def main():
     check_ci_template_coverage(root, files, texts, report)
     check_evidence_citations(root, files, texts, report)
     check_tree_counts(root, files, texts, report)
+    check_runtime_section(root, texts, report)
     check_tool_inventory(root, files, texts, report)
     check_ort_pin(root, files, texts, report)
     check_llms_txt(root, report)

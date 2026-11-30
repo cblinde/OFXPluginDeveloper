@@ -1,0 +1,35 @@
+# Section 1 of runtime-comparison.md, against the log it cites, Windows 11, 2026-11-30.
+#
+# The rule: the eight stage rows' clocks equal the eight stage rows of the
+# suite-timings.log the section cites; each row's assertions add up to the count
+# that log printed for that stage; the total row carries the log's row sum and its
+# stopwatch; the negative-control row names the control count, the intended
+# failures and the assertion count that the suite's own log shows; and any other
+# clock in the section is a clock some pass under evidence/ recorded, or the
+# difference between two of them.
+#
+# The negative-control log is new: the document said 737 across sixteen runs and
+# the suite prints 723 from fifteen `contract_test` lines, so a pass was recorded
+# first and quoted after. Its footer carries the four counts a reader can derive;
+# the rule reads three of them - assertions, controls, intended failures.
+
+## The row as it stood, put back for one run
+
+references/runtime-comparison.md:28: says 13.6 s for negative-controls where evidence/2026-11-28-windows/suite-timings.log recorded 15.2 s
+references/runtime-comparison.md:28: the negative-control row does not name 723 assertions; evidence\2026-11-30-windows\negative-controls.log shows 723
+references/runtime-comparison.md:28: quotes 13.6 s, which no pass under evidence/ recorded
+check-docs: 3 problem(s) in 33 documents
+
+# 737 is not a number any pass prints, and the row had no assertion count at all.
+
+## Restored
+
+check-docs: 33 documents, 0 problems
+
+## The self-test
+
+$ python3 tools/check-docs.py --selftest
+selftest: 10 faults reported, the clean tree accepted
+
+# What this does not prove: that the timings log is right. It proves that the
+# document and the log describe the same pass, which is what drifted.

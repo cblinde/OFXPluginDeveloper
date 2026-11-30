@@ -25,8 +25,8 @@ below is the checks, not the compiler.
 | `minimal-opencl-ofx`: build, path policy, artifact, contract ×3 + the forced-CPU pass, `opencl_suite` | 20.8 s | 354 + 29 + 94 + 38 | `OK: the OpenCL template passed on this machine` |
 | `minimal-vulkan-ofx`: build, path policy, artifact, contract ×7 + device label, `vulkan_suite` | 20.6 s | 750 + 29 + 26 + 94 | `all Windows checks passed` |
 | `onnx-inference-ofx`: `build.bat`, then `test/test.bat` | 15.8 s | 678 | `all checks passed` |
-| negative controls: `testkit/run-negative-controls.bat` | 13.6 s | 737 checks across 16 runs, 9 of them broken | every fault detected, the pattern still passes |
-| **total** | **124.2 s** (one stopwatch; the rows add up to 123.3 s) | **3,238 passing + 723 in the eight deliberately broken runs** | - |
+| negative controls: `testkit/run-negative-controls.bat` | 15.2 s | 16 controls, 9 of them broken; 723 checks from the 15 `contract_test` runs | every fault detected, the pattern still passes |
+| **total** | **124.2 s** (one stopwatch; the rows add up to 123.3 s) | **3,238 passing + 723 across the sixteen control runs** | - |
 
 **Two numbers, and which one is which.** The eight rows are eight stages of one
 pass, each stopped on its own: they add up to **123.3 s**. The review pass that produced them, with the suite output behind each row, is
@@ -63,20 +63,23 @@ inference row is 148 x 3 + 150 + 84: three host profiles, the step that renders
 the model the bundle ships, and the tiled pass. A check is one assertion: one
 struct field, one action answer, one pixel comparison, one label.
 
-**737 across the sixteen control runs** is the negative-control suite, which is
-not a count of passes: nine of the runs drive a deliberately broken plug-in and
-assert that the harness prints a `FAIL` or a canary line and exits non-zero, and
-the other seven drive the pattern the checks exist to accept. The 737 are the
-assertions all sixteen reach, one `contract_test` line per run, and nine of them
-are the intended failures, each confirmed by a `caught (exit ...)` - the canary
-control by `caught (exit -1073740791)` and the canary line above it. It exists
+**723 across the fifteen `contract_test` runs of the sixteen controls** is the
+negative-control suite, which is not a count of passes: nine of the controls drive
+a deliberately broken plug-in and assert that the harness prints a `FAIL` or a
+canary line and exits non-zero, and the other seven drive the pattern the checks
+exist to accept. The 723 are the assertions those fifteen runs reach, one
+`contract_test` line each; the sixteenth control, the destination canary, exits
+before its own summary and is counted by its `caught (exit -1073740791)` line
+instead ([`negative-controls.log`](../evidence/2026-11-30-windows/negative-controls.log)). It exists
 because a suite that has never been seen failing is a suite nobody has tested
 ([`testing-layers.md`](testing-layers.md) §5.3, "Proof that it can fail"), and
 the canary control joined it on 2026-11-30 with the destination guard
 ([`destination-canary.log`](../evidence/2026-11-30-windows/destination-canary.log)).
 The count moves a little between runs because the suite draws its concurrency
 count per run; it was 223 before the overlay and mirror controls were added, and
-723 while there were fifteen controls. It is not a number to compare with 3,238.
+723 in the fifteen-control pass of 2026-11-28. It is not a number to compare with
+3,238: the canary added on 2026-11-30 prints no summary line, so it changed the
+number of controls and not the assertion count.
 
 ## 3. The same 1080p gain pass, through each runtime
 
