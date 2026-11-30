@@ -375,6 +375,23 @@ is external (**B**).
    that two copies of the node in a real host share it is **[U]**, because no host
    here has been given two.
 
+9. **Graph optimisation is paid per session creation, and the documented remedy
+   did not pay here.** ORT parses the model and runs the optimiser before the
+   first frame runs; `session.save_model_format=ORT` writes the optimised graph
+   beside the model and a session created from that file skips the optimiser,
+   which is what `SessionRequest::cacheGraph` asks for and
+   `OFX_ONNX_GRAPH_CACHE=1` turns on in the plug-in (a folder that refuses a file
+   turns it off by itself). Measured on 2026-11-30 with the same binary at three
+   sizes, loading the cached graph was slower than optimising the model every
+   time: 1.2 against 0.8 ms at 4 KiB of graph, 7.3 against 1.9 ms at 303 KiB,
+   13.0 against 10.4 ms at 3.4 MB (medians of three runs each, `plain` measured
+   last so that both files sat in the OS cache). The optimiser is cheap at these
+   sizes and the `.ort` load is not free, so the switch stays off: the row that
+   asked for it closes with the number rather than with the feature (**[V]**,
+   [`graph-cache.log`](../evidence/2026-11-30-windows/graph-cache.log)). A graph
+   whose optimisation dominates - hundreds of MB, many fusions - is the case the
+   switch is for, and it is **[U]**.
+
 #### What the host hands you is not float RGBA
 
 The template accepts `eBitDepthFloat` only and passes three channels straight

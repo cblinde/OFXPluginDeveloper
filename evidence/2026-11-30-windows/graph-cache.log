@@ -1,0 +1,55 @@
+# The optimised-graph cache, measured (backlog row 54)
+#
+# Windows 11 10.0.26300, MSVC 14.50, ONNX Runtime 1.32.0 CPU package,
+# .validation/ort-1.32.0, three processes per model. The measurement is inside
+# ai_pipeline_test, so the number is the plug-in's own path: AcquireSharedRunner
+# -> PlanGraphCache -> Ort::Session.
+#
+#   cold   first creation with cacheGraph=true: parses, optimises, writes <model>.ort
+#   warm   a later creation with cacheGraph=true: loads the .ort, optimiser disabled
+#   plain  a creation with cacheGraph=false: parses and optimises, writes nothing
+#
+# `plain` is measured last on purpose, so that the .onnx is in the OS cache
+# exactly like the .ort is when `warm` runs. The models are
+# tools/make-testmodels.py's conv_chain_model(3, 64, layers), written to
+# .validation/models; the 611-byte fixture is the template's own test_conv.onnx.
+
+== templates/onnx-inference-ofx/build.bat Release ==
+(build exit 0; three getenv warnings, all from the template's existing
+environment switches)
+
+== ai_pipeline_test.exe <models> ==
+# 611-byte model, .ort 4 KiB
+  cache     cold 3.6 ms (written (4 KiB)), warm 1.2 ms (hit (4 KiB)), plain 0.8 ms (off)
+  cache     cold 3.3 ms (written (4 KiB)), warm 1.1 ms (hit (4 KiB)), plain 0.8 ms (off)
+  cache     cold 3.9 ms (written (4 KiB)), warm 1.4 ms (hit (4 KiB)), plain 1.1 ms (off)
+
+== ai_pipeline_test.exe <models> .validation/models/conv_chain_64x3l.onnx ==
+# 303,129-byte model, .ort 303 KiB
+  cache     cold 3.4 ms (written (303 KiB)), warm 7.8 ms (hit (303 KiB)), plain 1.9 ms (off)
+  cache     cold 3.9 ms (written (303 KiB)), warm 7.3 ms (hit (303 KiB)), plain 2.9 ms (off)
+  cache     cold 4.7 ms (written (303 KiB)), warm 6.8 ms (hit (303 KiB)), plain 1.7 ms (off)
+
+== ai_pipeline_test.exe <models> .validation/models/conv_chain_64x24l.onnx ==
+# 3,407,838-byte model, .ort 3370 KiB
+  cache     cold 18.2 ms (written (3370 KiB)), warm 12.3 ms (hit (3370 KiB)), plain 10.2 ms (off)
+  cache     cold 17.8 ms (written (3370 KiB)), warm 13.0 ms (hit (3370 KiB)), plain 11.7 ms (off)
+  cache     cold 17.4 ms (written (3370 KiB)), warm 13.4 ms (hit (3370 KiB)), plain 10.4 ms (off)
+
+# What the numbers say: loading the cached graph was slower than optimising the
+# model in every one of the nine pairs, and nearly 4x at 303 KiB. ORT 1.32's
+# optimiser is cheap on these graphs and the .ort load is not free, so the cache
+# is a cost at these sizes rather than a saving - which is why the plug-in asks
+# for it only with OFX_ONNX_GRAPH_CACHE=1 and why the row asked for a
+# measurement rather than for the switch.
+#
+# What this does not prove: that a graph whose optimisation dominates - hundreds
+# of MB, many fusions - behaves the same way. That case is unmeasured [U]; the
+# switch exists so it can be tried without changing the default path.
+#
+# What the test proves about the mechanism itself, in every run above:
+#   the first creation writes the optimised graph beside the model    ok
+#   the optimised graph is a file, not a claim in the label            ok
+#   the next creation reads the optimised graph                        ok
+#   the cached graph computes the same frame (bit for bit)             ok
+#   the cache stays off when it is not asked for                       ok

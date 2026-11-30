@@ -586,7 +586,11 @@ same trace with shapes and dtypes printed beside the durations showed 4 % **[B]*
    already reports session and steady state separately.
 3. **Cold and warm, with every cache switchable.** A run that reuses the
    provider's kernel cache and the graph-optimised model is a different
-   measurement; say which one the table holds.
+   measurement; say which one the table holds. The template can keep the
+   optimised graph beside the model (`SessionRequest::cacheGraph`,
+   `OFX_ONNX_GRAPH_CACHE=1`), and it was measured on 2026-11-30 as a cost rather
+   than a saving from 4 KiB to 3.4 MB of graph - numbers and instruction in
+   `onnx-and-tensorrt.md` rule 9.
 4. **Steady state over changing content.** A short clip repeats the same frame and
    a cache hit looks like a kernel win. Run long enough for the content to change.
 5. **Scale the resolution** - 1080p and 4K - and report the exponent, not the two
