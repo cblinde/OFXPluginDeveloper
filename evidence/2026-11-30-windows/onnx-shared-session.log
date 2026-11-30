@@ -21,5 +21,31 @@ provider: CPU (1 thread)
 # What this does not prove: that two OFX instances in a real host share a session.
 # The console harness calls the same function the plug-in calls and the contract
 # runs prove two instances render, but no host here has been given two copies of
-# the node with a model, and no measurement compares the memory of one shared
-# session with two separate ones on this card.
+# the node with a model.
+
+## The key after 2026-11-30: model, provider, precision, thread count
+#
+# SessionRequest carries the three axes a session is not interchangeable across.
+# `provider = "cpu"` declines the device attempt, which is what makes that axis
+# observable on a machine whose card would always win; `precision = "tf32"` sets
+# use_tf32=1 instead of the template's fp32.
+  two instances share one session                          ok
+  the second instance does not load the model again        ok
+  a different thread count gets a session of its own       ok
+  a different provider gets a session of its own           ok
+  a different precision gets a session of its own          ok
+  the session is freed with the last instance              ok
+  the next instance loads it again                         ok
+  memory    session 1 +0 KiB, session 2 separate +0 KiB, holder of the shared one +0 KiB
+
+# The same three lines from inside the template suite (test.bat, ai_pipeline_test
+# step), where the earlier tests have already touched the runtime:
+  memory    session 1 +48 KiB, session 2 separate +8 KiB, holder of the shared one +0 KiB
+
+# The memory price, read the way it has to be read: at the 611-byte shipped model
+# a session is smaller than the working set's granularity, so the three deltas are
+# 0 KiB and the number says that rather than pretending. What a session holds is
+# its arena: 327 MB per instance at 640x480 with kSameAsRequested against 881 MB
+# with the default (evidence/2026-11-26-windows/ep-session.log, onnx-and-tensorrt.md
+# section 5). Sharing removes the second copy of that and keeps it allocated for as
+# long as one instance lives.

@@ -295,7 +295,10 @@ std::shared_ptr<ModelRunner> InferencePlugin::AcquireRunner(const std::string& p
         // parses and allocates the model once (backlog row 98). The session lives
         // as long as any copy does, which is the price of sharing it.
         bool created = false;
-        std::shared_ptr<ModelRunner> fresh = aiofx::AcquireSharedRunner(path, 1, &created);
+        aiofx::SessionRequest request;
+        request.intraThreads = 1;
+        std::shared_ptr<ModelRunner> fresh =
+            aiofx::AcquireSharedRunner(path, request, &created);
         OFX::Log::print("%s: %s %s (%d input channels)", kPluginName,
                         created ? "loaded" : "reusing the shared session for",
                         path.c_str(), fresh->InputChannels());

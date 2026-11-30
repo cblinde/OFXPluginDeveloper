@@ -354,12 +354,24 @@ is external (**B**).
 8. One session per plug-in **instance** was wrong for a large model on a timeline
    that holds three copies of the node: a 201 MB session allocated three times,
    while `desc.setSingleInstance(false)` invites exactly that. Since 2026-11-30
-   `aiofx::AcquireSharedRunner` keeps one session per (model path, thread count)
-   in a process-wide map of `weak_ptr` under a mutex, `Plugin.cpp` asks it instead
-   of constructing one, and the session is freed when the last instance goes. The
-   cost is stated with the pattern: while one instance lives, nothing returns the
-   session's memory at the end of a render. The console harness proves the sharing
-   and the release (**[V]**, [`onnx-shared-session.log`](../evidence/2026-11-30-windows/onnx-shared-session.log));
+   `aiofx::AcquireSharedRunner` keeps one session per (model path, **provider**,
+   **precision**, thread count) in a process-wide map of `weak_ptr` under a mutex,
+   `Plugin.cpp` asks it instead of constructing one, and the session is freed when
+   the last instance goes. Provider and precision are part of the key because a
+   session is not interchangeable across them: a CPU session handed to a caller
+   that asked for the device is 25x the clock on a correct picture, and a tf32
+   session is different numbers rather than a slower frame. `SessionRequest` also
+   lets a caller decline the device (`provider = "cpu"`), which is what makes that
+   axis testable on a machine whose card would otherwise always win.
+   The cost is stated with the pattern: while one instance lives, nothing returns
+   the session's memory at the end of a render. Measured 2026-11-30 at the 611-byte
+   shipped model, a second *separate* session moved the working set by **0 and 8 KiB**
+   in the two runs - below the granularity that decides anything - and a second
+   holder of the shared one by **0 KiB** in both; the figure that matters is the
+   arena, 327 MB per instance at 640x480 with
+   `kSameAsRequested` against 881 MB with the default (§5). The console harness
+   proves the sharing, the three key axes and the release, and prints those three
+   memory lines (**[V]**, [`onnx-shared-session.log`](../evidence/2026-11-30-windows/onnx-shared-session.log));
    that two copies of the node in a real host share it is **[U]**, because no host
    here has been given two.
 
@@ -1007,8 +1019,11 @@ keeps.
 
 **Several instances multiply that.** The template kept one session per instance
 until 2026-11-30, so two timelines held two arenas; it now shares one session per
-(model, thread count) process-wide, and the numbers below are what the second
-*distinct* session still costs. Measured on 2026-11-26 with every session kept
+(model, provider, precision, thread count) process-wide, and the numbers below are
+what the second *distinct* session still costs. Sharing is not free either: the
+session lives as long as any instance does, so a host that deletes the node keeps
+paying for it - and at the 611-byte shipped model the difference is 0-8 KiB of working
+set per session, which is why the row that matters is the arena below. Measured on 2026-11-26 with every session kept
 alive and run once: three sessions at 640×480 hold 2642 MB with the defaults and
 980 MB with `kSameAsRequested` - 881 against 327 MB per instance - and two
 sessions at 1920×1080 hold 7284 MB against 4170 MB, 3642 against 2085 MB per

@@ -634,7 +634,8 @@ bool AppendCudaProviderV2(Ort::SessionOptions& options, const char* const* keys,
 
 bool AppendCudaProvider(Ort::SessionOptions& options, std::string* reason,
                         std::string* applied = nullptr,
-                        bool* providerSerialised = nullptr)
+                        bool* providerSerialised = nullptr,
+                        const char* useTf32 = "0")
 {
     try {
         CudaOptions cuda;
@@ -675,7 +676,9 @@ bool AppendCudaProvider(Ort::SessionOptions& options, std::string* reason,
         // any fixed number is wrong for the next frame size. The arena strategy
         // is the lever that lowers what an instance holds; a limit only decides
         // when it dies.
-        const char* values[] = { "0", "0", "HEURISTIC", "0", "1", "kSameAsRequested" };
+        // useTf32 is the caller's precision: "0" for the fp32 this template
+        // asks for, "1" only when a caller named tf32 explicitly.
+        const char* values[] = { "0", useTf32, "HEURISTIC", "0", "1", "kSameAsRequested" };
         const size_t keyCount = sizeof(keys) / sizeof(keys[0]);
 #if ORT_API_VERSION >= 22
         // Backlog row 13: the registration API, only when asked for. A runtime
@@ -795,9 +798,15 @@ struct ModelRunner::Impl {
     std::vector<const char*> outputNames;
 };
 
-ModelRunner::ModelRunner(const std::string& modelPath, int intraThreads)
+ModelRunner::ModelRunner(const std::string& modelPath, const SessionRequest& request)
     : _impl(new Impl())
 {
+    const int intraThreads = request.intraThreads;
+    // "cpu" is the caller declining the device attempt, not a fallback: it is
+    // what makes the provider half of the registry key observable in a test on
+    // a machine whose device would otherwise always win.
+    const bool forceCpu = request.provider == "cpu";
+    const char* useTf32 = request.precision == "tf32" ? "1" : "0";
     if (modelPath.empty()) {
         throw std::runtime_error("ModelRunner: empty model path");
     }
@@ -814,7 +823,9 @@ ModelRunner::ModelRunner(const std::string& modelPath, int intraThreads)
     std::string providerReason;
     std::string appliedOptions;
     bool providerSerialised = true;
-    if (AppendCudaProvider(options, &providerReason, &appliedOptions, &providerSerialised)) {
+    if (!forceCpu &&
+        AppendCudaProvider(options, &providerReason, &appliedOptions, &providerSerialised,
+                           useTf32)) {
         // Both providers print the thread count, because that label is the only
         // evidence that the value reached the session, in either mode.
         _impl->provider = "CUDA (device 0, " + ThreadLabel(threads);
@@ -826,7 +837,7 @@ ModelRunner::ModelRunner(const std::string& modelPath, int intraThreads)
 #endif
         // The one option that changes the numbers rather than the memory: it
         // belongs in the label, so a run says which arithmetic it measured.
-        _impl->provider += ", tf32 off";
+        _impl->provider += useTf32[0] == '1' ? ", tf32 on" : ", tf32 off";
         // The label repeats the provider's own serialisation of the options, not
         // the request: a runtime that dropped the arena key has to show up as
         // "NOT applied" rather than as a label that reads like a constant.
@@ -993,20 +1004,21 @@ void ModelRunner::Run(const float* input, int channels, int height, int width, f
 }
 
 std::shared_ptr<ModelRunner> AcquireSharedRunner(const std::string& modelPath,
-                                                 int intraThreads,
+                                                 const SessionRequest& request,
                                                  bool* created)
 {
-    // One session per (model, thread count) for the whole process. The key is
-    // the path as the caller spelled it: resolving symlinks here would put a
-    // filesystem call in front of every render, and two spellings of one file
-    // costing two sessions is the smaller error.
+    // One session per (model, provider, precision, thread count) for the whole
+    // process. The key is the path as the caller spelled it: resolving symlinks
+    // here would put a filesystem call in front of every render, and two
+    // spellings of one file costing two sessions is the smaller error.
     struct Registry {
         std::mutex mutex;
         std::map<std::string, std::weak_ptr<ModelRunner>> byKey;
     };
     static Registry registry;
 
-    const std::string key = modelPath + "|" + std::to_string(intraThreads);
+    const std::string key = modelPath + "|" + request.provider + "|" + request.precision +
+                            "|" + std::to_string(request.intraThreads);
     std::lock_guard<std::mutex> lock(registry.mutex);
     std::map<std::string, std::weak_ptr<ModelRunner>>::iterator found =
         registry.byKey.find(key);
@@ -1019,7 +1031,7 @@ std::shared_ptr<ModelRunner> AcquireSharedRunner(const std::string& modelPath,
             return live;
         }
     }
-    std::shared_ptr<ModelRunner> fresh = std::make_shared<ModelRunner>(modelPath, intraThreads);
+    std::shared_ptr<ModelRunner> fresh = std::make_shared<ModelRunner>(modelPath, request);
     registry.byKey[key] = fresh;
     if (created != nullptr) {
         *created = true;

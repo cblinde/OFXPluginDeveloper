@@ -30,9 +30,44 @@
 #include "AiCore.h"
 #include "ModelRunner.h"
 
+#ifdef _WIN32
+// windows.h defines min/max as macros; this file uses std::min and std::max.
+#define NOMINMAX
+#include <windows.h>
+#include <psapi.h>
+#else
+#include <unistd.h>
+#endif
+
 namespace {
 
 int g_failures = 0;
+
+/// Resident bytes of this process, for the one number the sharing policy owes a
+/// reader: what a second session costs. Working set, not device memory - on the
+/// CPU package there is no arena to ask, and the CUDA figure in section 5 of
+/// onnx-and-tensorrt.md is a different measurement of a different session.
+size_t ResidentBytes()
+{
+#ifdef _WIN32
+    PROCESS_MEMORY_COUNTERS counters = {};
+    if (::GetProcessMemoryInfo(::GetCurrentProcess(), &counters, sizeof(counters))) {
+        return static_cast<size_t>(counters.WorkingSetSize);
+    }
+    return 0;
+#else
+    FILE* file = std::fopen("/proc/self/statm", "r");
+    if (file == nullptr) {
+        return 0;
+    }
+    long pages = 0;
+    long resident = 0;
+    const int read = std::fscanf(file, "%ld %ld", &pages, &resident);
+    std::fclose(file);
+    return read == 2 ? static_cast<size_t>(resident) * static_cast<size_t>(::sysconf(_SC_PAGESIZE))
+                     : 0;
+#endif
+}
 
 void Check(bool ok, const char* what, double detail = -1.0)
 {
@@ -386,9 +421,12 @@ int main(int argc, char** argv)
     std::printf("model : %s/test_conv.onnx  (c=%d h=%d w=%d)\n", dir.c_str(), channels, height,
                 width);
 
+    aiofx::SessionRequest sessionRequest;
+    sessionRequest.intraThreads = 1;
+
     std::unique_ptr<aiofx::ModelRunner> runner;
     try {
-        runner.reset(new aiofx::ModelRunner(dir + "/test_conv.onnx", 1));
+        runner.reset(new aiofx::ModelRunner(dir + "/test_conv.onnx", sessionRequest));
     } catch (const std::exception& e) {
         std::printf("FAIL: could not create the session: %s\n", e.what());
         return 2;
@@ -418,25 +456,74 @@ int main(int argc, char** argv)
     // render while one instance of the node is alive.
     {
         const std::string modelPath = dir + "/test_conv.onnx";
+        aiofx::SessionRequest request;
+        request.intraThreads = 1;
         bool createdFirst = false;
         bool createdSecond = false;
         std::shared_ptr<aiofx::ModelRunner> first =
-            aiofx::AcquireSharedRunner(modelPath, 1, &createdFirst);
+            aiofx::AcquireSharedRunner(modelPath, request, &createdFirst);
         std::shared_ptr<aiofx::ModelRunner> second =
-            aiofx::AcquireSharedRunner(modelPath, 1, &createdSecond);
+            aiofx::AcquireSharedRunner(modelPath, request, &createdSecond);
         Check(first.get() == second.get(), "two instances share one session");
         Check(createdFirst && !createdSecond,
               "the second instance does not load the model again");
-        Check(aiofx::AcquireSharedRunner(modelPath, 2).get() != first.get(),
+
+        // The key is (model, provider, precision, threads): each axis on its own
+        // has to produce a different session, or a CPU session could be handed to
+        // a caller that asked for the device and a tf32 one to a caller that
+        // needs fp32 rounding.
+        aiofx::SessionRequest otherThreads = request;
+        otherThreads.intraThreads = 2;
+        Check(aiofx::AcquireSharedRunner(modelPath, otherThreads).get() != first.get(),
               "a different thread count gets a session of its own");
+        aiofx::SessionRequest cpuOnly = request;
+        cpuOnly.provider = "cpu";
+        Check(aiofx::AcquireSharedRunner(modelPath, cpuOnly).get() != first.get(),
+              "a different provider gets a session of its own");
+        aiofx::SessionRequest tf32 = request;
+        tf32.precision = "tf32";
+        Check(aiofx::AcquireSharedRunner(modelPath, tf32).get() != first.get(),
+              "a different precision gets a session of its own");
+
         std::weak_ptr<aiofx::ModelRunner> witness = first;
         first.reset();
         second.reset();
         Check(witness.expired(), "the session is freed with the last instance");
         bool createdThird = false;
         std::shared_ptr<aiofx::ModelRunner> third =
-            aiofx::AcquireSharedRunner(modelPath, 1, &createdThird);
+            aiofx::AcquireSharedRunner(modelPath, request, &createdThird);
         Check(createdThird, "the next instance loads it again");
+
+        // The other side of the policy, measured: a second session that does not
+        // share is what a per-instance session costs, and a second holder of the
+        // shared one is what sharing costs. `third` above still holds the shared
+        // session, so the last line measures the holder, not the session.
+        try {
+            const size_t before = ResidentBytes();
+            aiofx::ModelRunner separateOne(modelPath, request);
+            const size_t afterOne = ResidentBytes();
+            aiofx::ModelRunner separateTwo(modelPath, request);
+            const size_t afterTwo = ResidentBytes();
+            const size_t beforeHolder = ResidentBytes();
+            {
+                std::shared_ptr<aiofx::ModelRunner> holder =
+                    aiofx::AcquireSharedRunner(modelPath, request);
+                const size_t afterHolder = ResidentBytes();
+                // KiB, because the shipped model is 611 bytes: a session for it
+                // is below the working set's granularity, and "0.0 MiB" would
+                // read like a measurement that failed rather than like the honest
+                // answer. What a session really costs is its arena, quoted from
+                // section 5 of onnx-and-tensorrt.md for the CUDA path.
+                std::printf("  memory    session 1 %+.0f KiB, session 2 separate %+.0f KiB, "
+                            "holder of the shared one %+.0f KiB\n",
+                            static_cast<double>(afterOne - before) / 1024.0,
+                            static_cast<double>(afterTwo - afterOne) / 1024.0,
+                            static_cast<double>(afterHolder - beforeHolder) / 1024.0);
+            }
+        } catch (const std::exception& e) {
+            std::printf("  memory    not measured: %s\n", e.what());
+        }
+        third.reset();
     }
 
     TestPremultiplication();

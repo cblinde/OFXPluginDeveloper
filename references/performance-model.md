@@ -596,7 +596,10 @@ same trace with shapes and dtypes printed beside the durations showed 4 % **[B]*
 7. **Both memory plateaus** (section 7), with the free-VRAM reading taken
    immediately before each run so a neighbouring process is not the explanation.
 8. **Two instances**, because a session per instance multiplies every number
-   above (backlog row 98).
+   above. Since 2026-11-30 the template shares one session per (model, provider,
+   precision, thread count), so the honest row is the second *distinct* one - a
+   different model, provider or precision - and the price of sharing is that the
+   session outlives a render for as long as one instance holds it.
 
 When a row of the table cannot be produced, say so in a column. A footnote is
 where these claims go to be forgotten.

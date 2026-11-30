@@ -43,12 +43,29 @@
 
 namespace aiofx {
 
+/// What a caller asks a session for: which provider, which arithmetic, and how
+/// many threads. The process-wide registry keys on all of it, because a session
+/// is not interchangeable across these: a CPU session handed to a caller that
+/// asked for the device is a different picture quality of answer (25x the clock),
+/// and a tf32 session handed to a caller that needs fp32 rounding is a different
+/// number, not a slower frame.
+///
+/// `provider` is "auto" (the device when it loads, the CPU otherwise - the
+/// template's default) or "cpu" (skip the device attempt). `precision` is "fp32"
+/// (tf32 off, this template's default, see AppendCudaProvider) or "tf32"; it only
+/// changes the CUDA branch, and on the CPU path it still separates the keys.
+struct SessionRequest {
+    std::string provider = "auto";
+    std::string precision = "fp32";
+    int intraThreads = 1;
+};
+
 class ModelRunner
 {
 public:
     /// Loads `modelPath`. Throws std::runtime_error with the ORT message on
     /// failure (missing file, unsupported op, provider unavailable).
-    ModelRunner(const std::string& modelPath, int intraThreads);
+    ModelRunner(const std::string& modelPath, const SessionRequest& request);
     ~ModelRunner();
 
     ModelRunner(const ModelRunner&) = delete;
@@ -82,8 +99,8 @@ private:
     std::unique_ptr<Impl> _impl;
 };
 
-/// A session shared by every instance that asks for the same model and thread
-/// count. Process-wide: the first caller creates it, later ones get the same
+/// A session shared by every instance that asks for the same model, provider,
+/// precision and thread count. Process-wide: the first caller creates it, later ones get the same
 /// session, and it is destroyed when the last holder lets go.
 ///
 /// Why: a host timeline can carry several copies of one node, and a
@@ -97,7 +114,7 @@ private:
 /// `created` (optional) reports whether this call built the session, so a
 /// caller can log "loaded" once and "reusing" afterwards.
 std::shared_ptr<ModelRunner> AcquireSharedRunner(const std::string& modelPath,
-                                                 int intraThreads,
+                                                 const SessionRequest& request,
                                                  bool* created = nullptr);
 
 } // namespace aiofx
