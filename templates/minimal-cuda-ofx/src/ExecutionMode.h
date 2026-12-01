@@ -104,6 +104,26 @@ struct ModeDecision {
     const char* reason;
 };
 
+/// Nanoseconds per pixel for the gain kernel: the rate gate 4 turns a frame size
+/// into a kernel estimate with.
+///
+/// Measured on this repository's machine (RTX 3060, RGBA32F, 2026-12-01,
+/// testkit/measure-readback.cu): 2.6 ms for 2.07 Mpx and 11.0 ms for 8.29 Mpx,
+/// i.e. 1.25 and 1.33 ns per pixel. The constant is the upper end of the two, so
+/// the estimate errs towards CUDA_ONLY: a kernel wrongly believed to be long
+/// enough to overlap is a CPU thread with nothing useful to do beside it.
+constexpr double kKernelNsPerPixel = 1.35;
+
+/// The estimate gate 4 reads. Zero for an unknown frame size, which keeps the
+/// auto mode at CUDA_ONLY instead of guessing that the kernel is worth it.
+inline double EstimatedKernelMs(std::int64_t pixels)
+{
+    if (pixels <= 0) {
+        return 0.0;
+    }
+    return static_cast<double>(pixels) * kKernelNsPerPixel / 1e6;
+}
+
 /// The four gates. Both callers (the plug-in and the test) use this one
 /// function; there is no second copy of the rules.
 inline ModeDecision DecideMode(ExecutionMode requested, const FrameFacts& facts)

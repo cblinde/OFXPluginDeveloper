@@ -30,6 +30,11 @@ public:
     /// format between renders cannot leave a stale value behind.
     void setDepth(OFX::BitDepthEnum depth) { _depth = depth; }
 
+    /// Whether this instance's analysis pass is on, read from the `analyse`
+    /// parameter. It is the fact gate 4 uses: with it off a gain has nothing else
+    /// to compute and auto stays CUDA_ONLY.
+    void setAnalysisEnabled(bool enabled) { _analysisEnabled = enabled; }
+
     /// CUDA path: zero-copy on the host's device buffers.
     void processImagesCuda() override;
 
@@ -40,6 +45,7 @@ private:
     OFX::Image* _src;   // borrowed, released by the caller
     float _gain[4];
     OFX::BitDepthEnum _depth = OFX::eBitDepthFloat;
+    bool _analysisEnabled = false;
 };
 
 class GainPlugin : public OFX::ImageEffect
@@ -71,6 +77,7 @@ private:
     OFX::Clip* _srcClip;
     OFX::DoubleParam* _gain;
     OFX::DoubleParam* _gainAlpha;
+    OFX::BooleanParam* _analyse;
     OFX::StringParam* _device;
     std::string _label;
     bool _labelWritten = false;

@@ -439,6 +439,88 @@ extern "C" bool DeviceMemoryFreeBytes(std::int64_t* freeBytes, std::int64_t* tot
     return true;
 }
 
+namespace {
+
+// One pinned staging buffer and one stream per render thread. A host may render
+// several frames at once (fake host --concurrency-threads, and Resolve does it for
+// real), so a single process-wide buffer would be written by one render while
+// another read it - the statistics would describe somebody else's frame. Thread
+// local makes each render's copy its own; nothing here is shared, so nothing here
+// needs a lock.
+thread_local void* g_analysisHost = nullptr;
+thread_local std::int64_t g_analysisBytes = 0;
+thread_local cudaStream_t g_analysisStream = nullptr;
+
+} // namespace
+
+extern "C" int BeginAnalysisFetch(const void* src,
+                                  std::int64_t bytes,
+                                  void** pinnedHost,
+                                  void** sideStream)
+{
+    if (src == nullptr || bytes <= 0 || pinnedHost == nullptr || sideStream == nullptr) {
+        return static_cast<int>(cudaErrorInvalidValue);
+    }
+
+    // Same reasoning as the launchers: bind to the device that owns the host's
+    // buffer, because a multi-GPU host may be rendering on a device that is not
+    // this thread's current one.
+    int device = 0;
+    cudaGetDevice(&device);
+    cudaPointerAttributes attributes{};
+    if (cudaPointerGetAttributes(&attributes, src) == cudaSuccess && attributes.device >= 0) {
+        device = attributes.device;
+    } else {
+        cudaGetLastError();
+    }
+    const DeviceGuard guard(device);
+
+    if (g_analysisBytes < bytes) {
+        if (g_analysisHost != nullptr) {
+            cudaFreeHost(g_analysisHost);
+            g_analysisHost = nullptr;
+            g_analysisBytes = 0;
+        }
+        void* fresh = nullptr;
+        const cudaError_t alloc = cudaMallocHost(&fresh, static_cast<std::size_t>(bytes));
+        if (alloc != cudaSuccess) {
+            return static_cast<int>(alloc);
+        }
+        g_analysisHost = fresh;
+        g_analysisBytes = bytes;
+    }
+    if (g_analysisStream == nullptr) {
+        cudaStream_t stream = nullptr;
+        const cudaError_t created = cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking);
+        if (created != cudaSuccess) {
+            return static_cast<int>(created);
+        }
+        g_analysisStream = stream;
+    }
+
+    // Not synchronised here on purpose: the caller launches the kernel next, and
+    // the whole point is that these two are in flight at the same time.
+    const cudaError_t copy = cudaMemcpyAsync(g_analysisHost,
+                                             src,
+                                             static_cast<std::size_t>(bytes),
+                                             cudaMemcpyDeviceToHost,
+                                             g_analysisStream);
+    if (copy != cudaSuccess) {
+        return static_cast<int>(copy);
+    }
+    *pinnedHost = g_analysisHost;
+    *sideStream = g_analysisStream;
+    return kLaunchOK;
+}
+
+extern "C" int FinishAnalysisFetch(void* sideStream)
+{
+    if (sideStream == nullptr) {
+        return static_cast<int>(cudaErrorInvalidValue);
+    }
+    return static_cast<int>(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(sideStream)));
+}
+
 int WaitForDefaultStream()
 {
     return static_cast<int>(cudaStreamSynchronize(nullptr));

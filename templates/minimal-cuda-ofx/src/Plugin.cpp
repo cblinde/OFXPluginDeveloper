@@ -11,6 +11,7 @@
 //      library requires; it generates OfxGetNumberOfPlugins/OfxGetPlugin.
 #include "Plugin.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
@@ -55,6 +56,7 @@ const char* const kPluginDescription =
 
 const char* const kParamGain = "gain";
 const char* const kParamGainAlpha = "gainAlpha";
+const char* const kParamAnalysis = "analyse";
 const char* const kParamDevice = "device";
 
 /// Records which pixel path a render took, for a harness that cannot ask the host.
@@ -81,13 +83,22 @@ const char* const kParamDevice = "device";
 // processImagesCuda(), which is in the same block. A CPU-only build (CPU_ONLY=1,
 // which windows.yml's CPU step and both runners use) has no device to query, and
 // calling the declaration there is what broke that build until 2026-11-28.
-FrameFacts RenderFacts(int width, int height, std::int64_t bytesPerPixel)
+FrameFacts RenderFacts(int width, int height, std::int64_t bytesPerPixel,
+                       bool analysisPassOn)
 {
     FrameFacts facts;
     facts.hostHandedDevicePointers = true; // processImagesCuda() only runs then
     facts.inputOnDevice = true;
     facts.frameBytes = static_cast<std::int64_t>(width) * height * bytesPerPixel;
-    facts.hasIndependentCpuTask = false; // a gain has nothing else to compute
+    // The fact gate 4 reads. It was hard-coded false here until 2026-12-01, which
+    // is why auto could never choose CPU_CUDA_HYBRID for any template (backlog
+    // row 61): the effect has an analysis pass now, and whether it runs is the
+    // `analyse` parameter, not an assumption.
+    facts.hasIndependentCpuTask = analysisPassOn;
+    // Gate 4 also requires a kernel worth overlapping. Without an estimate the
+    // gate could not fire even with the analysis on, so the frame size is turned
+    // into one at the measured pixel rate (ExecutionMode.h, kKernelNsPerPixel).
+    facts.estimatedKernelMs = EstimatedKernelMs(static_cast<std::int64_t>(width) * height);
     std::int64_t freeBytes = 0;
     std::int64_t totalBytes = 0;
     facts.deviceQueryable = DeviceMemoryFreeBytes(&freeBytes, &totalBytes);
@@ -236,6 +247,121 @@ unsigned char quantiseByte(float value)
     return static_cast<unsigned char>(rounded);
 }
 
+/// What the analysis pass produces: per-channel mean, minimum and maximum over the
+/// render window. Small on purpose - the point of the pass is that it is real work
+/// on the CPU, not that a gain needs statistics.
+struct AnalysisResult
+{
+    double mean[4];
+    double low[4];
+    double high[4];
+};
+
+/// The hybrid's independent CPU work: per-channel mean, minimum and maximum over
+/// the render window, from the pinned host copy BeginAnalysisFetch put there.
+///
+/// It reads the *source* window and writes nothing, so the kernel's output is not
+/// touched and no result of the kernel is read here. Rows are visited in address
+/// order, which is why a flipped image (negative pitch) needs no special case: a
+/// sum, a minimum and a maximum do not care in which order the rows arrive.
+///
+/// Returns false for a depth that has no reader here; the caller then reports the
+/// analysis as failed rather than inventing statistics.
+bool AnalyseWindow(const void* hostPixels, int width, int height, std::int64_t pitch,
+                   OFX::BitDepthEnum depth, AnalysisResult* out)
+{
+    if (hostPixels == nullptr || width <= 0 || height <= 0 || pitch == 0 || out == nullptr) {
+        return false;
+    }
+    const std::int64_t rowBytes = pitch < 0 ? -pitch : pitch;
+    const unsigned char* base = static_cast<const unsigned char*>(hostPixels);
+
+    // float accumulators, not double: at 8.29 M components a frame the extra
+    // precision buys a scope nothing, and the pass stays memory bound.
+    //
+    // One loop per depth, not one loop with a switch inside it: the switch was in
+    // the per-pixel body until 2026-12-01 and held this pass at 1.7 GB/s (19 ms for
+    // a 1080p frame, measured), which is a "CPU work" that can only ever dominate
+    // the kernel it is supposed to hide behind. Seeding the extremes from the
+    // first pixel and then comparing unconditionally removes the second branch.
+    float sum[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    float low[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    float high[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+
+    switch (depth) {
+    case OFX::eBitDepthFloat: {
+        const float* firstPixel = reinterpret_cast<const float*>(base);
+        for (int c = 0; c < 4; ++c) {
+            low[c] = firstPixel[c];
+            high[c] = firstPixel[c];
+        }
+        for (int y = 0; y < height; ++y) {
+            const float* row = reinterpret_cast<const float*>(base + static_cast<std::int64_t>(y) * rowBytes);
+            for (int x = 0; x < width; ++x) {
+                const float* pixel = row + static_cast<std::int64_t>(x) * 4;
+                for (int c = 0; c < 4; ++c) {
+                    const float v = pixel[c];
+                    sum[c] += v;
+                    if (v < low[c]) low[c] = v;
+                    if (v > high[c]) high[c] = v;
+                }
+            }
+        }
+        break;
+    }
+    case OFX::eBitDepthHalf: {
+        const std::uint16_t* firstPixel = reinterpret_cast<const std::uint16_t*>(base);
+        for (int c = 0; c < 4; ++c) {
+            low[c] = halfToFloat(firstPixel[c]);
+            high[c] = low[c];
+        }
+        for (int y = 0; y < height; ++y) {
+            const std::uint16_t* row =
+                reinterpret_cast<const std::uint16_t*>(base + static_cast<std::int64_t>(y) * rowBytes);
+            for (int x = 0; x < width; ++x) {
+                const std::uint16_t* pixel = row + static_cast<std::int64_t>(x) * 4;
+                for (int c = 0; c < 4; ++c) {
+                    const float v = halfToFloat(pixel[c]);
+                    sum[c] += v;
+                    if (v < low[c]) low[c] = v;
+                    if (v > high[c]) high[c] = v;
+                }
+            }
+        }
+        break;
+    }
+    case OFX::eBitDepthUByte: {
+        for (int c = 0; c < 4; ++c) {
+            low[c] = static_cast<float>(base[c]);
+            high[c] = low[c];
+        }
+        for (int y = 0; y < height; ++y) {
+            const unsigned char* row = base + static_cast<std::int64_t>(y) * rowBytes;
+            for (int x = 0; x < width; ++x) {
+                const unsigned char* pixel = row + static_cast<std::int64_t>(x) * 4;
+                for (int c = 0; c < 4; ++c) {
+                    const float v = static_cast<float>(pixel[c]);
+                    sum[c] += v;
+                    if (v < low[c]) low[c] = v;
+                    if (v > high[c]) high[c] = v;
+                }
+            }
+        }
+        break;
+    }
+    default:
+        return false;
+    }
+
+    const double pixels = static_cast<double>(width) * static_cast<double>(height);
+    for (int c = 0; c < 4; ++c) {
+        out->mean[c] = sum[c] / pixels;
+        out->low[c] = low[c];
+        out->high[c] = high[c];
+    }
+    return true;
+}
+
 } // namespace
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -304,12 +430,12 @@ void GainProcessor::processImagesCuda()
     }
 
     // Execution-mode gates (src/ExecutionMode.h, references/cuda-streams-and-
-    // memory.md §4). This effect has no analysis pass, so no independent CPU work
-    // can overlap the kernel and auto never chooses CPU_CUDA_HYBRID here; the
-    // gates still matter, because a device without room for two frames is a
-    // render that would fail rather than the CPU fallback the user can see.
+    // memory.md §4). With the analysis pass on, this effect has independent CPU
+    // work to overlap and a frame large enough for the kernel to be worth it, so
+    // auto selects CPU_CUDA_HYBRID; with it off (the default) auto stays CUDA_ONLY,
+    // which is what every CUDA profile of the contract suite asserts.
     const ModeDecision decision = DecideMode(RequestedMode(), RenderFacts(
-        width, height, static_cast<std::int64_t>(bytesPerPixel)));
+        width, height, static_cast<std::int64_t>(bytesPerPixel), _analysisEnabled));
     if (decision.mode == ExecutionMode::CpuOnly) {
         OFX::Log::print("Minimal CUDA Gain: CPU_ONLY (%s)", decision.reason);
         static_cast<GainPlugin&>(_effect).setDeviceLabel(PathLabel(decision));
@@ -323,6 +449,30 @@ void GainProcessor::processImagesCuda()
     char* dstOrigin = static_cast<char*>(_dstImg->getPixelData())
                     + static_cast<std::int64_t>(window.y1 - dstBounds.y1) * dstPitch
                     + static_cast<std::int64_t>(window.x1 - dstBounds.x1) * bytesPerPixel;
+
+    // CPU_CUDA_HYBRID: the analysis pass's copy is enqueued on a stream of its own
+    // BEFORE the kernel goes out, so the device is copying while the kernel runs
+    // and the host is reading pixels while the kernel is still running. The copy is
+    // of the source window; nothing here touches a pixel the kernel writes, and no
+    // result of the kernel is read before the host's own synchronisation at the end
+    // of this function.
+    void* analysisPixels = nullptr;
+    void* analysisStream = nullptr;
+    int analysisStatus = kLaunchOK;
+    if (decision.mode == ExecutionMode::CpuCudaHybrid) {
+        // A flipped image has a negative pitch, so the window's first row is the
+        // highest address and the contiguous block starts at its last row. The
+        // analysis does not care about row order (see AnalyseWindow).
+        const std::int64_t pitchBytes = srcPitch < 0 ? -srcPitch : srcPitch;
+        const std::int64_t fetchBytes = static_cast<std::int64_t>(height) * pitchBytes;
+        const char* fetchFrom =
+            srcPitch < 0 ? srcOrigin + static_cast<std::int64_t>(height - 1) * srcPitch : srcOrigin;
+        analysisStatus = BeginAnalysisFetch(fetchFrom, fetchBytes, &analysisPixels, &analysisStream);
+        if (analysisStatus != kLaunchOK) {
+            OFX::Log::print("Minimal CUDA Gain: analysis fetch failed: %s",
+                            StatusMessage(analysisStatus));
+        }
+    }
 
     // One entry point per depth, chosen from the image the host handed over.
     // 32F has a scalar fallback inside its launcher (a float4 access needs
@@ -349,6 +499,45 @@ void GainProcessor::processImagesCuda()
         OFX::throwSuiteStatusException(kOfxStatGPURenderFailed);
     }
 
+    // The other half of the overlap: wait for the copy (not for the kernel), then
+    // do the CPU work while the kernel is still on the device. A fetch that failed
+    // leaves the pixels untouched - the kernel's frame is correct either way - so
+    // this reports the failure instead of pretending the analysis ran.
+    std::string analysisNote;
+    if (decision.mode == ExecutionMode::CpuCudaHybrid) {
+        AnalysisResult stats;
+        bool analysed = false;
+        const auto analysisStart = std::chrono::steady_clock::now();
+        if (analysisStatus == kLaunchOK) {
+            analysisStatus = FinishAnalysisFetch(analysisStream);
+            if (analysisStatus == kLaunchOK) {
+                analysed = AnalyseWindow(analysisPixels, width, height, srcPitch, _depth, &stats);
+            }
+        }
+        // The pass's own duration (copy wait included), in the label: a hybrid run
+        // that did no CPU work would otherwise read exactly like this one, and the
+        // number the measurement quotes is then the plug-in's, not the harness's.
+        const double analysisMs = std::chrono::duration<double, std::milli>(
+                                      std::chrono::steady_clock::now() - analysisStart)
+                                      .count();
+        char text[256];
+        if (analysed) {
+            std::snprintf(text, sizeof(text),
+                          "; analysis %.1f ms, mean %.3f %.3f %.3f %.3f, min %.3f, max %.3f, %lld px",
+                          analysisMs,
+                          stats.mean[0], stats.mean[1], stats.mean[2], stats.mean[3],
+                          stats.low[0], stats.high[0],
+                          static_cast<long long>(width) * static_cast<long long>(height));
+            OFX::Log::print("Minimal CUDA Gain: analysis pass on the host beside the kernel%s", text);
+        } else {
+            std::snprintf(text, sizeof(text), "; analysis pass failed: %s",
+                          analysisStatus == kLaunchOK ? "depth has no CPU reader"
+                                                      : StatusMessage(analysisStatus));
+            OFX::Log::print("Minimal CUDA Gain: %s", text + 2);
+        }
+        analysisNote = text;
+    }
+
     // One line per render, so the host's log says which path produced the frame.
     // Pixels alone cannot: the CPU loop and the kernel apply the same multiplies,
     // which is the point of having both. This is the declaration §8 of
@@ -362,7 +551,10 @@ void GainProcessor::processImagesCuda()
                     _pCudaStream == nullptr ? "not supplied by the host" : "supplied by the host",
                     decision.reason);
     recordPath("CUDA", width, height, _pCudaStream, true);
-    static_cast<GainPlugin&>(_effect).setDeviceLabel(PathLabel(decision));
+    // The analysis numbers ride in the label because that is the one channel a host
+    // keeps (see the Device parameter): a hybrid run that did no CPU work would
+    // otherwise read exactly like this one.
+    static_cast<GainPlugin&>(_effect).setDeviceLabel(PathLabel(decision) + analysisNote);
 
     // The OFX contract is asymmetric and this branch is the whole contract:
     //   * host supplied kOfxImageEffectPropCudaStream -> return immediately,
@@ -473,16 +665,18 @@ GainPlugin::GainPlugin(OfxImageEffectHandle handle)
     , _srcClip(nullptr)
     , _gain(nullptr)
     , _gainAlpha(nullptr)
+    , _analyse(nullptr)
     , _device(nullptr)
 {
     _dstClip = fetchClip(kOfxImageEffectOutputClipName);
     _srcClip = fetchClip(kOfxImageEffectSimpleSourceClipName);
     _gain = fetchDoubleParam(kParamGain);
     _gainAlpha = fetchDoubleParam(kParamGainAlpha);
+    _analyse = fetchBooleanParam(kParamAnalysis);
     _device = fetchStringParam(kParamDevice);
 
     if (_dstClip == nullptr || _srcClip == nullptr || _gain == nullptr || _gainAlpha == nullptr ||
-        _device == nullptr) {
+        _analyse == nullptr || _device == nullptr) {
         OFX::throwSuiteStatusException(kOfxStatErrMissingHostFeature);
     }
 }
@@ -500,7 +694,10 @@ void GainPlugin::render(const OFX::RenderArguments& args)
     }
 
     _labelWritten = false;
+    // One read per render: a host that turns the analysis on mid-session gets the
+    // hybrid from the next frame, and the facts and the work are the same boolean.
     GainProcessor processor(*this);
+    processor.setAnalysisEnabled(_analyse != nullptr && _analyse->getValue());
     setupAndProcess(processor, args);
 }
 
@@ -743,6 +940,19 @@ void GainPluginFactory::describeInContext(OFX::ImageEffectDescriptor& desc, OFX:
     alphaParam->setDoubleType(OFX::eDoubleTypeScale);
     alphaParam->setParent(*group);
     page->addChild(*alphaParam);
+
+    // The analysis pass the hybrid mode overlaps with the kernel. Off by default,
+    // because a gain has nothing else to compute: with it off auto stays CUDA_ONLY
+    // (the CUDA profiles of the contract suite assert exactly that label), and with
+    // it on gate 4 sees the independent CPU work and selects CPU_CUDA_HYBRID.
+    OFX::BooleanParamDescriptor* analyseParam =
+        desc.defineBooleanParam(kParamAnalysis);
+    analyseParam->setLabels("Analysis pass", "Analysis", "Analysis pass");
+    analyseParam->setScriptName(kParamAnalysis);
+    analyseParam->setHint("Computes the frame's per-channel statistics on the CPU while the kernel runs");
+    analyseParam->setDefault(false);
+    analyseParam->setParent(*group);
+    page->addChild(*analyseParam);
 
     // Which path the last render took, or why the CPU loop ran instead. Read-only,
     // and the only channel a host keeps: OFX::Log::print does not survive Resolve's

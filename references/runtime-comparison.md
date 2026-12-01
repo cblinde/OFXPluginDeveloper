@@ -18,27 +18,29 @@ below is the checks, not the compiler.
 
 | Suite | Wall clock | Assertions | Verdict |
 |---|---|---|---|
-| docs: `check-docs.py` + its `--selftest`, `check-workflows.py`, `check-shell.sh` | 5.8 s | 33 documents, 4 workflows, 27 scripts | 0 problems |
-| provenance: `check-provenance.py --self-test`, then the scan | 10.0 s | every source file with an SPDX line, every line of 45+ characters compared against the SDK, each allowlisted idiom re-checked against it | 0 problems |
-| `minimal-ofx`: build, artifact, contract ×5, install/load | 18.1 s | 592 | `all Windows checks passed` |
-| `minimal-cuda-ofx`: build, artifact, GPU harness, contract ×3 with `--cuda --cuda-stream`, the `gpux` run, mode gates | 30.7 s | 516 + 104 | `all Windows checks passed` |
-| `minimal-opencl-ofx`: build, path policy, artifact, contract ×3 + the forced-CPU pass, `opencl_suite` | 29.7 s | 372 + 100 + 29 + 38 | `OK: the OpenCL template passed on this machine` |
-| `minimal-vulkan-ofx`: build, path policy, artifact, contract ×7 + device label, `vulkan_suite` | 27.4 s | 496 + 300 + 96 + 29 + 26 | `all Windows checks passed` |
-| `onnx-inference-ofx`: `build.bat`, then `test/test.bat` | 29.7 s | 706 | `all checks passed` |
-| negative controls: `testkit/run-negative-controls.bat` | 12.4 s | 16 controls, 9 of them broken; 769 checks from the 15 `contract_test` runs, 18 skipped | every fault detected, the pattern still passes |
-| **total** | **164.0 s** (one stopwatch; the rows add up to 163.8 s) | **3,404 assertions + 2 skipped, and 769 + 18 across the sixteen control runs** | - |
+| docs: `check-docs.py` + its `--selftest`, `check-workflows.py`, `check-shell.sh` | 9.6 s | 33 documents, 4 workflows, 27 scripts | 0 problems |
+| provenance: `check-provenance.py --self-test`, then the scan | 12.4 s | every source file with an SPDX line, every line of 45+ characters compared against the SDK, each allowlisted idiom re-checked against it | 0 problems |
+| `minimal-ofx`: build, artifact, contract ×5, install/load | 20.8 s | 592 | `all Windows checks passed` |
+| `minimal-cuda-ofx`: build, artifact, GPU harness, contract ×3 with `--cuda --cuda-stream`, the hybrid run, the `gpux` run, mode gates | 46.2 s | 516 + 128 + 104 | `all Windows checks passed` |
+| `minimal-opencl-ofx`: build, path policy, artifact, contract ×3 + the forced-CPU pass, `opencl_suite` | 29.0 s | 372 + 100 + 29 + 38 | `OK: the OpenCL template passed on this machine` |
+| `minimal-vulkan-ofx`: build, path policy, artifact, contract ×7 + device label, `vulkan_suite` | 37.9 s | 496 + 300 + 96 + 29 + 26 | `all Windows checks passed` |
+| `onnx-inference-ofx`: `build.bat`, then `test/test.bat` | 35.1 s | 706 | `all checks passed` |
+| negative controls: `testkit/run-negative-controls.bat` | 15.7 s | 16 controls, 9 of them broken; 769 checks from the 15 `contract_test` runs, 18 skipped | every fault detected, the pattern still passes |
+| **total** | **207.0 s** (one stopwatch; the rows add up to 206.7 s) | **3,532 assertions + 2 skipped, and 769 + 18 across the sixteen control runs** | - |
 
 **Two numbers, and which one is which.** The eight rows are eight stages of one
-pass, each stopped on its own: they add up to **163.8 s**. One stopwatch around
-the same pass, from the first stage to the last, reads **164.0 s** - the 0.2 s
+pass, each stopped on its own: they add up to **206.7 s**. One stopwatch around
+the same pass, from the first stage to the last, reads **207.0 s** - the 0.3 s
 between them is the eight `date` calls and the shell that starts each stage, so
 the sum of the rows is the work and the stopwatch is the sitting. Both are
 recorded in
 [`../evidence/2026-12-01-windows/suite-timings.log`](../evidence/2026-12-01-windows/suite-timings.log),
 and the counts printed in the same pass are the counts this table shows, the
-CUDA row included: 172 × 3 + 104 = 620, which is the suite that grew its entry
-guard, its `gpux` contract run and, on 2026-12-01, the device handover that added
-two label checks to each profile run. The earlier readings live in
+CUDA row included: 172 × 3 + 128 + 104 = 748, which is the suite that grew its
+entry guard, its `gpux` contract run, the device handover that added two label
+checks to each profile run and, on 2026-12-01, the hybrid run with the analysis
+pass on (128 checks, and the only run in the repository where auto selects
+`CPU_CUDA_HYBRID`). The earlier readings live in
 [`../evidence/2026-11-28-windows/suite-timings.log`](../evidence/2026-11-28-windows/suite-timings.log)
 and
 [`../evidence/2026-11-27-windows/suite-timings.log`](../evidence/2026-11-27-windows/suite-timings.log)
@@ -55,7 +57,7 @@ re-recorded from the five `.bat` runners after the skip counter landed - every
 totals are the 3,238 this section no longer quotes. On 2026-12-01 the whole gate
 ran in one sitting with the environment the runners need (`OFX_SOURCE_DIR`,
 `ONNXRUNTIME_ROOT`, `VULKAN_INCLUDE_DIR`, `VULKAN_SHADER_COMPILER`): exit 0,
-every stage green, and its per-template sums are the rows of this section - 592, 620, 539, 947, 706, 3,404, which is what the re-recorded
+every stage green, and its per-template sums are the rows of this section - 592, 748, 539, 947, 706, 3,532, which is what the re-recorded
 excerpt had been assembled to say. The capture keeps the counted lines in the
 order the pass printed them, and it names the stages it does not count (the
 CPU-only compile check, the CUDA kernel suite, the execution-mode gates and the
@@ -75,19 +77,19 @@ elapsed wall clock for the whole set and not as a target (**V**).
 A cold checkout is a different number, and the difference is the compiler: this
 table was taken after the run that built all five templates, which is the larger
 cost and depends on the toolchain rather than on the tests. What the table is
-good for is the shape: the five template suites are 126 s of the 154.3, the two
-documentation gates 14 s, the negative controls 14.1 s - and no single suite needs
+good for is the shape: the five template suites are 169 s of the 207.0, the two
+documentation gates 20 s, the negative controls 15.7 s - and no single suite needs
 long enough that a contributor would skip it.
 
 ## 2. How the counters add up
 
-**3,404** is 592 + (516 + 104) + (372 + 100 + 29 + 38) + (496 + 300 + 96 + 29 + 26) + 706, every
+**3,532** is 592 + (516 + 128 + 104) + (372 + 100 + 29 + 38) + (496 + 300 + 96 + 29 + 26) + 706, every
 one printed by the suite that ran it as `contract_test: N checks, M skipped, 0
 failed` or `opencl_suite:` / `vulkan_suite:` / `vulkan_mode_test: N checks, 0
 failed`. The inference row is 154 x 3 + 156 + 88: three host profiles, the step
 that renders the model the bundle ships, and the tiled pass. A check is one
 assertion: one struct field, one action answer, one pixel comparison, one label.
-**Two skips are not in the 3,404.** `contract_main.cpp` prints one as `skip N -
+**Two skips are not in the 3,532.** `contract_main.cpp` prints one as `skip N -
 ...` on its own numbered line with a counter of its own (2026-11-30), because a
 property the run did not exercise must not look like one it asserted: two such
 lines in this pass, both in the inference template's tiled run, where
@@ -149,11 +151,22 @@ milliseconds, one process per row, RTX 3060 and the CPU of the same machine:
 | CPU loop (the reference plug-in) | 0.023 | 0.475 | **4.07** | **15.3** | **59.5** | 16.3 |
 | OpenCL, the host's queue | 0.124 | 0.625 | 12.3 | 47.9 | 209.7 | 5.4 |
 | Vulkan, staged to device memory | 0.376 | 3.59 | 108.3 | 468.3 | 1755.4 | 0.6 |
-| CUDA | not measured through the benchmark driver. The fake host *can* present a device since 2026-12-01 (rows 91/107, [`cuda-host-handover.log`](../evidence/2026-12-01-windows/cuda-host-handover.log)), but `testkit/bench_main.cpp` passes no such flag, so this row still describes the CPU path of a CUDA bundle | | | | | |
+| CUDA, device pointers on the host's stream | not in this table | not in this table | **4.85 / 5.06 / 5.26** | **14.22 / 14.78** | not in this table | - |
 
 - **The CPU row is linear**: 4.07 -> 15.3 -> 59.5 ms for 4x and 16x the pixels, 16-18
   GB/s at every size. A row that stops scaling is measuring something else than the
   loop.
+- **The CUDA row is a second sitting, and it says the same thing as the others.** The
+  protocol run above predates `--cuda` in `testkit/bench_main.cpp` (2026-12-01); the
+  row here comes from the three-mode interleave behind §4.2 of
+  `cuda-streams-and-memory.md`, same bundle, same 3 + 20 frames, and its CPU
+  counterpart was measured in the same sitting: 3.96 / 4.19 / 4.91 ms against
+  4.85 / 5.06 / 5.26. So at 1080p the device path is 0.9-1.3 ms *slower* than the
+  CPU loop on this harness, and at 4K it is 0.3-1.5 ms slower (14.22 / 14.78
+  against 13.94 / 13.24) - the copy in and the copy out are the frame, which is
+  §4's argument arriving with numbers. The row is left blank at 96x54, 256x256 and 8K
+  because nothing was measured there in that sitting, rather than filled from a
+  neighbouring run.
 - **Every GPU path loses at every size here**, and the reason is the same one §4
   gives: the frame starts and ends in host memory. OpenCL pays both copies through
   the host's queue (5.4 GB/s), Vulkan stages them (0.6 GB/s), and at 8K the Vulkan
@@ -171,14 +184,14 @@ What that run could not answer, and what would answer it:
 
 | Benchmark | Where it stands |
 |---|---|
-| CPU vs CUDA | not measured through the plug-in: the fake host can present a CUDA device since 2026-12-01 but the benchmark driver does not ask for one. The kernel harness does measure kernel against CPU loop at 1080p - 0.20-0.31 ms against 3.26-3.92, table above - which is the same question one layer down |
+| CPU vs CUDA | measured since 2026-12-01 through the plug-in, `--cuda --cuda-stream`: 4.85-5.26 ms against the CPU loop's 3.96-4.91 at 1080p, and 14.22-14.78 against 13.94-13.24 at 4K, each pair from one sitting ([`hybrid-execution.log`](../evidence/2026-12-01-windows/hybrid-execution.log)). The CUDA path is slower because the frame starts and ends in host memory; the kernel harness measures the same question one layer down - 0.20-0.31 ms against 3.26-3.92 - where the transfers are not in the number |
 | CPU vs OpenCL | measured: 4.07 against 12.3 ms at 1080p, 16.3 against 5.4 GB/s |
 | CUDA vs Vulkan | not as a pair; the Vulkan side is measured, the CUDA side is the row above |
 | 1080p / 4K / 8K | measured for all three paths that render |
 | GPU memory | not measured: `nvidia-smi` answers `[N/A]` for per-process memory on this WDDM machine and the machine-wide counter did not move measurably inside a run (backlog row 108) |
 | Latency per frame | measured: min/median/p90/p99/max |
 | Throughput | measured: frames per second and GB/s read+written |
-| Host stream vs own stream | not measured as a *timing*: the contract stage supplies `kOfxImageEffectPropCudaStream` and asserts the render on it (2026-12-01), the benchmark driver supplies none |
+| Host stream vs own stream | not measured as a *timing*: the contract stage and the benchmark driver both supply `kOfxImageEffectPropCudaStream` since 2026-12-01 and assert the render on it, but no run compares the two forms against each other |
 | Small images / thumbnails | measured: 256x256 and 96x54 per path |
 
 ## 4. Reading that table without fooling yourself

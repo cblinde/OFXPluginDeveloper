@@ -287,12 +287,45 @@ CPU work touches no pixel the kernel is writing; and the result is joined before
 `render()` returns in the no-stream case, or enqueued on the host's stream when
 there is one.
 
-No template in this repository has such work. A gain is four multiplies per
-pixel and nothing else, so `hasIndependentCpuTask` is false in the CUDA template,
-auto never selects `CPU_CUDA_HYBRID` there, and the hybrid path is exercised by
-the policy test rather than by a render. Stated here rather than implied by the
-enum: the mode exists, the overlap does not, and no timing of it appears in any
-table in this repository.
+One template has such work since 2026-12-01, and it is opt-in: `minimal-cuda-ofx`
+grew an `analyse` parameter, and with it on the render computes the window's
+per-channel minimum, maximum and mean on the CPU while the kernel runs. Before
+that, the mode could not be reached at all - `RenderFacts()` hard-coded
+`hasIndependentCpuTask = false` ("a gain has nothing else to compute") and never
+filled `estimatedKernelMs`, so gate 4 above answered `CUDA_ONLY` for every
+template in the repository, and `CPU_CUDA_HYBRID` existed as an enum value and a
+policy test. Both facts are real now: the estimate comes from the frame size at a
+measured pixel rate (`kKernelNsPerPixel`, 1.35 ns/px, from the readback table
+below), and the CPU work comes from the parameter. Off (the default, and what the
+three CUDA contract profiles assert) the answer is still `CUDA_ONLY`.
+
+**What the hybrid costs, measured.** One frame, one bundle, three modes,
+`testkit/bench_main.cpp --cuda --cuda-stream` with 3 warm-up renders discarded and
+20 timed renders per run, the modes interleaved round by round so a busy minute
+hits all three. Medians of the runs, milliseconds:
+
+| Mode (`device` label) | 1920x1080, rounds 1 / 2 / 3 | 3840x2160, rounds 1 / 2 |
+|---|---|---|
+| `CPU_ONLY` | 3.96 / 4.19 / 4.91 | 13.94 / 13.24 |
+| `CUDA_ONLY` | 4.85 / 5.06 / 5.26 | 14.22 / 14.78 |
+| `CPU_CUDA_HYBRID` | 17.39 / 17.04 / 17.19 | 56.57 / 56.37 |
+| the analysis pass, as the label prints it | 12.2 / 11.5 / 12.6 ms | 42.7 / 42.2 ms |
+| frame digest, hybrid against CUDA_ONLY | `0x3adb55a4...`, identical | `0xb2535690...`, identical |
+
+Read with the arithmetic, because that is the whole finding: the hybrid frame is
+the `CUDA_ONLY` frame plus the analysis pass, additive to within 0.2 ms at 1080p
+(5.06 + 12.1 = 17.2 against 17.19) and 0.6 ms at 4K (14.78 + 42.2 = 57.0 against
+56.37). **The kernel does not measurably hide in the CPU pass through this
+harness.** The enqueue order is the one an overlapping host needs - the copy on a
+stream of its own before the kernel, the CPU pass after the copy and before any
+kernel result is read (§4.2's readback table does show that mechanism working at
+the copy level, 2.94 -> 2.71 ms at 1080p) - but a render driven through
+`testkit/bench_main.cpp` pays the analysis in full. So the hybrid is worth
+selecting when the analysis *is* the output the user asked for; it is never faster
+than `CUDA_ONLY`, and anyone who turns it on for speed has misread the mode. What
+this cannot settle: whether a host that pipelines frames would hide the kernel -
+no such host is measured here. The full log, with every run's line, is
+[`hybrid-execution.log`](../evidence/2026-12-01-windows/hybrid-execution.log).
 
 The other half of the join has a run since 2026-12-01: with
 `kOfxImageEffectPropCudaStream` supplied, the plug-in returns without waiting and
@@ -327,7 +360,9 @@ is [`async-analysis-copy.log`](../evidence/2026-12-01-windows/async-analysis-cop
 sit in the stream's own sequence where they can be overlapped; without a stream
 there is nothing to enqueue against and the blocking path is unchanged, which is
 also what a plug-in that waits on the default stream itself needs. The counters do
-not move: 172 checks per host profile, 516 + 104 = 620 for the stage.
+not move: 172 checks per host profile, 516 + 104 = 620 for the stage. The stage
+grew a fourth run with the analysis pass on - the check that fails if auto stops
+selecting the hybrid - so its row is 172 × 3 + 128 + 104 = 748 (2026-12-01).
 
 What is still not shown: a render in which `CPU_CUDA_HYBRID` is the mode the
 plug-in runs (no template has independent CPU work of its own, so auto stays
@@ -340,7 +375,7 @@ plug-in runs (no template has independent CPU work of its own, so auto stays
 |---|---|---|
 | `CPU_ONLY` | no CUDA device or no host GPU path; not enough free VRAM; a copy that costs more than the kernel; a user who asked for the deterministic software path | every template without a GPU; any host with `kOfxImageEffectPropCudaEnabled` off |
 | `CUDA_ONLY` | pixels are device-resident (zero copy), the pipeline is GPU-bound, and there is no non-pixel work to overlap | `minimal-cuda-ofx` on a host with the GPU path on |
-| `CPU_CUDA_HYBRID` | the above, plus analysis or preparation work that is genuinely independent and a kernel of 1 ms or more | policy only - no template has such work yet |
+| `CPU_CUDA_HYBRID` | the above, plus analysis or preparation work that is genuinely independent and a kernel of 1 ms or more | `minimal-cuda-ofx` with `analyse` on, selected by auto - measured in §4.2 |
 
 ### 4.4 Benchmark protocol for the three modes
 
@@ -353,13 +388,16 @@ comparison:
   workload shapes: compute-bound (gain), transfer-bound (a frame that must be
   uploaded and read back), and GPU-plus-independent-CPU work.
 
-  One cell of that matrix is measured since 2026-12-01, RGBA32F at both sizes on
-  the transfer-bound shape, by `testkit/measure-readback.cu`: the gain kernel plus
-  a frame readback, serial against overlapped, 0.34 ms of a 3.06 ms frame at
-  1080p and 0.96 ms of 11.3 ms at 4K (§4.2 and
-  [`async-analysis-copy.log`](../evidence/2026-12-01-windows/async-analysis-copy.log)).
-  The other five cells are not, and the numbers above are not the whole protocol:
-  they are one kernel, one depth and two sizes.
+  Two cells of that matrix are measured since 2026-12-01, both RGBA32F at both
+  sizes and both by the CUDA template: the transfer-bound shape by
+  `testkit/measure-readback.cu` (the gain kernel plus a frame readback, serial
+  against overlapped - 0.34 ms of a 3.06 ms frame at 1080p, 0.96 ms of 11.3 ms at
+  4K, §4.2 and
+  [`async-analysis-copy.log`](../evidence/2026-12-01-windows/async-analysis-copy.log)),
+  and the GPU-plus-independent-CPU-work shape by the three-mode table in §4.2
+  ([`hybrid-execution.log`](../evidence/2026-12-01-windows/hybrid-execution.log)).
+  The other four cells are not - RGBA8 and RGBA16F are not in either - and neither
+  number is the whole protocol: one kernel, one depth, two sizes.
 - **Warm-up and isolation.** Discard cold-start runs - context creation, module
   load, JIT, model warm-up - and report cold and warm separately. Fix the clock,
   close the host, and never compare a run taken while a Resolve render was in

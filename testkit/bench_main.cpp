@@ -13,7 +13,12 @@
 //
 //   bench_main <bundle.ofx> --width 3840 --height 2160 --frames 30 --warmup 5
 //              [--profile nuke|resolve|natron] [--param gain=1.5]
-//              [--opencl] [--json]
+//              [--cuda [--cuda-stream]] [--opencl] [--json] [--digest]
+//
+// --digest prints an FNV-1a hash of the last rendered destination frame, for the
+// question two runs of the same bundle in two execution modes ask: did the second
+// mode produce the same pixels as the first? The contract suite compares one
+// render against the values it expects; this compares two runs against each other.
 //
 // What it reports: the setup cost (load, describe and create, which a host pays
 // once), the first frame separately (a CUDA context, cuDNN and kernel loading
@@ -22,11 +27,16 @@
 // plug-in's own path label is printed when it declares one (`device`), so a run
 // that silently fell back to the CPU cannot pass for a device measurement.
 //
-// What it does not measure: host-stream-against-own-stream, because the fake host
-// supplies no kOfxImageEffectPropCudaStream (backlog row 107), and VRAM held by
-// the plug-in, which needs a device-side query the harness does not have
-// (provided instead by tools/bench-frames.py, which samples nvidia-smi around
-// this process).
+// --cuda makes the fake host hand the plug-in device pointers, and --cuda-stream
+// adds kOfxImageEffectPropCudaStream; without them every row measures the CPU path
+// of whatever bundle it is given, which is what the tables in
+// references/runtime-comparison.md §3 still describe. Between them they let one
+// protocol time all three execution modes of the CUDA template on the same frame:
+// CPU_ONLY, CUDA_ONLY, and (with --param analyse=1) CPU_CUDA_HYBRID.
+//
+// What it does not measure: VRAM held by the plug-in, which needs a device-side
+// query the harness does not have (provided instead by tools/bench-frames.py,
+// which samples nvidia-smi around this process).
 //
 // Exit status: 0 measured, 1 the bundle failed to load or render, 2 bad usage.
 
@@ -152,7 +162,10 @@ struct Options {
   int frames = 30;
   int warmup = 5;
   testkit::HostProfile profile = testkit::HostProfile::Nuke;
-  bool opencl = false;
+    bool opencl = false;
+  bool cuda = false;
+  bool cudaStream = false;
+  bool digest = false;
   bool json = false;
   std::vector<std::pair<std::string, std::string>> params;
 };
@@ -161,7 +174,8 @@ void usage() {
   std::fprintf(stderr,
                "usage: bench_main <bundle.ofx> [--width N] [--height N] [--frames N]\n"
                "                  [--warmup N] [--profile nuke|resolve|natron]\n"
-               "                  [--param name=value]... [--opencl] [--json]\n");
+               "                  [--param name=value]... [--cuda [--cuda-stream]] [--opencl]\n"
+               "                  [--json] [--digest]\n");
 }
 
 bool parseOptions(int argc, char** argv, Options* options) {
@@ -213,6 +227,14 @@ bool parseOptions(int argc, char** argv, Options* options) {
         return false;
       }
       options->params.emplace_back(pair.substr(0, equals), pair.substr(equals + 1));
+    } else if (argument == "--cuda") {
+      options->cuda = true;
+    } else if (argument == "--cuda-stream") {
+      // Only meaningful together with --cuda: a stream without device pointers is
+      // a flag a host would never set, and pretending otherwise hides the pairing.
+      options->cudaStream = true;
+    } else if (argument == "--digest") {
+      options->digest = true;
     } else if (argument == "--opencl") {
       options->opencl = true;
     } else if (argument == "--json") {
@@ -263,6 +285,19 @@ int main(int argc, char** argv) {
   const double setupStart = nowMs();
   testkit::FakeHost host;
   host.setHostProfile(options.profile);
+  if (options.cuda) {
+    if (!host.setCuda(true)) {
+      std::fprintf(stderr, "bench_main: --cuda asked for a device this machine does not have\n");
+      return 1;
+    }
+    if (options.cudaStream && !host.setCudaStream(true)) {
+      std::fprintf(stderr, "bench_main: --cuda-stream could not be supplied to the host\n");
+      return 1;
+    }
+  } else if (options.cudaStream) {
+    std::fprintf(stderr, "bench_main: --cuda-stream needs --cuda\n");
+    return 1;
+  }
   if (options.opencl) {
     if (!host.setOpenCL(true)) {
       std::fprintf(stderr, "bench_main: --opencl asked for a device this machine does not have\n");
@@ -321,6 +356,21 @@ int main(int argc, char** argv) {
   // the parameter values a host reads back, and the module must stay loaded until
   // the host itself is destroyed - unloading it first left the images' destructors
   // calling into an unmapped DLL (measured: exit -1073741819 after the JSON line).
+  // Read while the instance still exists, like the label below: the destination
+  // belongs to the render, not to the destroyed instance.
+  unsigned long long digestValue = 0;
+  size_t digestComponents = 0;
+  if (options.digest) {
+    const std::vector<float> pixels = host.destination();
+    digestComponents = pixels.size();
+    for (float value : pixels) {
+      unsigned int bits = 0;
+      std::memcpy(&bits, &value, sizeof(bits));
+      digestValue ^= bits;
+      digestValue *= 1099511628211ULL;
+    }
+  }
+
   std::string path = "unlabelled";
   for (const char* name : {"device", "Device"}) {
     const std::string value = host.paramValue(name);
@@ -357,6 +407,9 @@ int main(int argc, char** argv) {
               trimNumber(framesPerSecond, 2).c_str(),
               trimNumber(gigabytesPerSecond, 2).c_str(),
               trimNumber(frameBytes / 1e6, 1).c_str());
+  if (options.digest) {
+    std::printf("  digest    0x%016llx over %zu component(s)\n", digestValue, digestComponents);
+  }
 
   if (options.json) {
     std::printf(

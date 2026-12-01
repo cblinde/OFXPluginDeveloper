@@ -150,6 +150,28 @@ extern "C" int LaunchGainRGBA8(void* hostStream,
 extern "C" bool DeviceMemoryFreeBytes(std::int64_t* freeBytes,
                                         std::int64_t* totalBytes);
 
+/// BeginAnalysisFetch / FinishAnalysisFetch: the device half of CPU_CUDA_HYBRID.
+///
+/// BeginAnalysisFetch enqueues a Device->Host copy of the render window's source
+/// pixels into pinned host memory on a stream of its own and returns at once, so
+/// the caller can launch the kernel on the host's stream and let the copy and the
+/// kernel run side by side. FinishAnalysisFetch blocks until that copy has landed;
+/// after it, the buffer is the caller's to read on the CPU, whatever the kernel is
+/// still doing - the copy is of the *source*, and no pixel the kernel writes is
+/// in it.
+///
+/// The pinned buffer and the stream are cached per render thread and never handed
+/// back: pinning is not free, a thread's frame size rarely changes, and a second
+/// thread must not share one buffer with the first. See
+/// references/cuda-streams-and-memory.md §4.2 for the measurement this exists for.
+extern "C" int BeginAnalysisFetch(const void* deviceSrc,
+                                  std::int64_t bytes,
+                                  void** pinnedHost,
+                                  void** sideStream);
+
+/// Waits for the copy BeginAnalysisFetch put on @p sideStream.
+extern "C" int FinishAnalysisFetch(void* sideStream);
+
 /// Blocks until the default stream is idle. Only call this when the host did NOT
 /// hand you a cudaStream_t: the OFX contract then requires the render action to
 /// return with its work complete. See references/ofx-lifecycle-and-threads.md.

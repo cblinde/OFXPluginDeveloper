@@ -222,6 +222,27 @@ for %%P in (nuke resolve natron) do (
     !DEVICE_ARGS! || goto :error
 )
 
+rem The fourth shape: the same device render with the analysis pass on. Gate 4 of
+rem src/ExecutionMode.h needs independent CPU work and a kernel worth overlapping,
+rem and until 2026-12-01 the facts it read were hard-coded to "a gain has nothing
+rem else to compute" and to a zero kernel estimate - so auto answered CUDA_ONLY for
+rem every template and CPU_CUDA_HYBRID could not be reached at all (backlog row 61).
+rem This run is the check that would have failed then, and it passes only if the
+rem plug-in really did the CPU work beside the kernel: the label carries the
+rem analysis pass's own duration and the component count it read.
+if not "%CPU_ONLY%"=="1" (
+  echo   hybrid: auto, analysis pass on ^(1920x1080, --set analyse=1^)
+  "%CONTRACT%" "%OFX_FILE%" ^
+    --host-profile resolve ^
+    --id com.ofxplugindeveloper.minimalcudagain ^
+    --param gain:double --param gainAlpha:double --param analyse:bool ^
+    --clip Source --clip Output ^
+    --size 1920x1080 ^
+    --cuda --cuda-stream ^
+    --set gain=2.0 --set analyse=1 --set-status-only ^
+    --label-param device --label-contains device=CPU_CUDA_HYBRID || goto :error
+)
+
 rem A word the parser does not know must not vanish. ExecutionMode.h reports it as
 rem unrecognised and the plug-in reads that as auto, and the Device label carries
 rem the raw word back so a typo is visible in the host instead of quietly doing

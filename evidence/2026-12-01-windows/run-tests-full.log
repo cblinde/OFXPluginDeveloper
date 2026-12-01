@@ -1,4 +1,4 @@
-# run-tests, one pass, end to end (backlog rows 91/107 re-recorded it). Windows 11
+# run-tests, one pass, end to end (backlog row 61 re-recorded it). Windows 11
 # 10.0.26300, RTX 3060, MSVC 19.50, nvcc 13.0, 2026-12-01. Warm build directories:
 # every template had been built already, so the compilers only saw the files this
 # commit touched.
@@ -15,8 +15,11 @@
 #
 # What moved since the 2026-11-30 excerpt: the CUDA contract stage prints 172 per
 # host profile instead of 168, because each profile run now hands the plug-in a
-# device pointer and a stream and asserts the label it writes back (rows 91/107,
-# evidence in cuda-host-handover.log beside this file). 516 + 104 = 620.
+# device pointer and a stream and asserts the label it writes back (rows 91/107).
+# It has a fourth run since 2026-12-01: the same device render with the analysis
+# pass on, which is the only run in the repository where auto selects
+# CPU_CUDA_HYBRID (row 61, evidence in hybrid-execution.log beside this file). So
+# 172 x 3 + 128 + 104 = 748, and the repository total is 3532.
 #
 # Stages this excerpt does not count, all green in the same pass: the CPU-only
 # compile check of minimal-cuda-ofx (its own contract lines, 168 x 3 + 104, no
@@ -46,6 +49,7 @@ contract_test: 96 checks, 0 skipped, 0 failed
 contract_test: 172 checks, 0 skipped, 0 failed
 contract_test: 172 checks, 0 skipped, 0 failed
 contract_test: 172 checks, 0 skipped, 0 failed
+contract_test: 128 checks, 0 skipped, 0 failed
 contract_test: 104 checks, 0 skipped, 0 failed
 
 == CPU-only compile check (CPU_ONLY=1), no device: the same lines again, not counted in the row above ==

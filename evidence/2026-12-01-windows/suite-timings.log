@@ -2,9 +2,10 @@
 # printed. Windows 11 10.0.26300, RTX 3060, nvcc 13.0, warm build directories
 # (every template had been built already), 2026-12-01.
 #
-# This pass was taken after the fake host learned to hand a CUDA device pointer and
-# a stream to the plug-in (backlog rows 91 and 107): the CUDA stage prints 172 per
-# host profile instead of 168, so its row is 516 + 104 = 620 and the total 3,404.
+# This pass was taken after the CUDA template grew an analysis pass and the
+# harness a run that proves auto selects CPU_CUDA_HYBRID for it (backlog row 61):
+# the CUDA stage prints 172 per host profile, then 128 for the hybrid run and 104
+# for the gpux run, so its row is 172 x 3 + 128 + 104 = 748 and the total 3,532.
 #
 # One pass, in this order, all eight stages inside one stopwatch. Each stage was
 # stopped on its own with `date +%s%N` around it, so the rows and the total
@@ -12,19 +13,19 @@
 ##
 ## Wall clock, and what each stage printed
 
-docs                      5.8 s      0 check(s)  check-docs: 33 documents, 0 problems; check-workflows: 4 workflow(s) and 1 action(s), every remote action pinned; check-shell: 27 script(s) parse
-provenance               10.0 s      0 check(s)  check-provenance: 0 problems
-minimal-ofx              18.1 s    592 check(s)  all Windows checks passed
-minimal-cuda-ofx         30.7 s    620 check(s)  all Windows checks passed
-minimal-opencl-ofx       29.7 s    539 check(s)  OK: the OpenCL template passed on this machine
-minimal-vulkan-ofx       27.4 s    947 check(s)  all Windows checks passed
-onnx-inference-ofx       29.7 s    706 check(s)  all checks passed
-negative-controls        12.4 s    769 in 15    every fault detected, the pattern still passes,
+docs                      9.6 s      0 check(s)  check-docs: 33 documents, 0 problems; check-workflows: 4 workflow(s) and 1 action(s), every remote action pinned; check-shell: 27 script(s) parse
+provenance               12.4 s      0 check(s)  check-provenance: 0 problems
+minimal-ofx              20.8 s    592 check(s)  all Windows checks passed
+minimal-cuda-ofx         46.2 s    748 check(s)  all Windows checks passed
+minimal-opencl-ofx       29.0 s    539 check(s)  OK: the OpenCL template passed on this machine
+minimal-vulkan-ofx       37.9 s    947 check(s)  all Windows checks passed
+onnx-inference-ofx       35.1 s    706 check(s)  all checks passed
+negative-controls        15.7 s    769 in 15    every fault detected, the pattern still passes,
                                           lines       harness is not a rubber stamp (8 controls,
                                                       one intended failure each)
-# sum of the eight rows, each stopped on its own:      163.8 s
-# one stopwatch around the block:                    164.0 s
-# the 0.2 s between them is the eight `date` calls and the shell that starts
+# sum of the eight rows, each stopped on its own:      206.7 s
+# one stopwatch around the block:                    207.0 s
+# the 0.3 s between them is the eight `date` calls and the shell that starts
 # each stage.
 
 ## The commands, as the stages were run
@@ -37,21 +38,25 @@ route: the .bat runners, one per template. Stage commands:
   docs                   check-docs.py, its --selftest, check-workflows.py, check-shell.sh
   provenance             check-provenance.py --self-test, then the scan
   minimal-ofx            build, artifact, contract x5, install/load
-  minimal-cuda-ofx       build, artifact, GPU harness, contract x3 with --cuda --cuda-stream, the gpux run, mode gates
+  minimal-cuda-ofx       build, artifact, GPU harness, contract x3 with --cuda --cuda-stream, the hybrid run, the gpux run, mode gates
   minimal-opencl-ofx     build, path policy, artifact, contract x3 + the forced-CPU pass, opencl_suite
   minimal-vulkan-ofx     build, path policy, artifact, contract x7 + device label, vulkan_suite
   onnx-inference-ofx     build.bat, then test/test.bat
   negative-controls      testkit/run-negative-controls.bat
 
-# One thing about the first stage, said rather than implied: `check-docs`
-# validates the newest `evidence/*/run-tests-full.log` and the `suite-timings.log`
-# that section 1 of runtime-comparison.md cites - this file. During the pass above
-# both existed with the counts of this tree, so every content check was green; the
-# one line that still failed was the clock section 1 quoted, which is what this
-# file supplies. The 5.8 s is therefore the work that stage did, from a run that
-# answered one line short of green; re-run on the final tree - same documents, same
-# checks, clocks in place - the same stage is green, and that is the state the
-# gate is quoted from.
+# About the first stage, said rather than implied: `check-docs` validates the
+# newest `evidence/*/run-tests-full.log` and the numbers of this file, which
+# section 1 of runtime-comparison.md cites. During the pass above the log and this
+# file did not yet carry the new counts, so that stage ran red on the numbers and
+# not on the documents; re-run on the final tree - same documents, same checks,
+# counts in place - the same stage is green, and that is the state the gate is
+# quoted from.
+#
+# The other seven stages were green in the pass itself. Every clock in this file
+# is that pass's, including the ones that are higher than the 2026-11-30 reading
+# (207.0 s against 164.0 s): the machine was busy with a benchmark while the pass
+# ran, and the CUDA stage also has the hybrid run now - 128 checks on 1080p frames
+# that each cost 17 ms instead of 5.
 
 ## What this pass does not say
 

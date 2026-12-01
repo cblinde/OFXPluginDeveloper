@@ -1,0 +1,231 @@
+# CPU_CUDA_HYBRID, executed: what the third mode costs on one frame (row 61).
+# Windows 11 10.0.26300, RTX 3060 12 GB, nvcc 13.0, MSVC 19.50, 2026-12-01.
+# Every number below was printed by the harness or by the plug-in on this machine.
+
+## BEFORE: the mode could not be reached, and two facts kept it that way
+
+# 1. The CPU work was a constant. templates/minimal-cuda-ofx/src/Plugin.cpp:84-95
+#    at commit 5a353a9:
+#
+#      FrameFacts RenderFacts(int width, int height, std::int64_t bytesPerPixel)
+#      {
+#          ...
+#          facts.hasIndependentCpuTask = false; // a gain has nothing else to compute
+#
+# 2. The kernel estimate gate 4 needs was never filled. src/ExecutionMode.h:138
+#    at the same commit, and FrameFacts' own default:
+#
+#      if (facts.hasIndependentCpuTask && facts.estimatedKernelMs >= 1.0) {
+#          return { ExecutionMode::CpuCudaHybrid,
+#                   "a kernel of 1 ms or more with independent CPU work to overlap" };
+#      }
+#      return { ExecutionMode::CudaOnly, "no independent CPU work to overlap" };
+#
+#      double estimatedKernelMs = 0.0;   // FrameFacts, never assigned by RenderFacts
+#
+#    So even an effect with an analysis pass could not have been promoted: the
+#    gate was false on the first operand and 0.0 on the second.
+#
+# 3. What an executed render said, in the pass that recorded the device handover
+#    (evidence/2026-12-01-windows/cuda-host-handover.log):
+#
+#      ok 34 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+#
+#    and the run itself asked for it: --label-param device --label-contains
+#    device=CUDA_ONLY. That is the label the same frame carries with --cuda
+#    --cuda-stream today as well, as long as the analysis pass is off.
+#
+# 4. The documentation said the same in prose, and this log is the reconciliation.
+#    references/cuda-streams-and-memory.md section 4.2 at 5a353a9:
+#
+#      No template in this repository has such work. A gain is four multiplies per
+#      pixel and nothing else, so hasIndependentCpuTask is false in the CUDA
+#      template, auto never selects CPU_CUDA_HYBRID there, and the hybrid path is
+#      exercised by the policy test rather than by a render.
+#
+#    section 4.4, the matrix paragraph:
+#
+#      The other five cells are not, and the numbers above are not the whole
+#      protocol: they are one kernel, one depth and two sizes.
+#
+# The delta this row records: before the change below, the hybrid path had zero
+# executed renders on this machine - the enum value, the gate and the label
+# existed, and nothing ever asked the gate the right question.
+
+## THE CHANGE
+
+# templates/minimal-cuda-ofx, in one commit:
+#
+#   * an `analyse` boolean parameter ("Analysis pass", default off). It is the
+#     fact gate 4 reads: with it on the effect really does compute something that
+#     is not a pixel multiply, with it off nothing about the render changes.
+#   * RenderFacts() takes that boolean (hasIndependentCpuTask) and fills
+#     estimatedKernelMs from the frame size at kKernelNsPerPixel = 1.35 ns/px, the
+#     rate testkit/measure-readback.cu measured (2.6 ms per 2.07 Mpx, 11.0 ms per
+#     8.29 Mpx). A 1080p frame estimates at 2.8 ms, so the gate's 1 ms floor is
+#     met; a 256x256 frame estimates at 0.09 ms and stays CUDA_ONLY, which is the
+#     gate doing its job rather than a workaround.
+#   * Kernel.cu: BeginAnalysisFetch() enqueues a Device->Host copy of the render
+#     window's source pixels into pinned host memory on a stream of its own and
+#     returns at once; the kernel then goes out on the host's stream;
+#     FinishAnalysisFetch() waits for the copy (not for the kernel). The CPU pass
+#     - per-channel minimum, maximum and mean, one loop per depth - therefore runs
+#     while the kernel is still on the device. It reads the source and writes
+#     nothing, so no pixel the kernel writes is touched and no kernel result is
+#     read before the host's own synchronisation at the end of the render.
+#   * The buffers are per render thread (thread_local), so the harness's
+#     --concurrency-threads renders cannot share one staging buffer.
+#   * The Device label carries the pass's own duration and the pixel count it read,
+#     because that label is the one channel a host keeps: a hybrid run that did no
+#     CPU work would otherwise read exactly like this one.
+
+## THE CHECK, and it is the check that failed before
+
+# templates/minimal-cuda-ofx/test/run-tests.bat grew a fourth contract run:
+#
+#   "%CONTRACT%" "%OFX_FILE%" --host-profile resolve --id ... \
+#     --param gain:double --param gainAlpha:double --param analyse:bool \
+#     --clip Source --clip Output --size 1920x1080 \
+#     --cuda --cuda-stream \
+#     --set gain=2.0 --set analyse=1 --set-status-only \
+#     --label-param device --label-contains device=CPU_CUDA_HYBRID
+#
+# On the pre-change plug-in that run cannot pass: execution_mode.h gate 4 was
+# unreachable, auto answered CUDA_ONLY, and the label read "CUDA_ONLY - no
+# independent CPU work to overlap". On this tree:
+#
+#   hybrid: auto, analysis pass on (1920x1080, --set analyse=1)
+#   host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+#   ok 38 - label parameter 'device' = "CPU_CUDA_HYBRID - a kernel of 1 ms or more
+#           with independent CPU work to overlap; analysis 13.0 ms, mean 0.250
+#           0.500 0.750 1.000, min 0.250, max 0.250, 2073600 px"
+#   contract_test: 128 checks, 0 skipped, 0 failed
+#
+# The means are the source frame's own values (0.25, 0.50, 0.75, 1.00), so the
+# CPU pass read the frame it claims to have read. 2073600 pixels is 1920 x 1080.
+
+## THE MEASUREMENT: three modes, one frame
+
+# testkit/bench_main.cpp, 20 timed renders after 3 warm-up renders per run, median
+# per run, the three modes interleaved round by round (cpu, cuda, hybrid, then
+# again) so a busy minute hits all of them:
+#
+#   bench_cuda.exe <bundle> --width 1920 --height 1080 --frames 20 --warmup 3 \
+#     --param gain=2.0 [--cuda --cuda-stream] [--param analyse=1]
+#
+# 1920x1080, three rounds:
+
+### round 1, cpu
+  path      CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers
+  frame     min 3.496, median 3.955, p90 4.514, p99 4.821, max 4.821 ms
+### round 1, cuda
+  path      CUDA_ONLY - no independent CPU work to overlap
+  frame     min 4.061, median 4.845, p90 5.649, p99 6.295, max 6.295 ms
+### round 1, hybrid
+  path      CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 12.2 ms, mean 0.250 0.500 0.750 1.000, min 0.250, max 0.250, 2073600 px
+  frame     min 16.491, median 17.394, p90 18.641, p99 19.612, max 19.612 ms
+### round 2, cpu
+  path      CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers
+  frame     min 3.739, median 4.185, p90 4.788, p99 4.834, max 4.834 ms
+### round 2, cuda
+  path      CUDA_ONLY - no independent CPU work to overlap
+  frame     min 4.385, median 5.064, p90 5.922, p99 6.029, max 6.029 ms
+### round 2, hybrid
+  path      CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 11.5 ms, mean 0.250 0.500 0.750 1.000, min 0.250, max 0.250, 2073600 px
+  frame     min 15.477, median 17.038, p90 18.217, p99 19.290, max 19.290 ms
+### round 3, cpu
+  path      CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers
+  frame     min 4.108, median 4.911, p90 5.838, p99 6.485, max 6.485 ms
+### round 3, cuda
+  path      CUDA_ONLY - no independent CPU work to overlap
+  frame     min 4.352, median 5.260, p90 5.716, p99 5.889, max 5.889 ms
+### round 3, hybrid
+  path      CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 12.6 ms, mean 0.250 0.500 0.750 1.000, min 0.250, max 0.250, 2073600 px
+  frame     min 16.572, median 17.187, p90 17.947, p99 19.695, max 19.695 ms
+
+# 3840x2160, two rounds, the same three modes in the same order (the kernel is
+# ~11 ms there, the analysis ~42 ms):
+
+### round 1, cpu, 3840x2160
+  path      CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers
+  frame     min 13.848, median 13.941, p90 24.587, p99 24.587, max 24.587 ms
+### round 1, cuda, 3840x2160
+  path      CUDA_ONLY - no independent CPU work to overlap
+  frame     min 13.348, median 14.219, p90 14.598, p99 14.598, max 14.598 ms
+### round 1, hybrid, 3840x2160
+  path      CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 42.7 ms, mean 0.250 0.500 0.831 1.000, min 0.250, max 0.250, 8294400 px
+  frame     min 55.356, median 56.573, p90 58.146, p99 58.146, max 58.146 ms
+### round 2, cpu, 3840x2160
+  path      CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers
+  frame     min 12.487, median 13.240, p90 13.517, p99 13.517, max 13.517 ms
+### round 2, cuda, 3840x2160
+  path      CUDA_ONLY - no independent CPU work to overlap
+  frame     min 14.532, median 14.776, p90 15.989, p99 15.989, max 15.989 ms
+### round 2, hybrid, 3840x2160
+  path      CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 42.2 ms, mean 0.250 0.500 0.831 1.000, min 0.250, max 0.250, 8294400 px
+  frame     min 55.724, median 56.367, p90 61.655, p99 61.655, max 61.655 ms
+
+## Frame equality: the hybrid renders the CUDA_ONLY frame
+
+# --digest hashes the destination frame the harness read back (FNV-1a over the
+# float bits, plus the component count), so two runs can be compared to each
+# other rather than to an expectation:
+
+### 1920x1080 --cuda --cuda-stream
+  path      CUDA_ONLY - no independent CPU work to overlap
+  digest    0x3adb55a400000000 over 8294400 component(s)
+### 1920x1080 --cuda --cuda-stream --param analyse=1
+  path      CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 10.5 ms, mean 0.250 0.500 0.750 1.000, min 0.250, max 0.250, 2073600 px
+  digest    0x3adb55a400000000 over 8294400 component(s)
+### 3840x2160 --cuda --cuda-stream
+  path      CUDA_ONLY - no independent CPU work to overlap
+  digest    0xb253569000000000 over 33177600 component(s)
+### 3840x2160 --cuda --cuda-stream --param analyse=1
+  path      CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 46.1 ms, mean 0.250 0.500 0.831 1.000, min 0.250, max 0.250, 8294400 px
+  digest    0xb253569000000000 over 33177600 component(s)
+# The digests are equal at both sizes, so the hybrid's frame is bit-identical to
+# the CUDA_ONLY frame of the same settings - which is what the analysis pass is
+# designed to be: it reads the source and writes nothing.
+
+## Reading the numbers
+
+# 1920x1080            CPU_ONLY 3.96 / 4.19 / 4.91
+#                      CUDA_ONLY 4.85 / 5.06 / 5.26
+#                      HYBRID 17.39 / 17.04 / 17.19      analysis 12.2 / 11.5 / 12.6 ms
+# 3840x2160            CPU_ONLY 13.94 / 13.24
+#                      CUDA_ONLY 14.22 / 14.78
+#                      HYBRID 56.57 / 56.37              analysis 42.7 / 42.2 ms
+#
+# Two things are measured, and one thing is not.
+#
+# Measured: the mode runs, it is selected by auto from the facts, and its frame is
+# the CUDA_ONLY frame bit for bit. Also measured: what it costs. The hybrid frame
+# is the CUDA_ONLY frame plus the analysis pass, additive to within 0.2 ms at
+# 1080p (5.06 + 12.1 = 17.2 against 17.19) and 0.6 ms at 4K (14.78 + 42.2 = 57.0
+# against 56.37).
+#
+# Not measured, and therefore not claimed: that the kernel hides. It does not hide
+# here - the frame pays the analysis in full. The enqueue order is the one an
+# overlapping host needs (copy on a stream of its own before the kernel, CPU pass
+# after the copy, no kernel result read), and the copy-level measurement in
+# async-analysis-copy.log shows the same pattern overlapping (2.94 -> 2.71 ms at
+# 1080p), so the mechanism is real; a render through testkit/bench_main.cpp does
+# not exhibit it. Whether a host that pipelines frames would is not measured here.
+#
+# The other number worth keeping: on this harness the CUDA path is not faster than
+# the CPU loop at all - 4.85-5.26 against 3.96-4.91 at 1080p, 14.22-14.78 against
+# 13.94-13.24 at 4K - because the frame starts and ends in host memory. That is
+# the same finding section 3 of runtime-comparison.md has for every GPU path, now
+# with the device path's own numbers.
+
+## What this does not measure
+
+# * A host application. The device pointer, the stream and the 1080p frame come
+#   from testkit/fake_host.cpp; Resolve and Nuke are still untimed (the host
+#   automation refused connections on 2026-11-28).
+# * RGBA16F and RGBA8 in the hybrid mode. The analysis reads all three depths, but
+#   only RGBA32F was timed here.
+# * A real analysis workload. Per-channel min/max/mean is what a gain effect can
+#   plausibly have; scopes, histograms and LUT bakes have different shapes and
+#   would move the crossover point.
+# * A second GPU or another vendor.
