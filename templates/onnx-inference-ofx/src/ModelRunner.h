@@ -39,6 +39,7 @@
 #define AIOFX_MODEL_RUNNER_H
 
 #include <memory>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -59,7 +60,10 @@ struct SessionRequest {
     std::string provider = "auto";
     std::string precision = "fp32";
     int intraThreads = 1;
-
+    /// Turns on ORT's profiler for this session, so a test can read back which
+    /// execution provider each node really ran on instead of trusting the label.
+    /// Off by default: the trace is written per run and costs time and a file.
+    bool profile = false;
 };
 
 class ModelRunner
@@ -95,6 +99,17 @@ public:
     /// model does not have, so a caller cannot silently ask the mask how many
     /// channels it has on a one-input model.
     int InputChannels(int index) const;
+
+    /// How many node events each execution provider logged in the last Run(),
+    /// keyed by the name the trace uses ("CPUExecutionProvider",
+    /// "CUDAExecutionProvider", ...). Empty unless `request.profile` was set.
+    ///
+    /// This exists to check a label rather than to describe performance: a
+    /// session that silently fell back to the CPU EP still renders the right
+    /// pixels, so the only place the fallback is visible is a per-node answer
+    /// from the runtime itself. Counting *node* events, not engines, is the
+    /// point - one CPU engine can serve four nodes that never left it.
+    const std::map<std::string, int>& ProviderEvents() const;
 
     const std::string& InputName() const;
     const std::string& OutputName() const;

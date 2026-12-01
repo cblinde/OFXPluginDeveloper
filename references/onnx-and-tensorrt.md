@@ -1146,6 +1146,26 @@ Without a CUDA provider in the runtime root the step prints `NOT VERIFIED` and
 why, instead of passing on a `CPU (1 thread)` label that says nothing about
 node coverage.
 
+**The label is checked against the runtime, not against itself.** Everything
+above reads the label the plug-in wrote, which is a description of what the
+plug-in *asked for*. Since 2026-12-01 the harness also asks the runtime: with
+`SessionRequest::profile` set, ORT writes a profile trace, every node event in it
+carries the provider that executed the node, and `ModelRunner::ProviderEvents()`
+counts those fields. `ai_pipeline_test` then fails when a node ran on a provider
+the label does not name - in either direction, including the late `CUDA EP ->
+CPU EP` assignment the label's `nodes left on CPU` clause is about - and it
+checks a label that claims the device actually has device events behind it. The
+acceptance rule is exercised against labels that lie (`CUDA (… all nodes on
+CUDA)` must not admit a `CPUExecutionProvider` event, `CPU (1 thread)` must not
+admit a `CUDAExecutionProvider` one) so a rule that admits everything cannot pass
+(**V**, [`../evidence/2026-12-01-windows/provider-trace.log`](../evidence/2026-12-01-windows/provider-trace.log)).
+Two things this does not do: it counts node *events*, so a provider that is
+appended and never runs a node is invisible to it (the per-append count the
+feedback asked for needs `SessionGetEpDevices`, not the trace), and on this
+machine the device half of the check is a printed `skip` because no provider DLL
+ships in the repository - the direction that matters here is the one the trace
+can falsify, a `CUDA` label with no CUDA event behind it.
+
 **Reading a failed GPU run.** The expensive mistake is to treat a mismatch as a
 numbers problem when it is a configuration one: with TF32 on, a convolution
 rounds at `4.5e-4` (§5), so a golden comparison at `1e-5` fails for a reason that

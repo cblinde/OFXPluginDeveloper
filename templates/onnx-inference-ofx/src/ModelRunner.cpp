@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "ModelRunner.h"
+#include "Environment.h"
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <stdexcept>
@@ -803,6 +808,12 @@ struct ModelRunner::Impl {
     // pointers, and ORT keeps them for the life of the session.
     std::vector<std::string> extraInputNames;
     std::vector<const char*> outputNames;
+    // Profiling: set when the caller asked for it. `profilePrefix` is what ORT
+    // appends its timestamp and ".json" to; `providerEvents` is filled from the
+    // first finished run and then left alone, because a second run of the same
+    // session can only repeat the same assignment.
+    std::string profilePrefix;
+    std::map<std::string, int> providerEvents;
 };
 
 ModelRunner::ModelRunner(const std::string& modelPath, const SessionRequest& request)
@@ -889,6 +900,29 @@ ModelRunner::ModelRunner(const std::string& modelPath, const SessionRequest& req
         }
 #endif
         options = MakeSessionOptions(intraThreads);
+    }
+
+    if (request.profile) {
+        // Unique per call, so two tests - or two runs of one test at once - do not
+        // write to the same trace. ORT appends its own timestamp and ".json".
+        static std::atomic<unsigned> counter{ 0 };
+        const auto stamp = static_cast<unsigned long long>(
+            std::chrono::steady_clock::now().time_since_epoch().count());
+        std::string folder = aiofx::env::Value("TEMP");
+        if (folder.empty()) {
+            folder = aiofx::env::Value("TMP");
+        }
+        _impl->profilePrefix = (folder.empty() ? std::string(".") : folder) + "/ofx-onnx-profile-" +
+                               std::to_string(stamp) + "-" +
+                               std::to_string(counter.fetch_add(1));
+#ifdef _WIN32
+        // ORTCHAR_T is wchar_t here; WidePath is the same conversion the model
+        // path goes through, so one non-ASCII temp folder behaves like the other.
+        const std::wstring widePrefix = WidePath(_impl->profilePrefix);
+        options.EnableProfiling(widePrefix.c_str());
+#else
+        options.EnableProfiling(_impl->profilePrefix.c_str());
+#endif
     }
 
     const auto createSession = [&options](const std::string& file) {
@@ -980,6 +1014,69 @@ int ModelRunner::InputChannels(int index) const
                                  std::to_string(_impl->inputChannels.size()) + ")");
     }
     return _impl->inputChannels[static_cast<size_t>(index)];
+}
+
+/// Counts the provider field of ORT's profile trace, one per node event.
+///
+/// Deliberately a scan and not a JSON parser - the field is one string and the
+/// file is the runtime's own - but not a plain substring search either: ORT
+/// writes `"provider" : "CPUExecutionProvider"`, with spaces before the colon,
+/// so the scan walks from the key to the quote through whatever whitespace the
+/// writer used. A file that cannot be opened leaves the map empty, which the
+/// caller has to read as "no answer" rather than as "no event".
+void CountProviderEvents(const std::string& file, std::map<std::string, int>* counts)
+{
+    std::ifstream trace(file.c_str());
+    if (!trace) {
+        return;
+    }
+    const std::string text{ std::istreambuf_iterator<char>(trace),
+                            std::istreambuf_iterator<char>() };
+    const std::string key = "\"provider\"";
+    for (size_t at = text.find(key); at != std::string::npos; at = text.find(key, at + 1)) {
+        size_t cursor = at + key.size();
+        const auto skipSpace = [&text, &cursor]() {
+            while (cursor < text.size() &&
+                   (text[cursor] == ' ' || text[cursor] == '\t' || text[cursor] == '\n' ||
+                    text[cursor] == '\r')) {
+                ++cursor;
+            }
+        };
+        skipSpace();
+        if (cursor >= text.size() || text[cursor] != ':') {
+            continue;
+        }
+        ++cursor;
+        skipSpace();
+        if (cursor >= text.size() || text[cursor] != '"') {
+            continue;
+        }
+        const size_t begin = ++cursor;
+        const size_t close = text.find('"', begin);
+        if (close == std::string::npos) {
+            break;
+        }
+        ++(*counts)[text.substr(begin, close - begin)];
+    }
+}
+
+const std::map<std::string, int>& ModelRunner::ProviderEvents() const
+{
+    if (!_impl->providerEvents.empty() || _impl->profilePrefix.empty()) {
+        return _impl->providerEvents;
+    }
+    // EndProfiling writes the trace of everything this session has run so far and
+    // returns its path; asking once, at the first read, keeps Run() free of a
+    // per-frame file. A session with no run yet has no node events to explain.
+    // The default allocator, not a null one: SessionEndProfiling writes the path
+    // through it, and a null there is a crash rather than a default.
+    Ort::AllocatorWithDefaultOptions allocator;
+    const auto file = _impl->session.EndProfilingAllocated(allocator);
+    if (file != nullptr) {
+        CountProviderEvents(file.get(), &_impl->providerEvents);
+        std::remove(file.get());
+    }
+    return _impl->providerEvents;
 }
 
 const std::string& ModelRunner::InputName() const

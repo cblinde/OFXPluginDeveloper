@@ -1,0 +1,35 @@
+Provider label checked against the runtime's own trace - backlog row 99
+===================================================================
+Captured 2026-12-01 on Windows (MSVC 14.50, ONNX Runtime 1.32.0, CPU EP,
+no provider DLL in the repository, so the device direction is a skip here).
+
+1. The trace field, from a profile written by this runtime (the shape the
+   scan has to survive: ORT puts a space before the colon):
+
+   {"cat" : "Node", ... "args" : {...,"op_name" : "Conv",..."provider" : "CPUExecutionProvider",...}}
+
+2. The checks, from templates/onnx-inference-ofx/test/test.bat (exit 0):
+
+     a profiled run logs one event per node                   ok
+     no node ran on a provider the label does not name        ok
+     device label checked against the trace                   skip
+          label is 'CPU (1 thread)'; no device provider on this machine
+     a CUDA-only label does not admit a CPU node              ok
+     a CPU label does not admit a CUDA node                   ok
+     a label that says nodes were left on the CPU admits one  ok
+   [3/4] tiled inference vs whole-frame inference
+
+3. Suite result:
+
+   122:PASS: inference pipeline behaves as specified
+   309:contract_test: 154 checks, 0 skipped, 0 failed
+   486:contract_test: 154 checks, 0 skipped, 0 failed
+   663:contract_test: 154 checks, 0 skipped, 0 failed
+   848:contract_test: 156 checks, 0 skipped, 0 failed
+   950:contract_test: 88 checks, 2 skipped, 0 failed
+   973:all checks passed
+
+4. What the first attempt got wrong, kept because it is the trap:
+   the scan looked for the key as "provider":" - which never matches -
+   so the map came back empty and the first check failed. The empty map is
+   why ProviderEvents() has to be read as 'no answer' rather than 'no event'.

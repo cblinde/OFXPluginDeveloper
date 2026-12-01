@@ -24,6 +24,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -542,10 +543,121 @@ void TestTwoInputModel(const std::string& dir, aiofx::ModelRunner& singleInput)
     Check(refused, "two planes into the one-input model are refused");
 }
 
+/// Whether a provider label admits that a node ran on `name`.
+///
+/// Separate from the trace walk because it is the half that can be wrong in the
+/// dangerous direction: a label that admits everything passes every run, so the
+/// rule is checked against labels that lie as well as against the one this
+/// machine produced.
+bool LabelAdmitsProvider(const std::string& label, const std::string& name)
+{
+    if (name == "CPUExecutionProvider") {
+        // "nodes left on CPU" is the label saying some node did not fit on the
+        // device, which is the only case where a CUDA label may also have CPU
+        // events behind it.
+        return label.compare(0, 3, "CPU") == 0 ||
+               label.find("nodes left on CPU") != std::string::npos;
+    }
+    const std::string family = name.substr(0, name.find("ExecutionProvider"));
+    return !family.empty() && label.find(family) != std::string::npos;
+}
+
+/// Backlog row 99: the provider label is a claim about which engine ran the
+/// nodes, and a session that silently fell back to the CPU EP renders the same
+/// pixels as one that did not - so nothing about the frame can falsify it. ORT's
+/// own profile trace can: every node event carries the provider that executed
+/// it. This checks the label against that trace in both directions, on whichever
+/// providers this machine has (here: the CPU one, because no provider DLL ships
+/// in the repository).
+void TestProviderTrace(const std::string& dir)
+{
+    aiofx::SessionRequest request;
+    // "cpu" is what makes the answer deterministic on a machine whose device
+    // would otherwise win: the trace then has to be all CPU, and a label that
+    // said CUDA would be the bug this test exists to catch.
+    request.provider = "cpu";
+    request.profile = true;
+
+    std::unique_ptr<aiofx::ModelRunner> runner;
+    try {
+        runner.reset(new aiofx::ModelRunner(dir + "/test_conv.onnx", request));
+    } catch (const std::exception& e) {
+        std::printf("  %-56s FAIL\n", "the profiled session loads");
+        std::printf("       %s\n", e.what());
+        ++g_failures;
+        return;
+    }
+
+    const int w = 8;
+    const int h = 6;
+    const int c = 3;
+    std::vector<float> in(static_cast<size_t>(c) * w * h, 0.5f);
+    std::vector<float> out(static_cast<size_t>(c) * w * h, 0.0f);
+    try {
+        runner->Run(in.data(), c, h, w, out.data());
+    } catch (const std::exception& e) {
+        std::printf("  %-56s FAIL\n", "the profiled run completes");
+        std::printf("       %s\n", e.what());
+        ++g_failures;
+        return;
+    }
+
+    const std::map<std::string, int>& events = runner->ProviderEvents();
+    Check(!events.empty(), "a profiled run logs one event per node");
+
+    const std::string label = runner->Provider();
+    const bool labelCuda = label.compare(0, 4, "CUDA") == 0;
+    const bool allowsCpuNodes = label.find("nodes left on CPU") != std::string::npos;
+
+    // Direction one: nothing ran anywhere the label does not admit to. A
+    // provider the label never names is a node on an engine nobody was told
+    // about, which is exactly the silent fallback the row is about.
+    bool unaccounted = false;
+    bool cudaEvents = false;
+    for (const auto& entry : events) {
+        const std::string& name = entry.first;
+        if (name == "CUDAExecutionProvider") {
+            cudaEvents = true;
+        }
+        if (!LabelAdmitsProvider(label, name)) {
+            unaccounted = true;
+            std::printf("       %s ran %d node event(s) and the label does not say so\n",
+                        name.c_str(), entry.second);
+        }
+    }
+    Check(!unaccounted, "no node ran on a provider the label does not name");
+
+    // Direction two: a label that claims the device has to show a device node.
+    if (labelCuda && !allowsCpuNodes) {
+        Check(cudaEvents, "a label that says CUDA has CUDA node events behind it");
+    } else {
+        std::printf("  %-56s skip\n", "device label checked against the trace");
+        std::printf("       label is '%s'; no device provider on this machine\n",
+                    label.c_str());
+    }
+
+    // The rule itself, against labels that lie. Without these the check above is
+    // only known to pass: a rule that admits everything would read exactly the
+    // same on a correct run.
+    Check(!LabelAdmitsProvider("CUDA (device 0, 1 thread, tf32 off, arena kSameAsRequested, "
+                               "all nodes on CUDA)",
+                               "CPUExecutionProvider"),
+          "a CUDA-only label does not admit a CPU node");
+    Check(!LabelAdmitsProvider("CPU (1 thread)", "CUDAExecutionProvider"),
+          "a CPU label does not admit a CUDA node");
+    Check(LabelAdmitsProvider("CUDA (device 0, 1 thread, nodes left on CPU)",
+                              "CPUExecutionProvider"),
+          "a label that says nodes were left on the CPU admits one");
+}
+
 } // namespace
 
 int main(int argc, char** argv)
 {
+    // Unbuffered, so a crash still leaves the last check that started visible: a
+    // block-buffered stdout loses the whole run when a provider or a driver dies
+    // mid-frame, which is exactly the failure this harness exists to localise.
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
     const std::string dir = argc > 1 ? argv[1] : "models";
     int channels = 0;
     int height = 0;
@@ -681,6 +793,7 @@ int main(int argc, char** argv)
     TestPacking(planar, channels, width, height);
     TestWhole(*runner, planar, golden, channels, width, height);
     TestTwoInputModel(dir, *runner);
+    TestProviderTrace(dir);
 
     std::vector<float> whole(golden.size(), 0.0f);
     TestImage full = MakeImage(planar, channels, width, height, 0, false);

@@ -322,7 +322,7 @@ further rules the template teaches by construction:
   `templates/onnx-inference-ofx/src/AiCore.h:87`–`:89` ("1 for a single 3×3
   convolution, more for a stack of them"), and it is enforced by a *negative
   control*: the same tiled render with `halo = 0` must disagree with whole-frame
-  inference (`templates/onnx-inference-ofx/test/ai_pipeline_test.cpp:300`).
+  inference (`templates/onnx-inference-ofx/test/ai_pipeline_test.cpp:393`).
   Without that control, a tiled-vs-tiled comparison passes for the wrong reason.
 - **A tiled plug-in that also draws has two independent failure modes.** The halo
   decides what the model sees; the overlay's placement decides what the viewer
