@@ -533,6 +533,35 @@ out/contract_test out/MyPlugin.ofx \
    a parameter that silently changes type is exactly the bug the harness exists
    to catch.
 
+### 5.2.1 A model that produces objects: compare per instance, never by union
+
+A segmentation or matte model is asked a per-object question, and the cheapest
+check answers a different one. The feedback behind backlog row 106 had a matte
+covering 99.8 % of every frame: the *union* of all instances agreed with the
+reference almost perfectly while the per-query masks were wrong, and a "100 % of
+pixels changed" assertion passed the run. Union IoU is also the statistic most
+easily satisfied by accident - merge two touching instances and the union is
+byte-identical.
+
+`tools/compare-instances.py` is the gate shape that can fail. Its golden is JSON
+(`{"frame": [w, h], "instances": [{"id", "score", "mask"}]}` with one 8-bit PGM
+per instance, paths relative to the file), so a dump from a training framework
+fits as long as those fields exist. It reports the union *alongside* the
+per-instance numbers, and fails on: a frame mismatch, a different instance count,
+an instance below `--iou`, and a produced mask with no counterpart. Matching is by
+best IoU with ties broken by id, so swapping two instances is not an error while
+losing one is.
+
+Its six self-test cases are the point: identical sets pass, two instances merged
+into one fails while the union stays 1.0000, a duplicated mask fails on the count
+with every IoU at 1.0000, a one-pixel shift passes at 0.8889, a swap passes, and a
+two-thirds-missing instance fails at 0.3750 (**V**,
+[`../evidence/2026-12-01-windows/instance-iou.log`](../evidence/2026-12-01-windows/instance-iou.log)).
+What it does not have is a real reference dump: none exists in this repository,
+and the inference template's output is a frame rather than a set of masks, so the
+tool is a gate waiting for a model whose head produces instances - it is not wired
+into any suite, and nothing here claims a segmentation model was verified.
+
 ### 5.3 Proof that it can fail
 
 A harness that has only ever passed is untested. Sixteen controls, run by
@@ -1022,6 +1051,7 @@ worth reaching for while debugging rather than through the suite:
 | `tools/check-shell.sh` | every tracked `*.sh` parsed with `bash -n` and nothing executed, so a script that needs a compiler, a device or a host is still checked: 27 files, including every `run-analysis.sh`, `testkit/selftest-compare.sh` and the OpenCL `build.sh` that no workflow calls. The list is `git ls-files`, not a written-down five, which is what the CI step had before 2026-11-26. `--selftest` writes a script without its `done` and requires it to be reported. Runs in `docs.yml` and in `run-tests.sh`, from the same list |
 | `python3 tools/check-model-canary.py` | does the shipped model still load on **whatever runtime is installed**, and does it still reproduce the committed golden? Prints the runtime version and the model's opset; unpinned by design, so the weekly `canary` job can ask it of the newest release |
 | `python3 tools/make-testmodels.py --out <dir>` | synthetic 1/3/4-channel and 2x ONNX models plus the H/W-dynamic three-conv chain the frame-time probe times, so nothing needs a download |
+| `python3 tools/compare-instances.py golden.json produced.json [--iou 0.5]`, `--self-test` | per-instance IoU against a golden with one PGM per instance, plus the instance count and the union reported for comparison: the gate that catches two merged instances, which a union check cannot see (§5.2.1) |
 | `python3 tools/model_probe.py model.onnx` | shapes, dynamic dims, size factor, and the alignment multiple the model wants. The frame it probes is the model's own where the model fixes it, else the `test_shape.txt` beside it, else `--size` (64x64 only as a last resort) |
 | `powershell -File tools/stage-bundle.ps1 -Manifest <list> -Source <a,b,...> -Target <dir> [-Licence <rel>] [-ExpectGeneration <n>]` | the staging step of a release bundle: first complete source, SHA-256 per copy, `.staging` and one rename, named failures for a missing file, a mid-copy read error, a wrong `cudnn64_<n>.dll` generation and a licence path that does not exist. Its own test is `tools/stage-bundle-test.ps1`, 25 checks, one fixture per failure mode - including a run killed between the two renames, whose `.previous` is restored before the next check |
 | `powershell -File tools/fetch-ort.ps1 -Version 1.32.0 [-Destination <dir>] [-Cache <dir>] [-Force]` | the ONNX Runtime package the Windows runs use, fetched from NuGet and checked against a SHA-256 pinned in the script; an unpinned version exits 2 and a mismatch exits 1, with the file removed. Unpacks `include\` and `bin\` into the layout `ONNXRUNTIME_ROOT` expects, and finds the header directory wherever the package keeps it (1.20.1 `build\native\include`, 1.32.0 `buildTransitive\native\include`). The run that produced a working root is [`fetch-ort.log`](../evidence/2026-11-30-windows/fetch-ort.log) |

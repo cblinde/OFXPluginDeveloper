@@ -63,6 +63,7 @@
 - `tools/check-runtime.py`
 - `tools/check-shell.sh`
 - `tools/check-workflows.py`
+- `tools/compare-instances.py`
 - `tools/coverage-check.py`
 - `tools/make-testmodels.py`
 - `tools/measure-halo.sh`

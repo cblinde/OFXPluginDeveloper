@@ -1,0 +1,34 @@
+Per-instance comparison gate - backlog row 106
+===========================================
+Captured 2026-12-01 on Windows (.venv python, no model needed: the cases are
+synthetic frames written by the tool itself).
+
+1. The delta this closes: the check that existed was the union. Two touching
+   instances merged into one keep the union identical, and the run passes.
+   Case 2 below is that failure, at union IoU 1.0000.
+
+2. tools/compare-instances.py --self-test (exit 0):
+
+     identical instance sets                                  ok  union 1.0000, min IoU 1.0000  (control)
+     two instances merged into one                            ok  union 1.0000, min IoU 0.5000  (union identical, count and per-instance wrong)
+     a second mask on the same pixels                         ok  union 1.0000, min IoU 1.0000  (extra object)
+     one instance shifted by a pixel                          ok  union 0.9412, min IoU 0.8889  (IoU 0.8888888888888888 still above 0.5)
+     instances swapped                                        ok  union 1.0000, min IoU 1.0000  (the gate matches by best IoU, so a swap is not an error)
+     one instance missing two thirds                          ok  union 0.3750, min IoU 0.3750  (IoU 0.375)
+   self-test: 6 case(s), 0 failure(s)
+
+3. What each case proves:
+   - identical sets             the gate can pass (a control, or every later
+                                number means nothing)
+   - two instances merged       fails on the count and on the per-instance IoU
+                                while the union is still 1.0000
+   - duplicated mask            fails on the count with every IoU at 1.0000
+   - one pixel shifted          passes at 0.8889: the gate is a floor, not an
+                                equality test
+   - instances swapped          passes: the match is by best IoU, so identity
+                                of ids is not what is being asserted
+   - two thirds missing         fails at 0.3750
+
+4. What is NOT here: a reference dump from a training framework, and a model
+   whose head emits per-instance masks. The inference template returns a frame,
+   so the tool is not wired into any suite and no segmentation run is claimed.
