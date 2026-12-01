@@ -925,16 +925,19 @@ ModelRunner::ModelRunner(const std::string& modelPath, const SessionRequest& req
 #endif
     }
 
-    const auto createSession = [&options](const std::string& file) {
+    // Takes the options as an argument, not from the enclosing scope: the warm-up
+    // below may have to build a second, CPU-only session after a device session
+    // turned out to load but not run.
+    const auto createSession = [](const Ort::SessionOptions& opts, const std::string& file) {
 #ifdef _WIN32
         const std::wstring wideFile = WidePath(file);
-        return Ort::Session(SharedEnv(), wideFile.c_str(), options);
+        return Ort::Session(SharedEnv(), wideFile.c_str(), opts);
 #else
-        return Ort::Session(SharedEnv(), file.c_str(), options);
+        return Ort::Session(SharedEnv(), file.c_str(), opts);
 #endif
     };
 
-    _impl->session = createSession(modelPath);
+    _impl->session = createSession(options, modelPath);
 
     Ort::AllocatorWithDefaultOptions allocator;
     const size_t inputCount = _impl->session.GetInputCount();
@@ -992,6 +995,55 @@ ModelRunner::ModelRunner(const std::string& modelPath, const SessionRequest& req
         _impl->inputChannels.push_back(1);
     }
     _impl->outputNames = { _impl->outputName.c_str() };
+
+    // Warm-up: one inference on an 8x8 frame, before anyone can ask for pixels.
+    //
+    // A session that loads is not a session that runs. The CUDA provider without
+    // cuDNN builds a session and fails when the first convolution reaches for the
+    // library, which in a host is a render that dies mid-frame with a message
+    // nobody sees; a graph can also pass shape inference and still be impossible
+    // to execute (models/gather_oob_3ch.onnx). Both become a load-time answer
+    // here, and an explicitly requested device session that cannot execute is
+    // dropped for a CPU one - the frame is then correct and slow, and the label
+    // carries the runtime's own message - instead of failing every render.
+    // A model with a fixed spatial size has to be warmed up at that size: an 8x8
+    // frame would fail for a reason that is not the model's fault, and the
+    // fallback-to-CPU path would then hide a perfectly good model.
+    const int warmWidth = inShape[3] > 0 ? static_cast<int>(inShape[3]) : 8;
+    const int warmHeight = inShape[2] > 0 ? static_cast<int>(inShape[2]) : 8;
+    std::vector<std::vector<float>> warmPlanes(_impl->inputChannels.size());
+    std::vector<const float*> warmInputs;
+    for (size_t index = 0; index < warmPlanes.size(); ++index) {
+        warmPlanes[index].assign(static_cast<size_t>(_impl->inputChannels[index]) *
+                                     static_cast<size_t>(warmWidth) * static_cast<size_t>(warmHeight),
+                                 0.5f);
+        warmInputs.push_back(warmPlanes[index].data());
+    }
+    std::vector<float> warmOutput(static_cast<size_t>(_impl->channels) *
+                                      static_cast<size_t>(warmWidth) * static_cast<size_t>(warmHeight),
+                                  0.0f);
+    try {
+        Run(warmInputs, warmHeight, warmWidth, warmOutput.data());
+    } catch (const std::exception& e) {
+        if (_impl->provider.compare(0, 4, "CUDA") != 0) {
+            // Nothing to fall back to: the CPU EP is the last resort, and it
+            // refused the graph. Say so where the plug-in can report it.
+            throw std::runtime_error("ModelRunner: the model loads but cannot run: " +
+                                     ShortMessage(e.what()));
+        }
+        _impl->provider = "CPU (" + ThreadLabel(threads) + ")";
+        _impl->providerReason = "the device session loaded but could not run the model: " +
+                                ShortMessage(e.what());
+        Ort::SessionOptions cpuOptions = MakeSessionOptions(intraThreads);
+        _impl->session = createSession(cpuOptions, modelPath);
+        try {
+            Run(warmInputs, warmHeight, warmWidth, warmOutput.data());
+        } catch (const std::exception& fallback) {
+            throw std::runtime_error("ModelRunner: the model loads but cannot run on the device "
+                                     "or on the CPU: " +
+                                     ShortMessage(fallback.what()));
+        }
+    }
 }
 
 ModelRunner::~ModelRunner() = default;

@@ -1,0 +1,52 @@
+Warm-up inference at load, and a Device parameter - backlog row 102
+==================================================================
+Captured 2026-12-01 on Windows (MSVC 14.50, ONNX Runtime 1.32.0, CPU EP;
+no provider DLL in the repository, so no device session can be built here).
+
+1. The delta, measured before the change: two checks written first and run
+   against the old runner:
+
+     construction runs one inference before any frame         FAIL
+     a model that loads but cannot run is refused at load time FAIL
+   FAIL: 2 check(s) failed  (.validation/onnx-102-pre.log, exit 1)
+
+   The second is the interesting one: gather_oob_3ch.onnx LOADS and then fails
+   when it is asked to run - the shape of the CUDA-without-cuDNN failure.
+   Before the change that error arrived at the first render, inside a host.
+
+2. The fixture, from tools/make-testmodels.py, whose self-test now asserts the
+   refusal instead of treating it as a broken fixture:
+
+     ok   gather_oob_3ch.onnx at 6x8 -> refused at run: [ONNXRuntimeError] : 2 : INVALID_ARGUMENT : Non-zero status code retur
+     ok   gather_oob_3ch.onnx at 7x13 -> refused at run: [ONNXRuntimeError] : 2 : INVALID_ARGUMENT : Non-zero status code retur
+   self-test: 8 model(s) x 2 sizes, 0 failure(s)
+
+
+3. The same two checks after the change, with the message the constructor
+   now carries (template suite, exit 0):
+
+   107:  construction runs one inference before any frame         ok
+   109:  a model that loads but cannot run is refused at load time ok
+   110:       ModelRunner: the model loads but cannot run: Non-zero status code returned while running Gather node. Name:'' Status Message: indices element out of data bounds, idx...
+
+4. Suite result - counters unchanged, so no documented table moves:
+
+   313:contract_test: 154 checks, 0 skipped, 0 failed
+   490:contract_test: 154 checks, 0 skipped, 0 failed
+   667:contract_test: 154 checks, 0 skipped, 0 failed
+   852:contract_test: 156 checks, 0 skipped, 0 failed
+   954:contract_test: 88 checks, 2 skipped, 0 failed
+   977:all checks passed
+
+5. The Device parameter (Auto / CUDA / CPU):
+   Plugin.cpp adds kParamDeviceMode, DeviceModeRequest(choice) turns 'CPU'
+   into SessionRequest.provider = "cpu" and the other two into "auto", and
+   the cached runner is rebuilt when the choice changes (_loadedProvider).
+   Its effect is NOT observable on this machine: with no provider DLL every
+   choice yields a CPU session, so no check here could fail if the mapping
+   were wrong. What is proven is that the parameter exists, that the label
+   still states the grant, and that the suite's labels pass unchanged.
+
+6. Not proven here: the device branch of the warm-up (a CUDA session whose
+   warm-up throws is dropped for a CPU one). That needs onnxruntime_providers_cuda.dll
+   and cuDNN, neither of which ships in this repository.

@@ -200,14 +200,14 @@ their defaults are the opposite of what they assume:
   and if you say `false` the host "should supply full RoD images"
   (`.ofx-ref/include/ofxImageEffect.h:849`–`:857`). So `false` is the *deliberate* statement, and
   the templates make it: `templates/minimal-cuda-ofx/src/Plugin.cpp:638` and
-  `templates/onnx-inference-ofx/src/Plugin.cpp:565` (`setSupportsTiles(false)`
+  `templates/onnx-inference-ofx/src/Plugin.cpp:596` (`setSupportsTiles(false)`
   in `describe()`). `GPUGain` makes the same opt-out with a compile-time constant:
   `#define kSupportsTiles false` at `.ofx-ref/Support/Plugins/GPUGain/GPUGain.cpp:20`, applied at `:361`,
   `:411` and `:418`.
 - **`kOfxImageEffectPluginRenderThreadSafety` defaults to
   `kOfxImageEffectRenderInstanceSafe`** (`.ofx-ref/include/ofxImageEffect.h:623`–`:629`), not to
   `Unsafe`. The templates set it anyway (`templates/minimal-cuda-ofx/src/Plugin.cpp:652`,
-  `templates/onnx-inference-ofx/src/Plugin.cpp:561`) because the value is a promise a
+  `templates/onnx-inference-ofx/src/Plugin.cpp:606`) because the value is a promise a
   reviewer must be able to check; the CUDA template's comment above `:317` states
   exactly what `InstanceSafe` buys and why `FullySafe` would be a lie for its
   per-render state.
@@ -262,7 +262,7 @@ the overlay after the model".
   effect must return promptly when the user scrubs.
 - **Every error path logs and throws a specific code.** The inference template
   rejects an unsupported format with `kOfxStatErrUnsupported`
-  (`templates/onnx-inference-ofx/src/Plugin.cpp:174`, `:198`); the CUDA template
+  (`templates/onnx-inference-ofx/src/Plugin.cpp:358`, `:396`); the CUDA template
   throws `kOfxStatGPURenderFailed` when a launch or sync fails. Silently returning
   `kOfxStatOK` produces a black frame with no diagnostic, and Resolve blacklists
   plug-ins that crash, so the next launch looks like "the plug-in vanished".

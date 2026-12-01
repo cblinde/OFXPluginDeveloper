@@ -46,7 +46,7 @@ private:
     /// Throws OFX::Exception on failure, never a bare std::exception.
     /// Returns a shared_ptr so the caller keeps the session alive even if a
     /// later render replaces the cached one.
-    std::shared_ptr<ModelRunner> AcquireRunner(const std::string& path);
+    std::shared_ptr<ModelRunner> AcquireRunner(const std::string& path, double time);
 
     OFX::Clip* _dstClip;         // borrowed, never deleted
     OFX::Clip* _srcClip;         // borrowed, never deleted
@@ -59,10 +59,17 @@ private:
     // Read-only label: which execution provider the session got, and why not
     // CUDA when it did not. Written when the session is created.
     OFX::StringParam* _provider;
+    // Auto / CUDA / CPU, as the user chose it. This says what was *asked* for;
+    // _provider says what the session was actually granted, and the two are
+    // different claims (backlog row 102).
+    OFX::ChoiceParam* _deviceMode;
 
     std::mutex _runnerMutex;
     std::shared_ptr<ModelRunner> _runner;
     std::string _loadedPath;
+    // The provider request the cached runner was built for: switching the mode
+    // has to rebuild the session, or the label would describe the old one.
+    std::string _loadedProvider;
 };
 
 class InferencePluginFactory : public OFX::PluginFactoryHelper<InferencePluginFactory>

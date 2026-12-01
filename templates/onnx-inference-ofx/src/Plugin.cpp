@@ -78,6 +78,7 @@ const char* const kParamTileSize = "tileSize";
 const char* const kParamHalo = "halo";
 // Label, not a setting: the plug-in writes it when the session is created.
 const char* const kParamProvider = "provider";
+const char* const kParamDeviceMode = "deviceMode";
 
 /// Resolve writes its own OFX lines to its log but not what a plug-in passes to
 /// OFX::Log::print (measured 2026-11-26 on the CUDA template). The provider
@@ -259,15 +260,17 @@ InferencePlugin::InferencePlugin(OfxImageEffectHandle handle)
     , _tileSize(nullptr)
     , _halo(nullptr)
     , _provider(nullptr)
+    , _deviceMode(nullptr)
 {
     _dstClip = fetchClip(kOfxImageEffectOutputClipName);
     _srcClip = fetchClip(kOfxImageEffectSimpleSourceClipName);
     _tileSize = fetchIntParam(kParamTileSize);
     _halo = fetchIntParam(kParamHalo);
     _provider = fetchStringParam(kParamProvider);
+    _deviceMode = fetchChoiceParam(kParamDeviceMode);
 
-    if (_dstClip == nullptr || _srcClip == nullptr ||
-        _tileSize == nullptr || _halo == nullptr || _provider == nullptr) {
+    if (_dstClip == nullptr || _srcClip == nullptr || _tileSize == nullptr ||
+        _halo == nullptr || _provider == nullptr || _deviceMode == nullptr) {
         OFX::throwSuiteStatusException(kOfxStatErrMissingHostFeature);
     }
 
@@ -284,10 +287,36 @@ InferencePlugin::InferencePlugin(OfxImageEffectHandle handle)
     }
 }
 
-std::shared_ptr<ModelRunner> InferencePlugin::AcquireRunner(const std::string& path)
+/// The SessionRequest.provider a device-mode choice asks for.
+///
+/// Two of these three words are "CUDA, then whatever works" on purpose: the
+/// plug-in never appends a provider it cannot run, so an explicit CUDA choice
+/// keeps the fallback and reports it in the label instead of failing a render.
+/// CPU is the one that refuses the device outright - and it is the choice that
+/// makes a CPU-versus-device comparison on one machine possible.
+std::string DeviceModeRequest(int choice)
+{
+    return choice == 2 ? std::string("cpu") : std::string("auto");
+}
+
+/// The same, from the parameter. OFX reports a choice by out-parameter, which is
+/// why this is not a one-line call at the use site.
+int DeviceModeChoice(OFX::ChoiceParam* param, double time)
+{
+    int choice = 0;
+    param->getValueAtTime(time, choice);
+    return choice;
+}
+
+std::shared_ptr<ModelRunner> InferencePlugin::AcquireRunner(const std::string& path,
+                                                       double time)
 {
     std::lock_guard<std::mutex> lock(_runnerMutex);
-    if (_runner && _loadedPath == path) {
+    // What the user asked for. "CPU" is a refusal to append a provider at all,
+    // so it is a different request from "auto" and gets its own session: the
+    // shared registry is keyed by it, which is what makes the two observable.
+    const std::string wanted = DeviceModeRequest(DeviceModeChoice(_deviceMode, time));
+    if (_runner && _loadedPath == path && _loadedProvider == wanted) {
         return _runner;
     }
     try {
@@ -301,6 +330,7 @@ std::shared_ptr<ModelRunner> InferencePlugin::AcquireRunner(const std::string& p
         // own .ort more slowly than it optimises this model at 4 KiB, 303 KiB and
         // 3.4 MB, so the switch that wrote one is gone rather than off
         // (onnx-and-tensorrt.md section 4, rule 9).
+        request.provider = wanted;
         std::shared_ptr<ModelRunner> fresh =
             aiofx::AcquireSharedRunner(path, request, &created);
         OFX::Log::print("%s: %s %s (%d input channels, %d input(s))", kPluginName,
@@ -308,6 +338,7 @@ std::shared_ptr<ModelRunner> InferencePlugin::AcquireRunner(const std::string& p
                         path.c_str(), fresh->InputChannels(), fresh->InputCount());
         _runner = fresh;
         _loadedPath = path;
+        _loadedProvider = wanted;
         // Say which provider this session got. A CPU fallback leaves the
         // picture correct and only changes the clock, so this label is the one
         // place a user can see that CUDA did not load - and the contract test
@@ -435,7 +466,7 @@ void InferencePlugin::render(const OFX::RenderArguments& args)
     // reaches the network as a dark fringe and comes back as a halo.
     const bool premultiplied = IsPremultiplied(src.get());
 
-    std::shared_ptr<ModelRunner> runner = AcquireRunner(path);
+    std::shared_ptr<ModelRunner> runner = AcquireRunner(path, args.time);
     const int channels = runner->InputChannels();
     // A two-input model is an image plus a one-channel mask, which this plug-in
     // derives from the source's alpha (1 - alpha: what a mask model expects to
@@ -670,6 +701,23 @@ void InferencePluginFactory::describeInContext(OFX::ImageEffectDescriptor& desc,
     halo->setDisplayRange(0, 64);
     halo->setParent(*group);
     page->addChild(*halo);
+
+    // What the user asks for, next to the label that says what was granted. The
+    // two "CUDA"s this plug-in can mean - where the pixels are, and which
+    // execution provider runs - are different questions, and only the label can
+    // answer the second (backlog row 102).
+    OFX::ChoiceParamDescriptor* deviceMode = desc.defineChoiceParam(kParamDeviceMode);
+    deviceMode->setLabels("Device", "Device", "Device");
+    deviceMode->setScriptName(kParamDeviceMode);
+    deviceMode->setHint("Auto: request the CUDA provider and fall back with the reason shown "
+                        "in the label. CUDA: the same request, kept explicit. CPU: never append "
+                        "a provider. The label always states what the session was granted.");
+    deviceMode->appendOption("Auto (CUDA first)");
+    deviceMode->appendOption("CUDA");
+    deviceMode->appendOption("CPU");
+    deviceMode->setDefault(0);
+    deviceMode->setParent(*group);
+    page->addChild(*deviceMode);
 
     // Not a control: a label the plug-in fills in once the session exists. The
     // CUDA provider is requested first and this says whether it was granted,

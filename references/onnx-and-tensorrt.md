@@ -1166,6 +1166,30 @@ machine the device half of the check is a printed `skip` because no provider DLL
 ships in the repository - the direction that matters here is the one the trace
 can falsify, a `CUDA` label with no CUDA event behind it.
 
+**A session that loads is not a session that runs.** Since 2026-12-01 the
+constructor performs one inference on an 8x8 frame (or on the model's own static
+H/W when it declares them) before anyone can ask for pixels. Two failures become
+load-time answers instead of mid-frame ones: the CUDA provider without cuDNN,
+which builds a session and dies when the first convolution reaches for the
+library, and a graph that shape inference accepts and execution refuses -
+`templates/onnx-inference-ofx/models/gather_oob_3ch.onnx` is the second, and it
+is why the check is testable without a GPU (**V**,
+[`../evidence/2026-12-01-windows/warmup-and-device-mode.log`](../evidence/2026-12-01-windows/warmup-and-device-mode.log):
+the two checks fail against the previous runner and pass against this one). A
+device session whose warm-up throws is dropped for a CPU one, and the runtime's
+message goes into the label's `fallback:` clause; a CPU session that throws is
+an error, because there is nothing left to fall back to. The same commit adds the
+`deviceMode` parameter - Auto, CUDA, CPU - which is what was *asked* for, next to
+the label, which is what was *granted*; the plug-in never appends a provider it
+cannot run, so an explicit CUDA choice keeps the fallback, while CPU makes a
+CPU-versus-device comparison on one machine possible. Three holes are open and
+stated rather than implied: the device branch of the warm-up has never executed
+here (no `onnxruntime_providers_cuda.dll` ships in this repository, so every
+choice yields a CPU session and a check on the mapping could not fail), the
+`deviceMode` parameter has no contract assertion for the same reason, and the
+warm-up's cost - one inference per session creation, at the model's static size
+when it has one - is not measured.
+
 **Reading a failed GPU run.** The expensive mistake is to treat a mismatch as a
 numbers problem when it is a configuration one: with TF32 on, a convolution
 rounds at `4.5e-4` (§5), so a golden comparison at `1e-5` fails for a reason that

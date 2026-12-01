@@ -562,6 +562,55 @@ bool LabelAdmitsProvider(const std::string& label, const std::string& name)
     return !family.empty() && label.find(family) != std::string::npos;
 }
 
+/// Backlog row 102: a session that loads is not a session that runs.
+///
+/// The CUDA provider without cuDNN builds a session and fails on the first
+/// convolution, which in a host is a render that dies mid-frame; the same class
+/// of failure is reproducible without a GPU, because a graph can be accepted by
+/// shape inference and still be impossible to execute. Two checks: the
+/// constructor really performs one inference (proved by the profile trace having
+/// node events before the caller asked for a frame), and a model that loads but
+/// cannot run is refused at load time with the runtime's own message.
+void TestWarmUp(const std::string& dir)
+{
+    {
+        aiofx::SessionRequest request;
+        request.provider = "cpu";
+        request.profile = true;
+        std::unique_ptr<aiofx::ModelRunner> runner;
+        try {
+            runner.reset(new aiofx::ModelRunner(dir + "/test_conv.onnx", request));
+        } catch (const std::exception& e) {
+            std::printf("  %-56s FAIL\n", "the warm-up fixture loads");
+            std::printf("       %s\n", e.what());
+            ++g_failures;
+            return;
+        }
+        // The trace is written by a run, and the caller has not asked for one.
+        Check(!runner->ProviderEvents().empty(),
+              "construction runs one inference before any frame");
+    }
+
+    // The Gather fixture's index is out of bounds for a batch of one. Shape
+    // inference cannot reject it (the batch dimension is symbolic), so the
+    // session builds; only an inference finds out.
+    aiofx::SessionRequest request;
+    request.provider = "cpu";
+    bool refused = false;
+    std::string message;
+    try {
+        aiofx::ModelRunner probe(dir + "/gather_oob_3ch.onnx", request);
+        (void)probe;
+    } catch (const std::exception& e) {
+        refused = true;
+        message = e.what();
+    }
+    Check(refused, "a model that loads but cannot run is refused at load time");
+    if (refused) {
+        std::printf("       %s\n", message.c_str());
+    }
+}
+
 /// Backlog row 99: the provider label is a claim about which engine ran the
 /// nodes, and a session that silently fell back to the CPU EP renders the same
 /// pixels as one that did not - so nothing about the frame can falsify it. ORT's
@@ -794,6 +843,7 @@ int main(int argc, char** argv)
     TestWhole(*runner, planar, golden, channels, width, height);
     TestTwoInputModel(dir, *runner);
     TestProviderTrace(dir);
+    TestWarmUp(dir);
 
     std::vector<float> whole(golden.size(), 0.0f);
     TestImage full = MakeImage(planar, channels, width, height, 0, false);

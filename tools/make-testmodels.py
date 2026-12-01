@@ -173,6 +173,29 @@ def mask_two_input_model(channels):
     return _finish(graph)
 
 
+def gather_out_of_bounds_model(channels):
+    """A graph that loads and then fails when it is asked to run.
+
+    `Gather` along the batch axis with a constant index of 5: shape inference
+    cannot reject it, because the batch dimension is symbolic, so the session
+    builds and the error arrives on the first inference - which is exactly the
+    shape of the CUDA-without-cuDNN failure, minus the hardware. It is the
+    fixture a warm-up needs: without one, the failure surfaces mid-render in a
+    host instead of at load time.
+    """
+    index = helper.make_tensor("index", TensorProto.INT64, [1], [5])
+    graph = helper.make_graph(
+        [helper.make_node("Gather", ["image", "index"], ["output"], axis=0)],
+        "gather_oob_{}ch".format(channels),
+        [helper.make_tensor_value_info(
+            "image", TensorProto.FLOAT, ["batch", channels, "height", "width"])],
+        [helper.make_tensor_value_info(
+            "output", TensorProto.FLOAT, ["batch", channels, "height", "width"])],
+        initializer=[index],
+    )
+    return _finish(graph)
+
+
 def _weights(name, shape, seed):
     """Deterministic pseudo-random weights, without numpy.
 
@@ -255,6 +278,13 @@ MODELS = [
         3,
     ),
     (
+        "gather_oob_3ch.onnx",
+        gather_out_of_bounds_model(3),
+        "loads, then fails on the first run: the fixture the warm-up must catch",
+        "gather_oob",
+        3,
+    ),
+    (
         "mask_2in_3ch.onnx",
         mask_two_input_model(3),
         "image + mask in, image * (1 - mask) out: the two-input runner path",
@@ -296,20 +326,35 @@ def self_test(out_dir):
             x = np.arange(channels * height * width, dtype=np.float32) / 64.0
             x = x.reshape(1, channels, height, width)
             feeds = {}
-            if kind == "mask":
+            # The "loads but cannot run" fixture takes its image under the same
+            # name; it is fed the same frame and is expected to refuse it.
+            expects_refusal = kind == "gather_oob"
+            if kind in ("mask", "gather_oob"):
                 feeds["image"] = x
+            if kind == "mask":
                 # A ramp mask, so every value of (1 - mask) appears: a mask of
                 # zeros would make the product an identity and hide a runner
                 # that dropped the second plane.
                 mask = (np.arange(height * width, dtype=np.float32) /
                         float(height * width)).reshape(1, 1, height, width)
                 feeds["mask"] = mask
-            else:
+            elif kind != "gather_oob":
+                # Its image arrived above, under the model's own input name; the
+                # other fixtures call theirs "input".
                 feeds["input"] = x
             try:
                 y = session.run(None, feeds)[0]
             except Exception as exc:  # noqa: BLE001 - the message is the result
+                if expects_refusal:
+                    print("  ok   {} at {}x{} -> refused at run: {}".format(
+                        name, width, height, str(exc).splitlines()[0][:70]))
+                    continue
                 print("  FAIL {} at {}x{}: {}".format(name, width, height, exc))
+                failures += 1
+                continue
+            if expects_refusal:
+                print("  FAIL {} at {}x{}: ran, and it was built to fail".format(
+                    name, width, height))
                 failures += 1
                 continue
             if kind == "conv_chain":
