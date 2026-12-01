@@ -300,6 +300,40 @@ the harness finishes the stream before it reads a pixel; without it, the plug-in
 waits on the default stream itself. Both are the same 104 checks, because the
 stream decides who waits, not what is written.
 
+**What overlaps here, and what it is worth.** The independent work that a host or
+a plug-in actually has beside a CUDA render is the frame it has to read back: the
+analysis pass needs the pixels on the host, and the serial form of that is "wait
+for the kernel, then copy". `testkit/measure-readback.cu` measures the two forms
+of it on this machine, with CUDA events, pinned host memory for both, and the two
+strategies interleaved inside one loop so that a busy minute hits both:
+
+| Strategy | 1920x1080, 3 runs (mean) | 3840x2160, 2 quiet runs (mean) |
+|---|---|---|
+| kernel, stream sync, blocking `cudaMemcpy` (the serial form) | 2.94 / 3.40 / 3.06 ms | 11.99 / 11.30 ms |
+| kernel on stream s beside the previous frame's copy on stream t, joined by events | 2.71 / 3.06 / 2.72 ms | 11.04 / 10.35 ms |
+| what the serial readback costs, per frame | 0.23 / 0.34 / 0.34 ms, 7.9 / 10.0 / 11.2 % of the period | 0.96 / 0.96 ms, 8.0 / 8.5 % |
+| bytes identical between the two paths | yes, 8,294,400 components | yes, 33,177,600 components |
+
+A third 4K run was slower on *both* strategies at once (27.3 against 11.9 ms), so
+it is the machine and not the strategy - which is why the table quotes paired runs
+and not one number. The overlap is worth what the copy costs and nothing more; a
+workload where the transfer dominates is the second shape of §4.4 and is not
+measured here. The full log, including the 132 MB frames and the identity check,
+is [`async-analysis-copy.log`](../evidence/2026-12-01-windows/async-analysis-copy.log).
+
+`testkit/fake_host.cpp` reads back the way the measurement's async half does since
+2026-12-01: with a stream, the copies are enqueued on that stream with
+`cudaMemcpyAsync` and joined by one reused event before a pixel is read, so they
+sit in the stream's own sequence where they can be overlapped; without a stream
+there is nothing to enqueue against and the blocking path is unchanged, which is
+also what a plug-in that waits on the default stream itself needs. The counters do
+not move: 172 checks per host profile, 516 + 104 = 620 for the stage.
+
+What is still not shown: a render in which `CPU_CUDA_HYBRID` is the mode the
+plug-in runs (no template has independent CPU work of its own, so auto stays
+`CUDA_ONLY`), a host *application* that pipelines frames, and every cell of the
+§4.4 matrix except RGBA32F with a gain kernel.
+
 ### 4.3 When each mode is the right one
 
 | Mode | Choose it when | In this repository |
@@ -318,6 +352,14 @@ comparison:
 - **Matrix.** 1920x1080 and 3840x2160, at RGBA8, RGBA16F and RGBA32F, over three
   workload shapes: compute-bound (gain), transfer-bound (a frame that must be
   uploaded and read back), and GPU-plus-independent-CPU work.
+
+  One cell of that matrix is measured since 2026-12-01, RGBA32F at both sizes on
+  the transfer-bound shape, by `testkit/measure-readback.cu`: the gain kernel plus
+  a frame readback, serial against overlapped, 0.34 ms of a 3.06 ms frame at
+  1080p and 0.96 ms of 11.3 ms at 4K (§4.2 and
+  [`async-analysis-copy.log`](../evidence/2026-12-01-windows/async-analysis-copy.log)).
+  The other five cells are not, and the numbers above are not the whole protocol:
+  they are one kernel, one depth and two sizes.
 - **Warm-up and isolation.** Discard cold-start runs - context creation, module
   load, JIT, model warm-up - and report cold and warm separately. Fix the clock,
   close the host, and never compare a run taken while a Resolve render was in

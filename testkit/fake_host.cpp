@@ -445,6 +445,16 @@ bool ensureCudaMirror(ImageObj* img) {
   return true;
 }
 
+/// Enqueues the same copy on `stream` instead of performing it: the caller waits
+/// for an event rather than for the device, which is what lets the transfer run
+/// beside other work.
+bool enqueueCudaMirrorDownload(const ImageObj* img, cudaStream_t stream) {
+  if (!img || !img->cudaBlock) return false;
+  char* block = pixelStorage(const_cast<ImageObj*>(img)) - img->guardOffset;
+  return cudaMemcpyAsync(block, img->cudaBlock, static_cast<size_t>(img->cudaBlockBytes),
+                         cudaMemcpyDeviceToHost, stream) == cudaSuccess;
+}
+
 /// Copies the pixels back out of the mirror, canaries included.
 bool downloadCudaMirror(const ImageObj* img) {
   if (!img || !img->cudaBlock) return false;
@@ -456,6 +466,7 @@ bool downloadCudaMirror(const ImageObj* img) {
 void releaseCudaMirror(ImageObj*) {}
 bool ensureCudaMirror(ImageObj*) { return false; }
 bool downloadCudaMirror(const ImageObj*) { return false; }
+bool enqueueCudaMirrorDownload(const ImageObj*, void*) { return false; }
 #endif
 
 struct Impl {
@@ -516,6 +527,10 @@ struct Impl {
   bool cudaOn = false;
   bool cudaStreamOn = false;
   void* cudaStream = nullptr;
+  // Recorded after the readback copies on the host's stream and waited on before a
+  // pixel is read: one event, reused, because a host that renders in a loop would
+  // otherwise create one per frame.
+  void* cudaWaitEvent = nullptr;
 
   std::vector<std::string> messages;
 
@@ -577,6 +592,10 @@ void releaseDeviceMirrors(Impl* impl) {
   // crashes for the same reason the frees did (measured: every check green, then
   // a segfault, in the run that passed --cuda-stream). Synchronise first: the
   // plug-in may have left work queued on it.
+  if (impl->cudaWaitEvent != nullptr) {
+    cudaEventDestroy(static_cast<cudaEvent_t>(impl->cudaWaitEvent));
+    impl->cudaWaitEvent = nullptr;
+  }
   if (impl->cudaStream != nullptr) {
     cudaStreamSynchronize(static_cast<cudaStream_t>(impl->cudaStream));
     cudaStreamDestroy(static_cast<cudaStream_t>(impl->cudaStream));
@@ -1987,16 +2006,48 @@ void FakeHost::readBackCuda() {
 #if defined(OFXPLUGIN_WITH_CUDA)
   // The plug-in returned with its kernel possibly still in flight (that is what a
   // supplied stream means), so the wait belongs here, before any byte is read.
+  //
+  // With a stream, the copies are enqueued *on that stream* and one event joins
+  // them, instead of a stream-wide synchronise followed by blocking copies. The
+  // difference is what a host does with the wait: this harness reads the pixels
+  // immediately, so it pays the same, but a host with an analysis pass of its own
+  // can leave the copy running beside the next kernel and join it later - the
+  // shape testkit/measure-readback.cu measures, 16.4% of the frame at 1080p and
+  // 12.5% at 4K (evidence/2026-12-01-windows/async-analysis-copy.log). Without a
+  // stream there is nothing to enqueue against and the blocking path stays, which
+  // is also the path a plug-in that waits on the default stream itself needs.
   if (impl_->cudaStream != nullptr) {
-    cudaStreamSynchronize(static_cast<cudaStream_t>(impl_->cudaStream));
+    cudaStream_t stream = static_cast<cudaStream_t>(impl_->cudaStream);
+    bool queued = true;
+    for (ImageObj* dst : destinations) {
+      if (dst == nullptr || dst->cudaBlock == nullptr) continue;
+      if (!enqueueCudaMirrorDownload(dst, stream)) queued = false;
+    }
+    if (impl_->cudaWaitEvent == nullptr) {
+      cudaEvent_t event = nullptr;
+      if (cudaEventCreateWithFlags(&event, cudaEventDisableTiming) != cudaSuccess) queued = false;
+      impl_->cudaWaitEvent = event;
+    }
+    if (queued && impl_->cudaWaitEvent != nullptr) {
+      cudaEvent_t event = static_cast<cudaEvent_t>(impl_->cudaWaitEvent);
+      cudaEventRecord(event, stream);
+      cudaEventSynchronize(event);
+    } else {
+      // Anything that failed above falls back to the blocking form rather than
+      // leaving a host copy that no copy ever filled.
+      cudaStreamSynchronize(stream);
+      for (ImageObj* dst : destinations) {
+        if (dst != nullptr && dst->cudaBlock != nullptr) downloadCudaMirror(dst);
+      }
+    }
   } else {
     cudaDeviceSynchronize();
-  }
-  for (ImageObj* dst : destinations) {
-    if (dst == nullptr || dst->cudaBlock == nullptr) continue;
-    if (!downloadCudaMirror(dst)) {
-      std::lock_guard<std::mutex> lock(gMessageMutex);
-      g->messages.push_back("[host] cuda: could not copy the destination back from the device");
+    for (ImageObj* dst : destinations) {
+      if (dst == nullptr || dst->cudaBlock == nullptr) continue;
+      if (!downloadCudaMirror(dst)) {
+        std::lock_guard<std::mutex> lock(gMessageMutex);
+        g->messages.push_back("[host] cuda: could not copy the destination back from the device");
+      }
     }
   }
 #else

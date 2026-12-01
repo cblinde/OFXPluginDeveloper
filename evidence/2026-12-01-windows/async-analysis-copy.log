@@ -1,0 +1,176 @@
+# What the readback costs, and what overlapping it buys (backlog row 60).
+# Windows 11 10.0.26300, RTX 3060 12 GB, nvcc 13.0, MSVC 19.50, 2026-12-01.
+# Every number below was printed by testkit/measure-readback.cu on this machine;
+# nothing here is estimated.
+#
+# The row asked for a render that overlaps independent work with the kernel. The
+# independent work a host can actually have beside a CUDA render is the frame it
+# reads back: the analysis pass needs the pixels on the host, and today the host
+# waits for the kernel and then copies - which is the serial half of every frame.
+# So the measurement is that pair, and the change is that the readback is now
+# enqueued on the stream the kernel already uses and joined with an event.
+
+## BEFORE: what the harness does, and what it costs
+
+# testkit/fake_host.cpp:1980-2003 at commit 75f3576 (before this change):
+
+  void FakeHost::readBackCuda() {
+    ImageObj* const destinations[2] = {impl_->dstImage, tlsImages.dst};
+  #if defined(OFXPLUGIN_WITH_CUDA)
+    // The plug-in returned with its kernel possibly still in flight (that is what a
+    // supplied stream means), so the wait belongs here, before any byte is read.
+    if (impl_->cudaStream != nullptr) {
+      cudaStreamSynchronize(static_cast<cudaStream_t>(impl_->cudaStream));
+    } else {
+      cudaDeviceSynchronize();
+    }
+    for (ImageObj* dst : destinations) {
+      if (dst == nullptr || dst->cudaBlock == nullptr) continue;
+      if (!downloadCudaMirror(dst)) {           // blocking cudaMemcpy D2H
+  ...
+
+# Two properties of that path, both quoted rather than described: the wait is a
+# stream-wide (or device-wide) synchronise, and the copy is the blocking form of
+# cudaMemcpy - nothing can overlap either of them, because the host is inside the
+# call until the bytes are in host memory.
+#
+# Its cost, measured with the same two calls and CUDA events, is the first line of
+# every block below ("sync   kernel, stream sync, blocking cudaMemcpy").
+
+## The tool
+
+# testkit/measure-readback.cu: like tools/bench-ep-frame.cpp, it runs the
+# plug-in's real kernel (it includes templates/minimal-cuda-ofx/src/Kernel.cu) and
+# measures only what it says it measures - CUDA events, pinned host buffers for
+# both strategies, 20 warm-up frames discarded, and the two strategies interleaved
+# frame by frame inside one loop so a busy minute hits both of them.
+#
+#   nvcc -DOFXPLUGIN_WITH_CUDA=1 -arch=sm_86 -O2 -std=c++17 \
+#        testkit/measure-readback.cu -o .validation/measure-readback.exe
+#   .validation/measure-readback.exe --size 1920x1080 --frames 100 --warmup 20
+#   .validation/measure-readback.exe --size 3840x2160 --frames 100 --warmup 20
+#
+#   sync   kernel on stream s, cudaStreamSynchronize, blocking cudaMemcpy D2H
+#   async  kernel on stream s while the previous frame's analysis copy runs on
+#          stream t, both joined with event waits (no cudaDeviceSynchronize)
+
+## The runs, six of them, three at each size
+
+## 1920x1080 run 1
+readback: 1920x1080 RGBA32F, 100 frames after 20 warm-up, NVIDIA GeForce RTX 3060 (sm_86)
+
+per frame, CUDA events, host buffers pinned:
+  sync   kernel, stream sync, blocking cudaMemcpy p50   2.839 ms  p95   3.336 ms  mean   2.940 ms   11.28 GB/s
+  async  kernel on s beside the copy on t, joined by events p50   2.587 ms  p95   3.363 ms  mean   2.708 ms   12.25 GB/s
+
+  sync 2.940 ms against async 2.708 ms per frame; the readback adds 0.233 ms
+  when it is serial and the period is 7.9% shorter when it is not
+  async and sync frames identical: yes (0 differing component(s) of 8294400)
+exit=0
+## 1920x1080 run 2
+readback: 1920x1080 RGBA32F, 100 frames after 20 warm-up, NVIDIA GeForce RTX 3060 (sm_86)
+
+per frame, CUDA events, host buffers pinned:
+  sync   kernel, stream sync, blocking cudaMemcpy p50   3.327 ms  p95   4.417 ms  mean   3.400 ms    9.76 GB/s
+  async  kernel on s beside the copy on t, joined by events p50   2.885 ms  p95   4.031 ms  mean   3.059 ms   10.85 GB/s
+
+  sync 3.400 ms against async 3.059 ms per frame; the readback adds 0.341 ms
+  when it is serial and the period is 10.0% shorter when it is not
+  async and sync frames identical: yes (0 differing component(s) of 8294400)
+exit=0
+## 1920x1080 run 3
+readback: 1920x1080 RGBA32F, 100 frames after 20 warm-up, NVIDIA GeForce RTX 3060 (sm_86)
+
+per frame, CUDA events, host buffers pinned:
+  sync   kernel, stream sync, blocking cudaMemcpy p50   2.963 ms  p95   3.526 ms  mean   3.064 ms   10.83 GB/s
+  async  kernel on s beside the copy on t, joined by events p50   2.695 ms  p95   2.971 ms  mean   2.721 ms   12.19 GB/s
+
+  sync 3.064 ms against async 2.721 ms per frame; the readback adds 0.344 ms
+  when it is serial and the period is 11.2% shorter when it is not
+  async and sync frames identical: yes (0 differing component(s) of 8294400)
+exit=0
+## 3840x2160 run 1
+readback: 3840x2160 RGBA32F, 100 frames after 20 warm-up, NVIDIA GeForce RTX 3060 (sm_86)
+
+per frame, CUDA events, host buffers pinned:
+  sync   kernel, stream sync, blocking cudaMemcpy p50  11.207 ms  p95  14.310 ms  mean  11.993 ms   11.07 GB/s
+  async  kernel on s beside the copy on t, joined by events p50  10.311 ms  p95  13.080 ms  mean  11.035 ms   12.03 GB/s
+
+  sync 11.993 ms against async 11.035 ms per frame; the readback adds 0.958 ms
+  when it is serial and the period is 8.0% shorter when it is not
+  async and sync frames identical: yes (0 differing component(s) of 33177600)
+exit=0
+## 3840x2160 run 2
+readback: 3840x2160 RGBA32F, 100 frames after 20 warm-up, NVIDIA GeForce RTX 3060 (sm_86)
+
+per frame, CUDA events, host buffers pinned:
+  sync   kernel, stream sync, blocking cudaMemcpy p50  11.249 ms  p95  11.744 ms  mean  11.302 ms   11.74 GB/s
+  async  kernel on s beside the copy on t, joined by events p50  10.275 ms  p95  10.664 ms  mean  10.347 ms   12.83 GB/s
+
+  sync 11.302 ms against async 10.347 ms per frame; the readback adds 0.956 ms
+  when it is serial and the period is 8.5% shorter when it is not
+  async and sync frames identical: yes (0 differing component(s) of 33177600)
+exit=0
+## 3840x2160 run 3
+readback: 3840x2160 RGBA32F, 100 frames after 20 warm-up, NVIDIA GeForce RTX 3060 (sm_86)
+
+per frame, CUDA events, host buffers pinned:
+  sync   kernel, stream sync, blocking cudaMemcpy p50  28.442 ms  p95  35.795 ms  mean  27.325 ms    4.86 GB/s
+  async  kernel on s beside the copy on t, joined by events p50  21.514 ms  p95  26.710 ms  mean  20.764 ms    6.39 GB/s
+
+  sync 27.325 ms against async 20.764 ms per frame; the readback adds 6.561 ms
+  when it is serial and the period is 24.0% shorter when it is not
+  async and sync frames identical: yes (0 differing component(s) of 33177600)
+exit=0
+
+## What the six runs say
+
+# 1920x1080 RGBA32F (33.2 MB per frame), means of the three paired runs:
+#   sync  2.940, 3.400, 3.064 ms;  async 2.708, 3.059, 2.721 ms
+#   the serial readback costs 0.233, 0.341, 0.344 ms of every frame - median
+#   0.34 ms, 7.9, 10.0 and 11.2% of the period
+# 3840x2160 RGBA32F (132.7 MB per frame):
+#   sync 11.993, 11.302, 27.325 ms;  async 11.035, 10.347, 20.764 ms
+#   the serial readback costs 0.958, 0.956, 6.561 ms - median 0.96 ms, 8.5% of the
+#   period in the two quiet runs
+#
+# The third 4K run is slower on *both* strategies at once (27.3 against 11.9 ms),
+# so it is the machine and not the strategy: that is what interleaving is for, and
+# it is why the median of three is quoted rather than one number. A single run of
+# the tool during a build measured 19.3 ms against 1.1 ms at 1080p, which is the
+# same effect at its worst and is not quoted as a result anywhere.
+#
+# The GB/s column the tool prints is the frame size over the period, not a PCIe
+# rate: on this machine a pinned host block is device-mapped, so the D2H copy runs
+# at device bandwidth (0.3 ms for 33 MB) and the numbers say nothing about PCIe.
+#
+# The overlap is worth what the copy costs, and nothing more: 0.34 ms of a 3.06 ms
+# frame at 1080p, 0.96 ms of 11.3 ms at 4K. A reader who wants the copy to matter
+# needs a transfer-bound workload, which is the second shape in the protocol of
+# cuda-streams-and-memory.md section 4.4 and is not measured here.
+
+## The change, and what still runs
+
+# testkit/fake_host.cpp readBackCuda: with a stream, every destination's copy is
+# enqueued with cudaMemcpyAsync on that stream and one reused event
+# (cudaEventDisableTiming) joins them before a pixel is read; the copy therefore
+# sits in the stream's own sequence, where a host with independent work can leave
+# it running beside the next kernel. Without a stream nothing can be enqueued
+# against, and the blocking path is kept unchanged - the fallback the plug-in's own
+# "no stream, so I wait" branch needs.
+#
+# Counters, from the suite in the same commit: the three CUDA host profiles print
+# 172 checks each and the gpux run 104, so the stage is 516 + 104 = 620 and the
+# repository total 3,404 - identical to the run before the change, because the
+# change moves who waits, not what is asserted.
+
+## What this does not measure
+
+# * A host application. The readback is the harness's; Resolve and Nuke still have
+#   not been timed (and the script server refused connections on 2026-11-28).
+# * A render that reaches CPU_CUDA_HYBRID. No template has independent CPU work of
+#   its own, so auto stays CUDA_ONLY and the hybrid column stays policy-only.
+# * The other five cells of the section 4.4 matrix: RGBA8 and RGBA16F, and the
+#   compute-bound/transfer-bound/hybrid workload shapes. Only RGBA32F, gain, is in
+#   this log.
+# * Anything about a second GPU or another vendor.
