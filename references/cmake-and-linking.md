@@ -98,6 +98,44 @@ the nvcc message). No target in this repository mixes the two today, so the
 unguarded form would pass every test here and fail in the first project that adds
 a kernel to a template with a warning level.
 
+**Warnings are errors on the sources this repository owns, and nowhere else.**
+Every template lists its own translation units in `OFXPLUGIN_OWN_SOURCES` and
+gives exactly those `/W4;/WX` - `-Wall;-Wextra;-Werror` for GCC and Clang -
+behind `OFXPLUGIN_WARNINGS_AS_ERRORS` (default `ON`). The block sits in
+`CMakeLists.txt` §2.1 of each template, above the target's include directories.
+
+Measured before it was switched on (2026-11-30, `/W4` and no `/WX` on the five
+templates): **12 warning lines, 11 distinct sites, every one of them C4996 on
+`std::getenv`** - 0 in `minimal-ofx`, 3 in OpenCL, 2 in Vulkan, 3 in ONNX, 3 in
+CUDA. They are gone because the reads moved into `src/Environment.h`, whose
+`env::Value()` answers a `std::string` (`_dupenv_s` on MSVC, `getenv`
+elsewhere), not because the warning was disabled: `_CRT_SECURE_NO_WARNINGS`
+would have hidden the `strcpy` it exists for. After the change all five build at
+`/W4 /WX` with no warning from a template source, and every suite reports the
+counts it reported before the flags (`124`, `168`, `124`, `124`, `154` per
+profile). **[V]**, [`warnings-as-errors.log`](../evidence/2026-11-30-windows/warnings-as-errors.log).
+
+Three things that decided the shape:
+
+- **Per source, not per target.** The same target compiles the vendored Support
+  library, and `/WX` on the target fails the build the first time the SDK gains
+  an unreferenced parameter - a defect no commit here can fix. The SDK, ORT and
+  Vulkan include directories are marked `SYSTEM` for the same reason; their
+  C4100/C4456/C4996 stay warnings.
+- **Plain flags, not the language guard.** `set_source_files_properties(…
+  COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CXX>:/W4;/WX>")` is the form the section
+  above needs for a `.cu` in the same target, and the Visual Studio generator
+  dropped it without a word: the project file carried no `Level4`, so the build
+  was green because nothing had been applied. `"/W4;/WX"` reaches the per-file
+  `<WarningLevel>`, and that file is the check, not the colour of the build.
+- **What it does not reach.** `Kernel.cu` is nvcc's and keeps nvcc's diagnostics,
+  and the test targets (`execution_mode_test`, `opencl_path_test`,
+  `vulkan_mode_test`, `ai_pipeline_test`, the suites) are separate targets with
+  their own rules. The GCC/Clang branch is **[U]** on this machine - no Linux,
+  no container, and the WSL distribution is registered without its disk - so
+  `.github/workflows/linux.yml`, which builds all five, is where that half is
+  measured first.
+
 ## 3. Compile-level requirements, with evidence
 
 ### 3.1 Two include directories, not three

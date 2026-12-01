@@ -36,6 +36,7 @@
 #define MCOFX_EXECUTION_MODE_H
 
 #include <cstdint>
+#include "Environment.h"
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -149,12 +150,12 @@ inline ModeDecision DecideMode(ExecutionMode requested, const FrameFacts& facts)
 /// user or a harness reads it back.
 inline std::string OverrideProblem()
 {
-    const char* text = std::getenv("OFXPLUGIN_GPU_MODE");
-    if (text == nullptr || *text == '\0') {
+    const std::string text = mcofx::env::Value("OFXPLUGIN_GPU_MODE");
+    if (text.empty()) {
         return std::string();
     }
     bool recognised = true;
-    ParseModeOverride(text, &recognised);
+    ParseModeOverride(text.c_str(), &recognised);
     if (recognised) {
         return std::string();
     }

@@ -146,15 +146,44 @@ set(OFX_SUPPORT_SOURCES ${_ofx_support_sources})
 # ---------------------------------------------------------------------------
 # 2. The module
 # ---------------------------------------------------------------------------
-add_library(${PLUGIN_TARGET} MODULE
+set(OFXPLUGIN_OWN_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/src/Plugin.cpp"
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/ClRuntime.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/ClRuntime.cpp")
+add_library(${PLUGIN_TARGET} MODULE
+  ${OFXPLUGIN_OWN_SOURCES}
   ${OFX_SUPPORT_SOURCES})
+
+# ---------------------------------------------------------------------------
+# 2.1 Warnings are errors for this template's own sources
+# ---------------------------------------------------------------------------
+# The Support library is vendored, pinned and not ours, so it stays at the
+# compiler's default level: a warning this repository cannot fix must not fail a
+# build. Everything under src/ is ours, so it builds at the strictest level and
+# stops at the first warning. The SDK's headers are included as SYSTEM for the
+# same reason - an unreferenced parameter inside ofxsProcessing.h is not a defect
+# this repository can act on.
+#
+# Measured 2026-11-30, /W4 with no /WX first: 12 warnings, every one of them
+# C4996 on std::getenv, all in template sources (0 in the minimal plug-in). They
+# are gone because the reads moved to src/Environment.h, which returns a
+# std::string instead of a pointer into the CRT's block - not because the warning
+# was switched off (evidence/2026-11-30-windows/warnings-as-errors.log).
+set(OFXPLUGIN_WARNINGS_AS_ERRORS "ON" CACHE BOOL
+    "Compile this template's own sources at /W4 /WX (-Wall -Wextra -Werror)")
+if(OFXPLUGIN_WARNINGS_AS_ERRORS)
+  if(MSVC)
+    set_source_files_properties(${OFXPLUGIN_OWN_SOURCES} PROPERTIES
+      COMPILE_OPTIONS "/W4;/WX")
+  else()
+    set_source_files_properties(${OFXPLUGIN_OWN_SOURCES} PROPERTIES
+      COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
+  endif()
+endif()
 
 # Two include directories are required, and only two: the C API headers and the
 # Support library's. `Support/Library` is listed in some projects; both this
 # translation unit and the Support ones compile without it (see references/cmake-and-linking.md).
-target_include_directories(${PLUGIN_TARGET} PRIVATE
+target_include_directories(${PLUGIN_TARGET} SYSTEM PRIVATE
   "${OFX_SOURCE_DIR}/include"
   "${OFX_SOURCE_DIR}/Support/include")
 

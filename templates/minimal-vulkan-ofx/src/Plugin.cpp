@@ -32,6 +32,7 @@
 // kOfxImageEffectPropCPURenderSupported lives in the GPU header.
 #include "ofxGPURender.h"
 
+#include "Environment.h"
 #include "VulkanMode.h"
 
 #ifdef OFXPLUGIN_VULKAN
@@ -102,9 +103,10 @@ constexpr bool kBuiltWithVulkan =
 vkgain::Mode requestedMode()
 {
     static const vkgain::Mode mode = [] {
+        const std::string text = vkgain::env::Value("OFXPLUGIN_VULKAN_MODE");
         bool recognised = true;
-        const vkgain::Mode parsed =
-            vkgain::ParseModeOverride(std::getenv("OFXPLUGIN_VULKAN_MODE"), &recognised);
+        const vkgain::Mode parsed = vkgain::ParseModeOverride(
+            text.empty() ? nullptr : text.c_str(), &recognised);
         return recognised ? parsed : vkgain::Mode::Auto;
     }();
     return mode;
@@ -122,12 +124,12 @@ bool gpuAvailable()
 /// "" or the sentence a label appends when the override was not understood.
 std::string overrideProblem()
 {
-    const char* text = std::getenv("OFXPLUGIN_VULKAN_MODE");
-    if (text == nullptr || *text == '\0') {
+    const std::string text = vkgain::env::Value("OFXPLUGIN_VULKAN_MODE");
+    if (text.empty()) {
         return std::string();
     }
     bool recognised = true;
-    vkgain::ParseModeOverride(text, &recognised);
+    vkgain::ParseModeOverride(text.c_str(), &recognised);
     if (recognised) {
         return std::string();
     }

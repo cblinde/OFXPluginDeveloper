@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "ClKernel.h"
+#include "Environment.h"
 
 // glibc 2.34 moved dlopen/dlsym/dlerror into libc and versioned them
 // GLIBC_2.34; the old GLIBC_2.2.5 compatibility symbols are still in libc. On a
@@ -100,12 +101,12 @@ bool symbol(void* handle, const char* name, T& out)
 
 bool load(Api* api, std::string* why)
 {
-    const char* fromEnv = std::getenv("OPENCL_LOADER_LIB");
+    const std::string fromEnv = oclgain::env::Value("OPENCL_LOADER_LIB");
 #if defined(_WIN32)
     // The loader is OpenCL.dll in the system directory - the one every other
     // OpenCL user in the host's process came through - so the base name alone
     // reproduces the host's own resolution order instead of pinning a path.
-    const char* path = (fromEnv != nullptr && *fromEnv != '\0') ? fromEnv : "OpenCL.dll";
+    const char* path = fromEnv.empty() ? "OpenCL.dll" : fromEnv.c_str();
     api->handle = ::LoadLibraryA(path);
     if (api->handle == nullptr) {
         char code[48];
@@ -114,7 +115,7 @@ bool load(Api* api, std::string* why)
         return false;
     }
 #else
-    const char* path = (fromEnv != nullptr && *fromEnv != '\0') ? fromEnv : "libOpenCL.so.1";
+    const char* path = fromEnv.empty() ? "libOpenCL.so.1" : fromEnv.c_str();
     api->handle = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (api->handle == nullptr) {
         *why = std::string("dlopen(") + path + "): " + dlerror();

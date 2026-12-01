@@ -53,6 +53,7 @@
 #endif
 
 #include "AiCore.h"
+#include "Environment.h"
 #include "ModelRunner.h"
 
 namespace aiofx {
@@ -87,11 +88,11 @@ const char* const kParamProvider = "provider";
 /// Unset, which is the normal case, nothing is written and no file is created.
 void recordProvider(const std::string& label, const char* modelPath)
 {
-    const char* target = std::getenv("ONNX_PROVIDER_LOG");
-    if (target == nullptr || *target == '\0') {
+    const std::string target = aiofx::env::Value("ONNX_PROVIDER_LOG");
+    if (target.empty()) {
         return;
     }
-    std::ofstream log(target, std::ios::app);
+    std::ofstream log(target.c_str(), std::ios::app);
     if (log) {
         log << label << " | " << (modelPath == nullptr ? "" : modelPath) << '\n';
     }
@@ -234,10 +235,9 @@ struct ModelSource
 // environment first, then the copy the bundle ships beside its binary.
 ModelSource ResolveModelPath()
 {
-    if (const char* fromEnvironment = std::getenv(kEnvironmentModelPath)) {
-        if (*fromEnvironment != '\0') {
-            return {fromEnvironment, kEnvironmentModelPath};
-        }
+    const std::string fromEnvironment = aiofx::env::Value(kEnvironmentModelPath);
+    if (!fromEnvironment.empty()) {
+        return {fromEnvironment, kEnvironmentModelPath};
     }
     const std::string dir = ModuleDirectory();
     if (!dir.empty()) {
@@ -303,8 +303,8 @@ std::shared_ptr<ModelRunner> InferencePlugin::AcquireRunner(const std::string& p
         // rule 9). It stays a switch rather than a default so the case it is for -
         // a graph whose optimisation dominates - can be tried without changing
         // the path every other run measures.
-        const char* cacheSwitch = std::getenv("OFX_ONNX_GRAPH_CACHE");
-        request.cacheGraph = cacheSwitch != nullptr && cacheSwitch[0] == '1';
+        const std::string cacheSwitch = aiofx::env::Value("OFX_ONNX_GRAPH_CACHE");
+        request.cacheGraph = !cacheSwitch.empty() && cacheSwitch[0] == '1';
         std::shared_ptr<ModelRunner> fresh =
             aiofx::AcquireSharedRunner(path, request, &created);
         OFX::Log::print("%s: %s %s (%d input channels)", kPluginName,

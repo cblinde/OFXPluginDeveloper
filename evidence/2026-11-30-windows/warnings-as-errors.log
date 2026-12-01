@@ -1,0 +1,147 @@
+
+# Warnings as errors: the delta first, then the flags
+
+Windows 11, MSVC 19.50.35726 (Visual Studio 18 2026), CMake 4.4.4, OpenFX
+`ab779510b265`, 2026-11-30. Two builds per template: the tree as it stood
+before the change, and the tree with the change.
+
+## 1. What the tree emitted before the change
+
+The pre-change sources were taken from git rather than from a copy, so the
+"before" build is the commit this one sits on:
+
+    git archive HEAD templates | tar -x -C .validation/parent
+
+Each template was then configured into its own directory with `/W4` and **no**
+`/WX`, so every warning is listed instead of stopping the build:
+
+    cmake -S .validation/parent/templates/<t> -B .validation/before2/<t> -DOFX_SOURCE_DIR=<openfx checkout> "-DCMAKE_CXX_FLAGS=/DWIN32 /D_WINDOWS /W4 /GR /EHsc"
+    cmake --build .validation/before2/<t> --config Release -j
+
+`/EHsc` and `/GR` are repeated because `-DCMAKE_CXX_FLAGS` replaces the MSVC
+defaults rather than extending them: without `/EHsc` every `catch` reports
+C4530, a warning about the measurement and not about the code. The CUDA
+template was configured with `-DOFXPLUGIN_ENABLE_CUDA=OFF`; nvcc is a separate
+compiler and is covered in section 4.
+
+### minimal-ofx
+
+Own warnings: **0**. The build printed 4 from `.ofx-ref/Support` (C4100 in `ofxsProcessing.h`, C4456 in `ofxsInteract.cpp`, C4996 in `ofxsLog.cpp`), which is the list that has to stay a warning rather than become an error.
+
+### minimal-opencl-ofx
+
+| file:line | warning |
+|---|---|
+| `templates/minimal-opencl-ofx/src/Plugin.cpp(71,45)` | `C4996` |
+| `templates/minimal-opencl-ofx/src/Plugin.cpp(80,29)` | `C4996` |
+| `templates/minimal-opencl-ofx/src/ClRuntime.cpp(103,32)` | `C4996` |
+
+Own warnings: **3**. The same build printed 4 more from `.ofx-ref/Support`, which this repository does not own.
+
+### minimal-vulkan-ofx
+
+| file:line | warning |
+|---|---|
+| `templates/minimal-vulkan-ofx/src/Plugin.cpp(107,44)` | `C4996` |
+| `templates/minimal-vulkan-ofx/src/Plugin.cpp(125,29)` | `C4996` |
+
+Own warnings: **2**. The same build printed 4 more from `.ofx-ref/Support`, which this repository does not own.
+
+### onnx-inference-ofx
+
+| file:line | warning |
+|---|---|
+| `templates/onnx-inference-ofx/src/Plugin.cpp(90,31)` | `C4996` |
+| `templates/onnx-inference-ofx/src/Plugin.cpp(237,44)` | `C4996` |
+| `templates/onnx-inference-ofx/src/Plugin.cpp(306,40)` | `C4996` |
+
+Own warnings: **3**. The same build printed 1 more from `.ofx-ref/Support`, which this repository does not own.
+
+### minimal-cuda-ofx
+
+| file:line | warning |
+|---|---|
+| `templates/minimal-cuda-ofx/src/ExecutionMode.h(152,29)` | `C4996` |
+| `templates/minimal-cuda-ofx/src/Plugin.cpp(101,33)` | `C4996` |
+| `templates/minimal-cuda-ofx/src/Plugin.cpp(123,31)` | `C4996` |
+
+Own warnings: **3**. The same build printed 4 more from `.ofx-ref/Support`, which this repository does not own.
+
+**12 warning lines, 11 distinct file:line sites, every one of them C4996 on
+`std::getenv`.** The
+same four lines of code in four templates: `std::getenv("OFXPLUGIN_..._MODE")`,
+`getenv("ONNX_PROVIDER_LOG")`, `getenv("OFX_ONNX_GRAPH_CACHE")`. Turning them
+into errors with `/WX` alone would have meant either editing the SDK's
+`ofxsLog.cpp` (not ours) or defining `_CRT_SECURE_NO_WARNINGS`, which also
+silences the `strcpy` it exists to warn about.
+
+## 2. The change
+
+1. **`src/Environment.h` in the four templates that read the environment.**
+   `env::Value(name)` answers a `std::string`: `_dupenv_s` on MSVC, `getenv`
+   elsewhere, both wrapping the same call the code had. The twelve call sites in
+   `Plugin.cpp`, `ClRuntime.cpp` and `ExecutionMode.h` now use it, so the CRT
+   warning has nothing left to point at - and the pointer-into-the-CRT's-block
+   that `getenv` returns stops escaping into the plug-in.
+2. **A per-source warning level, not a target-wide one.** Every template now
+   sets `OFXPLUGIN_OWN_SOURCES` to its own translation units and gives *those*
+   `/W4;/WX` (`-Wall;-Wextra;-Werror` elsewhere). The target also compiles the
+   vendored Support library, so `/WX` on the target would fail the build on
+   `ofxsProcessing.h` the first time the SDK gained an unused parameter - a
+   defect no commit here can fix.
+3. **The SDK's headers are `SYSTEM`.** `target_include_directories(... SYSTEM
+   PRIVATE ...)` turns them into `/external:I` on MSVC fans the same way for
+   the ORT and Vulkan include directories: a warning inside a vendored header is
+   reported once, by whoever owns it.
+4. **`VulkanGain.cpp` gets the flags in the branch that compiles it.** It is
+   added by `target_sources` only when Vulkan was found, because a CPU-only
+   configure cannot compile it at all.
+
+`OFXPLUGIN_WARNINGS_AS_ERRORS` (default `ON`) turns the whole block off for a
+build that has to get through someone else's warnings.
+
+**One trap worth the line it takes:** the first version of the block used
+`set_source_files_properties(... COMPILE_OPTIONS
+"$<$<COMPILE_LANGUAGE:CXX>:/W4;/WX>")`, the generator-expression form the rest
+of this repository needs for `.cu` files. The Visual Studio generator dropped it
+without a word - the build was green because nothing had been applied, and the
+project file had no `Level4` in it. The plain `"/W4;/WX"` reaches the file, and
+the check is the generated project, not the colour of the build:
+
+    grep -c "Level4" build/ReferenceGain.vcxproj      # 4: one per configuration
+
+## 3. What the build says now
+
+Same five configurations, flags now coming from `CMakeLists.txt` (no
+`CMAKE_CXX_FLAGS` on the command line), through each template's own runner:
+
+| Template | Runner | Own warnings | Suites |
+|---|---|---|---|
+| `minimal-ofx` | `test/run-tests.bat` | 0 | 124, 124, 124, 124 contract + 96 install |
+| `minimal-opencl-ofx` | `test/run-tests.bat` | 0 | 29 path, 124 x 3 contract, 100 forced-CPU, 38 device |
+| `minimal-vulkan-ofx` | `test/run-tests.bat` | 0 | 29 mode, 124 x 4, 100 x 2, 96, 26 device, 100 label |
+| `minimal-cuda-ofx` | `test/run-tests.bat` | 0 | 28 kernel cases, 168 x 3, 104, 38 mode cases |
+| `onnx-inference-ofx` | `test/test.bat` | 0 | 154 x 3, 156, 88 (2 skipped, thread-safety off) |
+
+Every count is the count the previous full run recorded
+(`run-tests-full.log`), so the flags changed nothing but the diagnostics. The
+one warning still printed in the tree is the SDK's own C4996 in
+`ofxsLog.cpp`, from a translation unit that deliberately stays at the default
+level:
+
+    .ofx-ref/Support/Library/ofxsLog.cpp(28,37): warning C4996: 'getenv': ...
+
+## 4. What this does not cover
+
+- **`Kernel.cu`.** nvcc compiles it, not `/W4 /WX`; the templates pass
+  `-Xcompiler` flags through CMake and this block does not touch them. The CUDA
+  template's host-side `.cpp` files are covered, its device code is not.
+- **The test targets.** `execution_mode_test`, `opencl_path_test`,
+  `vulkan_mode_test`, `ai_pipeline_test` and the suites are separate targets with
+  their own rules; they fail the run when they break, which is what a test is
+  for, but they are not built at `/W4 /WX`.
+- **GCC and Clang.** The non-MSVC branch passes `-Wall -Wextra -Werror`, and no
+  run of it exists here: this machine has no Linux, its WSL distribution is
+  registered but its disk is missing (`WSL_E_PATH_NOT_FOUND`), and there is no
+  container runtime. `./run-tests.sh` in `.github/workflows/linux.yml` builds all
+  five templates and is where that half is measured first (**[U]** until it has).

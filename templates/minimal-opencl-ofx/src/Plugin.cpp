@@ -37,6 +37,7 @@
 #include "ofxGPURender.h"
 
 #include "ClRuntime.h"
+#include "Environment.h"
 #include "PathDecision.h"
 
 namespace {
@@ -66,9 +67,10 @@ constexpr int kComponents = 4;
 oclgain::Request requestedMode()
 {
     static const oclgain::Request mode = [] {
+        const std::string text = oclgain::env::Value("OFXPLUGIN_OPENCL_MODE");
         bool recognised = true;
-        const oclgain::Request parsed =
-            oclgain::ParseModeOverride(std::getenv("OFXPLUGIN_OPENCL_MODE"), &recognised);
+        const oclgain::Request parsed = oclgain::ParseModeOverride(
+            text.empty() ? nullptr : text.c_str(), &recognised);
         return recognised ? parsed : oclgain::Request::Auto;
     }();
     return mode;
@@ -77,12 +79,12 @@ oclgain::Request requestedMode()
 /// "" or the sentence a label appends when the override was not understood.
 std::string overrideProblem()
 {
-    const char* text = std::getenv("OFXPLUGIN_OPENCL_MODE");
-    if (text == nullptr || *text == '\0') {
+    const std::string text = oclgain::env::Value("OFXPLUGIN_OPENCL_MODE");
+    if (text.empty()) {
         return std::string();
     }
     bool recognised = true;
-    oclgain::ParseModeOverride(text, &recognised);
+    oclgain::ParseModeOverride(text.c_str(), &recognised);
     if (recognised) {
         return std::string();
     }

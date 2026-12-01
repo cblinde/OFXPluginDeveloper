@@ -26,6 +26,7 @@
 // (kOfxStatGPURenderFailed, kOfxStatGPUOutOfMemory).
 #include "ofxGPURender.h"
 
+#include "Environment.h"
 #include "ExecutionMode.h"
 #include "Kernel.cuh"
 
@@ -98,13 +99,14 @@ FrameFacts RenderFacts(int width, int height, std::int64_t bytesPerPixel)
 ExecutionMode RequestedMode()
 {
     static const ExecutionMode requested = [] {
-        const char* text = std::getenv("OFXPLUGIN_GPU_MODE");
+        const std::string text = mcofx::env::Value("OFXPLUGIN_GPU_MODE");
         bool recognised = true;
-        const ExecutionMode mode = ParseModeOverride(text, &recognised);
-        if (!recognised && text != nullptr) {
+        const ExecutionMode mode =
+            ParseModeOverride(text.empty() ? nullptr : text.c_str(), &recognised);
+        if (!recognised && !text.empty()) {
             OFX::Log::print("Minimal CUDA Gain: OFXPLUGIN_GPU_MODE='%s' is not "
                             "auto|cpu|cuda|hybrid; using auto",
-                            text);
+                            text.c_str());
         }
         return mode;
     }();
@@ -120,11 +122,11 @@ ExecutionMode RequestedMode()
 /// the word "none".
 void recordPath(const char* path, int width, int height, const void* stream, bool cudaPath)
 {
-    const char* target = std::getenv("MCOFX_PATH_LOG");
-    if (target == nullptr || *target == '\0') {
+    const std::string target = mcofx::env::Value("MCOFX_PATH_LOG");
+    if (target.empty()) {
         return;
     }
-    std::ofstream log(target, std::ios::app);
+    std::ofstream log(target.c_str(), std::ios::app);
     if (!log) {
         return;
     }
