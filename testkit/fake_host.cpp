@@ -6,6 +6,14 @@
 
 #include "fake_host.h"
 
+#if defined(OFXPLUGIN_WITH_CUDA)
+// The CUDA runtime API, not the driver API: cudaMalloc/cudaMemcpy are what a host
+// handing device pointers to a plug-in does, and the runtime is what the toolkit
+// installs a linkable library for. Guarded because every other template compiles
+// this file into a contract binary that has no CUDA at all.
+#include <cuda_runtime.h>
+#endif
+
 #include "cl_host.h"
 
 #include <cmath>
@@ -132,6 +140,12 @@ struct ImageObj {
   const char* readData = nullptr;
   long long readPitch = 0;
   long long bpp = 16;
+  // CUDA handover: a mirror of the host block (canaries included, so a device
+  // write past the pixels is still caught) and the pointer published as
+  // kOfxImagePropData while a device render is in flight.
+  void* cudaBlock = nullptr;
+  long long cudaBlockBytes = 0;
+  bool cudaUploaded = false;
   // OpenCL Buffers mode: the cl_mem handed over instead of a host pointer, and
   // the size of the allocation it carries. Null when the host has no device or
   // when setOpenCL(false) released it.
@@ -385,6 +399,65 @@ bool propertyIsRejected(const char* name) {
 
 } // namespace
 
+#if defined(OFXPLUGIN_WITH_CUDA)
+/// Frees an image's device mirror. Called from every path that throws an image
+/// away, so a device allocation cannot outlive the host copy it mirrors.
+void releaseCudaMirror(ImageObj* img) {
+  if (!img || !img->cudaBlock) return;
+  cudaFree(img->cudaBlock);
+  img->cudaBlock = nullptr;
+  img->cudaBlockBytes = 0;
+  img->cudaUploaded = false;
+}
+
+/// Bytes the mirror carries: the host block's leading guard, the pixels, and the
+/// trailing canary run, so a device write past the last row still lands in a byte
+/// this harness compares.
+long long cudaMirrorBytes(const ImageObj* img) {
+  return img->guardOffset + img->allocBytes + kCanaryBytes;
+}
+
+/// Allocates (or reallocates) the mirror and uploads the host block. Idempotent:
+/// a render fetches the same image more than once, and re-uploading a source that
+/// has not changed would be pure cost.
+bool ensureCudaMirror(ImageObj* img) {
+  if (!img) return false;
+  const long long bytes = cudaMirrorBytes(img);
+  if (bytes <= 0) return false;
+  if (img->cudaBlock != nullptr && img->cudaBlockBytes != bytes) {
+    releaseCudaMirror(img);
+  }
+  if (img->cudaBlock == nullptr) {
+    if (cudaMalloc(&img->cudaBlock, static_cast<size_t>(bytes)) != cudaSuccess) {
+      img->cudaBlock = nullptr;
+      return false;
+    }
+    img->cudaBlockBytes = bytes;
+  }
+  if (!img->cudaUploaded) {
+    char* block = pixelStorage(img) - img->guardOffset;
+    if (cudaMemcpy(img->cudaBlock, block, static_cast<size_t>(bytes),
+                   cudaMemcpyHostToDevice) != cudaSuccess) {
+      return false;
+    }
+    img->cudaUploaded = true;
+  }
+  return true;
+}
+
+/// Copies the pixels back out of the mirror, canaries included.
+bool downloadCudaMirror(const ImageObj* img) {
+  if (!img || !img->cudaBlock) return false;
+  char* block = pixelStorage(const_cast<ImageObj*>(img)) - img->guardOffset;
+  return cudaMemcpy(block, img->cudaBlock, static_cast<size_t>(img->cudaBlockBytes),
+                    cudaMemcpyDeviceToHost) == cudaSuccess;
+}
+#else
+void releaseCudaMirror(ImageObj*) {}
+bool ensureCudaMirror(ImageObj*) { return false; }
+bool downloadCudaMirror(const ImageObj*) { return false; }
+#endif
+
 struct Impl {
   OfxHost host{};
   PropSet hostProps;
@@ -439,6 +512,11 @@ struct Impl {
   cl::cl_command_queue clQueue = nullptr;
   bool clDstWritten = false;
 
+  // CUDA device, opened by setCuda(); see FakeHost::setCuda.
+  bool cudaOn = false;
+  bool cudaStreamOn = false;
+  void* cudaStream = nullptr;
+
   std::vector<std::string> messages;
 
   Impl();
@@ -448,6 +526,7 @@ struct Impl {
   // away goes through here, so a device buffer cannot outlive its host copy.
   void releaseImage(ImageObj*& img) {
     if (!img) return;
+    releaseCudaMirror(img);
     if (img->clBuffer && clInfo.api.ReleaseMemObject) clInfo.api.ReleaseMemObject(img->clBuffer);
     img->clBuffer = nullptr;
     if (img->clImage && clInfo.api.ReleaseMemObject) clInfo.api.ReleaseMemObject(img->clImage);
@@ -464,6 +543,9 @@ struct Impl {
     releaseImage(dstImage);
     if (clQueue) clInfo.api.ReleaseCommandQueue(clQueue);
     if (clContext) clInfo.api.ReleaseContext(clContext);
+#if defined(OFXPLUGIN_WITH_CUDA)
+    if (cudaStream != nullptr) cudaStreamDestroy(static_cast<cudaStream_t>(cudaStream));
+#endif
   }
 };
 
@@ -479,6 +561,33 @@ struct ThreadImages {
   ImageObj* dst = nullptr;
 };
 thread_local ThreadImages tlsImages;
+
+/// Frees every device mirror the harness still holds, host storage untouched.
+///
+/// Called before the plug-in's module is unmapped, not at process exit: a plug-in
+/// that links its own copy of the CUDA runtime takes its context down with the
+/// DLL, and the host's cudaFree after that is an access violation in the host -
+/// measured, a segfault after the last check of an otherwise green run. The order
+/// is also the honest one: a host hands its buffers back before it unloads the
+/// plug-in, and the pixel checks that follow read host memory either way.
+void releaseDeviceMirrors(Impl* impl) {
+  if (!impl) return;
+#if defined(OFXPLUGIN_WITH_CUDA)
+  // The stream is the host's too, and cudaStreamDestroy after the module unloaded
+  // crashes for the same reason the frees did (measured: every check green, then
+  // a segfault, in the run that passed --cuda-stream). Synchronise first: the
+  // plug-in may have left work queued on it.
+  if (impl->cudaStream != nullptr) {
+    cudaStreamSynchronize(static_cast<cudaStream_t>(impl->cudaStream));
+    cudaStreamDestroy(static_cast<cudaStream_t>(impl->cudaStream));
+    impl->cudaStream = nullptr;
+  }
+#endif
+  releaseCudaMirror(impl->srcImage);
+  releaseCudaMirror(impl->dstImage);
+  releaseCudaMirror(tlsImages.src);
+  releaseCudaMirror(tlsImages.dst);
+}
 
 // messageFn() can be called from any render thread; the vector behind it is
 // shared host state, so it gets a lock even though nothing else here needs one.
@@ -1036,6 +1145,8 @@ void attachClBuffer(ImageObj* img, bool seed)
 // case; the render window is what a host that ignores the declared region
 // hands over.
 void buildSourceImage(ImageObj* img, const OfxRectI& rect) {
+  // New host storage below: the old mirror mirrors bytes nobody will read again.
+  releaseCudaMirror(img);
   const int x0 = rect.x1;
   const int y0 = rect.y1;
   img->w = rect.x2 - rect.x1;
@@ -1086,6 +1197,7 @@ void buildSourceImage(ImageObj* img, const OfxRectI& rect) {
 }
 
 void buildDstImage(ImageObj* img) {
+  releaseCudaMirror(img);
   img->w = g->imgW;
   img->h = g->imgH;
   img->depth = g->byteDst ? ImageDepth::Byte : g->depth;
@@ -1184,9 +1296,26 @@ void publishImageProps(ImageObj* img, ClipObj* clip) {
   // source publishes a buffer pointer that moves with the inset. Anything outside
   // the published bounds is then what Image::getPixelAddress() refuses.
   const int inset = img->boundsInset;
+  // With the CUDA handover on, the published pointer is the device mirror - that
+  // is the whole point: a plug-in reading kOfxImagePropData then writes pixels the
+  // device owns, and kOfxImageEffectPropCudaEnabled=1 in the render's inArgs is
+  // how it is told so. The mirror is created (and uploaded) here because this is
+  // the first moment the image exists at all.
   char* data = static_cast<char*>(img->data) +
                static_cast<long long>(inset) * img->rowBytes +
                static_cast<long long>(inset) * img->bpp;
+  if (g != nullptr && g->cudaOn && ensureCudaMirror(img) && img->cudaBlock != nullptr) {
+    // The same byte, on the device: the mirror is a byte-for-byte copy of the
+    // host block, so the published host pointer's offset within that block is the
+    // published device pointer's offset within the mirror. Copying the host
+    // arithmetic instead of the offset is how the first version of this line
+    // dropped `img->data`'s own row - which only a negative pitch or a Top origin
+    // makes non-zero - and handed the plug-in a pointer one image above the one it
+    // was meant to write: measured, the kernel wrote the leading canary full of
+    // zeros and the run died with "byte 0 of 64 before the first row is 0x00".
+    char* const block = pixelStorage(img) - img->guardOffset;
+    data = static_cast<char*>(img->cudaBlock) + (data - block);
+  }
   // In OpenCL Buffers mode kOfxImagePropData carries a cl_mem, not a pointer to
   // floats: ofxGPURender.h says "when OpenCL Buffers are being used ... the clip
   // image property kOfxImagePropData will be set and non-null". The host's own
@@ -1821,8 +1950,15 @@ OfxStatus FakeHost::render(double time, const OfxRectI& window) {
   PropSet inArgs;
   PropSet outArgs;
   setInt(&inArgs, kOfxImageEffectPropOpenCLEnabled, 0, impl_->clOn ? 1 : 0);
-  setInt(&inArgs, kOfxImageEffectPropCudaEnabled, 0, 0);
+  // The one authority on where the pixels are (ofxGPURender.h): 1 means the
+  // pointers this render is handed are device pointers.
+  setInt(&inArgs, kOfxImageEffectPropCudaEnabled, 0, impl_->cudaOn ? 1 : 0);
   setInt(&inArgs, kOfxImageEffectPropMetalEnabled, 0, 0);
+  if (impl_->cudaStream != nullptr) {
+    // The host's own stream: the plug-in must enqueue on it and return without
+    // synchronising, and the harness finishes the work before it reads pixels.
+    setPointer(&inArgs, kOfxImageEffectPropCudaStream, 0, impl_->cudaStream);
+  }
   if (impl_->clOn) {
     // The queue is the host's, and the plug-in is told not to wait on it; the
     // harness finishes the queue itself before it looks at the pixels.
@@ -1832,12 +1968,40 @@ OfxStatus FakeHost::render(double time, const OfxRectI& window) {
   fillTimeArgs(&inArgs, time, window);
   setInt(&inArgs, kOfxPropIsInteractive, 0, 0);
   const OfxStatus st = mainEntry(kOfxImageEffectActionRender, &outArgs, &inArgs);
+  if (impl_->cudaOn) readBackCuda();
   if (impl_->clOn) readBackOpenCL();
   // After every render, before any check reads the pixels: a write past the
   // allocation is a fault of the plug-in's buffer arithmetic, not a render
   // result, and the line names the side and the byte it stepped on.
   assertCanary(impl_->dstImage, "a render");
   return st;
+}
+
+void FakeHost::readBackCuda() {
+  // Both destinations: the host thread's own image, and - during a concurrent
+  // render - the calling worker's, which is the one the plug-in wrote. Downloading
+  // only impl_->dstImage left every worker's host copy untouched, and the check
+  // that compares the workers' pixels read the pre-render bytes: measured as
+  // "concurrent instances kept their own parameter values: max deviation 1.875".
+  ImageObj* const destinations[2] = {impl_->dstImage, tlsImages.dst};
+#if defined(OFXPLUGIN_WITH_CUDA)
+  // The plug-in returned with its kernel possibly still in flight (that is what a
+  // supplied stream means), so the wait belongs here, before any byte is read.
+  if (impl_->cudaStream != nullptr) {
+    cudaStreamSynchronize(static_cast<cudaStream_t>(impl_->cudaStream));
+  } else {
+    cudaDeviceSynchronize();
+  }
+  for (ImageObj* dst : destinations) {
+    if (dst == nullptr || dst->cudaBlock == nullptr) continue;
+    if (!downloadCudaMirror(dst)) {
+      std::lock_guard<std::mutex> lock(gMessageMutex);
+      g->messages.push_back("[host] cuda: could not copy the destination back from the device");
+    }
+  }
+#else
+  (void)destinations;
+#endif
 }
 
 void FakeHost::readBackOpenCL() {
@@ -1899,15 +2063,23 @@ OfxStatus FakeHost::renderThumbnail(double time, const OfxRectI& window) {
   PropSet inArgs;
   PropSet outArgs;
   setInt(&inArgs, kOfxImageEffectPropOpenCLEnabled, 0, 0);
-  setInt(&inArgs, kOfxImageEffectPropCudaEnabled, 0, 0);
+  // A thumbnail is a render, so it has to answer the same question the full
+  // render does: with the CUDA handover on, the images were published as device
+  // pointers, and a host that said 0 here would tell the plug-in to walk a device
+  // address with its CPU loop. Measured: exactly that, a segfault inside the
+  // thumbnail render, before this line was copied from FakeHost::render.
+  setInt(&inArgs, kOfxImageEffectPropCudaEnabled, 0, impl_->cudaOn ? 1 : 0);
   setInt(&inArgs, kOfxImageEffectPropMetalEnabled, 0, 0);
-  // Both strings, not ints: OFX 1.5.1 defines them as C strings with the values
+  if (impl_->cudaStream != nullptr) {
+    setPointer(&inArgs, kOfxImageEffectPropCudaStream, 0, impl_->cudaStream);
+  }
   // "true"/"false", and a host that sent 1 here would be outside the spec.
   setString(&inArgs, kOfxImageEffectPropThumbnailRender, 0, "true");
   setString(&inArgs, kOfxImageEffectPropNoSpatialAwareness, 0, "true");
   fillTimeArgs(&inArgs, time, window);
   setInt(&inArgs, kOfxPropIsInteractive, 0, 0);
   const OfxStatus st = mainEntry(kOfxImageEffectActionRender, &outArgs, &inArgs);
+  if (impl_->cudaOn) readBackCuda();
   assertCanary(impl_->dstImage, "a thumbnail render");
   return st;
 }
@@ -1948,7 +2120,13 @@ OfxStatus FakeHost::destroyInstance() {
   return pluginMain(kOfxActionDestroyInstance);
 }
 
-OfxStatus FakeHost::unload() { return pluginMain(kOfxActionUnload); }
+OfxStatus FakeHost::unload() {
+  const OfxStatus st = pluginMain(kOfxActionUnload);
+  releaseDeviceMemory();
+  return st;
+}
+
+void FakeHost::releaseDeviceMemory() { releaseDeviceMirrors(impl_); }
 
 void FakeHost::fillTimeArgs(void* inArgsPtr, double time, const OfxRectI& window) {
   PropSet* inArgs = static_cast<PropSet*>(inArgsPtr);
@@ -2015,6 +2193,68 @@ bool FakeHost::setOpenCL(bool on) {
 }
 
 bool FakeHost::openclEnabled() const { return impl_->clOn; }
+
+#if defined(OFXPLUGIN_WITH_CUDA)
+bool FakeHost::setCuda(bool on) {
+  if (!on) {
+    impl_->cudaOn = false;
+    impl_->releaseImage(impl_->srcImage);
+    impl_->releaseImage(impl_->dstImage);
+    return true;
+  }
+  int devices = 0;
+  if (cudaGetDeviceCount(&devices) != cudaSuccess || devices <= 0) {
+    impl_->cudaOn = false;
+    return false;
+  }
+  impl_->cudaOn = true;
+  // The images are rebuilt on the next fetch, which is what attaches mirrors to
+  // them; freeing them here keeps a mirror from an earlier, non-device run.
+  impl_->releaseImage(impl_->srcImage);
+  impl_->releaseImage(impl_->dstImage);
+  return true;
+}
+
+bool FakeHost::cudaEnabled() const { return impl_->cudaOn; }
+
+bool FakeHost::setCudaStream(bool on) {
+  if (!on) {
+    if (impl_->cudaStream != nullptr) {
+      cudaStreamDestroy(static_cast<cudaStream_t>(impl_->cudaStream));
+      impl_->cudaStream = nullptr;
+    }
+    impl_->cudaStreamOn = false;
+    return true;
+  }
+  if (!impl_->cudaOn) return false;
+  if (impl_->cudaStream == nullptr) {
+    cudaStream_t stream = nullptr;
+    if (cudaStreamCreate(&stream) != cudaSuccess) return false;
+    impl_->cudaStream = stream;
+  }
+  impl_->cudaStreamOn = true;
+  return true;
+}
+
+const char* FakeHost::cudaDeviceName() const {
+  // A fixed buffer, so the caller can print it after this object is gone from the
+  // stack frame: the name belongs to the device, not to this host.
+  static std::string name;
+  cudaDeviceProp props;
+  int device = 0;
+  if (cudaGetDevice(&device) != cudaSuccess ||
+      cudaGetDeviceProperties(&props, device) != cudaSuccess) {
+    return "unknown CUDA device";
+  }
+  name = props.name;
+  return name.c_str();
+}
+#else
+bool FakeHost::setCuda(bool) { return false; }
+bool FakeHost::cudaEnabled() const { return false; }
+bool FakeHost::setCudaStream(bool) { return false; }
+const char* FakeHost::cudaDeviceName() const { return "no CUDA in this build"; }
+#endif
 
 void FakeHost::setOpenCLHandover(OpenCLHandover handover) {
   impl_->handover = handover;
@@ -2283,8 +2523,8 @@ std::vector<FakeHost::RenderRecord> FakeHost::renderConcurrently(
         record.pixels = snapshotImage(tlsImages.dst);
         perWorker[t].push_back(std::move(record));
       }
-      delete tlsImages.src;
-      delete tlsImages.dst;
+      impl_->releaseImage(tlsImages.src);
+      impl_->releaseImage(tlsImages.dst);
       tlsImages = ThreadImages{};
       tlsEffect = nullptr;
     });

@@ -14,7 +14,10 @@ rem   [1/4] artifact  testkit\check-ofx-artifact.bat --strict  (dumpbin, cuobjdu
 rem   [2/4] kernels   nvcc test\gpu-kernel-test.cu, executed on the real GPU -
 rem                   the only check in this repository that runs SASS
 rem   [3/4] contract  testkit\build-contract-test.bat + LoadLibraryExW, the same
-rem                   checks as dlopen, against the built .ofx
+rem                   checks as dlopen, against the built .ofx - with the host
+rem                   handing device pointers (--cuda --cuda-stream), so the
+rem                   plug-in's CUDA render runs here and not only in the policy
+rem                   test (backlog rows 91/107)
 rem   [4/4] modes     execution_mode_test.exe: the four execution-mode gates, no
 rem                   GPU, host or kernel needed (src/ExecutionMode.h)
 rem
@@ -177,7 +180,22 @@ if not exist "%OFX_INC%\include\ofxCore.h" (
 )
 
 set "CONTRACT=%BUILD_DIR%\contract_test.exe"
-call "%ROOT%\..\..\testkit\build-contract-test.bat" "%CONTRACT%" "%OFX_INC%" || goto :error
+rem The host hands the plug-in device pointers, and the run asserts the label the
+rem plug-in writes back. Without this the CUDA branch of src/Plugin.cpp was only
+rem ever reached by the policy test in step 4 - a pure function over facts, no
+rem render, no pixels - and every contract render read host pointers with
+rem kOfxImageEffectPropCudaEnabled=0. That is backlog rows 91 and 107: a host
+rem that can say "device pointers" and a run that proves the plug-in took them.
+rem CPU_ONLY=1 is a build without a CUDA toolchain, where the harness has no such
+rem flags to offer; the label then stays CPU_ONLY, which the runs here do not ask
+rem for.
+set "CONTRACT_CUDA="
+set "DEVICE_ARGS="
+if not "%CPU_ONLY%"=="1" (
+  set "CONTRACT_CUDA=cuda"
+  set "DEVICE_ARGS=--cuda --cuda-stream --label-param device --label-contains device=CUDA_ONLY"
+)
+call "%ROOT%\..\..\testkit\build-contract-test.bat" "%CONTRACT%" "%OFX_INC%" contract_main.cpp !CONTRACT_CUDA! || goto :error
 rem One process holds one host - OFX ignores every setHost after the first - so
 rem each shape is a run of its own: the dumps in openfx-misc's README-hosts.txt
 rem (nuke: tiles + multi-resolution + temporal access; resolve: none of them) and
@@ -200,7 +218,8 @@ for %%P in (nuke resolve natron) do (
     --depth half --depth byte ^
     --src-bounds-inset 2 --dst-bounds-inset 2 ^
     --concurrency-param gain ^
-    --concurrency-threads %THREADS% || goto :error
+    --concurrency-threads %THREADS% ^
+    !DEVICE_ARGS! || goto :error
 )
 
 rem A word the parser does not know must not vanish. ExecutionMode.h reports it as

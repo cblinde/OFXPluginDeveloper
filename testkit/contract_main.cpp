@@ -272,6 +272,14 @@ struct Spec {
   std::string clipPropChangeValue;
   bool negativePitch = false;
   bool topOrigin = false;
+  // --cuda: hand the plug-in device pointers (kOfxImageEffectPropCudaEnabled=1,
+  // and kOfxImagePropData pointing at a device block). --cuda-stream also
+  // supplies kOfxImageEffectPropCudaStream, so the plug-in's "host stream" branch
+  // is the one that runs. Without a device the run fails instead of quietly
+  // rendering on the CPU: a fallback that looks like a pass is what rows 91 and
+  // 107 were.
+  bool cuda = false;
+  bool cudaStream = false;
   // --mark X,Y: the plug-in draws a mark at this image position. Asserted in
   // frame coordinates, so a layout whose pointer claims to start at the frame's
   // top shows the mark at the mirrored row instead. The sentinel is the value
@@ -931,11 +939,34 @@ std::string rectText(const OfxRectD& r) {
 bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
   testkit::FakeHost host;
   host.setHostProfile(spec.profile);
+  if (spec.cuda) {
+    if (!host.setCuda(true)) {
+      check("--cuda: a CUDA device answers", false,
+            "no device, or a contract binary built without CUDA");
+      return failCycle(host);
+    }
+    if (spec.cudaStream && !host.setCudaStream(true)) {
+      check("--cuda-stream: a stream can be created", false, "cudaStreamCreate failed");
+      return failCycle(host);
+    }
+    std::printf("host: device pointers%s (%s)\n",
+                spec.cudaStream ? " on a stream the host created" : "",
+                host.cudaDeviceName());
+  }
   for (const std::string& rejected : spec.rejectedProperties) {
     std::printf("host refuses a write of %s\n", rejected.c_str());
     host.rejectProperty(rejected.c_str());
   }
   Module module;
+  // Declared after the module so it is destroyed *before* it: a run that fails a
+  // check returns without unloading, and the module's own destructor is what
+  // unmaps the DLL. Device memory freed after that is an access violation in the
+  // host - measured on a negative-control run of the CUDA stage, which exited 139
+  // where the same run without a device exits 1.
+  struct ReleasesDeviceMemory {
+    testkit::FakeHost& host;
+    ~ReleasesDeviceMemory() { host.releaseDeviceMemory(); }
+  } releasesDeviceMemory{host};
   std::string error;
   if (!check("dlopen(" + spec.path + ")", module.open(spec.path, &error), error)) return failCycle(host);
 
@@ -1784,6 +1815,11 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
 } // namespace
 
 int main(int argc, char** argv) {
+  // Unbuffered, because a run that dies inside a plug-in's GPU path takes its
+  // buffered stdout with it and leaves a log ending at the last stage line - the
+  // checks it printed are gone, which is exactly the run worth reading. Measured
+  // on the CUDA handover work below: the crash produced two lines of output.
+  std::setvbuf(stdout, nullptr, _IONBF, 0);
   Spec spec;
   // The comparator's self-test needs no plug-in and no host: it is a mode of its
   // own, so a broken comparator can be shown failing without a render in the way.
@@ -1813,6 +1849,7 @@ int main(int argc, char** argv) {
                  "        instead of a plug-in; DIR is where the lookup cases are\n"
                  "        written)\n"
                  "       [--label-param NAME[=VALUE]] (a string the plug-in sets itself)\n"
+                 "       [--cuda] [--cuda-stream] (device pointers from this host)\n"
                  "       [--label-contains NAME=TEXT] (repeatable: that parameter has to\n"
                  "        contain TEXT, for a label whose text is evidence)\n"
                  "       [--clip-prop NAME=VALUE] [--clip-prop-change NAME=VALUE]\n"
@@ -1954,7 +1991,12 @@ int main(int argc, char** argv) {
       const size_t eq = v.find('=');
       spec.labelParam = v.substr(0, eq);
       if (eq != std::string::npos) spec.labelExpected = v.substr(eq + 1);
-    } else if (a == "--label-contains") {
+    } else if (a == "--cuda") {
+    spec.cuda = true;
+  } else if (a == "--cuda-stream") {
+    spec.cuda = true;
+    spec.cudaStream = true;
+  } else if (a == "--label-contains") {
       const std::string v = next("--label-contains");
       const size_t eq = v.find('=');
       if (eq == std::string::npos || eq == 0 || eq + 1 >= v.size()) {

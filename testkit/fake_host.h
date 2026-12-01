@@ -270,6 +270,29 @@ public:
   // what makes openclDestinationWritten() answerable.
   bool setOpenCL(bool on);
   bool openclEnabled() const;
+  // Hands the plug-in device pointers instead of host ones: every image gets a
+  // CUDA block on the device, kOfxImageEffectPropCudaEnabled is 1 in the render's
+  // inArgs, and the pixels are copied in before and back after the render. False
+  // when no device answers, which a run has to treat as a failure rather than as
+  // a CPU fallback - a plug-in that quietly renders on the CPU looks identical.
+  //
+  // This is what rows 91 and 107 were about: until it existed, no contract run
+  // had ever written the CUDA branch of a plug-in, so the label could say
+  // CUDA_ONLY in a policy test and never in a render.
+  bool setCuda(bool on);
+  bool cudaEnabled() const;
+  // Also supply kOfxImageEffectPropCudaStream, so the "host stream vs own
+  // stream" half of the stream contract has a run behind it. Needs setCuda.
+  bool setCudaStream(bool on);
+  // The device the harness is using, for the log line a run prints.
+  const char* cudaDeviceName() const;
+  // Hands every device buffer and the stream back. releaseDeviceMemory() is
+  // public and idempotent because the *harness* has to call it twice: once when
+  // the plug-in is still loaded (FakeHost::unload) and once from a scope guard
+  // that runs before the module is unmapped, which is also the path a *failing*
+  // run takes. Freeing after the DLL is gone is an access violation in the host:
+  // measured here, a negative-control run that should have exited 1 exited 139.
+  void releaseDeviceMemory();
   // Which handover the next render uses. Must be set before the images are
   // rebuilt, which this does; switching while a device is open is legal.
   void setOpenCLHandover(OpenCLHandover handover);
@@ -348,6 +371,9 @@ private:
   // Fills the destination cl_mem of the last render and answers whether the
   // plug-in wrote into it; see FakeHost::openclDestinationWritten.
   void readBackOpenCL();
+  // Waits for the device and copies the destination mirror back, so the pixels
+  // every existing check reads are the ones the kernel produced.
+  void readBackCuda();
 };
 
 } // namespace testkit

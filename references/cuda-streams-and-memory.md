@@ -179,14 +179,30 @@ one of them has ever been observed:
 |---|---|---|
 | `CPU_ONLY - ...` reaches the `device` parameter | **yes** | a contract run whose fake host hands host pointers - the only host on this machine that renders - asserts the parameter; the typo sentence on it is in [`cuda-typo-label.log`](../evidence/2026-11-28-windows/cuda-typo-label.log) |
 | `CUDA_ONLY - ...` as a string, both reasons, with and without the typo sentence | **yes** | `execution_mode_test`, four cases, through the same `PathLabel()` the plug-in calls; it prints each label, and they read `CUDA_ONLY - CUDA_ONLY requested`, `CUDA_ONLY - no independent CPU work to overlap`, and the same two with `; OFXPLUGIN_GPU_MODE='gpux' is not auto|cpu|cuda|hybrid` appended ([`cuda-label-branches.log`](../evidence/2026-11-28-windows/cuda-label-branches.log)) |
-| `CUDA_ONLY - ...` reaching the `device` parameter during a **render on the GPU** | **no** | the branch runs only when a host sets `kOfxImageEffectPropCudaEnabled` and hands device pointers. `FakeHost::render()` sets that property to 0 at all three call sites, so the contract suite cannot reach it; Resolve's script server refused every connection on 2026-11-28 (§`resolve-automation.md` 14.4) and Natron is not installed here. The string is proven; the property write is not |
+| `CUDA_ONLY - ...` reaching the `device` parameter during a **render on the GPU** | **yes**, on the harness (2026-12-01) | `FakeHost::setCuda(true)` gives each image a `cudaMalloc` mirror of its host block, publishes the device pointer as `kOfxImagePropData`, sets `kOfxImageEffectPropCudaEnabled=1` in the render's `inArgs`, and copies the frame back after the render; `setCudaStream(true)` adds `kOfxImageEffectPropCudaStream`. The CUDA runner's three profile runs pass `--cuda --cuda-stream` and assert `device=CUDA_ONLY`, 172 checks per profile, 0 failed ([`cuda-host-handover.log`](../evidence/2026-12-01-windows/cuda-host-handover.log)). A run with the assertion inverted (`device=CPU_ONLY`) fails, so the check reads the label rather than passing on any string |
 
-That third row is the honest hole. Closing it needs one of two things: a fake host
-that allocates with `cudaMalloc`, hands the pointers and the stream, and reads the
-frame back - which is a real change to `testkit/fake_host.cpp` and is backlog row
-91 - or a host run on a machine whose script server answers. Until then a reader
-should treat the CUDA-side label as "the text is right, the delivery is untested",
-not as "the host shows CUDA_ONLY".
+The third row was the honest hole until 2026-12-01, and two of its three parts are
+now closed: the fake host allocates with `cudaMalloc`, hands the pointer and the
+stream, reads the frame back, and the plug-in's own label is what the run asserts
+(backlog rows 91 and 107). What is still open is what a harness cannot show. A
+host *application* has still not been observed: Resolve's script server refused
+every connection on 2026-11-28 (§`resolve-automation.md` 14.4) and Natron is not
+installed here, so "the harness sees CUDA_ONLY" is a statement about this
+repository's host, not about Resolve. The hybrid branch has no render either -
+this effect has no independent CPU work, so auto never selects it (§4.2). And the
+readback is a synchronous copy of the whole frame after the render; the
+overlapped analysis copy is backlog row 60 and is unmeasured.
+
+Three defects surfaced while building that stage, all in the harness and all
+fixed at the cause rather than by relaxing a check: the thumbnail render answered
+`kOfxImageEffectPropCudaEnabled=0` while handing over device pointers (the plug-in
+then walked a device address with its CPU loop - a segfault inside the thumbnail
+stage); the published device pointer dropped the row `img->data` already points
+at, which is non-zero only for a negative pitch or a Top origin, so the kernel
+wrote one image above the one it was given (the destination canary read
+`0x00, not 0xa5`); and the readback copied only the host thread's image, so
+concurrent workers' frames were compared against pre-render bytes (`max deviation
+1.875000 at pixel 0 channel 2`). The log keeps all three lines.
 
 ### 4.1 The gates
 
@@ -277,6 +293,12 @@ auto never selects `CPU_CUDA_HYBRID` there, and the hybrid path is exercised by
 the policy test rather than by a render. Stated here rather than implied by the
 enum: the mode exists, the overlap does not, and no timing of it appears in any
 table in this repository.
+
+The other half of the join has a run since 2026-12-01: with
+`kOfxImageEffectPropCudaStream` supplied, the plug-in returns without waiting and
+the harness finishes the stream before it reads a pixel; without it, the plug-in
+waits on the default stream itself. Both are the same 104 checks, because the
+stream decides who waits, not what is written.
 
 ### 4.3 When each mode is the right one
 

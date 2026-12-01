@@ -1,0 +1,133 @@
+# The fake host hands the plug-in device pointers, and a contract run asserts what
+# the plug-in did with them (backlog rows 91 and 107, closed together).
+# Windows 11 10.0.26300, RTX 3060 12 GB, nvcc 13.0, MSVC 19.50, 2026-12-01.
+#
+# Everything below was printed by this machine on this day. `contract_pre.exe` is
+# the harness built from HEAD before the change (testkit/build-contract-test.bat
+# with no [cuda] argument); `contract_cuda.exe` is the same source after it.
+#
+# The plug-in under test is the CUDA template's bundle, which has no local CUDA
+# runtime: Contents\Win64 holds MinimalCudaGain.ofx and nothing else, so the
+# harness's cudart and the plug-in's are the same DLL.
+
+## BEFORE: the host never says a device is present
+
+$ contract_pre.exe ...\MinimalCudaGain.ofx --host-profile resolve \
+    --param gain:double --param gainAlpha:double --clip Source --clip Output \
+    --label-param device --label-contains device=CUDA_ONLY
+
+ok 34 - label parameter 'device' = "CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers"
+FAIL label parameter 'device' contains "CUDA_ONLY": the label reads "CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers"
+contract_test: 35 checks, 0 skipped, 1 failed
+exit 1
+
+# The same run without the label assertion is green (102 checks), which is the
+# point of the row: everything else about the render was already proven, the
+# device handover was not, and a green suite could not tell.
+
+## AFTER: the host allocates, hands over, and copies back
+
+$ contract_cuda.exe ...\MinimalCudaGain.ofx --host-profile resolve \
+    --param gain:double --param gainAlpha:double --clip Source --clip Output \
+    --cuda --label-param device --label-contains device=CUDA_ONLY
+
+host: device pointers (NVIDIA GeForce RTX 3060)
+ok 34 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+ok 35 - label parameter 'device' contains "CUDA_ONLY"
+contract_test: 104 checks, 0 skipped, 0 failed
+exit 0
+
+# The 69 extra checks are the second cycle: --label-param makes the harness run
+# the whole cycle twice, once for the value and once for the substring, which is
+# how every other label assertion in this repository is counted.
+
+$ contract_cuda.exe ... --cuda --cuda-stream --label-param device \
+    --label-contains device=CUDA_ONLY
+
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 34 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+ok 35 - label parameter 'device' contains "CUDA_ONLY"
+ok 86 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+ok 87 - label parameter 'device' contains "CUDA_ONLY"
+contract_test: 104 checks, 0 skipped, 0 failed
+exit 0
+
+# With the stream property set, the plug-in takes the branch that returns without
+# synchronising and the harness does the wait; without it, the plug-in waits on
+# the default stream itself. Both are 104 checks because the pixels are compared
+# the same way - the stream decides who waits, not what is written.
+
+## The control that keeps the check honest
+
+$ contract_cuda.exe ... --cuda --label-param device --label-contains device=CPU_ONLY
+
+ok 34 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+FAIL label parameter 'device' contains "CPU_ONLY": the label reads "CUDA_ONLY - no independent CPU work to overlap"
+contract_test: 35 checks, 0 skipped, 1 failed
+exit 1
+
+# A run with a device present cannot be made to print CPU_ONLY by the assertion:
+# the check reads the string the plug-in wrote. And the failing path exits 1, not
+# the 139 it exited before the scope guard that hands the device buffers back
+# before the module is unmapped.
+
+## The runs in the suite, and what the stage cost
+
+$ templates\minimal-cuda-ofx\test\run-tests.bat      (Release, OFX_SOURCE_DIR set)
+
+== [3/4] host contract (LoadLibraryExW + fake host) ==
+contract_test: 172 checks, 0 skipped, 0 failed
+contract_test: 172 checks, 0 skipped, 0 failed
+contract_test: 172 checks, 0 skipped, 0 failed
+contract_test: 104 checks, 0 skipped, 0 failed
+all Windows checks passed
+
+# Three host profiles (nuke, resolve, natron) with --cuda --cuda-stream, and the
+# `gpux` typo run without them. 168 + 2 + 2 = 172 per profile: the label value
+# and the label substring are the two the stage adds. The CPU-only route
+# (CPU_ONLY=1) still prints 168 x 3 + 104, because it has no CUDA toolkit to hand
+# over and says so instead of skipping the stage.
+
+## Three things this stage found in the harness, all fixed at the cause
+
+1. The thumbnail render did not answer the CUDA question at all: it set
+   kOfxImageEffectPropCudaEnabled to 0 while the images it handed over were
+   device pointers, so the plug-in walked a device address with its CPU loop.
+
+   [stage] render
+   ok 29 - kOfxImageEffectActionRender
+   [stage] thumbnail render
+   <segmentation fault, stdout lost because it was still buffered>
+
+   Fixed by giving FakeHost::renderThumbnail the same flags and the same
+   readback; the harness now unbuffers stdout so a crash keeps its log.
+
+2. The published device pointer dropped the row img->data already points at,
+   which is non-zero only for a negative pitch or a Top origin. The kernel then
+   wrote one image above the one it was given:
+
+   [--negative-pitch] exit=127 ::
+   fake_host: destination canary broken after a render: byte 0 of 64 before the first row is 0x00, not 0xa5
+
+   Fixed by mapping the *offset* of the host pointer inside the block onto the
+   mirror, not by copying the inset arithmetic.
+
+3. The readback downloaded only impl_->dstImage, so during a concurrent render
+   the workers' host copies kept the bytes from before the render:
+
+   FAIL concurrent instances kept their own parameter values: max deviation 1.875000 at pixel 0 channel 2
+
+   Fixed by downloading the calling worker's image as well.
+
+## What this does not prove
+
+# * A host application. The pointers are handed over by testkit/fake_host.cpp;
+#   Resolve, Nuke and Natron were not run here, so "Resolve shows CUDA_ONLY" is
+#   still unproven, exactly as §4.0 of cuda-streams-and-memory.md says.
+# * The hybrid mode. This effect has no independent CPU work, so auto never
+#   selects CPU_CUDA_HYBRID and no render reaches that path.
+# * An asynchronous analysis copy. The readback here is a synchronous D2H of the
+#   whole frame after the render; the "copy the analysis frame while the kernel
+#   runs" measurement is backlog row 60 and is not in this log.
+# * OpenCL Images / CUDA interop with an external allocator, Metal, and a second
+#   GPU: none of them exist in this harness.
