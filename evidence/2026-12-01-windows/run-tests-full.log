@@ -1,0 +1,108 @@
+# run-tests, one pass, end to end (backlog row 117). Windows 11 10.0.26300,
+# RTX 3060, MSVC 19.50, 2026-12-01. Warm build directories: every template had
+# been built already, so the compilers only saw the files this commit touched.
+#
+#   OFX_SOURCE_DIR=<openfx checkout> \
+#   ONNXRUNTIME_ROOT=<onnxruntime-win-x64> \
+#   VULKAN_INCLUDE_DIR=<Vulkan-Headers>/include \
+#   VULKAN_SHADER_COMPILER=<VulkanSDK>/Bin/glslc.exe \
+#   ./run-tests.sh
+#
+# exit 0, 211.6 s wall clock, every stage green. The counted lines below are the
+# ones the pass printed, in the order it printed them; the section sums are what
+# runtime-comparison.md and testing-layers.md quote, and they are the same sums
+# the re-recorded excerpt carried, which is the point of the run.
+#
+# Stages this excerpt does not count, all green in the same pass: the CPU-only
+# compile check of minimal-cuda-ofx (its own contract lines, 168 x 3 + 104, no
+# device), the CUDA kernel suite on real hardware (28 cases, 1399192 components,
+# 4981 launches), the execution-mode gates (38 cases), the halo value check,
+# the glibc and workflow self-tests, the runtime/probe/fixture self-tests, the
+# Resolve pixel checks and the comparator self-test.
+
+
+
+== minimal-ofx (build, artifact, contract, install) ==
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 96 checks, 0 skipped, 0 failed
+
+== minimal-cuda-ofx (build, artifact, contract) ==
+gpu_kernel_test: 28 cases, 1399192 components, 4981 launches, 0 failed
+contract_test: 168 checks, 0 skipped, 0 failed
+contract_test: 168 checks, 0 skipped, 0 failed
+contract_test: 168 checks, 0 skipped, 0 failed
+contract_test: 104 checks, 0 skipped, 0 failed
+execution_mode_test: 38 cases, 0 failed
+
+== CPU-only compile check (CPU_ONLY=1), no device: the same lines again, not counted in the row above ==
+contract_test: 168 checks, 0 skipped, 0 failed
+contract_test: 168 checks, 0 skipped, 0 failed
+contract_test: 168 checks, 0 skipped, 0 failed
+contract_test: 104 checks, 0 skipped, 0 failed
+
+== minimal-opencl-ofx (build, artifact, contract) ==
+opencl_path_test: 29 checks, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 100 checks, 0 skipped, 0 failed
+opencl_suite: 38 checks, 0 failed
+
+== onnx-inference-ofx (build, artifact, contract) ==
+contract_test: 154 checks, 0 skipped, 0 failed
+contract_test: 154 checks, 0 skipped, 0 failed
+contract_test: 154 checks, 0 skipped, 0 failed
+contract_test: 156 checks, 0 skipped, 0 failed
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+contract_test: 88 checks, 2 skipped, 0 failed
+
+== minimal-vulkan-ofx (build, artifact, contract) ==
+vulkan_mode_test: 29 checks, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 100 checks, 0 skipped, 0 failed
+contract_test: 100 checks, 0 skipped, 0 failed
+contract_test: 96 checks, 0 skipped, 0 failed
+vulkan_suite: 26 checks, 0 failed
+contract_test: 100 checks, 0 skipped, 0 failed
+
+== negative controls: broken plug-ins must fail, the pattern must pass ==
+contract_test: 17 checks, 0 skipped, 1 failed
+contract_test: 22 checks, 0 skipped, 1 failed
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+contract_test: 34 checks, 1 skipped, 1 failed
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+contract_test: 78 checks, 2 skipped, 0 failed
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+skip 2 - roi context: second half skipped - the plug-in declares no context region (it answers with the region it was asked about)
+skip 3 - multi-instance and thread-safety checks (--concurrency-threads 0)
+skip 4 - roi context: second half skipped - the plug-in declares no context region (it answers with the region it was asked about)
+contract_test: 74 checks, 4 skipped, 0 failed
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+contract_test: 34 checks, 1 skipped, 1 failed
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+contract_test: 78 checks, 2 skipped, 0 failed
+contract_test: 31 checks, 0 skipped, 1 failed
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+contract_test: 68 checks, 2 skipped, 0 failed
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+contract_test: 76 checks, 2 skipped, 0 failed
+contract_test: 35 checks, 0 skipped, 1 failed
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+contract_test: 76 checks, 2 skipped, 0 failed
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+contract_test: 76 checks, 2 skipped, 0 failed
+contract_test: 35 checks, 0 skipped, 1 failed
+contract_test: 35 checks, 0 skipped, 1 failed

@@ -1683,7 +1683,7 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
         declared.x1 == requested.x1 && declared.y1 == requested.y1 &&
         declared.x2 == requested.x2 && declared.y2 == requested.y2;
     if (declaresNoContext) {
-      skip("roi context: second half - the plug-in declares no context region "
+      skip("roi context: second half skipped - the plug-in declares no context region "
            "(it answers with the region it was asked about)");
     } else {
       host.setSourceCroppedToWindow(true);

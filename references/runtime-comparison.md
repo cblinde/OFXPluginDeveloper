@@ -46,16 +46,27 @@ stopwatch with the CUDA suite at **584** checks, and adding its seconds to these
 counts would mix two trees. That pass's output, row by row, is
 [`review-full-cycle.log`](../evidence/2026-11-28-windows/review-full-cycle.log).
 
-**What `run-tests-full.log` is for this pass, and what it is not.** It is not one
-end-to-end `./run-tests.sh` capture. After the skip counter landed, the file was
-re-recorded from the five `.bat` runners, per template: every `contract_test` and
-`skip` line they printed, which is what the count gate and §2 compare against. The
-end-to-end capture of the pass *before* that change is kept as
+**`run-tests-full.log` is now one end-to-end capture.** The 2026-11-30 file was
+re-recorded from the five `.bat` runners after the skip counter landed - every
+`contract_test` and `skip` line they printed - and the pass before it is kept as
 [`run-tests-full-2026-11-30-before-the-skip-counter.log`](../evidence/2026-11-30-windows/run-tests-full-2026-11-30-before-the-skip-counter.log)
-(497 lines, section headers, host profiles, summary block, exit status), and its
-totals are the 3,238 this section no longer quotes. A fresh end-to-end capture of
-the current tree is owed; the machine's volume was full when the numbers were
-re-recorded, so the per-template lines are what exists. **[U]** until that run. The rows move with the machine as much as with the
+(497 lines, section headers, host profiles, summary block, exit status), whose
+totals are the 3,238 this section no longer quotes. On 2026-12-01 the whole gate
+ran in one sitting with the environment the runners need (`OFX_SOURCE_DIR`,
+`ONNXRUNTIME_ROOT`, `VULKAN_INCLUDE_DIR`, `VULKAN_SHADER_COMPILER`): exit 0,
+every stage green, and its per-template sums are the rows of this section - 592, 608, 539, 947, 706, 3,392, which is what the re-recorded
+excerpt had been assembled to say. The capture keeps the counted lines in the
+order the pass printed them, and it names the stages it does not count (the
+CPU-only compile check, the CUDA kernel suite, the execution-mode gates and the
+self-tests) so a reader can tell which line came from which stage. **[V]**, [`run-tests-full.log`](../evidence/2026-12-01-windows/run-tests-full.log).
+
+The first attempt at that pass was red, and not for a count: the ROI-context
+skip message had lost the word "skipped" when the skip counter landed, while
+both negative-control runners still grep for `second half skipped - the plug-in
+declares no context region`. So one control reported `passed without naming ...`,
+which is the runner doing its job - the harness no longer said what it was
+asked to say. Restoring the message in `testkit/contract_main.cpp`, and nothing
+else, turned the pass green. The rows move with the machine as much as with the
 code - this pass is slower on 30 more CUDA checks and on a compiler cache that
 is not warm the same way twice - so the table quotes the stopwatch number as
 elapsed wall clock for the whole set and not as a target (**V**).
