@@ -47,6 +47,13 @@ struct TileRect {
 void PackRGB(const float* rgba, long long rowBytes, int x0, int y0, int w, int h, float* planar,
              bool unpremultiply = false);
 
+/// `rgba[x0..x0+w, y0..y0+h]` -> one planar plane of `1 - alpha`, tightly packed:
+/// the mask a two-input model expects. Not clamped to [0,1]: a host that hands
+/// over an out-of-range alpha gets the mask its pixels imply rather than a
+/// silently different picture.
+void PackMaskFromAlpha(const float* rgba, long long rowBytes, int x0, int y0, int w, int h,
+                       float* planar);
+
 /// planar [3][w*h] -> rgba[x0..x0+w, y0..y0+h]; alpha is left untouched.
 ///
 /// `premultiply` is the inverse of PackRGB's flag: the written RGB is multiplied
@@ -106,8 +113,15 @@ struct TiledOptions {
 
 /// One model evaluation over the whole frame. Fastest for small images and for
 /// models whose memory use is bounded; the caller must know the image fits.
+///
+/// `maskFromAlpha` is for a two-input model (image plus a one-channel mask, the
+/// LaMa shape): the second plane is `1 - alpha`, so an opaque frame is "nothing
+/// to replace" and a transparent one is "all of it", which is the convention a
+/// mask model is trained on. With a one-input model the flag is a no-op and the
+/// runner is called with one plane.
 void RunWhole(ModelRunner& runner, const float* rgba, int channels, int width, int height,
-              long long rowBytes, float* planarOut, bool unpremultiply = false);
+              long long rowBytes, float* planarOut, bool unpremultiply = false,
+              bool maskFromAlpha = false);
 
 /// Model evaluation over tiles of `opts.tileSize` with `opts.halo` context,
 /// blended back together. It bounds the model's working set (one tile plus its
@@ -116,7 +130,7 @@ void RunWhole(ModelRunner& runner, const float* rgba, int channels, int width, i
 /// 800 MB at 8K - on top of the caller's output.
 void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, int height,
               long long rowBytes, const TiledOptions& opts, float* planarOut,
-              bool unpremultiply = false);
+              bool unpremultiply = false, bool maskFromAlpha = false);
 
 } // namespace aiofx
 

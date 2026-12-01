@@ -40,6 +40,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace aiofx {
 
@@ -74,11 +75,26 @@ public:
 
     /// Planar float32 NCHW, [1, channels, height, width] in and out.
     /// `input` and `output` must each hold channels*height*width floats.
-    /// Thread-safe: no state is kept between calls.
+    /// Thread-safe: no state is kept between calls. Throws when the model takes
+    /// more than one input: use the plane overload for those.
     void Run(const float* input, int channels, int height, int width, float* output);
+
+    /// Every input at once, one planar plane each: `inputs[i]` holds
+    /// `InputChannels(i)` * height * width floats, and the order is the model's
+    /// input order. The output is still one tensor of the image's shape.
+    void Run(const std::vector<const float*>& inputs, int height, int width, float* output);
 
     /// Input channel count the model was exported with (3 for the template).
     int InputChannels() const;
+
+    /// How many tensors the model takes. 1 is the ordinary case; 2 is an image
+    /// plus a single-channel mask, which is what a LaMa-shaped graph wants.
+    int InputCount() const;
+
+    /// Channel count of input `index` (0 is the image). Throws for an index the
+    /// model does not have, so a caller cannot silently ask the mask how many
+    /// channels it has on a one-input model.
+    int InputChannels(int index) const;
 
     const std::string& InputName() const;
     const std::string& OutputName() const;

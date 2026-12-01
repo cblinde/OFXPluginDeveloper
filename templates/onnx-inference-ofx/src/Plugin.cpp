@@ -303,9 +303,9 @@ std::shared_ptr<ModelRunner> InferencePlugin::AcquireRunner(const std::string& p
         // (onnx-and-tensorrt.md section 4, rule 9).
         std::shared_ptr<ModelRunner> fresh =
             aiofx::AcquireSharedRunner(path, request, &created);
-        OFX::Log::print("%s: %s %s (%d input channels)", kPluginName,
+        OFX::Log::print("%s: %s %s (%d input channels, %d input(s))", kPluginName,
                         created ? "loaded" : "reusing the shared session for",
-                        path.c_str(), fresh->InputChannels());
+                        path.c_str(), fresh->InputChannels(), fresh->InputCount());
         _runner = fresh;
         _loadedPath = path;
         // Say which provider this session got. A CPU fallback leaves the
@@ -437,6 +437,10 @@ void InferencePlugin::render(const OFX::RenderArguments& args)
 
     std::shared_ptr<ModelRunner> runner = AcquireRunner(path);
     const int channels = runner->InputChannels();
+    // A two-input model is an image plus a one-channel mask, which this plug-in
+    // derives from the source's alpha (1 - alpha: what a mask model expects to
+    // replace). Any other count was refused when the session was created.
+    const bool maskFromAlpha = runner->InputCount() == 2;
     if (channels != 3) {
         OFX::Log::print("%s: model has %d channels; this plug-in feeds RGB only", kPluginName,
                         channels);
@@ -494,11 +498,11 @@ void InferencePlugin::render(const OFX::RenderArguments& args)
             // Same byte-to-float contract as above: float32 clip, byte pointer.
             // cppcheck-suppress invalidPointerCast
             RunWhole(*runner, reinterpret_cast<const float*>(inBase), channels, inW, inH,
-                     srcPitch, inferenceOut, premultiplied);
+                     srcPitch, inferenceOut, premultiplied, maskFromAlpha);
         } else {
             // cppcheck-suppress invalidPointerCast
             RunTiled(*runner, reinterpret_cast<const float*>(inBase), channels, inW, inH,
-                     srcPitch, opts, inferenceOut, premultiplied);
+                     srcPitch, opts, inferenceOut, premultiplied, maskFromAlpha);
         }
         if (hasContext) {
             const int dx = window.x1 - ctx.x1;

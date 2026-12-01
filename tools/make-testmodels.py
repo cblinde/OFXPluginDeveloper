@@ -141,6 +141,38 @@ def cpu_only_node_model(channels):
     return _finish(graph)
 
 
+def mask_two_input_model(channels):
+    """Two inputs: an image and a one-channel mask, which is the LaMa shape.
+
+    `output = image * (1 - mask)`, so the expected result is exact and a runner
+    that fed both planes from the same buffer, or that broadcast the mask the
+    wrong way, produces a picture that differs everywhere instead of subtly.
+    The mask is a second *input*, not an initialiser: a graph with a constant
+    mask would load through the one-input path and prove nothing.
+    """
+    one = helper.make_tensor("one", TensorProto.FLOAT, [1, 1, 1, 1], [1.0])
+    graph = helper.make_graph(
+        [
+            helper.make_node("Sub", ["one", "mask"], ["keep"]),
+            helper.make_node("Mul", ["image", "keep"], ["output"]),
+        ],
+        "mask_2in_{}ch".format(channels),
+        [
+            helper.make_tensor_value_info(
+                "image", TensorProto.FLOAT, ["batch", channels, "height", "width"]
+            ),
+            helper.make_tensor_value_info("mask", TensorProto.FLOAT, ["batch", 1, "height", "width"]),
+        ],
+        [
+            helper.make_tensor_value_info(
+                "output", TensorProto.FLOAT, ["batch", channels, "height", "width"]
+            )
+        ],
+        initializer=[one],
+    )
+    return _finish(graph)
+
+
 def _weights(name, shape, seed):
     """Deterministic pseudo-random weights, without numpy.
 
@@ -223,6 +255,13 @@ MODELS = [
         3,
     ),
     (
+        "mask_2in_3ch.onnx",
+        mask_two_input_model(3),
+        "image + mask in, image * (1 - mask) out: the two-input runner path",
+        "mask",
+        3,
+    ),
+    (
         "conv_chain_3ch_64.onnx",
         conv_chain_model(3, 64, 3),
         "three 3x3 convs, RGB to 64 channels: the graph the frame-time probe times",
@@ -256,8 +295,19 @@ def self_test(out_dir):
         for height, width in ((8, 6), (13, 7)):
             x = np.arange(channels * height * width, dtype=np.float32) / 64.0
             x = x.reshape(1, channels, height, width)
+            feeds = {}
+            if kind == "mask":
+                feeds["image"] = x
+                # A ramp mask, so every value of (1 - mask) appears: a mask of
+                # zeros would make the product an identity and hide a runner
+                # that dropped the second plane.
+                mask = (np.arange(height * width, dtype=np.float32) /
+                        float(height * width)).reshape(1, 1, height, width)
+                feeds["mask"] = mask
+            else:
+                feeds["input"] = x
             try:
-                y = session.run(None, {"input": x})[0]
+                y = session.run(None, feeds)[0]
             except Exception as exc:  # noqa: BLE001 - the message is the result
                 print("  FAIL {} at {}x{}: {}".format(name, width, height, exc))
                 failures += 1
@@ -281,6 +331,8 @@ def self_test(out_dir):
                 continue
             if kind == "identity":
                 expected = x
+            elif kind == "mask":
+                expected = x * (1.0 - feeds["mask"])
             elif kind == "hardmax":
                 # ONNX Hardmax along the last axis: 1 at the first maximum, 0
                 # elsewhere. Exact, so the fixture has one right output.

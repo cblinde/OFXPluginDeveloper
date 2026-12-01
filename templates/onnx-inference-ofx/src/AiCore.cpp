@@ -174,21 +174,57 @@ void TileAccumulator::Resolve(float* planarOut) const
     }
 }
 
+void PackMaskFromAlpha(const float* rgba, long long rowBytes, int x0, int y0, int w, int h,
+                       float* planar)
+{
+    for (int y = 0; y < h; ++y) {
+        const float* row = RowOf(rgba, rowBytes, y0 + y) + 4 * static_cast<long long>(x0);
+        for (int x = 0; x < w; ++x) {
+            planar[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)] =
+                1.0f - row[4 * x + 3];
+        }
+    }
+}
+
+namespace {
+
+/// One model call for a rectangle of the frame: the image plane, plus the mask
+/// plane when the model takes two. Kept in one place so the whole-frame and the
+/// tiled path cannot disagree about what the second input is.
+void RunRect(ModelRunner& runner, const float* rgba, int channels, int x0, int y0, int w, int h,
+             long long rowBytes, float* out, bool unpremultiply, bool maskFromAlpha)
+{
+    const size_t elements = static_cast<size_t>(channels) * static_cast<size_t>(w) *
+                            static_cast<size_t>(h);
+    std::vector<float> image(elements);
+    PackRGB(rgba, rowBytes, x0, y0, w, h, image.data(), unpremultiply);
+    if (!maskFromAlpha) {
+        runner.Run(image.data(), channels, h, w, out);
+        return;
+    }
+    std::vector<float> mask(static_cast<size_t>(w) * static_cast<size_t>(h));
+    PackMaskFromAlpha(rgba, rowBytes, x0, y0, w, h, mask.data());
+    const float* planes[2] = { image.data(), mask.data() };
+    runner.Run(std::vector<const float*>(planes, planes + 2), h, w, out);
+}
+
+} // namespace
+
 void RunWhole(ModelRunner& runner, const float* rgba, int channels, int width, int height,
-              long long rowBytes, float* planarOut, bool unpremultiply)
+              long long rowBytes, float* planarOut, bool unpremultiply, bool maskFromAlpha)
 {
     const size_t elements = static_cast<size_t>(channels) * static_cast<size_t>(width) *
                             static_cast<size_t>(height);
     if (elements == 0) {
         return;
     }
-    std::vector<float> input(elements);
-    PackRGB(rgba, rowBytes, 0, 0, width, height, input.data(), unpremultiply);
-    runner.Run(input.data(), channels, height, width, planarOut);
+    RunRect(runner, rgba, channels, 0, 0, width, height, rowBytes, planarOut, unpremultiply,
+            maskFromAlpha);
 }
 
 void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, int height,
-              long long rowBytes, const TiledOptions& opts, float* planarOut, bool unpremultiply)
+              long long rowBytes, const TiledOptions& opts, float* planarOut, bool unpremultiply,
+              bool maskFromAlpha)
 {
     // A negative halo does not mean "no context": Expand() would cut the data
     // rect below the core rect and Add() would read the tile buffer out of
@@ -203,7 +239,8 @@ void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, i
     if (tiles.size() == 1 && halo <= 0) {
         // Nothing to blend and nothing to add: skip the copy through the
         // accumulator.
-        RunWhole(runner, rgba, channels, width, height, rowBytes, planarOut, unpremultiply);
+        RunWhole(runner, rgba, channels, width, height, rowBytes, planarOut, unpremultiply,
+                 maskFromAlpha);
         return;
     }
 
@@ -214,10 +251,9 @@ void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, i
         const TileRect data = Expand(core, halo, width, height);
         const size_t elements = static_cast<size_t>(channels) * static_cast<size_t>(data.w) *
                                 static_cast<size_t>(data.h);
-        in.resize(elements);
         out.resize(elements);
-        PackRGB(rgba, rowBytes, data.x, data.y, data.w, data.h, in.data(), unpremultiply);
-        runner.Run(in.data(), channels, data.h, data.w, out.data());
+        RunRect(runner, rgba, channels, data.x, data.y, data.w, data.h, rowBytes, out.data(),
+                unpremultiply, maskFromAlpha);
         acc.Add(data, core, out.data(), channels, halo);
     }
     acc.Resolve(planarOut);

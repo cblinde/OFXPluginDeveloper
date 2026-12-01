@@ -263,7 +263,7 @@ same bundle" below) — that is a change to this template, not a second one.
 | OFX glue | `src/Plugin.{h,cpp}` | window/origin addressing, alpha pass-through, lazy session load under a mutex, `InstanceSafe`, no CUDA advertised |
 | Fixtures | `models/` | a 611-byte 3×3 conv plus a Python-generated golden tensor (36 KB + 36 KB), committed so tests need no Python |
 | Generator | `tools/make-testmodels.py` | rebuilds model and golden (`onnx` + `onnxruntime`) |
-| Tests | `test/run-tests.sh`, `test/ai_pipeline_test.cpp` | 6 stages, exit-code gated, `SANITIZE=` support; a bundle that ships the CUDA provider runs the pipeline again from inside its own directory, where it can report a device session (`test/test.bat`) |
+| Tests | `test/run-tests.sh`, `test/ai_pipeline_test.cpp` (the one-input path, the tiled path, the halo negative controls and the two-input mask path) | 6 stages, exit-code gated, `SANITIZE=` support; a bundle that ships the CUDA provider runs the pipeline again from inside its own directory, where it can report a device session (`test/test.bat`) |
 
 The version in that path is the version `linux.yml` installs: it is a single
 `default:` in [`.github/actions/onnx-runtime/action.yml`](../.github/actions/onnx-runtime/action.yml),
@@ -311,7 +311,8 @@ is external (**B**).
 
 ### Adapting it to a real model
 
-1. Export with one input and one output, `NCHW` float32, dynamic H/W, batch 1.
+1. Export with one input and one output, `NCHW` float32, dynamic H/W, batch 1 -
+   or with a second one-channel mask input, item 7.
 2. Set the halo to the model's receptive-field radius. For a stack of `n` 3×3
    convolutions with stride 1 that is `n` pixels; for a U-Net it is larger than
    you think — compute it, do not guess.
@@ -342,15 +343,29 @@ is external (**B**).
    write the head decoder yourself; nothing in the runner or the unpacker
    applies.
 
-7. A model with **more than one input** - LaMa's `[1,3,H,W]` image plus its
-   `[1,1,H,W]` mask is the canonical case - is refused by `ModelRunner`: it reads
-   the graph's input and output count at construction and throws unless both are
-   one. The refusal is deliberate (one tensor in, one tensor out is the shape
-   `AiCore` unpacks), but it means the template is a dead end for a class of
-   models its own row in `../SKILL.md` §3 routes here. Starting from it for such a
-   model is still right for the session lifetime, thread budget, provider label
-   and bundling; the runner and the packer have to be extended. Backlog row 97
-   carries what that extension costs.
+7. A model with **two inputs** - LaMa's `[1,3,H,W]` image plus its `[1,1,H,W]`
+   mask is the canonical case - runs, since 2026-12-01, without touching the
+   runner: `ModelRunner` accepts an image plus a one-channel mask, `Run()` takes
+   one plane per input in the model's order, and `Plugin.cpp` turns the source's
+   alpha into that mask as `1 - alpha` (opaque = "replace nothing", transparent
+   = "replace all of it"). The conventions are fixed rather than guessed: the
+   second input must be 4-D with one channel, the output must still be the
+   image's shape, and both ways of getting the count wrong - one plane into a
+   two-input model, two planes into a one-input model - throw instead of picking
+   an interpretation. `templates/onnx-inference-ofx/models/mask_2in_3ch.onnx` (`tools/make-testmodels.py`,
+   kind `mask`, `out = image * (1 - mask)`) exercises both the whole-frame and
+   the tiled path, and `evidence/2026-12-01-windows/two-input-model.log` records
+   the fixture's two inputs, the guard this replaced and the checks that pass.
+   What is still not supported: a third input, a second input with more than one
+   channel (a second *frame*, which this plug-in has no pixels for), an output
+   that is not the image's shape (item 5), and a mask the plug-in has to invent
+   rather than derive from alpha - a model that wants "inpaint this hole" from a
+   host-side roto has to reach the plug-in as alpha, and a model whose mask is
+   `alpha` rather than `1 - alpha` needs a switch the UI does not have yet. The
+   halo is the model's receptive field regardless of the mask plane: the mask is
+   a per-pixel input and adds no radius of its own, but a real LaMa's radius is
+   far past what `halo` should be, so it is a whole-frame model in practice
+   (item 4).
 8. One session per plug-in **instance** was wrong for a large model on a timeline
    that holds three copies of the node: a 201 MB session allocated three times,
    while `desc.setSingleInstance(false)` invites exactly that. Since 2026-11-30

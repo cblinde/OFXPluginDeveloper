@@ -404,17 +404,149 @@ void TestTiling(aiofx::ModelRunner& runner, const std::vector<float>& planar,
     Check(refused, "Add rejects a core rect outside its data rect");
 }
 
+/// Backlog row 97: a model with two inputs - an image and a one-channel mask,
+/// the shape a LaMa-style inpainting graph has. The plug-in derives the mask
+/// from the source's alpha (`1 - alpha`), and the fixture computes
+/// `image * (1 - mask)`, so an opaque frame asks for the image back and a
+/// transparent one asks for black. Both answers are exact, which is what makes
+/// a mask plane that went missing or arrived from the wrong buffer visible as
+/// pixels instead of as a shape that still happens to fit.
+void TestTwoInputModel(const std::string& dir, aiofx::ModelRunner& singleInput)
+{
+    const std::string path = dir + "/mask_2in_3ch.onnx";
+    aiofx::SessionRequest request;
+    // The CPU provider on purpose: this test is about the plane plumbing, and a
+    // device that is not there must not decide whether it runs.
+    request.provider = "cpu";
+
+    std::unique_ptr<aiofx::ModelRunner> runner;
+    try {
+        runner.reset(new aiofx::ModelRunner(path, request));
+    } catch (const std::exception& e) {
+        std::printf("  %-56s FAIL\n", "the two-input fixture loads");
+        std::printf("       %s\n", e.what());
+        ++g_failures;
+        return;
+    }
+
+    Check(runner->InputCount() == 2, "the two-input fixture reports two inputs");
+    Check(runner->InputChannels(0) == 3, "input 0 is the RGB image");
+    Check(runner->InputChannels(1) == 1, "input 1 is the one-channel mask");
+
+    bool refused = false;
+    try {
+        runner->InputChannels(2);
+    } catch (const std::exception&) {
+        refused = true;
+    }
+    Check(refused, "asking for a third input throws instead of answering");
+
+    // A frame whose alpha ramps from 0 to just under 1, so every mask value in
+    // (0,1] appears once. RGB is its own ramp, so image and mask cannot be
+    // confused for one another.
+    const int w = 8;
+    const int h = 6;
+    const int c = 3;
+    const long long pitch = static_cast<long long>(w) * 4 * static_cast<long long>(sizeof(float));
+    std::vector<float> rgba(static_cast<size_t>(w) * static_cast<size_t>(h) * 4);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const int index = y * w + x;
+            float* pixel = rgba.data() + static_cast<size_t>(index) * 4;
+            pixel[0] = 0.10f + 0.001f * static_cast<float>(index);
+            pixel[1] = 0.20f + 0.002f * static_cast<float>(index);
+            pixel[2] = 0.30f + 0.003f * static_cast<float>(index);
+            pixel[3] = static_cast<float>(index) / static_cast<float>(w * h);
+        }
+    }
+
+    const auto maxDeviation = [&](const std::vector<float>& got, const std::vector<float>& want) {
+        double worst = 0.0;
+        for (size_t i = 0; i < got.size() && i < want.size(); ++i) {
+            worst = std::max(worst, std::fabs(static_cast<double>(got[i]) - static_cast<double>(want[i])));
+        }
+        return worst;
+    };
+    const auto expected = [&]() {
+        std::vector<float> want(static_cast<size_t>(c) * static_cast<size_t>(w) *
+                                static_cast<size_t>(h));
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) {
+                const int index = y * w + x;
+                const float* pixel = rgba.data() + static_cast<size_t>(index) * 4;
+                for (int channel = 0; channel < c; ++channel) {
+                    want[static_cast<size_t>(channel) * static_cast<size_t>(w) *
+                             static_cast<size_t>(h) +
+                         static_cast<size_t>(index)] = pixel[channel] * pixel[3];
+                }
+            }
+        }
+        return want;
+    }();
+
+    std::vector<float> whole(expected.size(), 0.0f);
+    aiofx::RunWhole(*runner, rgba.data(), c, w, h, pitch, whole.data(), false, true);
+    Check(maxDeviation(whole, expected) < 1e-6, "whole-frame run: out = image * (1 - mask)",
+          maxDeviation(whole, expected));
+
+    aiofx::TiledOptions opts;
+    opts.tileSize = 4;
+    opts.halo = 1;
+    std::vector<float> tiled(expected.size(), 0.0f);
+    aiofx::RunTiled(*runner, rgba.data(), c, w, h, pitch, opts, tiled.data(), false, true);
+    Check(maxDeviation(tiled, expected) < 1e-6, "tiled run gives the same frame as the whole one",
+          maxDeviation(tiled, expected));
+
+    // The packer itself, on a case where the convention is the whole answer: an
+    // opaque frame is "nothing to replace" and a transparent one "all of it".
+    std::vector<float> mask(static_cast<size_t>(w) * static_cast<size_t>(h), -1.0f);
+    std::vector<float> opaque(rgba);
+    for (size_t i = 3; i < opaque.size(); i += 4) {
+        opaque[i] = 1.0f;
+    }
+    aiofx::PackMaskFromAlpha(opaque.data(), pitch, 0, 0, w, h, mask.data());
+    double worstMask = 0.0;
+    for (float value : mask) {
+        worstMask = std::max(worstMask, std::fabs(static_cast<double>(value)));
+    }
+    Check(worstMask < 1e-6, "an opaque frame packs as a mask of zeros", worstMask);
+
+    std::vector<float> transparent(rgba);
+    for (size_t i = 3; i < transparent.size(); i += 4) {
+        transparent[i] = 0.0f;
+    }
+    aiofx::PackMaskFromAlpha(transparent.data(), pitch, 0, 0, w, h, mask.data());
+    worstMask = 1.0;
+    for (float value : mask) {
+        worstMask = std::min(worstMask, std::fabs(static_cast<double>(value) - 1.0));
+    }
+    Check(worstMask < 1e-6, "a transparent frame packs as a mask of ones", worstMask);
+
+    // Both wrong ways round are refusals, not guesses: a one-plane call on a
+    // two-input model, and two planes on a one-input model.
+    refused = false;
+    try {
+        runner->Run(whole.data(), c, h, w, whole.data());
+    } catch (const std::exception&) {
+        refused = true;
+    }
+    Check(refused, "one plane into a two-input model is refused");
+
+    refused = false;
+    try {
+        const float* planes[2] = { whole.data(), whole.data() };
+        singleInput.Run(std::vector<const float*>(planes, planes + 2), h, w, whole.data());
+    } catch (const std::exception&) {
+        refused = true;
+    }
+    Check(refused, "two planes into the one-input model are refused");
+}
+
 } // namespace
 
 int main(int argc, char** argv)
 {
     const std::string dir = argc > 1 ? argv[1] : "models";
-    // A model of its own for the graph-cache measurement. The fixture is 611
-    // bytes, where the optimiser has nothing to cut; a bigger graph is where the
-    // cache is worth a line in the documentation, and the same binary measures
-    // it, so the number is the plug-in's code path and not a stand-in.
-    const std::string extraModel = argc > 2 ? argv[2] : std::string();
-
     int channels = 0;
     int height = 0;
     int width = 0;
@@ -548,6 +680,7 @@ int main(int argc, char** argv)
 
     TestPacking(planar, channels, width, height);
     TestWhole(*runner, planar, golden, channels, width, height);
+    TestTwoInputModel(dir, *runner);
 
     std::vector<float> whole(golden.size(), 0.0f);
     TestImage full = MakeImage(planar, channels, width, height, 0, false);

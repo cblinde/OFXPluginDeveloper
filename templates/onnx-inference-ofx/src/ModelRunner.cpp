@@ -3,6 +3,7 @@
 #include "ModelRunner.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -794,7 +795,13 @@ struct ModelRunner::Impl {
     std::string provider = "CPU";
     std::string providerReason;
     int channels = 0;
+    // One entry per model input, in the model's order: the image's channels
+    // first, then 1 for a mask.
+    std::vector<int> inputChannels;
     std::vector<const char*> inputNames;
+    // Owning storage for the names of inputs past the first: inputNames holds
+    // pointers, and ORT keeps them for the life of the session.
+    std::vector<std::string> extraInputNames;
     std::vector<const char*> outputNames;
 };
 
@@ -898,9 +905,16 @@ ModelRunner::ModelRunner(const std::string& modelPath, const SessionRequest& req
     Ort::AllocatorWithDefaultOptions allocator;
     const size_t inputCount = _impl->session.GetInputCount();
     const size_t outputCount = _impl->session.GetOutputCount();
-    if (inputCount != 1 || outputCount != 1) {
-        throw std::runtime_error("ModelRunner: expected exactly one input and one output, got " +
-                                 std::to_string(inputCount) + "/" + std::to_string(outputCount));
+    // One input (an image), or two (an image and a one-channel mask: the LaMa
+    // shape, where the mask says which pixels the model may replace). Anything
+    // else is refused by name rather than half-supported, because the plug-in
+    // has exactly one source clip to derive planes from.
+    if ((inputCount != 1 && inputCount != 2) || outputCount != 1) {
+        throw std::runtime_error(
+            "ModelRunner: this runner takes one input, or an image plus a one-channel mask; "
+            "this model has " +
+            std::to_string(inputCount) + " input(s) and " + std::to_string(outputCount) +
+            " output(s)");
     }
 
     _impl->inputName = CopyName(_impl->session.GetInputNameAllocated(0, allocator).get());
@@ -920,6 +934,29 @@ ModelRunner::ModelRunner(const std::string& modelPath, const SessionRequest& req
     _impl->channels = static_cast<int>(inShape[1]);
 
     _impl->inputNames = { _impl->inputName.c_str() };
+    _impl->inputChannels = { _impl->channels };
+    for (size_t index = 1; index < inputCount; ++index) {
+        // The second input is a mask by contract: one channel, and its H/W are
+        // the image's. A 3-channel second input would be a second frame, which
+        // this plug-in has no pixels for.
+        const auto shape = _impl->session.GetInputTypeInfo(index)
+                               .GetTensorTypeAndShapeInfo()
+                               .GetShape();
+        if (shape.size() != 4) {
+            throw std::runtime_error("ModelRunner: input " + std::to_string(index) +
+                                     " must be 4-D NCHW, got rank " +
+                                     std::to_string(shape.size()));
+        }
+        if (shape[1] != 1) {
+            throw std::runtime_error("ModelRunner: input " + std::to_string(index) +
+                                     " must be a one-channel mask, got " +
+                                     std::to_string(shape[1]) + " channel(s)");
+        }
+        _impl->extraInputNames.push_back(
+            CopyName(_impl->session.GetInputNameAllocated(index, allocator).get()));
+        _impl->inputNames.push_back(_impl->extraInputNames.back().c_str());
+        _impl->inputChannels.push_back(1);
+    }
     _impl->outputNames = { _impl->outputName.c_str() };
 }
 
@@ -928,6 +965,21 @@ ModelRunner::~ModelRunner() = default;
 int ModelRunner::InputChannels() const
 {
     return _impl->channels;
+}
+
+int ModelRunner::InputCount() const
+{
+    return static_cast<int>(_impl->inputChannels.size());
+}
+
+int ModelRunner::InputChannels(int index) const
+{
+    if (index < 0 || index >= static_cast<int>(_impl->inputChannels.size())) {
+        throw std::runtime_error("ModelRunner: input " + std::to_string(index) +
+                                 " does not exist (the model has " +
+                                 std::to_string(_impl->inputChannels.size()) + ")");
+    }
+    return _impl->inputChannels[static_cast<size_t>(index)];
 }
 
 const std::string& ModelRunner::InputName() const
@@ -952,30 +1004,63 @@ const std::string& ModelRunner::ProviderReason() const
 
 void ModelRunner::Run(const float* input, int channels, int height, int width, float* output)
 {
+    if (_impl->inputChannels.size() != 1) {
+        throw std::runtime_error("ModelRunner: this model takes " +
+                                 std::to_string(_impl->inputChannels.size()) +
+                                 " inputs; pass one plane per input");
+    }
     if (channels != _impl->channels) {
         throw std::runtime_error("ModelRunner: model wants " + std::to_string(_impl->channels) +
                                  " channels, got " + std::to_string(channels));
     }
-    if (input == nullptr || output == nullptr || height <= 0 || width <= 0) {
+    const float* planes[1] = { input };
+    Run(std::vector<const float*>(planes, planes + 1), height, width, output);
+}
+
+void ModelRunner::Run(const std::vector<const float*>& inputs, int height, int width,
+                      float* output)
+{
+    if (inputs.size() != _impl->inputChannels.size()) {
+        throw std::runtime_error("ModelRunner: model takes " +
+                                 std::to_string(_impl->inputChannels.size()) +
+                                 " inputs, got " + std::to_string(inputs.size()));
+    }
+    if (output == nullptr || height <= 0 || width <= 0) {
         throw std::runtime_error("ModelRunner: null buffer or empty image");
     }
+    for (size_t index = 0; index < inputs.size(); ++index) {
+        if (inputs[index] == nullptr) {
+            throw std::runtime_error("ModelRunner: input " + std::to_string(index) +
+                                     " is a null buffer");
+        }
+    }
 
-    const int64_t shape[4] = { 1, channels, height, width };
-    const size_t elements = static_cast<size_t>(channels) * static_cast<size_t>(height) *
-                            static_cast<size_t>(width);
+    const int channels = _impl->inputChannels[0];
+    // One shape array per tensor, reserved with the tensors: Ort::Value keeps
+    // the pointer it is given, so a vector that reallocates would leave every
+    // tensor reading a freed shape.
+    std::vector<std::array<int64_t, 4>> shapes(inputs.size());
+    std::vector<Ort::Value> tensors;
+    tensors.reserve(inputs.size());
 
     Ort::MemoryInfo cpu = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-    // The input tensor wraps the caller's buffer: no copy in, no allocation.
-    Ort::Value inputTensor = Ort::Value::CreateTensor<float>(
-        cpu, const_cast<float*>(input), elements, shape, 4);
+    // Every tensor wraps the caller's buffer: no copy in, no allocation.
+    for (size_t index = 0; index < inputs.size(); ++index) {
+        const int planeChannels = _impl->inputChannels[index];
+        const size_t planeElements = static_cast<size_t>(planeChannels) *
+                                     static_cast<size_t>(height) * static_cast<size_t>(width);
+        shapes[index] = { 1, planeChannels, height, width };
+        tensors.push_back(Ort::Value::CreateTensor<float>(
+            cpu, const_cast<float*>(inputs[index]), planeElements, shapes[index].data(), 4));
+    }
 
     // A default-constructed RunOptions. A CUDA execution provider would need
     // "disable_synchronize_execution_providers" here; the CPU EP has nothing to
     // synchronise.
     Ort::RunOptions runOptions;
 
-    auto outputs = _impl->session.Run(runOptions, _impl->inputNames.data(), &inputTensor, 1,
-                                      _impl->outputNames.data(), 1);
+    auto outputs = _impl->session.Run(runOptions, _impl->inputNames.data(), tensors.data(),
+                                      tensors.size(), _impl->outputNames.data(), 1);
 
     if (outputs.size() != 1 || !outputs[0].IsTensor()) {
         throw std::runtime_error("ModelRunner: model returned no tensor");
@@ -1004,6 +1089,8 @@ void ModelRunner::Run(const float* input, int channels, int height, int width, f
     if (data == nullptr) {
         throw std::runtime_error("ModelRunner: output tensor is not float32");
     }
+    const size_t elements =
+        static_cast<size_t>(channels) * static_cast<size_t>(height) * static_cast<size_t>(width);
     std::memcpy(output, data, elements * sizeof(float));
 }
 

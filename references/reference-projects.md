@@ -200,7 +200,7 @@ their defaults are the opposite of what they assume:
   and if you say `false` the host "should supply full RoD images"
   (`.ofx-ref/include/ofxImageEffect.h:849`–`:857`). So `false` is the *deliberate* statement, and
   the templates make it: `templates/minimal-cuda-ofx/src/Plugin.cpp:638` and
-  `templates/onnx-inference-ofx/src/Plugin.cpp:557` (`setSupportsTiles(false)`
+  `templates/onnx-inference-ofx/src/Plugin.cpp:565` (`setSupportsTiles(false)`
   in `describe()`). `GPUGain` makes the same opt-out with a compile-time constant:
   `#define kSupportsTiles false` at `.ofx-ref/Support/Plugins/GPUGain/GPUGain.cpp:20`, applied at `:361`,
   `:411` and `:418`.

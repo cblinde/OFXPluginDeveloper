@@ -1,0 +1,47 @@
+Two-input model support - backlog row 97
+======================================
+Captured 2026-12-01 on Windows (MSVC 14.50, ONNX Runtime 1.32.0, CPU EP).
+
+1. The fixture really has two inputs (onnxruntime, CPU EP):
+
+   input  image ['batch', 3, 'height', 'width'] tensor(float)
+   input  mask ['batch', 1, 'height', 'width'] tensor(float)
+   output output ['batch', 3, 'height', 'width'] tensor(float)
+   image 0.8 x mask 0.25 -> 0.600000 .. 0.600000
+
+2. What the committed runner did with it before this change (guard removed
+   by this commit; quoted from git show HEAD:.../ModelRunner.cpp):
+
+   901:    if (inputCount != 1 || outputCount != 1) {
+   902-        throw std::runtime_error("ModelRunner: expected exactly one input and one output, got " +
+   903-                                 std::to_string(inputCount) + "/" + std::to_string(outputCount));
+   904-    }
+
+3. The suite's two-input checks after the change:
+
+     negative row stride : alpha untouched                    ok
+   [2/4] whole-frame inference vs Python golden
+     max |c++ - python| over the frame                        ok  (0)
+     the two-input fixture reports two inputs                 ok
+     input 0 is the RGB image                                 ok
+     input 1 is the one-channel mask                          ok
+     asking for a third input throws instead of answering     ok
+     whole-frame run: out = image * (1 - mask)                ok  (1.49012e-08)
+     tiled run gives the same frame as the whole one          ok  (1.49012e-08)
+     an opaque frame packs as a mask of zeros                 ok  (0)
+     a transparent frame packs as a mask of ones              ok  (0)
+     one plane into a two-input model is refused              ok
+     two planes into the one-input model are refused          ok
+   [3/4] tiled inference vs whole-frame inference
+
+4. Suite result (templates/onnx-inference-ofx/test/test.bat, exit 0):
+
+   305:contract_test: 154 checks, 0 skipped, 0 failed
+   482:contract_test: 154 checks, 0 skipped, 0 failed
+   659:contract_test: 154 checks, 0 skipped, 0 failed
+   844:contract_test: 156 checks, 0 skipped, 0 failed
+   946:contract_test: 88 checks, 2 skipped, 0 failed
+   969:all checks passed
+
+5. Fixture generation (tools/make-testmodels.py, --out .validation/tm):
+   self-test: 7 model(s) x 2 sizes, 0 failure(s)
