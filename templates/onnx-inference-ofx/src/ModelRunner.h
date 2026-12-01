@@ -59,14 +59,6 @@ struct SessionRequest {
     std::string precision = "fp32";
     int intraThreads = 1;
 
-    /// Ask for the optimised graph to be kept beside the model (`.ort`) so that
-    /// the next process that loads this plug-in skips the optimiser. Off by
-    /// default: measured on 2026-11-30, loading the cached graph was not faster
-    /// than optimising the model at 4 KiB, 303 KiB or 3.4 MB, so the plug-in
-    /// asks for it only with OFX_ONNX_GRAPH_CACHE=1. Not part of the registry
-    /// key: two callers asking for the same model get one session, and the first
-    /// caller's choice decided how it was built.
-    bool cacheGraph = false;
 };
 
 class ModelRunner
@@ -102,13 +94,6 @@ public:
     /// line, clipped - the failed provider request, or the node the probe could
     /// not place. Empty when every node ran on CUDA.
     const std::string& ProviderReason() const;
-
-    /// What happened to the optimised-graph cache: "off", "hit (3 KiB)",
-    /// "written (3 KiB)", "hit (temp)", "rebuilt (the cached graph did not
-    /// load)" or "off (the model's folder is read-only)". The reason is in the
-    /// string because a cache that quietly did nothing is indistinguishable from
-    /// one that was never asked for.
-    const std::string& GraphCache() const;
 
 private:
     struct Impl;

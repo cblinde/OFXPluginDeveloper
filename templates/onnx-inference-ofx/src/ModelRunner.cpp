@@ -7,8 +7,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
-#include <filesystem>
-#include <fstream>
 #include <map>
 #include <mutex>
 #include <stdexcept>
@@ -75,150 +73,6 @@ std::wstring WidePath(const std::string& utf8)
     return wide;
 }
 #endif
-
-/// The optimised-graph cache. Session creation parses the model and runs the
-/// graph optimiser, and a host that loads the plug-in pays both again on every
-/// launch; `session.save_model_format=ORT` writes the optimised graph beside the
-/// model, and a session created from that file skips the optimiser because the
-/// graph is already optimised. Opt-out rather than opt-in, with one guard: the
-/// cache is a file next to the model, and an installed bundle may sit in a folder
-/// the host hands out read-only, so the directory is probed first and a failed
-/// probe leaves the cache off instead of turning into a render that fails.
-struct GraphCachePlan
-{
-    std::string path;   // empty: nothing to load, nowhere to write
-    bool current = false;
-    std::string state;  // what GraphCache() reports, before the size is added
-};
-
-#ifdef _WIN32
-std::filesystem::path HostPath(const std::string& utf8)
-{
-    return std::filesystem::path(WidePath(utf8));
-}
-#else
-std::filesystem::path HostPath(const std::string& utf8)
-{
-    return std::filesystem::path(utf8);
-}
-#endif
-
-/// Bytes of a file, or -1 when it is not there. The size goes into the label so
-/// that a cache of the wrong order of magnitude - a fixture's 3 KiB where a 201
-/// MB model should be - shows up as a number rather than as a word.
-long long FileSizeBytes(const std::string& utf8)
-{
-    std::error_code ec;
-    const auto size = std::filesystem::file_size(HostPath(utf8), ec);
-    return ec ? -1 : static_cast<long long>(size);
-}
-
-std::string SizeLabel(const std::string& utf8)
-{
-    const long long bytes = FileSizeBytes(utf8);
-    if (bytes < 0) {
-        return std::string("size unknown");
-    }
-    if (bytes < 1024) {
-        return std::to_string(bytes) + " B";
-    }
-    return std::to_string((bytes + 1023) / 1024) + " KiB";
-}
-
-/// The cached graph is current when it is not older than the model: editing or
-/// replacing the model must invalidate it, and a copy that keeps the mtime is
-/// the case this rule deliberately accepts (the graph is the same then).
-bool CacheIsCurrent(const std::string& modelPath, const std::string& cachePath)
-{
-    std::error_code ec;
-    const std::filesystem::path cache = HostPath(cachePath);
-    if (!std::filesystem::is_regular_file(cache, ec) || ec) {
-        return false;
-    }
-    const auto cacheTime = std::filesystem::last_write_time(cache, ec);
-    if (ec) {
-        return false;
-    }
-    const auto modelTime = std::filesystem::last_write_time(HostPath(modelPath), ec);
-    if (ec) {
-        return false;
-    }
-    return cacheTime >= modelTime;
-}
-
-/// Whether a file can be created at `utf8`. The portable filesystem API has no
-/// "may I write here", and asking the question by writing the real cache file
-/// would leave a zero-byte .ort that a later run could mistake for a hit.
-bool DirectoryAcceptsAFile(const std::string& utf8)
-{
-    const std::string probe = utf8 + ".probe";
-    {
-        std::ofstream out(HostPath(probe), std::ios::binary);
-        if (!out) {
-            return false;
-        }
-    }
-    std::error_code ec;
-    std::filesystem::remove(HostPath(probe), ec);
-    return true;
-}
-
-/// Cache path in the system temp folder, for the read-only install case that has
-/// a warm cache to read but nowhere to write. FNV-1a over the full path, so two
-/// models with the same base name cannot share a file.
-std::string TempCachePath(const std::string& modelPath)
-{
-    unsigned long long hash = 1469598103934665603ull;
-    for (const char character : modelPath) {
-        hash ^= static_cast<unsigned char>(character);
-        hash *= 1099511628211ull;
-    }
-    char name[64] = {};
-    std::snprintf(name, sizeof name, "ofx-onnx-%016llx.ort", hash);
-    std::error_code ec;
-    const std::filesystem::path dir = std::filesystem::temp_directory_path(ec);
-    if (ec) {
-        return std::string();
-    }
-    return (dir / name).string();
-}
-
-GraphCachePlan PlanGraphCache(const std::string& modelPath, bool wanted)
-{
-    GraphCachePlan plan;
-    if (!wanted) {
-        plan.state = "off";
-        return plan;
-    }
-    const std::string beside = modelPath + ".ort";
-    if (CacheIsCurrent(modelPath, beside)) {
-        plan.path = beside;
-        plan.current = true;
-        plan.state = "hit";
-        return plan;
-    }
-    if (DirectoryAcceptsAFile(beside)) {
-        plan.path = beside;
-        plan.state = "written";
-        return plan;
-    }
-    const std::string temp = TempCachePath(modelPath);
-    if (!temp.empty()) {
-        if (CacheIsCurrent(modelPath, temp)) {
-            plan.path = temp;
-            plan.current = true;
-            plan.state = "hit (temp)";
-            return plan;
-        }
-        if (DirectoryAcceptsAFile(temp)) {
-            plan.path = temp;
-            plan.state = "written (temp)";
-            return plan;
-        }
-    }
-    plan.state = "off (the model's folder is read-only)";
-    return plan;
-}
 
 #if defined(_WIN32) && defined(ORT_API_MANUAL_INIT)
 /// File name of the private runtime shipped beside the module. Resolve ships
@@ -939,7 +793,6 @@ struct ModelRunner::Impl {
     std::string outputName;
     std::string provider = "CPU";
     std::string providerReason;
-    std::string graphCache = "off";
     int channels = 0;
     std::vector<const char*> inputNames;
     std::vector<const char*> outputNames;
@@ -1040,39 +893,7 @@ ModelRunner::ModelRunner(const std::string& modelPath, const SessionRequest& req
 #endif
     };
 
-    const GraphCachePlan cache = PlanGraphCache(modelPath, request.cacheGraph);
-    _impl->graphCache = cache.state;
-    if (!cache.path.empty() && cache.current) {
-        // Already optimised: a second pass would cost exactly what this exists to
-        // save, so the level is turned off rather than left at ENABLE_ALL.
-        options.SetGraphOptimizationLevel(ORT_DISABLE_ALL);
-        try {
-            _impl->session = createSession(cache.path);
-            _impl->graphCache = cache.state + " (" + SizeLabel(cache.path) + ")";
-        } catch (const std::exception&) {
-            // A cached graph this runtime refuses must not turn into a failed
-            // render: drop it, and pay the optimiser once more.
-            std::error_code ignored;
-            std::filesystem::remove(HostPath(cache.path), ignored);
-            options.SetGraphOptimizationLevel(ORT_ENABLE_ALL);
-            _impl->session = createSession(modelPath);
-            _impl->graphCache = "rebuilt (the cached graph did not load)";
-        }
-    } else if (!cache.path.empty()) {
-        // Save while creating: one parse and one optimisation, and the next
-        // process reads the result instead of repeating both.
-#ifdef _WIN32
-        const std::wstring wideCache = WidePath(cache.path);
-        options.SetOptimizedModelFilePath(wideCache.c_str());
-#else
-        options.SetOptimizedModelFilePath(cache.path.c_str());
-#endif
-        options.AddConfigEntry("session.save_model_format", "ORT");
-        _impl->session = createSession(modelPath);
-        _impl->graphCache = cache.state + " (" + SizeLabel(cache.path) + ")";
-    } else {
-        _impl->session = createSession(modelPath);
-    }
+    _impl->session = createSession(modelPath);
 
     Ort::AllocatorWithDefaultOptions allocator;
     const size_t inputCount = _impl->session.GetInputCount();
@@ -1127,11 +948,6 @@ const std::string& ModelRunner::Provider() const
 const std::string& ModelRunner::ProviderReason() const
 {
     return _impl->providerReason;
-}
-
-const std::string& ModelRunner::GraphCache() const
-{
-    return _impl->graphCache;
 }
 
 void ModelRunner::Run(const float* input, int channels, int height, int width, float* output)

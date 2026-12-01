@@ -297,14 +297,10 @@ std::shared_ptr<ModelRunner> InferencePlugin::AcquireRunner(const std::string& p
         bool created = false;
         aiofx::SessionRequest request;
         request.intraThreads = 1;
-        // The optimised-graph cache is opt-in, and the measurement is the reason:
-        // at 4 KiB, 303 KiB and 3.4 MB of graph ORT 1.32 loads the .ort more
-        // slowly than it optimises the .onnx (onnx-and-tensorrt.md section 4,
-        // rule 9). It stays a switch rather than a default so the case it is for -
-        // a graph whose optimisation dominates - can be tried without changing
-        // the path every other run measures.
-        const std::string cacheSwitch = aiofx::env::Value("OFX_ONNX_GRAPH_CACHE");
-        request.cacheGraph = !cacheSwitch.empty() && cacheSwitch[0] == '1';
+        // No optimised-graph cache: measured on 2026-11-30, ORT 1.32 loads its
+        // own .ort more slowly than it optimises this model at 4 KiB, 303 KiB and
+        // 3.4 MB, so the switch that wrote one is gone rather than off
+        // (onnx-and-tensorrt.md section 4, rule 9).
         std::shared_ptr<ModelRunner> fresh =
             aiofx::AcquireSharedRunner(path, request, &created);
         OFX::Log::print("%s: %s %s (%d input channels)", kPluginName,
@@ -325,9 +321,6 @@ std::shared_ptr<ModelRunner> InferencePlugin::AcquireRunner(const std::string& p
         _provider->setValue(label);
         recordProvider(label, path.c_str());
         OFX::Log::print("%s: execution provider %s", kPluginName, label.c_str());
-        // "off" and "hit (3 KiB)" are different answers to "did this launch pay
-        // the optimiser", and only the second one is free.
-        OFX::Log::print("%s: graph cache %s", kPluginName, fresh->GraphCache().c_str());
         return fresh;
     } catch (const std::exception& e) {
         OFX::Log::print("%s: cannot load '%s': %s", kPluginName, path.c_str(), e.what());

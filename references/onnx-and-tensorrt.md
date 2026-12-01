@@ -376,29 +376,33 @@ is external (**B**).
    here has been given two.
 
 9. **Graph optimisation is paid per session creation, and the documented remedy
-   did not pay here.** ORT parses the model and runs the optimiser before the
-   first frame runs; `session.save_model_format=ORT` writes the optimised graph
-   beside the model and a session created from that file skips the optimiser,
-   which is what `SessionRequest::cacheGraph` asks for and
-   `OFX_ONNX_GRAPH_CACHE=1` turns on in the plug-in; the folder is probed for
-   whether a file can be *created* there, and a probe that fails turns the cache
-   off. The probe cannot see a full disk, so a write failure still throws out of
-   the constructor - with the switch on, that is a render that fails; with it off
-   (the default) the path is unchanged. Three limits are recorded rather than
-   hidden: the cache name carries no runtime version, so an ORT upgrade leaves a
-   `.ort` that is tried, refused, deleted and rebuilt once per model; the probe
-   file `<model>.onnx.ort.probe` is created and removed next to the model on every
-   construction while the switch is on; and only the model's mtime invalidates the
-   cache, so a model replaced by one with the same timestamp keeps the old graph. Measured on 2026-11-30 with the same binary at three
-   sizes, loading the cached graph was slower than optimising the model every
-   time: 1.2 against 0.8 ms at 4 KiB of graph, 7.3 against 1.9 ms at 303 KiB,
-   13.0 against 10.4 ms at 3.4 MB (medians of three runs each, `plain` measured
-   last so that both files sat in the OS cache). The optimiser is cheap at these
-   sizes and the `.ort` load is not free, so the switch stays off: the row that
-   asked for it closes with the number rather than with the feature (**[V]**,
-   [`graph-cache.log`](../evidence/2026-11-30-windows/graph-cache.log)). A graph
-   whose optimisation dominates - hundreds of MB, many fusions - is the case the
-   switch is for, and it is **[U]**.
+   did not pay here - so the remedy is gone.** ORT parses the model and runs the
+   optimiser before the first frame runs; `session.save_model_format=ORT` writes
+   the optimised graph beside the model and a session created from that file skips
+   the optimiser. The template carried that as an opt-in switch
+   (`OFX_ONNX_GRAPH_CACHE=1`) until 2026-12-01, off by default, and the numbers
+   are the reason it is now deleted rather than defaulted off. Measured on
+   2026-11-30 with one binary at three sizes, loading the cached graph was slower
+   than optimising the model every time: 1.2 against 0.8 ms at 4 KiB of graph,
+   7.3 against 1.9 ms at 303 KiB, 13.0 against 10.4 ms at 3.4 MB (medians of
+   three runs each, `plain` measured last so that both files sat in the OS
+   cache). The optimiser is cheap at these sizes and the `.ort` load is not free
+   (**[V]**, [`graph-cache.log`](../evidence/2026-11-30-windows/graph-cache.log)).
+   A graph whose optimisation dominates - hundreds of MB, many fusions - is the
+   case the switch was for, and it is **[U]**.
+
+   What the deletion also removes is four holes the switch had, each of which a
+   reader had to take on trust: a write failure (a full disk) threw out of the
+   model-runner constructor, which with the switch on was a `kOfxStatErrUnsupported`
+   render; the cache file name carried no runtime version, so an ORT upgrade was
+   one refused load and one rebuild per model; the writability probe created and
+   deleted `<model>.onnx.ort.probe` beside the model on every construction; and
+   freshness compared mtimes only, so a model replaced in place with an older
+   timestamp kept the old graph. Anyone who brings the switch back has to answer
+   all four: catch the write failure and run without the cache, put the runtime
+   version in the file name, do not write anything beside the model, and make
+   staleness impossible rather than unlikely (a hash of the model's size and
+   mtime in the name does all three of the last ones at once).
 
 #### What the host hands you is not float RGBA
 
