@@ -19,10 +19,12 @@ Usage:
     python tools/coverage-check.py baseline    # record the pre-move corpus
     python tools/coverage-check.py check       # compare the tree now
     python tools/coverage-check.py check --show 40
+    python tools/coverage-check.py --help      # the same text, exit 0
 
 Exit status: 0 pass, 1 a word stem of the pre-move corpus is gone, 2 no usable
 baseline - a clone without the reference commit yields an empty one, and an empty
-baseline would make every tree pass, so it is refused instead of written.
+baseline would make every tree pass, so it is refused instead of written - or a
+command line that is not `baseline`/`check` (usage on stderr, nothing run).
 """
 
 import glob
@@ -191,13 +193,50 @@ def check(show=0):
     return 0 if verdict == "PASS" else 1
 
 
+USAGE = """usage: coverage-check.py [command] [options]
+
+commands:
+  baseline        record the pre-move corpus from commit {rev}
+  check           compare the tree against the recorded baseline (the default)
+                  --show N  list N re-expressed lines as well as the verdict
+  -h, --help      print this message
+
+exit status: 0 pass, 1 a word stem of the pre-move corpus is gone, 2 no usable
+baseline or a bad command line.
+""".format(rev=BASELINE_REV)
+
+
+def usage_error(message, stream=None):
+    """Usage on stderr, for a command line that is not one of the two commands."""
+    (stream or sys.stderr).write("coverage-check.py: " + message + "\n\n" + USAGE)
+    return 2
+
+
 def main(argv):
-    command = argv[1] if len(argv) > 1 else "check"
+    args = argv[1:]
+    if args and args[0] in ("-h", "--help"):
+        sys.stdout.write(USAGE)
+        return 0
+    command = args[0] if args else "check"
+    if command not in ("baseline", "check"):
+        return usage_error("unknown command {0!r}".format(command))
+    rest = args[1:]
+    show = 0
+    if "--show" in rest:
+        if command != "check":
+            return usage_error("--show belongs to `check`")
+        index = rest.index("--show")
+        if index + 1 >= len(rest):
+            return usage_error("--show needs a number")
+        try:
+            show = int(rest[index + 1])
+        except ValueError:
+            return usage_error("--show needs a number, not {0!r}".format(rest[index + 1]))
+        rest = rest[:index] + rest[index + 2:]
+    if rest:
+        return usage_error("unknown argument(s): " + " ".join(rest))
     if command == "baseline":
         return baseline()
-    show = 0
-    if "--show" in argv:
-        show = int(argv[argv.index("--show") + 1])
     return check(show)
 
 
