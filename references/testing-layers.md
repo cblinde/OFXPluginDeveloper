@@ -911,9 +911,11 @@ crash"**.
 
 Five workflows, four of them dividing a push between them: `docs.yml` checks the documents,
 their coverage against `4290e68`, the tool self-tests and the shell syntax,
-`linux.yml` runs the template suites of all four (its runners install PoCL, and
+`linux.yml` runs the template suites of all five (its runners install PoCL, and
 a runner that still has no OpenCL device fails the run by name rather than
-leaving the step green), the sanitizers over the three whose scripts carry
+leaving the step green, and a `vulkan` job of its own installs Mesa's lavapipe
+with the Khronos validation layer so the Vulkan template's six steps run there
+too), the sanitizers over the three whose scripts carry
 `SANITIZE`, and the glibc stage of every bundle,
 `windows.yml` builds all five templates with MSVC, installs a CUDA toolkit so that
 the CUDA template is also compiled by `nvcc` on a runner that has no GPU (the
@@ -1026,7 +1028,9 @@ The Windows row is [`run-tests-full.log`](../evidence/2026-12-02-windows/run-tes
 and the Linux row [`v151-properties.log`](../evidence/2026-11-26-linux/v151-properties.log);
 `tools/check-docs.py` fails when `runtime-comparison.md`'s totals disagree with the
 Windows log, so that row cannot drift silently. The OpenCL and Vulkan templates
-have no Linux row because those suites have never run there.
+have no Linux row because those suites have never run there;
+`linux.yml`'s `vulkan` job is the one that would give the Vulkan template a row,
+and the row appears when its first run is recorded.
 
 ### Choosing the interpreter
 

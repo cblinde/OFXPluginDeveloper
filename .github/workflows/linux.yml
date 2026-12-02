@@ -25,10 +25,13 @@ name: linux
 # they cover is the host contract - two load/unload cycles, several live
 # instances and concurrent renders per profile - which is where per-instance
 # state lives.
+#   vulkan             the six-step runner against lavapipe, then the device
+#                      suite again under VK_LAYER_KHRONOS_validation
 #
-# No runner has a GPU, so nothing here claims a kernel ran. GPU work stays on a
-# machine with a device; what this workflow covers is everything that does not
-# need one.
+# No runner has a GPU, so nothing here claims a kernel ran on silicon. The
+# `vulkan` job installs Mesa's lavapipe, a CPU implementation of Vulkan, and
+# runs the template's compute shader on it: a device proving API usage, not a
+# GPU. GPU work stays on a machine with a device; everything else is here.
 #
 # The sanitizer jobs cover three templates, and that is a property of the
 # templates rather than of the runner: `minimal-opencl-ofx`'s scripts take no
@@ -154,6 +157,90 @@ jobs:
           path: run-tests.log
           if-no-files-found: warn
 
+  vulkan:
+    # The device no runner has, from a package: Mesa's lavapipe is a Vulkan
+    # implementation on the CPU, and vulkan-validationlayers is the Khronos
+    # layer. Both are packages on ubuntu-latest, so the 28-check device suite and
+    # the hand-written barriers in VulkanGain.cpp stop being hand-run-only. What a
+    # software device does not prove is references/vulkan-compute.md section 10:
+    # the API usage and the barriers against a conformant implementation, not
+    # driver behaviour on NVIDIA, AMD or Intel silicon, and not throughput.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+
+      - name: Vulkan headers, a software device and the validation layer
+        # One package per requirement: libvulkan-dev is vulkan/vulkan.h at
+        # configure time, glslc compiles shaders/gain.comp, mesa-vulkan-drivers
+        # carries lavapipe (libvulkan_lvp.so behind lvp_icd.x86_64.json),
+        # vulkan-validationlayers carries VkLayer_khronos_validation.json and
+        # vulkan-tools is vulkaninfo, which names the device the loader found.
+        # The two manifests are listed after the install and glslc is run: a
+        # package that renamed a file is a line in the log here, not a
+        # `NOT VERIFIED` three steps later.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libvulkan-dev glslc mesa-vulkan-drivers vulkan-tools vulkan-validationlayers
+          ls /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+          ls /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json
+          glslc --version | head -1
+
+      - name: The loader found lavapipe
+        # VK_ICD_FILENAMES names the one driver this job means, so a runner image
+        # that grew a GPU cannot swap the device under the suite and let a
+        # software result read like a hardware one.
+        run: |
+          set -euo pipefail
+          export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+          vulkaninfo --summary | tee vulkaninfo.txt
+          grep -qE 'deviceName *= *llvmpipe' vulkaninfo.txt
+
+      - name: Six steps - path policy, contract, install and device suite
+        # run-tests.sh decides its Vulkan half from VULKAN_INCLUDE_DIR, so with
+        # the variable set the template stops being the plan's `NOT RUN` line.
+        # The two greps refuse a log that lost the device suite (exit 2 prints
+        # NOT VERIFIED) and one that ran the layer here: the layer is the next
+        # step's subject, alone.
+        env:
+          VULKAN_INCLUDE_DIR: /usr/include
+          VULKAN_SHADER_COMPILER: /usr/bin/glslc
+          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+          RUN_VALGRIND: "0"
+        run: |
+          set -o pipefail
+          ./templates/minimal-vulkan-ofx/test/run-tests.sh 2>&1 | tee vulkan-lavapipe.log
+          grep -qE '^vulkan_suite: [0-9]+ checks, 0 failed' vulkan-lavapipe.log
+          grep -q 'validation layer NOT VERIFIED' vulkan-lavapipe.log
+
+      - name: The same device suite under VK_LAYER_KHRONOS_validation
+        # Step 6 runs the suite twice when VK_LAYER_PATH holds the layer: once
+        # plain, once with OFXPLUGIN_VULKAN_VALIDATION=1 and the layer's own
+        # message scan, which is the line the second grep requires. `nobuild`
+        # reuses the tree the step above built.
+        env:
+          VULKAN_INCLUDE_DIR: /usr/include
+          VULKAN_SHADER_COMPILER: /usr/bin/glslc
+          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+          VK_LAYER_PATH: /usr/share/vulkan/explicit_layer.d
+          RUN_VALGRIND: "0"
+        run: |
+          set -o pipefail
+          ./templates/minimal-vulkan-ofx/test/run-tests.sh nobuild 2>&1 | tee vulkan-validation.log
+          grep -q 'no VUID message' vulkan-validation.log
+          grep -qE 'vulkan_suite: [0-9]+ checks, 0 failed' vulkan-validation.log
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: linux-vulkan-logs
+          path: |
+            vulkaninfo.txt
+            vulkan-lavapipe.log
+            vulkan-validation.log
+          if-no-files-found: warn
   thread-sanitizer:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -383,4 +470,4 @@ jobs:
         # (evidence/2026-11-27-windows/vulkan-selftest.log).
         shell: bash
         run: |
-          echo "not built here: templates/minimal-vulkan-ofx/ - no Vulkan headers or glslang on the runner; windows.yml builds it CPU-only."
+          echo "not built here: templates/minimal-vulkan-ofx/ - this job installs neither Vulkan headers nor glslang; the vulkan job builds it against lavapipe, windows.yml builds its CPU-only shell."

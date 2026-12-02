@@ -367,3 +367,13 @@ and the four-pass sequence are layer-clean on this driver.
 - **No in-flight pipelining.** One frame, one submit, one wait: no overlap of the
   upload of frame *n+1* with the dispatch of frame *n*, which is where further
   throughput would come from.
+- **A software device, and CI.** The `vulkan` job in `.github/workflows/linux.yml`
+  installs `mesa-vulkan-drivers` (lavapipe) and `vulkan-validationlayers` and then
+  runs the Linux six-step runner twice: once plainly, and once with
+  `VK_LAYER_PATH` set, where step 6 repeats the device suite under
+  `VK_LAYER_KHRONOS_validation`. No run of that job is recorded in this tree yet,
+  so §9's note that the `.sh` twin has not been run on Linux here stands until the
+  first one - and a software device is not a second GPU: it proves the API usage,
+  the barriers and the two memory arrangements against a conformant
+  implementation, and says nothing about NVIDIA, AMD or Intel driver behaviour,
+  about a driver's own threading, or about throughput.
