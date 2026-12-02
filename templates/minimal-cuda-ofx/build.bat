@@ -149,6 +149,11 @@ rem Always passed, with 1.0 as the fallback: a cached -DGAIN_DEFAULT=2.0 would
 rem otherwise survive every later build, and the contract suite asserts identity at
 rem neutral settings - which a build tree configured for a host proof then fails.
 if defined GAIN_DEFAULT (set "EXTRA=%EXTRA% -DGAIN_DEFAULT=%GAIN_DEFAULT%") else (set "EXTRA=%EXTRA% -DGAIN_DEFAULT=1.0")
+rem The packaging switch, passed through because this script is the one that pins the
+rem toolset for the .cu compile: a job that called cmake itself would lose that pin
+rem (see the MSVC version guard in CMakeLists.txt). Unset means OFF, which is the
+rem developer default.
+if defined OFXPLUGIN_REQUIRE_ALL set "EXTRA=%EXTRA% -DOFXPLUGIN_REQUIRE_ALL=%OFXPLUGIN_REQUIRE_ALL%"
 
 rem ---- pick a toolchain that can actually compile a .cu ----------------------
 rem A Visual Studio generator compiles CUDA only through NVIDIA's MSBuild build

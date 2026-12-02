@@ -625,6 +625,49 @@ rule existing in one place.
 
 ---
 
+### The packaging build in CI
+
+A bundle that ships must not be a developer build that happened to be green:
+`-DOFXPLUGIN_REQUIRE_ALL=ON` turns every "this build asked for the component and it
+is not here" into a configure error, and `.github/workflows/package.yml` is the
+caller that sets it. The job runs on a `v*` tag or by hand, on `windows-latest`:
+
+- `minimal-cuda-ofx`, built by `build.bat` with the toolkit's `nvcc` on `PATH`
+  (`OFXPLUGIN_ENABLE_CUDA=ON`), then `check-ofx-artifact.bat --cuda --strict`,
+  which reads the device code back with `cuobjdump`. The switch reaches the
+  configure because `build.bat` forwards `OFXPLUGIN_REQUIRE_ALL` from the
+  environment - a job that called `cmake` itself would lose the Ninja + vcvars pin
+  that the `.cu` compile needs.
+- `onnx-inference-ofx`, CPU-only **by declaration**
+  (`OFXPLUGIN_BUNDLE_CUDA_PROVIDER=OFF`): the job fetches ONNX Runtime's CPU
+  package, so asking for the provider would be a configure error, and a component
+  nobody asked for is not missing. A provider bundle needs the GPU package or the
+  runtime from the host, plus NVIDIA's redistribution texts; that is a packaging
+  decision this job does not make.
+- both caches are read back (`OFXPLUGIN_REQUIRE_ALL:BOOL=ON`), so a forwarding bug
+  in either `build.bat` is named with its template instead of hiding.
+- after the upload, the negative control: the same `build.bat` with
+  `OFXPLUGIN_BUNDLE_CUDA_PROVIDER=ON` must fail the configure with
+  `OFXPLUGIN_REQUIRE_ALL=ON: this build asked for the component ...` and the
+  provider's name in the log. A configure that succeeds there would mean the
+  release build can still ship a bundle missing what it was built for.
+
+`run-tests.sh` does not grow the switch. Its contract is to report `NOT VERIFIED`
+and keep going on a machine without a runtime, which is what the developer loop
+needs; the job is where a missing component is a failure. Two settings, two
+audiences, one CMake option.
+
+Replayed on this machine on 2026-12-02 before the workflow was written (**[V]**,
+[`../evidence/2026-12-02-windows/packaging-job.log`](../evidence/2026-12-02-windows/packaging-job.log)):
+both bundles build and pass their artifact check (exit 0), both caches carry
+`OFXPLUGIN_REQUIRE_ALL:BOOL=ON`, and the negative control exits 1 with
+`OFXPLUGIN_BUNDLE_CUDA_PROVIDER=ON but no onnxruntime_providers_cuda was` and the
+switch's own sentence. `run-tests.bat` and `test.bat` were run again afterwards
+without the switch and are unchanged: 172 x 3 + 128 + 104 checks for the CUDA
+template, 154 x 3 + 156 + 88 (2 skipped) for the inference one. What the job does
+not prove stays what `windows.yml` already says: no kernel ran, no provider
+loaded, no host rendered - the runner has no GPU and no host.
+
 ## Provenance labels
 
 Tags in this document mean exactly what they meant in the document it came from:

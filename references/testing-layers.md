@@ -1203,7 +1203,7 @@ from the CUDA Toolkit or the `nvidia-*` wheels, which is what
 [`packaging-and-install.md`](packaging-and-install.md).
 
 **The version this repository pins is a single default.**
-`.github/actions/onnx-runtime/action.yml` carries it, the three workflows that
+`.github/actions/onnx-runtime/action.yml` carries it, the four workflows that
 need the runtime call that action without a version argument, and no workflow
 names one of its own - so a
 bump is that one field plus whatever in the documents states which version a

@@ -853,9 +853,13 @@ configures to completion with exit 0 and the warning
 and `OFXPLUGIN_REQUIRE_ALL=ON: this build asked for the component ...` when the
 option is on; the inference template against the CPU package with
 `OFXPLUGIN_BUNDLE_CUDA_PROVIDER=ON` does the same pair around
-`no onnxruntime_providers_cuda was`. No workflow sets the option: this repository
-has no release or packaging job, so the switch is for the build that ships, and
-the workflow that one day produces the bundles is where it belongs.
+`no onnxruntime_providers_cuda was`. `.github/workflows/package.yml` sets the
+option for the build that ships - the only caller that wants it on - and its
+local replay is [`../evidence/2026-12-02-windows/packaging-job.log`](../evidence/2026-12-02-windows/packaging-job.log);
+`run-tests.sh` keeps reporting `NOT VERIFIED` on a machine without a runtime,
+because that is the developer loop. The workflow, and why the inference bundle
+there is CPU-only by declaration, are in
+[`packaging-and-install.md`](packaging-and-install.md) section 2.
 
 ---
 

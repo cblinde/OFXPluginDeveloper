@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: BSD-3-Clause
+name: package
+
+# The build that ships - the job row 52 of references/improvement-backlog.md
+# wanted. The two templates whose components can silently go missing are
+# configured with OFXPLUGIN_REQUIRE_ALL=ON, so a bundle that was asked for nvcc
+# (CUDA template) or for the CUDA provider (inference template) fails at the
+# configure instead of arriving smaller and greener.
+#
+# Why a workflow of its own and not a step in windows.yml: windows.yml answers
+# "does this tree still build for a developer", where a machine without a toolkit
+# is allowed to configure the CPU path and say so. A release build is the other
+# question - "is everything this bundle was asked to carry actually here" - and it
+# is the only caller that wants the switch on. Mixing the two would either turn
+# every developer build into a release gate or leave the release build unguarded.
+#
+# The decision about run-tests.sh (the row asked for one): it does NOT grow the
+# knob. Its job is to report NOT VERIFIED and keep going on a machine without a
+# runtime, which is right for the developer loop; this job is where a missing
+# component is a failure. The switch stays a CMake option that a job sets.
+#
+# What this job cannot prove, and must not be read as proving: that any kernel
+# ran, that a provider loaded, or that a host rendered anything. windows-latest
+# has no GPU and no host, so this is a compile-and-package job. Those claims keep
+# their own evidence rows.
+#
+# The three templates this job does not build, and why (the same shape
+# windows.yml uses):
+# not built here: templates/minimal-ofx - the reference template has no optional
+#   component that can go missing, so there is nothing for the switch to guard;
+#   windows.yml builds and tests it on every push.
+# not built here: templates/minimal-opencl-ofx - nothing optional to ask for and
+#   no device on this runner; windows.yml builds it and maps its no-device exit to
+#   a notice.
+# not built here: templates/minimal-vulkan-ofx - needs the Vulkan SDK for its
+#   header and shader compiler; windows.yml builds its OFX shell with the pipeline
+#   switched off.
+# Triggered by a tag or by hand, never on a push to main: a release job on every
+# commit would spend a toolkit download and two full builds on trees nobody ships.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bundles:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      # Empty on purpose: build.bat then stops by name when no toolkit is found,
+      # instead of building the CPU shim and packaging it under a CUDA label.
+      CPU_ONLY: ""
+      RUN_VALGRIND: "0"
+      # The switch this job exists for. build.bat forwards it to the configure.
+      OFXPLUGIN_REQUIRE_ALL: "ON"
+      # The CUDA template's .cu compile needs the Ninja + vcvars pin that build.bat
+      # applies; a Visual Studio generator there stops with the MSVC version guard.
+      CMAKE_GENERATOR: Ninja
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: ONNX Runtime
+        # The CPU package, which is what a provider-less bundle is built against.
+        # A bundle that wants onnxruntime_providers_cuda needs the GPU package and
+        # NVIDIA's redistribution texts; the probe near the end proves that asking
+        # for the provider without them stops the configure rather than shipping.
+        uses: ./.github/actions/onnx-runtime
+        with:
+          platform: win-x64
+
+      - name: CUDA toolkit
+        # Same action, pin and sub-packages as windows.yml: nvcc compiles the
+        # kernel, cudart is linked, cuobjdump is what check-ofx-artifact.bat
+        # --cuda --strict reads the device code back with.
+        uses: Jimver/cuda-toolkit@b8bf9c6c28f8a92fbb04dcfcaee872e60c57462d  # v0.2.36
+        with:
+          cuda: "12.9.1"
+          method: network
+          sub-packages: '["nvcc", "cudart", "cuobjdump"]'
+
+      - name: Ninja
+        shell: cmd
+        run: |
+          where ninja >nul 2>&1 || python -m pip install --quiet ninja
+          ninja --version
+
+      - name: CUDA bundle, compiled with nvcc and the switch on
+        shell: cmd
+        run: |
+          rmdir /s /q templates\minimal-cuda-ofx\build 2>nul
+          call templates\minimal-cuda-ofx\build.bat Release || exit /b 1
+          testkit\check-ofx-artifact.bat templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx --cuda --strict || exit /b 1
+
+      - name: Inference bundle, CPU-only by declaration
+        # The provider is off on purpose and by name: this job fetches the CPU
+        # package, so a provider bundle would be a configure failure, and a
+        # component nobody asked for is not missing. The switch still guards the
+        # runtime and the model-licence stage for what this build does ask for.
+        shell: cmd
+        run: |
+          rmdir /s /q templates\onnx-inference-ofx\build 2>nul
+          set "OFXPLUGIN_BUNDLE_CUDA_PROVIDER=OFF"
+          call templates\onnx-inference-ofx\build.bat Release || exit /b 1
+          testkit\check-ofx-artifact.bat templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx --strict || exit /b 1
+
+      - name: The switch reached the configure
+        # A job that thinks it set an option and a job that set it look the same
+        # in the log; the cache is what CMake actually used. Both templates are
+        # checked after their build, so a forwarding bug in either build.bat is
+        # named with the template instead of showing up as "the switch stopped
+        # working".
+        shell: bash
+        run: |
+          set -euo pipefail
+          for template in minimal-cuda-ofx onnx-inference-ofx; do
+            cache="templates/$template/build/CMakeCache.txt"
+            grep -q '^OFXPLUGIN_REQUIRE_ALL:BOOL=ON$' "$cache" || {
+              echo "::error title=$template built without the switch::$cache has no OFXPLUGIN_REQUIRE_ALL:BOOL=ON"
+              exit 1
+            }
+            echo "$template: OFXPLUGIN_REQUIRE_ALL=ON in $cache"
+          done
+
+      - name: Upload the bundles
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: ofx-bundles-${{ github.ref_name }}
+          path: |
+            templates/minimal-cuda-ofx/build/bundle/*.ofx.bundle
+            templates/onnx-inference-ofx/build/bundle/*.ofx.bundle
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: The switch fires when a component is asked for and absent
+        # The negative control for this job, and it runs after the upload on
+        # purpose: asking for the provider against the CPU package reconfigures
+        # the bundle's own build directory, which is allowed to end up broken
+        # once the good bundle has been handed over. Failing here means the
+        # release build can still ship a bundle missing what it was built for.
+        shell: cmd
+        run: |
+          set "OFXPLUGIN_BUNDLE_CUDA_PROVIDER=ON"
+          call templates\onnx-inference-ofx\build.bat Release > "%RUNNER_TEMP%\require-all-probe.log" 2>&1
+          set "STATUS=%ERRORLEVEL%"
+          type "%RUNNER_TEMP%\require-all-probe.log"
+          if "%STATUS%"=="0" goto :switchsilent
+          findstr /C:"OFXPLUGIN_REQUIRE_ALL=ON: this build asked for the component" "%RUNNER_TEMP%\require-all-probe.log" >nul
+          if errorlevel 1 goto :otherreason
+          findstr /I /C:"providers_cuda" "%RUNNER_TEMP%\require-all-probe.log" >nul
+          if errorlevel 1 goto :otherreason
+          echo the switch fired: exit %STATUS%, the provider was named, the sentence was there
+          goto :eof
+          :switchsilent
+          echo ::error title=The switch did not fire::the configure accepted a provider build with no provider in the package
+          exit /b 1
+          :otherreason
+          echo ::error title=The configure failed for another reason::the log has no OFXPLUGIN_REQUIRE_ALL sentence naming the provider
+          exit /b 1
+
+      - name: What this job does not prove
+        shell: bash
+        run: |
+          echo "::notice title=No GPU and no host on this runner::these bundles were compiled, checked and uploaded; no kernel ran, no provider loaded, no host rendered a frame. Those claims keep their own evidence rows."

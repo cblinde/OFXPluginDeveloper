@@ -148,6 +148,10 @@ if defined OFXPLUGIN_CUDA_RUNTIME_DIRS set "EXTRA=%EXTRA% "-DOFXPLUGIN_CUDA_RUNT
 rem The third switch, and it was the same bug: FROM_HOST=ON with no forward built a
 rem bundle that ships its own cuDNN and still reports a green suite.
 if defined OFXPLUGIN_CUDA_FROM_HOST set "EXTRA=%EXTRA% "-DOFXPLUGIN_CUDA_FROM_HOST=%OFXPLUGIN_CUDA_FROM_HOST%""
+rem The packaging switch: a build that ships sets this, and every component it
+rem asked for that is missing then stops the configure instead of shrinking the
+rem bundle. Unset means OFF, the developer default.
+if defined OFXPLUGIN_REQUIRE_ALL set "EXTRA=%EXTRA% "-DOFXPLUGIN_REQUIRE_ALL=%OFXPLUGIN_REQUIRE_ALL%""
 
 set "GENARG="
 if /I "!GEN!"=="Ninja" (

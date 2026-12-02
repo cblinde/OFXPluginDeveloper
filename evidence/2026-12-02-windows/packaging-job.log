@@ -1,0 +1,2088 @@
+# Row 52 - the packaging job, replayed on this machine
+
+`.github/workflows/package.yml` is the workflow row 52 asked for: it configures
+`templates/minimal-cuda-ofx` and `templates/onnx-inference-ofx` with
+`-DOFXPLUGIN_REQUIRE_ALL=ON` and uploads the bundles. The steps below are the
+job's own commands, run here on 2026-12-02 in the job's environment
+(`OFXPLUGIN_REQUIRE_ALL=ON`, `CMAKE_GENERATOR=Ninja`, `CPU_ONLY` empty) with the
+CUDA toolkit, the CPU ONNX Runtime package and MSVC that this machine has. The
+checkout is already present, so `OFX_SOURCE_DIR` points at it instead of
+`FetchContent` cloning it; the switch under test is unaffected by that.
+
+What is not replayed: the two GitHub actions themselves (checkout, setup-python,
+the ONNX Runtime action, the CUDA toolkit installer) and the upload step. The
+downloads are not part of the build; `tools/check-workflows.py` is what checks
+their pins and the job's deadline.
+
+## The job, step by step
+
+```
+===== [1/5] CUDA bundle, nvcc, OFXPLUGIN_REQUIRE_ALL=ON
+[build] CUDA toolkit: C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.0
+[build] generator: Ninja (no NVIDIA build customisations for the installed Visual Studio)
+Microsoft (R) C/C++-Optimierungscompiler Version 19.44.35224 f�r x64
+-- The CXX compiler identification is MSVC 19.44.35224.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/VC/Tools/MSVC/14.44.35207/bin/HostX64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- OpenFX SDK: ab779510b265 from 'Z:/Tools-DEV/OFXPluginDeveloper_Local/.ofx-ref'
+-- The CUDA compiler identification is NVIDIA 13.0.48 with host compiler MSVC 19.44.35224.0
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.0/bin/nvcc.exe - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.0/include;C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.0/include/cccl (found version "13.0.48")
+-- CUDA architectures: 75;80;86;89;90;100;120 (default list)
+-- Default gain: 1.0
+-- OFX plugin : MinimalCudaGain (CUDA ON)
+-- Bundle     : Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build/bundle/MinimalCudaGain.ofx.bundle
+-- Configuring done (8.8s)
+-- Generating done (0.1s)
+-- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build
+[0/2] Re-checking globbed directories...
+[1/13] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsLog.cpp.obj
+[2/13] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsPropertyValidation.cpp.obj
+[3/13] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsMultiThread.cpp.obj
+[4/13] Building CXX object CMakeFiles\execution_mode_test.dir\test\execution_mode_test.cpp.obj
+[5/13] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsCore.cpp.obj
+[6/13] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsProperty.cpp.obj
+[7/13] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsInteract.cpp.obj
+[8/13] Linking CXX executable execution_mode_test.exe
+[9/13] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsParams.cpp.obj
+[10/13] Building CXX object CMakeFiles\MinimalCudaGain.dir\src\Plugin.cpp.obj
+[11/13] Building CUDA object CMakeFiles\MinimalCudaGain.dir\src\Kernel.cu.obj
+Kernel.cu
+tmpxft_00000940_00000000-7_Kernel.compute_120.cudafe1.cpp
+[12/13] Building CXX object CMakeFiles\MinimalCudaGain.dir\ofx-entry\ofxsImageEffect-guarded.cpp.obj
+[13/13] Linking CXX shared module bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx
+
+Bundle: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle
+MinimalCudaGain.ofx
+  CUDA path: compiled in (device code is in the image; see the imports below)
+  layout: MinimalCudaGain.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.44.35207\bin\HostX64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents:
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-filesystem-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-math-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+  cuobjdump: C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.0\bin\cuobjdump.exe
+  device code: 7 cubin(s)
+[1/5] build exit 0
+  layout: MinimalCudaGain.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents:
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-filesystem-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-math-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+  cuobjdump: C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.0\bin\cuobjdump.exe
+  device code: 7 cubin(s)
+[1/5] artifact check exit 0
+===== [2/5] Inference bundle, CPU-only by declaration, switch on
+[build] generator: Ninja
+-- The CXX compiler identification is MSVC 19.50.35726.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/VC/Tools/MSVC/14.50.35717/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- OpenFX SDK: ab779510b265 from 'Z:/Tools-DEV/OFXPluginDeveloper_Local/.ofx-ref'
+-- ONNX Runtime include: Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ort-1.32.0/include
+-- ONNX Runtime library: not linked (loaded from beside the .ofx)
+-- Licence texts in Contents/Resources: 1 file(s)
+--   ONNXRuntime-LICENSE (1095 bytes, from Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/onnx-inference-ofx/licenses)
+-- OFX plugin : OnnxInference
+-- Bundle     : Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/onnx-inference-ofx/build/bundle/OnnxInference.ofx.bundle
+-- Configuring done (1.5s)
+-- Generating done (0.1s)
+-- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/onnx-inference-ofx/build
+[0/2] Re-checking globbed directories...
+[1/16] Building CXX object CMakeFiles\OnnxInference.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsLog.cpp.obj
+[2/16] Building CXX object CMakeFiles\OnnxInference.dir\src\AiCore.cpp.obj
+[3/16] Building CXX object CMakeFiles\OnnxInference.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsPropertyValidation.cpp.obj
+[4/16] Building CXX object CMakeFiles\OnnxInference.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsCore.cpp.obj
+[5/16] Building CXX object CMakeFiles\ai_pipeline_test.dir\src\AiCore.cpp.obj
+cl : Befehlszeile warning D9025 : "/W3" wird durch "/W4" �berschrieben
+[6/16] Building CXX object CMakeFiles\OnnxInference.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsInteract.cpp.obj
+[7/16] Building CXX object CMakeFiles\OnnxInference.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsProperty.cpp.obj
+[8/16] Building CXX object CMakeFiles\OnnxInference.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsMultiThread.cpp.obj
+[9/16] Building CXX object CMakeFiles\OnnxInference.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsParams.cpp.obj
+[10/16] Building CXX object CMakeFiles\OnnxInference.dir\src\Plugin.cpp.obj
+[11/16] Building CXX object CMakeFiles\ai_pipeline_test.dir\test\ai_pipeline_test.cpp.obj
+[12/16] Building CXX object CMakeFiles\ai_pipeline_test.dir\src\ModelRunner.cpp.obj
+cl : Befehlszeile warning D9025 : "/W3" wird durch "/W4" �berschrieben
+[13/16] Building CXX object CMakeFiles\OnnxInference.dir\src\ModelRunner.cpp.obj
+[14/16] Linking CXX executable ai_pipeline_test.exe; Copying onnxruntime-ofx.dll next to ai_pipeline_test.exe
+[15/16] Building CXX object CMakeFiles\OnnxInference.dir\ofx-entry\ofxsImageEffect-guarded.cpp.obj
+[16/16] Linking CXX shared module bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx; Bundling ONNX Runtime next to the .ofx as onnxruntime-ofx.dll
+
+Bundle: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\onnxruntime-ofx.dll
+  CUDA-major gate: 12 (no host directory found; using the major Resolve 21.2
+  ships - set OFXPLUGIN_HOST_DIR or RESOLVE_EXE to read it from a host)
+  no CUDA provider in this bundle, so the CUDA-major gate does not apply
+
+Exports and load-time imports:
+  layout: OnnxInference.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  notices: 1 ONNX Runtime text(s), 0 NVIDIA
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents:
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-filesystem-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+[2/5] build exit 0
+  layout: OnnxInference.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  notices: 1 ONNX Runtime text(s), 0 NVIDIA
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents:
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-filesystem-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+[2/5] artifact check exit 0
+===== [3/5] the switch reached the configure
+OFXPLUGIN_REQUIRE_ALL:BOOL=ON
+OFXPLUGIN_REQUIRE_ALL:BOOL=ON
+===== [4/5] negative control: provider asked for, none in the package
+probe exit 1 (non-zero is the expected answer)
+    OFXPLUGIN_REQUIRE_ALL=ON: this build asked for the component, so a configure that skips it would produce an artifact that is missing what the build was for. Drop the option that asked for it, or set -DOFXPLUGIN_REQUIRE_ALL=OFF if a partial build is what you want.
+  OFXPLUGIN_BUNDLE_CUDA_PROVIDER=ON but no onnxruntime_providers_cuda was
+===== [5/5] what the job would upload
+MinimalCudaGain.ofx.bundle
+OnnxInference.ofx.bundle
+MinimalCudaGain.ofx
+OnnxInference.ofx
+onnxruntime-ofx.dll
+```
+
+## The suites afterwards, without the switch
+
+The change adds an environment pass-through to both `build.bat` scripts, so the
+ordinary developer runs were repeated with the variable unset:
+
+```
+== [0/4] build skipped (nobuild) ==
+
+== [1/4] artifact (exports, dependents, device code) ==
+  layout: MinimalCudaGain.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents:
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-filesystem-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-math-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+  cuobjdump: C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.0\bin\cuobjdump.exe
+  device code: 7 cubin(s)
+
+Microsoft (R) C/C++-Optimierungscompiler Version 19.44.35224 f�r x64
+== [2/4] GPU harness (real device code, not emulated) ==
+gpu-kernel-test.cu
+tmpxft_00003bb4_00000000-7_gpu-kernel-test.cudafe1.cpp
+== the minimal-cuda-ofx kernels on real hardware ==
+device 0: NVIDIA GeForce RTX 3060, compute capability 8.6, 28 SMs, 12287 MiB
+runtime : CUDA 13.5 (13050), unified addressing yes, host-mapped yes
+[1/6] geometry, pitch and routing through the launcher
+[2/6] stream semantics
+  200 queued launches on one non-blocking stream, one sync: ok
+[3/6] concurrent launches from host threads
+  8 threads, 0 failing
+[4/6] zero-copy on host-mapped memory
+  128x64 on pinned mapped memory, no device allocation: ok
+[5/6] both kernels launched directly (bypassing the launcher)
+  vec4 (direct)  333x101 exact match
+  scalar (direct) 333x101 exact match
+[6/6] throughput: the kernel, the CPU loop it replaces, and a copy
+  1080p 1920x1080 (pitch 30720, pad 0): 2.1 MPix, 33.2 MB per buffer
+    vec4      0.215 ms/frame    309.0 GB/s effective
+    scalar    0.214 ms/frame    310.7 GB/s effective
+    CPU       3.775 ms/frame     17.6x slower than vec4
+    copy      7.785 ms/frame      8.5 GB/s over PCIe (H2D+D2H, pageable)
+  4K 3840x2160 (pitch 61440, pad 0): 8.3 MPix, 132.7 MB per buffer
+    vec4      0.878 ms/frame    302.1 GB/s effective
+    scalar    0.883 ms/frame    300.6 GB/s effective
+    CPU      14.688 ms/frame     16.7x slower than vec4
+    copy     30.408 ms/frame      8.7 GB/s over PCIe (H2D+D2H, pageable)
+  8K 7680x4320 (pitch 122880, pad 0): 33.2 MPix, 530.8 MB per buffer
+    vec4      3.432 ms/frame    309.4 GB/s effective
+    scalar    3.441 ms/frame    308.6 GB/s effective
+    CPU      58.851 ms/frame     17.2x slower than vec4
+    copy    116.054 ms/frame      9.1 GB/s over PCIe (H2D+D2H, pageable)
+  1919x1081 1919x1081 (pitch 30704, pad 0): 2.1 MPix, 33.2 MB per buffer
+    vec4      0.225 ms/frame    294.8 GB/s effective
+    scalar    0.213 ms/frame    311.0 GB/s effective
+    CPU       4.024 ms/frame     17.9x slower than vec4
+    copy      8.448 ms/frame      7.9 GB/s over PCIe (H2D+D2H, pageable)
+  1919+64 1919x1081 (pitch 30768, pad 64): 2.1 MPix, 33.3 MB per buffer
+    vec4      0.223 ms/frame    298.6 GB/s effective
+    scalar    0.214 ms/frame    311.3 GB/s effective
+    CPU       4.126 ms/frame     18.5x slower than vec4
+    copy      8.771 ms/frame      7.6 GB/s over PCIe (H2D+D2H, pageable)
+  1x1 1x1 (pitch 16, pad 0): 0.0 MPix, 0.0 MB per buffer
+    vec4      0.009 ms/frame      0.0 GB/s effective
+    scalar    0.013 ms/frame      0.0 GB/s effective
+    CPU       0.000 ms/frame      0.0x slower than vec4
+    copy      0.040 ms/frame      0.0 GB/s over PCIe (H2D+D2H, pageable)
+  63x1 63x1 (pitch 1008, pad 0): 0.0 MPix, 0.0 MB per buffer
+    vec4      0.011 ms/frame      0.2 GB/s effective
+    scalar    0.010 ms/frame      0.2 GB/s effective
+    CPU       0.000 ms/frame      0.0x slower than vec4
+    copy      0.030 ms/frame      0.1 GB/s over PCIe (H2D+D2H, pageable)
+
+gpu_kernel_test: 28 cases, 1399192 components, 4981 launches, 0 failed
+PASS: hardware matches the CPU reference bit for bit
+
+== [3/4] host contract (LoadLibraryExW + fake host) ==
+Der Befehl "vswhere.exe" ist entweder falsch geschrieben oder
+konnte nicht gefunden werden.
+  cuda: C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.0\bin\..
+fake_host.cpp
+contract_main.cpp
+Code wird generiert...
+  host profile: nuke
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - param 'gainAlpha' declared
+ok 24 - param 'gainAlpha' type
+ok 25 - clip 'Source' declared
+ok 26 - clip 'Output' declared
+ok 27 - kOfxActionCreateInstance
+ok 28 - host publishes the properties a probing plug-in reads
+ok 29 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 30 - identity clip is the source clip
+ok 31 - set param 'gain'
+ok 32 - isIdentity is false once a setting changes the output
+[stage] render
+ok 33 - kOfxImageEffectActionRender
+ok 34 - descriptor declares CPURenderSupported
+ok 35 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 36 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 37 - thumbnail render produces the same frame as a full render
+ok 38 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+ok 39 - label parameter 'device' contains "CUDA_ONLY"
+[stage] compare parameter
+ok 40 - destination is readable
+ok 41 - render applied the parameter value
+ok 42 - alpha is unchanged
+[stage] concurrency
+ok 43 - a second instance can be created
+ok 44 - two instances are live at the same time
+ok 45 - baseline gain on instance 0
+ok 46 - baseline gain on instance 1
+ok 47 - instance 0 accepts its own gain
+ok 48 - instance 1 accepts a different gain
+ok 49 - render instance 0 while instance 1 is alive
+ok 50 - render instance 1 with its own settings
+ok 51 - instance 0 used its own value, not its neighbour's
+ok 52 - instance 1 used its own value, not its neighbour's
+ok 53 - instance for parallel worker 2
+ok 54 - baseline gain on instance 2
+ok 55 - instance for parallel worker 3
+ok 56 - baseline gain on instance 3
+ok 57 - set gain on the instance of parallel worker 0
+ok 58 - set gain on the instance of parallel worker 1
+ok 59 - set gain on the instance of parallel worker 2
+ok 60 - set gain on the instance of parallel worker 3
+ok 61 - concurrent renders produced every record
+ok 62 - every concurrent render returned kOfxStatOK
+ok 63 - every concurrent render produced a readable destination
+ok 64 - concurrent instances kept their own parameter values
+ok 65 - destroy instance 3
+ok 66 - destroy instance 2
+ok 67 - destroy instance 1
+[stage] render at half
+ok 68 - descriptor declares RGBA16F
+ok 69 - set gain for the half pass
+ok 70 - render accepts an RGBA16F image
+ok 71 - destination is readable at half
+ok 72 - the RGBA16F frame is the source times the gain at that depth
+[stage] render at byte
+ok 73 - descriptor declares RGBA8
+ok 74 - set gain for the byte pass
+ok 75 - render accepts an RGBA8 image
+ok 76 - destination is readable at byte
+ok 77 - the RGBA8 frame is the source times the gain at that depth
+ok 78 - baseline render before the rejected window
+ok 79 - render rejects a window outside the source bounds
+ok 80 - destination is unchanged after the rejected render
+ok 81 - baseline render inside the destination bounds
+ok 82 - render rejects a window outside the destination bounds
+ok 83 - destination is unchanged after the rejected render
+ok 84 - kOfxActionDestroyInstance
+[stage] unload
+ok 85 - kOfxActionUnload
+ok 86 - unload cycle completed
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 87 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 88 - OfxGetNumberOfPlugins is exported
+ok 89 - OfxGetPlugin is exported
+ok 90 - OfxGetNumberOfPlugins() >= 1
+ok 91 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 92 - OfxGetPlugin(-1) is NULL
+ok 93 - OfxGetPlugin(0) returns a plug-in
+ok 94 - pluginApi
+ok 95 - apiVersion
+ok 96 - pluginIdentifier is non-empty
+ok 97 - pluginIdentifier
+ok 98 - pluginIdentifier stable across loads
+ok 99 - pluginVersion
+ok 100 - setHost is non-null
+ok 101 - mainEntry is non-null
+ok 102 - kOfxActionLoad
+ok 103 - kOfxActionDescribe
+ok 104 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 105 - descriptor lists the requested context
+ok 106 - descriptor sets a legal render thread safety
+ok 107 - param 'gain' declared
+ok 108 - param 'gain' type
+ok 109 - param 'gainAlpha' declared
+ok 110 - param 'gainAlpha' type
+ok 111 - clip 'Source' declared
+ok 112 - clip 'Output' declared
+ok 113 - kOfxActionCreateInstance
+ok 114 - host publishes the properties a probing plug-in reads
+ok 115 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 116 - identity clip is the source clip
+ok 117 - set param 'gain'
+ok 118 - isIdentity is false once a setting changes the output
+[stage] render
+ok 119 - kOfxImageEffectActionRender
+ok 120 - descriptor declares CPURenderSupported
+ok 121 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 122 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 123 - thumbnail render produces the same frame as a full render
+ok 124 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+ok 125 - label parameter 'device' contains "CUDA_ONLY"
+[stage] compare parameter
+ok 126 - destination is readable
+ok 127 - render applied the parameter value
+ok 128 - alpha is unchanged
+[stage] concurrency
+ok 129 - a second instance can be created
+ok 130 - two instances are live at the same time
+ok 131 - baseline gain on instance 0
+ok 132 - baseline gain on instance 1
+ok 133 - instance 0 accepts its own gain
+ok 134 - instance 1 accepts a different gain
+ok 135 - render instance 0 while instance 1 is alive
+ok 136 - render instance 1 with its own settings
+ok 137 - instance 0 used its own value, not its neighbour's
+ok 138 - instance 1 used its own value, not its neighbour's
+ok 139 - instance for parallel worker 2
+ok 140 - baseline gain on instance 2
+ok 141 - instance for parallel worker 3
+ok 142 - baseline gain on instance 3
+ok 143 - set gain on the instance of parallel worker 0
+ok 144 - set gain on the instance of parallel worker 1
+ok 145 - set gain on the instance of parallel worker 2
+ok 146 - set gain on the instance of parallel worker 3
+ok 147 - concurrent renders produced every record
+ok 148 - every concurrent render returned kOfxStatOK
+ok 149 - every concurrent render produced a readable destination
+ok 150 - concurrent instances kept their own parameter values
+ok 151 - destroy instance 3
+ok 152 - destroy instance 2
+ok 153 - destroy instance 1
+[stage] render at half
+ok 154 - descriptor declares RGBA16F
+ok 155 - set gain for the half pass
+ok 156 - render accepts an RGBA16F image
+ok 157 - destination is readable at half
+ok 158 - the RGBA16F frame is the source times the gain at that depth
+[stage] render at byte
+ok 159 - descriptor declares RGBA8
+ok 160 - set gain for the byte pass
+ok 161 - render accepts an RGBA8 image
+ok 162 - destination is readable at byte
+ok 163 - the RGBA8 frame is the source times the gain at that depth
+ok 164 - baseline render before the rejected window
+ok 165 - render rejects a window outside the source bounds
+ok 166 - destination is unchanged after the rejected render
+ok 167 - baseline render inside the destination bounds
+ok 168 - render rejects a window outside the destination bounds
+ok 169 - destination is unchanged after the rejected render
+ok 170 - kOfxActionDestroyInstance
+[stage] unload
+ok 171 - kOfxActionUnload
+ok 172 - unload cycle completed
+contract_test: 172 checks, 0 skipped, 0 failed
+  host profile: resolve
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - param 'gainAlpha' declared
+ok 24 - param 'gainAlpha' type
+ok 25 - clip 'Source' declared
+ok 26 - clip 'Output' declared
+ok 27 - kOfxActionCreateInstance
+ok 28 - host publishes the properties a probing plug-in reads
+ok 29 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 30 - identity clip is the source clip
+ok 31 - set param 'gain'
+ok 32 - isIdentity is false once a setting changes the output
+[stage] render
+ok 33 - kOfxImageEffectActionRender
+ok 34 - descriptor declares CPURenderSupported
+ok 35 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 36 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 37 - thumbnail render produces the same frame as a full render
+ok 38 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+ok 39 - label parameter 'device' contains "CUDA_ONLY"
+[stage] compare parameter
+ok 40 - destination is readable
+ok 41 - render applied the parameter value
+ok 42 - alpha is unchanged
+[stage] concurrency
+ok 43 - a second instance can be created
+ok 44 - two instances are live at the same time
+ok 45 - baseline gain on instance 0
+ok 46 - baseline gain on instance 1
+ok 47 - instance 0 accepts its own gain
+ok 48 - instance 1 accepts a different gain
+ok 49 - render instance 0 while instance 1 is alive
+ok 50 - render instance 1 with its own settings
+ok 51 - instance 0 used its own value, not its neighbour's
+ok 52 - instance 1 used its own value, not its neighbour's
+ok 53 - instance for parallel worker 2
+ok 54 - baseline gain on instance 2
+ok 55 - instance for parallel worker 3
+ok 56 - baseline gain on instance 3
+ok 57 - set gain on the instance of parallel worker 0
+ok 58 - set gain on the instance of parallel worker 1
+ok 59 - set gain on the instance of parallel worker 2
+ok 60 - set gain on the instance of parallel worker 3
+ok 61 - concurrent renders produced every record
+ok 62 - every concurrent render returned kOfxStatOK
+ok 63 - every concurrent render produced a readable destination
+ok 64 - concurrent instances kept their own parameter values
+ok 65 - destroy instance 3
+ok 66 - destroy instance 2
+ok 67 - destroy instance 1
+[stage] render at half
+ok 68 - descriptor declares RGBA16F
+ok 69 - set gain for the half pass
+ok 70 - render accepts an RGBA16F image
+ok 71 - destination is readable at half
+ok 72 - the RGBA16F frame is the source times the gain at that depth
+[stage] render at byte
+ok 73 - descriptor declares RGBA8
+ok 74 - set gain for the byte pass
+ok 75 - render accepts an RGBA8 image
+ok 76 - destination is readable at byte
+ok 77 - the RGBA8 frame is the source times the gain at that depth
+ok 78 - baseline render before the rejected window
+ok 79 - render rejects a window outside the source bounds
+ok 80 - destination is unchanged after the rejected render
+ok 81 - baseline render inside the destination bounds
+ok 82 - render rejects a window outside the destination bounds
+ok 83 - destination is unchanged after the rejected render
+ok 84 - kOfxActionDestroyInstance
+[stage] unload
+ok 85 - kOfxActionUnload
+ok 86 - unload cycle completed
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 87 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 88 - OfxGetNumberOfPlugins is exported
+ok 89 - OfxGetPlugin is exported
+ok 90 - OfxGetNumberOfPlugins() >= 1
+ok 91 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 92 - OfxGetPlugin(-1) is NULL
+ok 93 - OfxGetPlugin(0) returns a plug-in
+ok 94 - pluginApi
+ok 95 - apiVersion
+ok 96 - pluginIdentifier is non-empty
+ok 97 - pluginIdentifier
+ok 98 - pluginIdentifier stable across loads
+ok 99 - pluginVersion
+ok 100 - setHost is non-null
+ok 101 - mainEntry is non-null
+ok 102 - kOfxActionLoad
+ok 103 - kOfxActionDescribe
+ok 104 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 105 - descriptor lists the requested context
+ok 106 - descriptor sets a legal render thread safety
+ok 107 - param 'gain' declared
+ok 108 - param 'gain' type
+ok 109 - param 'gainAlpha' declared
+ok 110 - param 'gainAlpha' type
+ok 111 - clip 'Source' declared
+ok 112 - clip 'Output' declared
+ok 113 - kOfxActionCreateInstance
+ok 114 - host publishes the properties a probing plug-in reads
+ok 115 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 116 - identity clip is the source clip
+ok 117 - set param 'gain'
+ok 118 - isIdentity is false once a setting changes the output
+[stage] render
+ok 119 - kOfxImageEffectActionRender
+ok 120 - descriptor declares CPURenderSupported
+ok 121 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 122 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 123 - thumbnail render produces the same frame as a full render
+ok 124 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+ok 125 - label parameter 'device' contains "CUDA_ONLY"
+[stage] compare parameter
+ok 126 - destination is readable
+ok 127 - render applied the parameter value
+ok 128 - alpha is unchanged
+[stage] concurrency
+ok 129 - a second instance can be created
+ok 130 - two instances are live at the same time
+ok 131 - baseline gain on instance 0
+ok 132 - baseline gain on instance 1
+ok 133 - instance 0 accepts its own gain
+ok 134 - instance 1 accepts a different gain
+ok 135 - render instance 0 while instance 1 is alive
+ok 136 - render instance 1 with its own settings
+ok 137 - instance 0 used its own value, not its neighbour's
+ok 138 - instance 1 used its own value, not its neighbour's
+ok 139 - instance for parallel worker 2
+ok 140 - baseline gain on instance 2
+ok 141 - instance for parallel worker 3
+ok 142 - baseline gain on instance 3
+ok 143 - set gain on the instance of parallel worker 0
+ok 144 - set gain on the instance of parallel worker 1
+ok 145 - set gain on the instance of parallel worker 2
+ok 146 - set gain on the instance of parallel worker 3
+ok 147 - concurrent renders produced every record
+ok 148 - every concurrent render returned kOfxStatOK
+ok 149 - every concurrent render produced a readable destination
+ok 150 - concurrent instances kept their own parameter values
+ok 151 - destroy instance 3
+ok 152 - destroy instance 2
+ok 153 - destroy instance 1
+[stage] render at half
+ok 154 - descriptor declares RGBA16F
+ok 155 - set gain for the half pass
+ok 156 - render accepts an RGBA16F image
+ok 157 - destination is readable at half
+ok 158 - the RGBA16F frame is the source times the gain at that depth
+[stage] render at byte
+ok 159 - descriptor declares RGBA8
+ok 160 - set gain for the byte pass
+ok 161 - render accepts an RGBA8 image
+ok 162 - destination is readable at byte
+ok 163 - the RGBA8 frame is the source times the gain at that depth
+ok 164 - baseline render before the rejected window
+ok 165 - render rejects a window outside the source bounds
+ok 166 - destination is unchanged after the rejected render
+ok 167 - baseline render inside the destination bounds
+ok 168 - render rejects a window outside the destination bounds
+ok 169 - destination is unchanged after the rejected render
+ok 170 - kOfxActionDestroyInstance
+[stage] unload
+ok 171 - kOfxActionUnload
+ok 172 - unload cycle completed
+contract_test: 172 checks, 0 skipped, 0 failed
+  host profile: natron
+- host profile: Testkit Fake Host (natron: tiles, background renderer) (natron)
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - param 'gainAlpha' declared
+ok 24 - param 'gainAlpha' type
+ok 25 - clip 'Source' declared
+ok 26 - clip 'Output' declared
+ok 27 - kOfxActionCreateInstance
+ok 28 - host publishes the properties a probing plug-in reads
+ok 29 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 30 - identity clip is the source clip
+ok 31 - set param 'gain'
+ok 32 - isIdentity is false once a setting changes the output
+[stage] render
+ok 33 - kOfxImageEffectActionRender
+ok 34 - descriptor declares CPURenderSupported
+ok 35 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 36 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 37 - thumbnail render produces the same frame as a full render
+ok 38 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+ok 39 - label parameter 'device' contains "CUDA_ONLY"
+[stage] compare parameter
+ok 40 - destination is readable
+ok 41 - render applied the parameter value
+ok 42 - alpha is unchanged
+[stage] concurrency
+ok 43 - a second instance can be created
+ok 44 - two instances are live at the same time
+ok 45 - baseline gain on instance 0
+ok 46 - baseline gain on instance 1
+ok 47 - instance 0 accepts its own gain
+ok 48 - instance 1 accepts a different gain
+ok 49 - render instance 0 while instance 1 is alive
+ok 50 - render instance 1 with its own settings
+ok 51 - instance 0 used its own value, not its neighbour's
+ok 52 - instance 1 used its own value, not its neighbour's
+ok 53 - instance for parallel worker 2
+ok 54 - baseline gain on instance 2
+ok 55 - instance for parallel worker 3
+ok 56 - baseline gain on instance 3
+ok 57 - set gain on the instance of parallel worker 0
+ok 58 - set gain on the instance of parallel worker 1
+ok 59 - set gain on the instance of parallel worker 2
+ok 60 - set gain on the instance of parallel worker 3
+ok 61 - concurrent renders produced every record
+ok 62 - every concurrent render returned kOfxStatOK
+ok 63 - every concurrent render produced a readable destination
+ok 64 - concurrent instances kept their own parameter values
+ok 65 - destroy instance 3
+ok 66 - destroy instance 2
+ok 67 - destroy instance 1
+[stage] render at half
+ok 68 - descriptor declares RGBA16F
+ok 69 - set gain for the half pass
+ok 70 - render accepts an RGBA16F image
+ok 71 - destination is readable at half
+ok 72 - the RGBA16F frame is the source times the gain at that depth
+[stage] render at byte
+ok 73 - descriptor declares RGBA8
+ok 74 - set gain for the byte pass
+ok 75 - render accepts an RGBA8 image
+ok 76 - destination is readable at byte
+ok 77 - the RGBA8 frame is the source times the gain at that depth
+ok 78 - baseline render before the rejected window
+ok 79 - render rejects a window outside the source bounds
+ok 80 - destination is unchanged after the rejected render
+ok 81 - baseline render inside the destination bounds
+ok 82 - render rejects a window outside the destination bounds
+ok 83 - destination is unchanged after the rejected render
+ok 84 - kOfxActionDestroyInstance
+[stage] unload
+ok 85 - kOfxActionUnload
+ok 86 - unload cycle completed
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 87 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 88 - OfxGetNumberOfPlugins is exported
+ok 89 - OfxGetPlugin is exported
+ok 90 - OfxGetNumberOfPlugins() >= 1
+ok 91 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 92 - OfxGetPlugin(-1) is NULL
+ok 93 - OfxGetPlugin(0) returns a plug-in
+ok 94 - pluginApi
+ok 95 - apiVersion
+ok 96 - pluginIdentifier is non-empty
+ok 97 - pluginIdentifier
+ok 98 - pluginIdentifier stable across loads
+ok 99 - pluginVersion
+ok 100 - setHost is non-null
+ok 101 - mainEntry is non-null
+ok 102 - kOfxActionLoad
+ok 103 - kOfxActionDescribe
+ok 104 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 105 - descriptor lists the requested context
+ok 106 - descriptor sets a legal render thread safety
+ok 107 - param 'gain' declared
+ok 108 - param 'gain' type
+ok 109 - param 'gainAlpha' declared
+ok 110 - param 'gainAlpha' type
+ok 111 - clip 'Source' declared
+ok 112 - clip 'Output' declared
+ok 113 - kOfxActionCreateInstance
+ok 114 - host publishes the properties a probing plug-in reads
+ok 115 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 116 - identity clip is the source clip
+ok 117 - set param 'gain'
+ok 118 - isIdentity is false once a setting changes the output
+[stage] render
+ok 119 - kOfxImageEffectActionRender
+ok 120 - descriptor declares CPURenderSupported
+ok 121 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 122 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 123 - thumbnail render produces the same frame as a full render
+ok 124 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+ok 125 - label parameter 'device' contains "CUDA_ONLY"
+[stage] compare parameter
+ok 126 - destination is readable
+ok 127 - render applied the parameter value
+ok 128 - alpha is unchanged
+[stage] concurrency
+ok 129 - a second instance can be created
+ok 130 - two instances are live at the same time
+ok 131 - baseline gain on instance 0
+ok 132 - baseline gain on instance 1
+ok 133 - instance 0 accepts its own gain
+ok 134 - instance 1 accepts a different gain
+ok 135 - render instance 0 while instance 1 is alive
+ok 136 - render instance 1 with its own settings
+ok 137 - instance 0 used its own value, not its neighbour's
+ok 138 - instance 1 used its own value, not its neighbour's
+ok 139 - instance for parallel worker 2
+ok 140 - baseline gain on instance 2
+ok 141 - instance for parallel worker 3
+ok 142 - baseline gain on instance 3
+ok 143 - set gain on the instance of parallel worker 0
+ok 144 - set gain on the instance of parallel worker 1
+ok 145 - set gain on the instance of parallel worker 2
+ok 146 - set gain on the instance of parallel worker 3
+ok 147 - concurrent renders produced every record
+ok 148 - every concurrent render returned kOfxStatOK
+ok 149 - every concurrent render produced a readable destination
+ok 150 - concurrent instances kept their own parameter values
+ok 151 - destroy instance 3
+ok 152 - destroy instance 2
+ok 153 - destroy instance 1
+[stage] render at half
+ok 154 - descriptor declares RGBA16F
+ok 155 - set gain for the half pass
+ok 156 - render accepts an RGBA16F image
+ok 157 - destination is readable at half
+ok 158 - the RGBA16F frame is the source times the gain at that depth
+[stage] render at byte
+ok 159 - descriptor declares RGBA8
+ok 160 - set gain for the byte pass
+ok 161 - render accepts an RGBA8 image
+ok 162 - destination is readable at byte
+ok 163 - the RGBA8 frame is the source times the gain at that depth
+ok 164 - baseline render before the rejected window
+ok 165 - render rejects a window outside the source bounds
+ok 166 - destination is unchanged after the rejected render
+ok 167 - baseline render inside the destination bounds
+ok 168 - render rejects a window outside the destination bounds
+ok 169 - destination is unchanged after the rejected render
+ok 170 - kOfxActionDestroyInstance
+[stage] unload
+ok 171 - kOfxActionUnload
+ok 172 - unload cycle completed
+contract_test: 172 checks, 0 skipped, 0 failed
+  hybrid: auto, analysis pass on (1920x1080, --set analyse=1)
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - param 'gainAlpha' declared
+ok 24 - param 'gainAlpha' type
+ok 25 - param 'analyse' declared
+ok 26 - param 'analyse' type
+ok 27 - clip 'Source' declared
+ok 28 - clip 'Output' declared
+ok 29 - kOfxActionCreateInstance
+ok 30 - host publishes the properties a probing plug-in reads
+ok 31 - set param 'gain'
+ok 32 - set param 'analyse'
+[stage] render
+ok 33 - kOfxImageEffectActionRender
+ok 34 - descriptor declares CPURenderSupported
+ok 35 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 36 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 37 - thumbnail render produces the same frame as a full render
+ok 38 - label parameter 'device' = "CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 10.5 ms, mean 0.250 0.500 0.750 1.000, min 0.250, max 0.250, 2073600 p..."
+ok 39 - label parameter 'device' contains "CPU_CUDA_HYBRID"
+[stage] concurrency
+ok 40 - a second instance can be created
+ok 41 - two instances are live at the same time
+ok 42 - baseline gain on instance 0
+ok 43 - baseline analyse on instance 0
+ok 44 - baseline gain on instance 1
+ok 45 - baseline analyse on instance 1
+ok 46 - render instance 0 while instance 1 is alive
+ok 47 - render instance 1 with its own settings
+ok 48 - two instances with identical settings produce identical pixels
+ok 49 - instance for parallel worker 2
+ok 50 - baseline gain on instance 2
+ok 51 - baseline analyse on instance 2
+ok 52 - instance for parallel worker 3
+ok 53 - baseline gain on instance 3
+ok 54 - baseline analyse on instance 3
+ok 55 - concurrent renders produced every record
+ok 56 - every concurrent render returned kOfxStatOK
+ok 57 - every concurrent render produced a readable destination
+ok 58 - concurrent renders with identical settings are identical
+ok 59 - destroy instance 3
+ok 60 - destroy instance 2
+ok 61 - destroy instance 1
+ok 62 - kOfxActionDestroyInstance
+[stage] unload
+ok 63 - kOfxActionUnload
+ok 64 - unload cycle completed
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 65 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 66 - OfxGetNumberOfPlugins is exported
+ok 67 - OfxGetPlugin is exported
+ok 68 - OfxGetNumberOfPlugins() >= 1
+ok 69 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 70 - OfxGetPlugin(-1) is NULL
+ok 71 - OfxGetPlugin(0) returns a plug-in
+ok 72 - pluginApi
+ok 73 - apiVersion
+ok 74 - pluginIdentifier is non-empty
+ok 75 - pluginIdentifier
+ok 76 - pluginIdentifier stable across loads
+ok 77 - pluginVersion
+ok 78 - setHost is non-null
+ok 79 - mainEntry is non-null
+ok 80 - kOfxActionLoad
+ok 81 - kOfxActionDescribe
+ok 82 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 83 - descriptor lists the requested context
+ok 84 - descriptor sets a legal render thread safety
+ok 85 - param 'gain' declared
+ok 86 - param 'gain' type
+ok 87 - param 'gainAlpha' declared
+ok 88 - param 'gainAlpha' type
+ok 89 - param 'analyse' declared
+ok 90 - param 'analyse' type
+ok 91 - clip 'Source' declared
+ok 92 - clip 'Output' declared
+ok 93 - kOfxActionCreateInstance
+ok 94 - host publishes the properties a probing plug-in reads
+ok 95 - set param 'gain'
+ok 96 - set param 'analyse'
+[stage] render
+ok 97 - kOfxImageEffectActionRender
+ok 98 - descriptor declares CPURenderSupported
+ok 99 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 100 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 101 - thumbnail render produces the same frame as a full render
+ok 102 - label parameter 'device' = "CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 12.2 ms, mean 0.250 0.500 0.750 1.000, min 0.250, max 0.250, 2073600 p..."
+ok 103 - label parameter 'device' contains "CPU_CUDA_HYBRID"
+[stage] concurrency
+ok 104 - a second instance can be created
+ok 105 - two instances are live at the same time
+ok 106 - baseline gain on instance 0
+ok 107 - baseline analyse on instance 0
+ok 108 - baseline gain on instance 1
+ok 109 - baseline analyse on instance 1
+ok 110 - render instance 0 while instance 1 is alive
+ok 111 - render instance 1 with its own settings
+ok 112 - two instances with identical settings produce identical pixels
+ok 113 - instance for parallel worker 2
+ok 114 - baseline gain on instance 2
+ok 115 - baseline analyse on instance 2
+ok 116 - instance for parallel worker 3
+ok 117 - baseline gain on instance 3
+ok 118 - baseline analyse on instance 3
+ok 119 - concurrent renders produced every record
+ok 120 - every concurrent render returned kOfxStatOK
+ok 121 - every concurrent render produced a readable destination
+ok 122 - concurrent renders with identical settings are identical
+ok 123 - destroy instance 3
+ok 124 - destroy instance 2
+ok 125 - destroy instance 1
+ok 126 - kOfxActionDestroyInstance
+[stage] unload
+ok 127 - kOfxActionUnload
+ok 128 - unload cycle completed
+contract_test: 128 checks, 0 skipped, 0 failed
+  host profile: resolve, OFXPLUGIN_GPU_MODE=gpux (unrecognised)
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - param 'gainAlpha' declared
+ok 24 - param 'gainAlpha' type
+ok 25 - clip 'Source' declared
+ok 26 - clip 'Output' declared
+ok 27 - kOfxActionCreateInstance
+ok 28 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 29 - kOfxImageEffectActionRender
+ok 30 - descriptor declares CPURenderSupported
+ok 31 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 32 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 33 - thumbnail render produces the same frame as a full render
+ok 34 - label parameter 'device' = "CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers; OFXPLUGIN_GPU_MODE='gpux' is not auto|cpu|cuda|hybrid"
+ok 35 - label parameter 'device' contains "OFXPLUGIN_GPU_MODE='gpux' is not auto|cpu|cuda|hybrid"
+[stage] concurrency
+ok 36 - a second instance can be created
+ok 37 - two instances are live at the same time
+ok 38 - render instance 0 while instance 1 is alive
+ok 39 - render instance 1 with its own settings
+ok 40 - two instances with identical settings produce identical pixels
+ok 41 - instance for parallel worker 2
+ok 42 - instance for parallel worker 3
+ok 43 - concurrent renders produced every record
+ok 44 - every concurrent render returned kOfxStatOK
+ok 45 - every concurrent render produced a readable destination
+ok 46 - concurrent renders with identical settings are identical
+ok 47 - destroy instance 3
+ok 48 - destroy instance 2
+ok 49 - destroy instance 1
+ok 50 - kOfxActionDestroyInstance
+[stage] unload
+ok 51 - kOfxActionUnload
+ok 52 - unload cycle completed
+ok 53 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 54 - OfxGetNumberOfPlugins is exported
+ok 55 - OfxGetPlugin is exported
+ok 56 - OfxGetNumberOfPlugins() >= 1
+ok 57 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 58 - OfxGetPlugin(-1) is NULL
+ok 59 - OfxGetPlugin(0) returns a plug-in
+ok 60 - pluginApi
+ok 61 - apiVersion
+ok 62 - pluginIdentifier is non-empty
+ok 63 - pluginIdentifier
+ok 64 - pluginIdentifier stable across loads
+ok 65 - pluginVersion
+ok 66 - setHost is non-null
+ok 67 - mainEntry is non-null
+ok 68 - kOfxActionLoad
+ok 69 - kOfxActionDescribe
+ok 70 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 71 - descriptor lists the requested context
+ok 72 - descriptor sets a legal render thread safety
+ok 73 - param 'gain' declared
+ok 74 - param 'gain' type
+ok 75 - param 'gainAlpha' declared
+ok 76 - param 'gainAlpha' type
+ok 77 - clip 'Source' declared
+ok 78 - clip 'Output' declared
+ok 79 - kOfxActionCreateInstance
+ok 80 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 81 - kOfxImageEffectActionRender
+ok 82 - descriptor declares CPURenderSupported
+ok 83 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 84 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 85 - thumbnail render produces the same frame as a full render
+ok 86 - label parameter 'device' = "CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers; OFXPLUGIN_GPU_MODE='gpux' is not auto|cpu|cuda|hybrid"
+ok 87 - label parameter 'device' contains "OFXPLUGIN_GPU_MODE='gpux' is not auto|cpu|cuda|hybrid"
+[stage] concurrency
+ok 88 - a second instance can be created
+ok 89 - two instances are live at the same time
+ok 90 - render instance 0 while instance 1 is alive
+ok 91 - render instance 1 with its own settings
+ok 92 - two instances with identical settings produce identical pixels
+ok 93 - instance for parallel worker 2
+ok 94 - instance for parallel worker 3
+ok 95 - concurrent renders produced every record
+ok 96 - every concurrent render returned kOfxStatOK
+ok 97 - every concurrent render produced a readable destination
+ok 98 - concurrent renders with identical settings are identical
+ok 99 - destroy instance 3
+ok 100 - destroy instance 2
+ok 101 - destroy instance 1
+ok 102 - kOfxActionDestroyInstance
+[stage] unload
+ok 103 - kOfxActionUnload
+ok 104 - unload cycle completed
+contract_test: 104 checks, 0 skipped, 0 failed
+rem ---- [4] execution mode --------------------------------------------------
+
+== [4/4] execution-mode gates (no GPU needed) ==
+  label: CUDA_ONLY - CUDA_ONLY requested
+  label: CUDA_ONLY - no independent CPU work to overlap
+  label: CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers
+  label: CUDA_ONLY - CUDA_ONLY requested; OFXPLUGIN_GPU_MODE='gpux' is not auto|cpu|cuda|hybrid
+execution_mode_test: 38 cases, 0 failed
+all Windows checks passed
+== [1/6] build (Release) ==
+[build] reusing generator from build\CMakeCache.txt: Ninja
+[build] generator: Ninja
+-- OpenFX SDK: ab779510b265 from 'Z:/Tools-DEV/OFXPluginDeveloper_Local/.ofx-ref'
+-- ONNX Runtime include: Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ort-1.32.0/include
+-- ONNX Runtime library: not linked (loaded from beside the .ofx)
+-- Licence texts in Contents/Resources: 1 file(s)
+--   ONNXRuntime-LICENSE (1095 bytes, from Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/onnx-inference-ofx/licenses)
+-- OFX plugin : OnnxInference
+-- Bundle     : Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/onnx-inference-ofx/build/bundle/OnnxInference.ofx.bundle
+-- Configuring done (0.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/onnx-inference-ofx/build
+[0/2] Re-checking globbed directories...
+[1/2] Building CXX object CMakeFiles\OnnxInference.dir\ofx-entry\ofxsImageEffect-guarded.cpp.obj
+[2/2] Linking CXX shared module bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx; Bundling ONNX Runtime next to the .ofx as onnxruntime-ofx.dll
+
+Bundle: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\onnxruntime-ofx.dll
+  CUDA-major gate: 12 (no host directory found; using the major Resolve 21.2
+  ships - set OFXPLUGIN_HOST_DIR or RESOLVE_EXE to read it from a host)
+  no CUDA provider in this bundle, so the CUDA-major gate does not apply
+
+Exports and load-time imports:
+  layout: OnnxInference.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  notices: 1 ONNX Runtime text(s), 0 NVIDIA
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents:
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-filesystem-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+
+== [2/6] inference pipeline (ai_pipeline_test) ==
+model : Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models/test_conv.onnx  (c=3 h=48 w=64)
+  model channel count matches the fixture                  ok
+provider: CPU (1 thread)
+          (CPU path: arena_extend_strategy is a CUDA option and was not requested)
+  two instances share one session                          ok
+  the second instance does not load the model again        ok
+  a different thread count gets a session of its own       ok
+  a different provider gets a session of its own           ok
+  a different precision gets a session of its own          ok
+  the session is freed with the last instance              ok
+  the next instance loads it again                         ok
+  memory    session 1 +4 KiB, session 2 separate +16 KiB, holder of the shared one +0 KiB
+[1b/4] premultiplied frame: divided on the way in, restored on the way out
+  pack(unpremultiply): RGB/A, and A==0 stays 0             ok  (0)
+  unpack(premultiply): RGB*A again                         ok  (0)
+  unpack: alpha untouched                                  ok  (0.5)
+[1/4] PackRGB / UnpackRGB round-trip
+  tight rows, origin (0,0) : pack 64x48                    ok  (0)
+  tight rows, origin (0,0) : pack 1x1                      ok  (0)
+  tight rows, origin (0,0) : pack 32x16                    ok  (0)
+  tight rows, origin (0,0) : pack 3x5                      ok  (0)
+  tight rows, origin (0,0) : RGB written                   ok
+  tight rows, origin (0,0) : alpha untouched               ok
+  padded rows (+3 px), origin (2,1) : pack 1x1             ok  (0)
+  padded rows (+3 px), origin (2,1) : pack 32x16           ok  (0)
+  padded rows (+3 px), origin (2,1) : pack 3x5             ok  (0)
+  padded rows (+3 px), origin (2,1) : RGB written          ok
+  padded rows (+3 px), origin (2,1) : alpha untouched      ok
+  negative row stride : pack 64x48                         ok  (0)
+  negative row stride : pack 1x1                           ok  (0)
+  negative row stride : pack 32x16                         ok  (0)
+  negative row stride : pack 3x5                           ok  (0)
+  negative row stride : RGB written                        ok
+  negative row stride : alpha untouched                    ok
+[2/4] whole-frame inference vs Python golden
+  max |c++ - python| over the frame                        ok  (0)
+  the two-input fixture reports two inputs                 ok
+  input 0 is the RGB image                                 ok
+  input 1 is the one-channel mask                          ok
+  asking for a third input throws instead of answering     ok
+  whole-frame run: out = image * (1 - mask)                ok  (1.49012e-08)
+  tiled run gives the same frame as the whole one          ok  (1.49012e-08)
+  an opaque frame packs as a mask of zeros                 ok  (0)
+  a transparent frame packs as a mask of ones              ok  (0)
+  one plane into a two-input model is refused              ok
+  two planes into the one-input model are refused          ok
+  a profiled run logs one event per node                   ok
+  no node ran on a provider the label does not name        ok
+  device label checked against the trace                   skip
+       label is 'CPU (1 thread)'; no device provider on this machine
+  a CUDA-only label does not admit a CPU node              ok
+  a CPU label does not admit a CUDA node                   ok
+  a label that says nodes were left on the CPU admits one  ok
+  construction runs one inference before any frame         ok
+[1;31m2026-12-02 21:16:35.2760614 [E:onnxruntime:, sequential_executor.cc:677 onnxruntime::ExecuteKernel] Non-zero status code returned while running Gather node. Name:'' Status Message: indices element out of data bounds, idx=5 must be within the inclusive range [-1,0][m
+  a model that loads but cannot run is refused at load time ok
+       ModelRunner: the model loads but cannot run: Non-zero status code returned while running Gather node. Name:'' Status Message: indices element out of data bounds, idx...
+[3/4] tiled inference vs whole-frame inference
+  tile=5 halo=1 matches whole                              ok  (0)
+  tile=13 halo=1 matches whole                             ok  (0)
+  tile=17 halo=1 matches whole                             ok  (0)
+  tile=256 halo=1 matches whole                            ok  (0)
+  odd 1x1 tiled matches whole                              ok  (0)
+  odd 7x5 tiled matches whole                              ok  (0)
+  odd 64x3 tiled matches whole                             ok  (0)
+  odd 3x48 tiled matches whole                             ok  (0)
+  tile=13 halo=-1 is clamped to halo=0                     ok  (0)
+  tile=13 halo=-7 is clamped to halo=0                     ok  (0)
+[4/4] negative controls: wrong blending, negative halo, bad rect
+  tile=13 halo=0 disagrees with whole (expected)           ok  (0.263276)
+  Add rejects a core rect outside its data rect            ok
+
+PASS: inference pipeline behaves as specified
+  pipeline on CUDA      : NOT RUN - this bundle ships no CUDA provider
+
+== [3/6] host contract (LoadLibraryExW + fake host), exact golden ==
+Der Befehl "vswhere.exe" ist entweder falsch geschrieben oder
+konnte nicht gefunden werden.
+fake_host.cpp
+contract_main.cpp
+Code wird generiert...
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx
+  host profiles: nuke, resolve, natron (reference fuzz: cpu, 4 render threads)
+  host profile: nuke
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - param 'tileSize' declared
+ok 23 - param 'tileSize' type
+ok 24 - param 'halo' declared
+ok 25 - param 'halo' type
+ok 26 - clip 'Source' declared
+ok 27 - clip 'Output' declared
+ok 28 - kOfxActionCreateInstance
+ok 29 - host publishes the properties a probing plug-in reads
+ok 30 - set param 'halo'
+[stage] render
+ok 31 - kOfxImageEffectActionRender
+ok 32 - descriptor declares CPURenderSupported
+ok 33 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 34 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 35 - thumbnail render produces the same frame as a full render
+ok 36 - label parameter 'provider' = "CPU (1 thread) - fallback: CUDA execution provider is not enabled in this build."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 37 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 38 - destination is readable
+ok 39 - render matches the golden
+[stage] concurrency
+ok 40 - a second instance can be created
+ok 41 - two instances are live at the same time
+ok 42 - baseline halo on instance 0
+ok 43 - baseline halo on instance 1
+ok 44 - render instance 0 while instance 1 is alive
+ok 45 - render instance 1 with its own settings
+ok 46 - two instances with identical settings produce identical pixels
+ok 47 - instance for parallel worker 2
+ok 48 - baseline halo on instance 2
+ok 49 - instance for parallel worker 3
+ok 50 - baseline halo on instance 3
+ok 51 - concurrent renders produced every record
+ok 52 - every concurrent render returned kOfxStatOK
+ok 53 - every concurrent render produced a readable destination
+ok 54 - concurrent renders with identical settings are identical
+ok 55 - destroy instance 3
+ok 56 - destroy instance 2
+ok 57 - destroy instance 1
+[stage] byte destination
+ok 58 - render rejects a byte image
+[stage] roi region
+ok 59 - getRegionsOfInterest answers for the source clip
+ok 60 - source RoI is the requested region grown by its halo
+ok 61 - getRegionsOfInterest answers at the source bounds
+ok 62 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 63 - roi context: whole-frame render
+ok 64 - roi context: destination is readable
+ok 65 - roi context: render of an inset window
+ok 66 - roi context: the inset window matches the whole frame bit for bit
+ok 67 - roi context: render of the same window without a context region
+ok 68 - roi context: without a context region the same window differs
+ok 69 - baseline render before the rejected window
+ok 70 - render rejects a window outside the source bounds
+ok 71 - destination is unchanged after the rejected render
+ok 72 - baseline render inside the destination bounds
+ok 73 - render rejects a window outside the destination bounds
+ok 74 - destination is unchanged after the rejected render
+ok 75 - kOfxActionDestroyInstance
+[stage] unload
+ok 76 - kOfxActionUnload
+ok 77 - unload cycle completed
+ok 78 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 79 - OfxGetNumberOfPlugins is exported
+ok 80 - OfxGetPlugin is exported
+ok 81 - OfxGetNumberOfPlugins() >= 1
+ok 82 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 83 - OfxGetPlugin(-1) is NULL
+ok 84 - OfxGetPlugin(0) returns a plug-in
+ok 85 - pluginApi
+ok 86 - apiVersion
+ok 87 - pluginIdentifier is non-empty
+ok 88 - pluginIdentifier
+ok 89 - pluginIdentifier stable across loads
+ok 90 - pluginVersion
+ok 91 - setHost is non-null
+ok 92 - mainEntry is non-null
+ok 93 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 94 - kOfxActionLoad
+ok 95 - kOfxActionDescribe
+ok 96 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 97 - descriptor lists the requested context
+ok 98 - descriptor sets a legal render thread safety
+ok 99 - param 'tileSize' declared
+ok 100 - param 'tileSize' type
+ok 101 - param 'halo' declared
+ok 102 - param 'halo' type
+ok 103 - clip 'Source' declared
+ok 104 - clip 'Output' declared
+ok 105 - kOfxActionCreateInstance
+ok 106 - host publishes the properties a probing plug-in reads
+ok 107 - set param 'halo'
+[stage] render
+ok 108 - kOfxImageEffectActionRender
+ok 109 - descriptor declares CPURenderSupported
+ok 110 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 111 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 112 - thumbnail render produces the same frame as a full render
+ok 113 - label parameter 'provider' = "CPU (1 thread) - fallback: CUDA execution provider is not enabled in this build."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 114 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 115 - destination is readable
+ok 116 - render matches the golden
+[stage] concurrency
+ok 117 - a second instance can be created
+ok 118 - two instances are live at the same time
+ok 119 - baseline halo on instance 0
+ok 120 - baseline halo on instance 1
+ok 121 - render instance 0 while instance 1 is alive
+ok 122 - render instance 1 with its own settings
+ok 123 - two instances with identical settings produce identical pixels
+ok 124 - instance for parallel worker 2
+ok 125 - baseline halo on instance 2
+ok 126 - instance for parallel worker 3
+ok 127 - baseline halo on instance 3
+ok 128 - concurrent renders produced every record
+ok 129 - every concurrent render returned kOfxStatOK
+ok 130 - every concurrent render produced a readable destination
+ok 131 - concurrent renders with identical settings are identical
+ok 132 - destroy instance 3
+ok 133 - destroy instance 2
+ok 134 - destroy instance 1
+[stage] byte destination
+ok 135 - render rejects a byte image
+[stage] roi region
+ok 136 - getRegionsOfInterest answers for the source clip
+ok 137 - source RoI is the requested region grown by its halo
+ok 138 - getRegionsOfInterest answers at the source bounds
+ok 139 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 140 - roi context: whole-frame render
+ok 141 - roi context: destination is readable
+ok 142 - roi context: render of an inset window
+ok 143 - roi context: the inset window matches the whole frame bit for bit
+ok 144 - roi context: render of the same window without a context region
+ok 145 - roi context: without a context region the same window differs
+ok 146 - baseline render before the rejected window
+ok 147 - render rejects a window outside the source bounds
+ok 148 - destination is unchanged after the rejected render
+ok 149 - baseline render inside the destination bounds
+ok 150 - render rejects a window outside the destination bounds
+ok 151 - destination is unchanged after the rejected render
+ok 152 - kOfxActionDestroyInstance
+[stage] unload
+ok 153 - kOfxActionUnload
+ok 154 - unload cycle completed
+contract_test: 154 checks, 0 skipped, 0 failed
+  host profile: resolve
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - param 'tileSize' declared
+ok 23 - param 'tileSize' type
+ok 24 - param 'halo' declared
+ok 25 - param 'halo' type
+ok 26 - clip 'Source' declared
+ok 27 - clip 'Output' declared
+ok 28 - kOfxActionCreateInstance
+ok 29 - host publishes the properties a probing plug-in reads
+ok 30 - set param 'halo'
+[stage] render
+ok 31 - kOfxImageEffectActionRender
+ok 32 - descriptor declares CPURenderSupported
+ok 33 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 34 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 35 - thumbnail render produces the same frame as a full render
+ok 36 - label parameter 'provider' = "CPU (1 thread) - fallback: CUDA execution provider is not enabled in this build."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 37 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 38 - destination is readable
+ok 39 - render matches the golden
+[stage] concurrency
+ok 40 - a second instance can be created
+ok 41 - two instances are live at the same time
+ok 42 - baseline halo on instance 0
+ok 43 - baseline halo on instance 1
+ok 44 - render instance 0 while instance 1 is alive
+ok 45 - render instance 1 with its own settings
+ok 46 - two instances with identical settings produce identical pixels
+ok 47 - instance for parallel worker 2
+ok 48 - baseline halo on instance 2
+ok 49 - instance for parallel worker 3
+ok 50 - baseline halo on instance 3
+ok 51 - concurrent renders produced every record
+ok 52 - every concurrent render returned kOfxStatOK
+ok 53 - every concurrent render produced a readable destination
+ok 54 - concurrent renders with identical settings are identical
+ok 55 - destroy instance 3
+ok 56 - destroy instance 2
+ok 57 - destroy instance 1
+[stage] byte destination
+ok 58 - render rejects a byte image
+[stage] roi region
+ok 59 - getRegionsOfInterest answers for the source clip
+ok 60 - source RoI is the requested region grown by its halo
+ok 61 - getRegionsOfInterest answers at the source bounds
+ok 62 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 63 - roi context: whole-frame render
+ok 64 - roi context: destination is readable
+ok 65 - roi context: render of an inset window
+ok 66 - roi context: the inset window matches the whole frame bit for bit
+ok 67 - roi context: render of the same window without a context region
+ok 68 - roi context: without a context region the same window differs
+ok 69 - baseline render before the rejected window
+ok 70 - render rejects a window outside the source bounds
+ok 71 - destination is unchanged after the rejected render
+ok 72 - baseline render inside the destination bounds
+ok 73 - render rejects a window outside the destination bounds
+ok 74 - destination is unchanged after the rejected render
+ok 75 - kOfxActionDestroyInstance
+[stage] unload
+ok 76 - kOfxActionUnload
+ok 77 - unload cycle completed
+ok 78 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 79 - OfxGetNumberOfPlugins is exported
+ok 80 - OfxGetPlugin is exported
+ok 81 - OfxGetNumberOfPlugins() >= 1
+ok 82 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 83 - OfxGetPlugin(-1) is NULL
+ok 84 - OfxGetPlugin(0) returns a plug-in
+ok 85 - pluginApi
+ok 86 - apiVersion
+ok 87 - pluginIdentifier is non-empty
+ok 88 - pluginIdentifier
+ok 89 - pluginIdentifier stable across loads
+ok 90 - pluginVersion
+ok 91 - setHost is non-null
+ok 92 - mainEntry is non-null
+ok 93 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 94 - kOfxActionLoad
+ok 95 - kOfxActionDescribe
+ok 96 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 97 - descriptor lists the requested context
+ok 98 - descriptor sets a legal render thread safety
+ok 99 - param 'tileSize' declared
+ok 100 - param 'tileSize' type
+ok 101 - param 'halo' declared
+ok 102 - param 'halo' type
+ok 103 - clip 'Source' declared
+ok 104 - clip 'Output' declared
+ok 105 - kOfxActionCreateInstance
+ok 106 - host publishes the properties a probing plug-in reads
+ok 107 - set param 'halo'
+[stage] render
+ok 108 - kOfxImageEffectActionRender
+ok 109 - descriptor declares CPURenderSupported
+ok 110 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 111 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 112 - thumbnail render produces the same frame as a full render
+ok 113 - label parameter 'provider' = "CPU (1 thread) - fallback: CUDA execution provider is not enabled in this build."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 114 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 115 - destination is readable
+ok 116 - render matches the golden
+[stage] concurrency
+ok 117 - a second instance can be created
+ok 118 - two instances are live at the same time
+ok 119 - baseline halo on instance 0
+ok 120 - baseline halo on instance 1
+ok 121 - render instance 0 while instance 1 is alive
+ok 122 - render instance 1 with its own settings
+ok 123 - two instances with identical settings produce identical pixels
+ok 124 - instance for parallel worker 2
+ok 125 - baseline halo on instance 2
+ok 126 - instance for parallel worker 3
+ok 127 - baseline halo on instance 3
+ok 128 - concurrent renders produced every record
+ok 129 - every concurrent render returned kOfxStatOK
+ok 130 - every concurrent render produced a readable destination
+ok 131 - concurrent renders with identical settings are identical
+ok 132 - destroy instance 3
+ok 133 - destroy instance 2
+ok 134 - destroy instance 1
+[stage] byte destination
+ok 135 - render rejects a byte image
+[stage] roi region
+ok 136 - getRegionsOfInterest answers for the source clip
+ok 137 - source RoI is the requested region grown by its halo
+ok 138 - getRegionsOfInterest answers at the source bounds
+ok 139 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 140 - roi context: whole-frame render
+ok 141 - roi context: destination is readable
+ok 142 - roi context: render of an inset window
+ok 143 - roi context: the inset window matches the whole frame bit for bit
+ok 144 - roi context: render of the same window without a context region
+ok 145 - roi context: without a context region the same window differs
+ok 146 - baseline render before the rejected window
+ok 147 - render rejects a window outside the source bounds
+ok 148 - destination is unchanged after the rejected render
+ok 149 - baseline render inside the destination bounds
+ok 150 - render rejects a window outside the destination bounds
+ok 151 - destination is unchanged after the rejected render
+ok 152 - kOfxActionDestroyInstance
+[stage] unload
+ok 153 - kOfxActionUnload
+ok 154 - unload cycle completed
+contract_test: 154 checks, 0 skipped, 0 failed
+  host profile: natron
+- host profile: Testkit Fake Host (natron: tiles, background renderer) (natron)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - param 'tileSize' declared
+ok 23 - param 'tileSize' type
+ok 24 - param 'halo' declared
+ok 25 - param 'halo' type
+ok 26 - clip 'Source' declared
+ok 27 - clip 'Output' declared
+ok 28 - kOfxActionCreateInstance
+ok 29 - host publishes the properties a probing plug-in reads
+ok 30 - set param 'halo'
+[stage] render
+ok 31 - kOfxImageEffectActionRender
+ok 32 - descriptor declares CPURenderSupported
+ok 33 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 34 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 35 - thumbnail render produces the same frame as a full render
+ok 36 - label parameter 'provider' = "CPU (1 thread) - fallback: CUDA execution provider is not enabled in this build."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 37 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 38 - destination is readable
+ok 39 - render matches the golden
+[stage] concurrency
+ok 40 - a second instance can be created
+ok 41 - two instances are live at the same time
+ok 42 - baseline halo on instance 0
+ok 43 - baseline halo on instance 1
+ok 44 - render instance 0 while instance 1 is alive
+ok 45 - render instance 1 with its own settings
+ok 46 - two instances with identical settings produce identical pixels
+ok 47 - instance for parallel worker 2
+ok 48 - baseline halo on instance 2
+ok 49 - instance for parallel worker 3
+ok 50 - baseline halo on instance 3
+ok 51 - concurrent renders produced every record
+ok 52 - every concurrent render returned kOfxStatOK
+ok 53 - every concurrent render produced a readable destination
+ok 54 - concurrent renders with identical settings are identical
+ok 55 - destroy instance 3
+ok 56 - destroy instance 2
+ok 57 - destroy instance 1
+[stage] byte destination
+ok 58 - render rejects a byte image
+[stage] roi region
+ok 59 - getRegionsOfInterest answers for the source clip
+ok 60 - source RoI is the requested region grown by its halo
+ok 61 - getRegionsOfInterest answers at the source bounds
+ok 62 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 63 - roi context: whole-frame render
+ok 64 - roi context: destination is readable
+ok 65 - roi context: render of an inset window
+ok 66 - roi context: the inset window matches the whole frame bit for bit
+ok 67 - roi context: render of the same window without a context region
+ok 68 - roi context: without a context region the same window differs
+ok 69 - baseline render before the rejected window
+ok 70 - render rejects a window outside the source bounds
+ok 71 - destination is unchanged after the rejected render
+ok 72 - baseline render inside the destination bounds
+ok 73 - render rejects a window outside the destination bounds
+ok 74 - destination is unchanged after the rejected render
+ok 75 - kOfxActionDestroyInstance
+[stage] unload
+ok 76 - kOfxActionUnload
+ok 77 - unload cycle completed
+ok 78 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 79 - OfxGetNumberOfPlugins is exported
+ok 80 - OfxGetPlugin is exported
+ok 81 - OfxGetNumberOfPlugins() >= 1
+ok 82 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 83 - OfxGetPlugin(-1) is NULL
+ok 84 - OfxGetPlugin(0) returns a plug-in
+ok 85 - pluginApi
+ok 86 - apiVersion
+ok 87 - pluginIdentifier is non-empty
+ok 88 - pluginIdentifier
+ok 89 - pluginIdentifier stable across loads
+ok 90 - pluginVersion
+ok 91 - setHost is non-null
+ok 92 - mainEntry is non-null
+ok 93 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 94 - kOfxActionLoad
+ok 95 - kOfxActionDescribe
+ok 96 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 97 - descriptor lists the requested context
+ok 98 - descriptor sets a legal render thread safety
+ok 99 - param 'tileSize' declared
+ok 100 - param 'tileSize' type
+ok 101 - param 'halo' declared
+ok 102 - param 'halo' type
+ok 103 - clip 'Source' declared
+ok 104 - clip 'Output' declared
+ok 105 - kOfxActionCreateInstance
+ok 106 - host publishes the properties a probing plug-in reads
+ok 107 - set param 'halo'
+[stage] render
+ok 108 - kOfxImageEffectActionRender
+ok 109 - descriptor declares CPURenderSupported
+ok 110 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 111 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 112 - thumbnail render produces the same frame as a full render
+ok 113 - label parameter 'provider' = "CPU (1 thread) - fallback: CUDA execution provider is not enabled in this build."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 114 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 115 - destination is readable
+ok 116 - render matches the golden
+[stage] concurrency
+ok 117 - a second instance can be created
+ok 118 - two instances are live at the same time
+ok 119 - baseline halo on instance 0
+ok 120 - baseline halo on instance 1
+ok 121 - render instance 0 while instance 1 is alive
+ok 122 - render instance 1 with its own settings
+ok 123 - two instances with identical settings produce identical pixels
+ok 124 - instance for parallel worker 2
+ok 125 - baseline halo on instance 2
+ok 126 - instance for parallel worker 3
+ok 127 - baseline halo on instance 3
+ok 128 - concurrent renders produced every record
+ok 129 - every concurrent render returned kOfxStatOK
+ok 130 - every concurrent render produced a readable destination
+ok 131 - concurrent renders with identical settings are identical
+ok 132 - destroy instance 3
+ok 133 - destroy instance 2
+ok 134 - destroy instance 1
+[stage] byte destination
+ok 135 - render rejects a byte image
+[stage] roi region
+ok 136 - getRegionsOfInterest answers for the source clip
+ok 137 - source RoI is the requested region grown by its halo
+ok 138 - getRegionsOfInterest answers at the source bounds
+ok 139 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 140 - roi context: whole-frame render
+ok 141 - roi context: destination is readable
+ok 142 - roi context: render of an inset window
+ok 143 - roi context: the inset window matches the whole frame bit for bit
+ok 144 - roi context: render of the same window without a context region
+ok 145 - roi context: without a context region the same window differs
+ok 146 - baseline render before the rejected window
+ok 147 - render rejects a window outside the source bounds
+ok 148 - destination is unchanged after the rejected render
+ok 149 - baseline render inside the destination bounds
+ok 150 - render rejects a window outside the destination bounds
+ok 151 - destination is unchanged after the rejected render
+ok 152 - kOfxActionDestroyInstance
+[stage] unload
+ok 153 - kOfxActionUnload
+ok 154 - unload cycle completed
+contract_test: 154 checks, 0 skipped, 0 failed
+  NOT VERIFIED: no CUDA provider beside the .ofx, so the CPU-node half of
+    the label cannot be produced here - point ONNXRUNTIME_ROOT at the CUDA
+    package to run this step.
+
+
+== [4/6] the model the bundle ships (Contents\Resources, no ONNX_MODEL_PATH) ==
+  C:\Users\cblinde\AppData\Local\Temp\onnx-shipped-7502710\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\onnx-shipped-7502710\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - param 'tileSize' declared
+ok 23 - param 'tileSize' type
+ok 24 - param 'halo' declared
+ok 25 - param 'halo' type
+ok 26 - clip 'Source' declared
+ok 27 - clip 'Output' declared
+ok 28 - kOfxActionCreateInstance
+ok 29 - host publishes the properties a probing plug-in reads
+ok 30 - isIdentity is false (the plug-in has work to do)
+ok 31 - set param 'halo'
+[stage] render
+ok 32 - kOfxImageEffectActionRender
+ok 33 - descriptor declares CPURenderSupported
+ok 34 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 35 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 36 - thumbnail render produces the same frame as a full render
+ok 37 - label parameter 'provider' = "CPU (1 thread) - fallback: CUDA execution provider is not enabled in this build."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 38 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 39 - destination is readable
+ok 40 - render matches the golden
+[stage] concurrency
+ok 41 - a second instance can be created
+ok 42 - two instances are live at the same time
+ok 43 - baseline halo on instance 0
+ok 44 - baseline halo on instance 1
+ok 45 - render instance 0 while instance 1 is alive
+ok 46 - render instance 1 with its own settings
+ok 47 - two instances with identical settings produce identical pixels
+ok 48 - instance for parallel worker 2
+ok 49 - baseline halo on instance 2
+ok 50 - instance for parallel worker 3
+ok 51 - baseline halo on instance 3
+ok 52 - concurrent renders produced every record
+ok 53 - every concurrent render returned kOfxStatOK
+ok 54 - every concurrent render produced a readable destination
+ok 55 - concurrent renders with identical settings are identical
+ok 56 - destroy instance 3
+ok 57 - destroy instance 2
+ok 58 - destroy instance 1
+[stage] byte destination
+ok 59 - render rejects a byte image
+[stage] roi region
+ok 60 - getRegionsOfInterest answers for the source clip
+ok 61 - source RoI is the requested region grown by its halo
+ok 62 - getRegionsOfInterest answers at the source bounds
+ok 63 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 64 - roi context: whole-frame render
+ok 65 - roi context: destination is readable
+ok 66 - roi context: render of an inset window
+ok 67 - roi context: the inset window matches the whole frame bit for bit
+ok 68 - roi context: render of the same window without a context region
+ok 69 - roi context: without a context region the same window differs
+ok 70 - baseline render before the rejected window
+ok 71 - render rejects a window outside the source bounds
+ok 72 - destination is unchanged after the rejected render
+ok 73 - baseline render inside the destination bounds
+ok 74 - render rejects a window outside the destination bounds
+ok 75 - destination is unchanged after the rejected render
+ok 76 - kOfxActionDestroyInstance
+[stage] unload
+ok 77 - kOfxActionUnload
+ok 78 - unload cycle completed
+ok 79 - dlopen(C:\Users\cblinde\AppData\Local\Temp\onnx-shipped-7502710\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 80 - OfxGetNumberOfPlugins is exported
+ok 81 - OfxGetPlugin is exported
+ok 82 - OfxGetNumberOfPlugins() >= 1
+ok 83 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 84 - OfxGetPlugin(-1) is NULL
+ok 85 - OfxGetPlugin(0) returns a plug-in
+ok 86 - pluginApi
+ok 87 - apiVersion
+ok 88 - pluginIdentifier is non-empty
+ok 89 - pluginIdentifier
+ok 90 - pluginIdentifier stable across loads
+ok 91 - pluginVersion
+ok 92 - setHost is non-null
+ok 93 - mainEntry is non-null
+ok 94 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 95 - kOfxActionLoad
+ok 96 - kOfxActionDescribe
+ok 97 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 98 - descriptor lists the requested context
+ok 99 - descriptor sets a legal render thread safety
+ok 100 - param 'tileSize' declared
+ok 101 - param 'tileSize' type
+ok 102 - param 'halo' declared
+ok 103 - param 'halo' type
+ok 104 - clip 'Source' declared
+ok 105 - clip 'Output' declared
+ok 106 - kOfxActionCreateInstance
+ok 107 - host publishes the properties a probing plug-in reads
+ok 108 - isIdentity is false (the plug-in has work to do)
+ok 109 - set param 'halo'
+[stage] render
+ok 110 - kOfxImageEffectActionRender
+ok 111 - descriptor declares CPURenderSupported
+ok 112 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 113 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 114 - thumbnail render produces the same frame as a full render
+ok 115 - label parameter 'provider' = "CPU (1 thread) - fallback: CUDA execution provider is not enabled in this build."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 116 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 117 - destination is readable
+ok 118 - render matches the golden
+[stage] concurrency
+ok 119 - a second instance can be created
+ok 120 - two instances are live at the same time
+ok 121 - baseline halo on instance 0
+ok 122 - baseline halo on instance 1
+ok 123 - render instance 0 while instance 1 is alive
+ok 124 - render instance 1 with its own settings
+ok 125 - two instances with identical settings produce identical pixels
+ok 126 - instance for parallel worker 2
+ok 127 - baseline halo on instance 2
+ok 128 - instance for parallel worker 3
+ok 129 - baseline halo on instance 3
+ok 130 - concurrent renders produced every record
+ok 131 - every concurrent render returned kOfxStatOK
+ok 132 - every concurrent render produced a readable destination
+ok 133 - concurrent renders with identical settings are identical
+ok 134 - destroy instance 3
+ok 135 - destroy instance 2
+ok 136 - destroy instance 1
+[stage] byte destination
+ok 137 - render rejects a byte image
+[stage] roi region
+ok 138 - getRegionsOfInterest answers for the source clip
+ok 139 - source RoI is the requested region grown by its halo
+ok 140 - getRegionsOfInterest answers at the source bounds
+ok 141 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 142 - roi context: whole-frame render
+ok 143 - roi context: destination is readable
+ok 144 - roi context: render of an inset window
+ok 145 - roi context: the inset window matches the whole frame bit for bit
+ok 146 - roi context: render of the same window without a context region
+ok 147 - roi context: without a context region the same window differs
+ok 148 - baseline render before the rejected window
+ok 149 - render rejects a window outside the source bounds
+ok 150 - destination is unchanged after the rejected render
+ok 151 - baseline render inside the destination bounds
+ok 152 - render rejects a window outside the destination bounds
+ok 153 - destination is unchanged after the rejected render
+ok 154 - kOfxActionDestroyInstance
+[stage] unload
+ok 155 - kOfxActionUnload
+ok 156 - unload cycle completed
+contract_test: 156 checks, 0 skipped, 0 failed
+== [5/6] host contract with the plug-in's own tiling (tileSize=16) ==
+  tolerance 0.02: feathered overlap is exact only at halo >= radius
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'tileSize' declared
+ok 22 - param 'tileSize' type
+ok 23 - param 'halo' declared
+ok 24 - param 'halo' type
+ok 25 - clip 'Source' declared
+ok 26 - clip 'Output' declared
+ok 27 - kOfxActionCreateInstance
+ok 28 - host publishes the properties a probing plug-in reads
+ok 29 - set param 'halo'
+ok 30 - set param 'tileSize'
+[stage] render
+ok 31 - kOfxImageEffectActionRender
+ok 32 - descriptor declares CPURenderSupported
+ok 33 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 34 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 35 - thumbnail render produces the same frame as a full render
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] roi context
+ok 36 - roi context: whole-frame render
+ok 37 - roi context: destination is readable
+ok 38 - roi context: render of an inset window
+ok 39 - roi context: the inset window stays within the tolerance of the whole frame
+ok 40 - roi context: render of the same window without a context region
+ok 41 - roi context: without a context region the same window leaves the tolerance
+ok 42 - kOfxActionDestroyInstance
+[stage] unload
+ok 43 - kOfxActionUnload
+ok 44 - unload cycle completed
+ok 45 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 46 - OfxGetNumberOfPlugins is exported
+ok 47 - OfxGetPlugin is exported
+ok 48 - OfxGetNumberOfPlugins() >= 1
+ok 49 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 50 - OfxGetPlugin(-1) is NULL
+ok 51 - OfxGetPlugin(0) returns a plug-in
+ok 52 - pluginApi
+ok 53 - apiVersion
+ok 54 - pluginIdentifier is non-empty
+ok 55 - pluginIdentifier
+ok 56 - pluginIdentifier stable across loads
+ok 57 - pluginVersion
+ok 58 - setHost is non-null
+ok 59 - mainEntry is non-null
+ok 60 - kOfxActionLoad
+ok 61 - kOfxActionDescribe
+ok 62 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 63 - descriptor lists the requested context
+ok 64 - descriptor sets a legal render thread safety
+ok 65 - param 'tileSize' declared
+ok 66 - param 'tileSize' type
+ok 67 - param 'halo' declared
+ok 68 - param 'halo' type
+ok 69 - clip 'Source' declared
+ok 70 - clip 'Output' declared
+ok 71 - kOfxActionCreateInstance
+ok 72 - host publishes the properties a probing plug-in reads
+ok 73 - set param 'halo'
+ok 74 - set param 'tileSize'
+[stage] render
+ok 75 - kOfxImageEffectActionRender
+ok 76 - descriptor declares CPURenderSupported
+ok 77 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 78 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 79 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] roi context
+ok 80 - roi context: whole-frame render
+ok 81 - roi context: destination is readable
+ok 82 - roi context: render of an inset window
+ok 83 - roi context: the inset window stays within the tolerance of the whole frame
+ok 84 - roi context: render of the same window without a context region
+ok 85 - roi context: without a context region the same window leaves the tolerance
+ok 86 - kOfxActionDestroyInstance
+[stage] unload
+ok 87 - kOfxActionUnload
+ok 88 - unload cycle completed
+contract_test: 88 checks, 2 skipped, 0 failed
+
+== [6/6] fixtures and artifact ==
+  models\test_conv.onnx
+  models\test_input.bin
+  models\test_golden.bin
+  models\test_shape.txt
+  layout: OnnxInference.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  notices: 1 ONNX Runtime text(s), 0 NVIDIA
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents:
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-filesystem-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+
+all checks passed
