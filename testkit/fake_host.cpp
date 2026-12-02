@@ -1756,10 +1756,11 @@ void Impl::reset() {
   clips.clear();
   params.clear();
   clipByName.clear();
-  delete srcImage;
-  delete dstImage;
-  srcImage = nullptr;
-  dstImage = nullptr;
+  // Through releaseImage: the images may carry a CUDA mirror or a cl_mem from
+  // the suite that ran before this host was built, and a raw delete would drop
+  // those handles on the floor.
+  releaseImage(srcImage);
+  releaseImage(dstImage);
   pluginDesc.props.props.clear();
   pluginDesc.params.clear();
   pluginDesc.paramSet.props.clear();
@@ -2462,8 +2463,7 @@ void FakeHost::setSourceBoundsInset(int pixels) {
   // Only the source changes shape. The destination image and the pixels a
   // previous render left in it stay: a test compares them before and after a
   // rejected render, which is how "half written, then an error" shows up.
-  delete impl_->srcImage;
-  impl_->srcImage = nullptr;
+  impl_->releaseImage(impl_->srcImage);
 }
 
 void FakeHost::setDestinationBoundsInset(int pixels) {
@@ -2471,8 +2471,7 @@ void FakeHost::setDestinationBoundsInset(int pixels) {
   // Only the destination changes shape, mirroring the source case: the source
   // image stays, and the buffer is rebuilt with a margin so a plug-in that
   // writes outside the declared bounds stays inside the allocation.
-  delete impl_->dstImage;
-  impl_->dstImage = nullptr;
+  impl_->releaseImage(impl_->dstImage);
 }
 
 std::vector<float> FakeHost::destinationBuffer() const {
@@ -2493,8 +2492,7 @@ std::vector<float> FakeHost::destinationBuffer() const {
 void FakeHost::setSourceCroppedToWindow(bool on) {
   impl_->cropSource = on;
   // The source changes shape with the window, so the cached image goes.
-  delete impl_->srcImage;
-  impl_->srcImage = nullptr;
+  impl_->releaseImage(impl_->srcImage);
 }
 
 void FakeHost::setPaddedRows(bool on) {
