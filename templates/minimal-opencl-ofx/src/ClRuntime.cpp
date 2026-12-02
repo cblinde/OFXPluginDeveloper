@@ -177,6 +177,7 @@ struct Runtime::Impl {
 
     Api api;
     bool loaded = false;
+    bool loadOk = false;
     std::string loadError;
 
     void* queue = nullptr; // identity only, never dereferenced
@@ -257,10 +258,13 @@ bool Runtime::prepare(void* queue, bool images, std::string* why)
     }
     if (!impl_->loaded) {
         impl_->loaded = true;
-        if (!load(&impl_->api, &impl_->loadError)) {
-            *why = impl_->loadError;
-            return false;
-        }
+        impl_->loadOk = load(&impl_->api, &impl_->loadError);
+    }
+    if (!impl_->loadOk) {
+        // The loader ran once and failed; every later frame gets the same answer
+        // instead of reaching for function pointers that were never filled in.
+        *why = impl_->loadError;
+        return false;
     }
     Impl* impl = impl_;
     if (impl->queue != queue) {

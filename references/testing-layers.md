@@ -252,7 +252,7 @@ cost seconds and they are the only defence against some classes of bug.
 | `RUNPATH` | `readelf -d` shows `$ORIGIN`, no build-machine path | plug-in fails on another machine |
 | Capability guard | every `setSupportsCudaRender(true)` inside `#ifdef` | advertising what you did not build |
 
-`test/run-analysis.sh` runs cppcheck and shellcheck over its own template — the
+`test/run-analysis.sh` runs cppcheck and `shellcheck -x --severity=style` over its own template — the
 output of a full run is [`analysis.log`](../evidence/2026-11-26-linux/analysis.log), and the OpenCL
 template's one accepted cppcheck finding is quoted in
 [`checklists.md`](checklists.md) rather than left in it.
@@ -909,7 +909,7 @@ the 611-byte model exists for this), fixed seeds, a timeout on every test (a han
 must fail, not stall the queue), and **no test whose pass condition is "it did not
 crash"**.
 
-Four workflows, one half each, once per push: `docs.yml` checks the documents,
+Five workflows, four of them dividing a push between them: `docs.yml` checks the documents,
 their coverage against `4290e68`, the tool self-tests and the shell syntax,
 `linux.yml` runs the template suites of all four (its runners install PoCL, and
 a runner that still has no OpenCL device fails the run by name rather than
@@ -920,7 +920,9 @@ the CUDA template is also compiled by `nvcc` on a runner that has no GPU (the
 compile and the `cuobjdump` artifact check are gated; no kernel runs there), and
 runs the contract, ONNX CPU and negative-control steps, and `canary.yml` asks the
 newest ONNX Runtime release
-once a week whether the shipped model still loads. The `templates` job that ran
+once a week whether the shipped model still loads, and `package.yml` builds the release bundles on a
+`v*` tag with `OFXPLUGIN_REQUIRE_ALL=ON`, so a missing component fails the release
+instead of shipping a smaller bundle. The `templates` job that ran
 the whole gate a second time was deleted, so a green tick has one meaning and one
 runtime download.
 
@@ -929,7 +931,7 @@ are made of, so it runs in `docs.yml` as the fast gate **and** as the first step
 of `linux.yml`'s `suites` job - where the file it validates is the one whose
 broken pin would stop the job from starting, and the only report would be a
 `check-docs` failure for a reason nobody looking for missing suites reads. Each
-run costs a second and neither downloads anything. All four workflows carry
+run costs a second and neither downloads anything. All five workflows carry
 `permissions: contents: read`, a `concurrency` group that cancels a superseded
 pull-request run and leaves `main` alone, and pinned actions by commit SHA with
 the tag in a trailing comment (`actions/checkout` v4.4.0,
@@ -1203,8 +1205,9 @@ from the CUDA Toolkit or the `nvidia-*` wheels, which is what
 [`packaging-and-install.md`](packaging-and-install.md).
 
 **The version this repository pins is a single default.**
-`.github/actions/onnx-runtime/action.yml` carries it, the four workflows that
-need the runtime call that action without a version argument, and no workflow
+`.github/actions/onnx-runtime/action.yml` carries it, the three workflows that
+need the runtime (`linux.yml`, `windows.yml`, `package.yml`) call that action
+without a version argument, and no workflow
 names one of its own - so a
 bump is that one field plus whatever in the documents states which version a
 measurement was taken with, because those sentences are claims about an evidence

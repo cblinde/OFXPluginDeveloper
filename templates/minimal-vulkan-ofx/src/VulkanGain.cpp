@@ -197,7 +197,13 @@ Engine::~Engine()
 
 bool Engine::ready()
 {
-    if (_impl->device != VK_NULL_HANDLE) {
+    // `device` exists a few calls before the object set is complete: creating the
+    // pipeline, the descriptor pool and set, the command pool and buffer, or the
+    // fence can each fail and return with the device still held. Requiring the
+    // last of them keeps `ready()` false for a half-built engine, so apply()
+    // reports _reason instead of dispatching into null handles.
+    if (_impl->device != VK_NULL_HANDLE && _impl->commands != VK_NULL_HANDLE &&
+        _impl->fence != VK_NULL_HANDLE) {
         return true;
     }
     if (!_reason.empty()) {
@@ -674,6 +680,8 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
             d.bufferRequirements(d.device, *buffer, &requirements);
             if ((requirements.memoryTypeBits & (1u << typeIndex)) == 0) {
                 error = std::string("the ") + what + " cannot live in the chosen memory type";
+                d.destroyBuffer(d.device, *buffer, nullptr);
+                *buffer = VK_NULL_HANDLE;
                 return false;
             }
             VkMemoryAllocateInfo allocation{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
@@ -681,13 +689,33 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
             allocation.memoryTypeIndex = typeIndex;
             if (d.allocateMemory(d.device, &allocation, nullptr, memory) != VK_SUCCESS) {
                 error = std::string("vkAllocateMemory failed for the ") + what;
+                d.destroyBuffer(d.device, *buffer, nullptr);
+                *buffer = VK_NULL_HANDLE;
                 return false;
             }
             if (d.bindBuffer(d.device, *buffer, *memory, 0) != VK_SUCCESS) {
                 error = std::string("vkBindBufferMemory failed for the ") + what;
+                d.destroyBuffer(d.device, *buffer, nullptr);
+                *buffer = VK_NULL_HANDLE;
+                d.freeMemory(d.device, *memory, nullptr);
+                *memory = VK_NULL_HANDLE;
                 return false;
             }
             return true;
+        };
+        // A pair is built here, and the second half can fail after the first
+        // exists; buffersBuilt is only set at the end, so the next apply() would
+        // overwrite the handles and leak both the buffer and its memory.
+        auto dropBuilt = [&]() {
+            d.destroyBuffer(d.device, d.storage, nullptr);
+            d.storage = VK_NULL_HANDLE;
+            d.freeMemory(d.device, d.storageMemory, nullptr);
+            d.storageMemory = VK_NULL_HANDLE;
+            d.destroyBuffer(d.device, d.staging, nullptr);
+            d.staging = VK_NULL_HANDLE;
+            d.freeMemory(d.device, d.stagingMemory, nullptr);
+            d.stagingMemory = VK_NULL_HANDLE;
+            d.mapped = nullptr;
         };
 
         if (chosen == Memory::DeviceLocal) {
@@ -695,10 +723,12 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
                 return false;
             }
             if (!createBuffer(needed, d.hostType, &d.staging, &d.stagingMemory, "staging buffer")) {
+                dropBuilt();
                 return false;
             }
             if (d.mapMemory(d.device, d.stagingMemory, 0, VK_WHOLE_SIZE, 0, &d.mapped) != VK_SUCCESS) {
                 error = "vkMapMemory failed for the staging buffer";
+                dropBuilt();
                 return false;
             }
         } else {
@@ -707,6 +737,7 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
             }
             if (d.mapMemory(d.device, d.storageMemory, 0, VK_WHOLE_SIZE, 0, &d.mapped) != VK_SUCCESS) {
                 error = "vkMapMemory failed for the host-visible buffer";
+                dropBuilt();
                 return false;
             }
         }

@@ -2205,9 +2205,9 @@ def llms_txt_text(root):
     out = [
         "# OFX Plugin Developer",
         "",
-        "> A plan library and four buildable OpenFX plug-ins: a minimal filter, an",
-        "> OpenCL effect, a CUDA template and an ONNX inference template, with the",
-        "> evidence for every claim they make about a host.",
+        "> A plan library and five buildable OpenFX plug-ins: a minimal filter, an",
+        "> OpenCL effect, a CUDA template, a Vulkan template and an ONNX inference",
+        "> template, with the evidence for every claim they make about a host.",
         "",
         "## Start here",
         "",

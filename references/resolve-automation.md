@@ -956,7 +956,7 @@ process = subprocess.Popen([exe, "-nogui"], cwd=str(Path(exe).parent))
   reported "the host exited (code 0) and nothing answered the scripting API".
   A second start with `-nogui` and a 240 s deadline was gone in 4.4 s. Nothing
   in the plug-in or in the harness is implicated - but the attempt is **not**
-  coverage, and the last green host runs remain 2026-11-25/26
+  coverage, and the last green host runs before it were 2026-11-25/26
   (**[V]**, [`../evidence/2026-11-28-windows/resolve-host-attempt.log`](../evidence/2026-11-28-windows/resolve-host-attempt.log)).
   What a rerun has to change is the machine, not the code: a desktop session the
   host accepts, a firewall or winsock provider that lets the local script server

@@ -32,6 +32,9 @@ __pycache__/
 # A project-local Natron install for the Tier 2 render check (testkit/verify-bundle.bat)
 .natron/
 
+# The composite ONNX Runtime action's unpack directory (.github/actions/onnx-runtime)
+.ort/
+
 # Scratch: downloaded hosts, renderers and logs for manual validation runs
 .validation/
 
