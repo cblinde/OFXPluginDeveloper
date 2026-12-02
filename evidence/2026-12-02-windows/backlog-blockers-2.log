@@ -1,0 +1,117 @@
+# The three rows that had no failing check of their own, run 2026-12-02
+
+Rows 24, 56 and 76 described a gap but quoted nothing that fails. These are
+the commands that would have to work for each of them, and what they answer
+on this machine. Every quote in their Status cell comes from below.
+
+## Row 24 - the suite the row builds: a matrix entry point and machine-readable results
+
+$ ls tests/resolve/junit* tests/resolve/matrix* 2>&1
+ls: cannot access 'tests/resolve/junit*': No such file or directory
+ls: cannot access 'tests/resolve/matrix*': No such file or directory
+[exit 2]
+
+$ ls tests/resolve
+README.md
+__pycache__
+checks.py
+decode.py
+export_frame.py
+output_files.py
+poc.py
+reports
+resolve_api.py
+test_stale_file.py
+[exit 0]
+
+## Row 56 - a harness that dumps the host OfxHost properties
+
+$ ls testkit/host-dump* tests/resolve/host-dump* 2>&1
+ls: cannot access 'testkit/host-dump*': No such file or directory
+ls: cannot access 'tests/resolve/host-dump*': No such file or directory
+[exit 2]
+
+$ grep -rln "OfxHost" templates/*/src
+[exit 1] (1 = no template touches the host struct at all)
+
+## Row 76 - a software Vulkan device and the validation layer, the way CI would get them
+
+$ vulkaninfo --summary
+WARNING: [Loader Message] Code 0 : windows_read_data_files_in_registry: Registry lookup failed to get layer manifest files.
+==========
+VULKANINFO
+==========
+
+Vulkan Instance Version: 1.4.357
+
+
+Instance Extensions: count = 20
+-------------------------------
+VK_EXT_debug_report                    : extension revision 10
+VK_EXT_debug_utils                     : extension revision 2
+VK_EXT_direct_mode_display             : extension revision 1
+VK_EXT_surface_maintenance1            : extension revision 1
+VK_EXT_swapchain_colorspace            : extension revision 5
+VK_KHR_device_group_creation           : extension revision 1
+VK_KHR_display                         : extension revision 23
+VK_KHR_external_fence_capabilities     : extension revision 1
+VK_KHR_external_memory_capabilities    : extension revision 1
+VK_KHR_external_semaphore_capabilities : extension revision 1
+VK_KHR_get_display_properties2         : extension revision 1
+VK_KHR_get_physical_device_properties2 : extension revision 2
+VK_KHR_get_surface_capabilities2       : extension revision 1
+VK_KHR_portability_enumeration         : extension revision 1
+VK_KHR_surface                         : extension revision 25
+VK_KHR_surface_maintenance1            : extension revision 1
+VK_KHR_surface_protected_capabilities  : extension revision 1
+VK_KHR_win32_surface                   : extension revision 6
+VK_LUNARG_direct_driver_loading        : extension revision 1
+VK_NV_external_memory_capabilities     : extension revision 1
+
+Instance Layers: count = 5
+--------------------------
+VK_LAYER_EOS_Overlay           Vulkan overlay layer for Epic Online Services 1.2.136  version 1
+VK_LAYER_NV_optimus            NVIDIA Optimus layer                          1.4.357  version 1
+VK_LAYER_NV_present            NVIDIA Presentation Layer                     1.4.357  version 1
+VK_LAYER_VALVE_steam_fossilize Steam Pipeline Caching Layer                  1.4.303  version 1
+VK_LAYER_VALVE_steam_overlay   Steam Overlay Layer                           1.3.207  version 1
+
+Devices:
+========
+GPU0:
+	apiVersion         = 1.4.357
+	driverVersion      = 621.40.0.0
+	vendorID           = 0x10de
+	deviceID           = 0x2504
+	deviceType         = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU
+	deviceName         = NVIDIA GeForce RTX 3060
+	driverID           = DRIVER_ID_NVIDIA_PROPRIETARY
+	driverName         = NVIDIA
+	driverInfo         = 621.40
+	conformanceVersion = 1.4.3.3
+	deviceUUID         = 779f0a20-32e7-cfd0-d0f8-f87f69ec5e2d
+	driverUUID         = 17152de6-ab7e-5cc9-ae80-96e89b6bb2a6
+[exit 0]
+
+$ vulkaninfo --summary | grep -c "KHRONOS_validation"
+0
+[0 matches] (0 = the validation layer is not installed here)
+
+$ grep -n "mesa-vulkan-drivers\|vulkan-validationlayers" .github/workflows/*.yml
+[exit 1] (1 = no workflow installs either package)
+
+$ grep -n "NOT RUN: minimal-vulkan-ofx" run-tests.sh
+178:    echo "  NOT RUN: minimal-vulkan-ofx                no VULKAN_SDK or VULKAN_INCLUDE_DIR, and OFXPLUGIN_VULKAN is not OFF"
+601:    echo "  NOT RUN: minimal-vulkan-ofx     (no Vulkan SDK: set VULKAN_SDK)"
+851:  echo "  NOT RUN: minimal-vulkan-ofx     (no Vulkan SDK: set VULKAN_SDK)"
+[exit 0]
+
+## Notes on the run
+
+- `vulkaninfo.exe` ships with the NVIDIA driver on Windows, so the summary is a
+  real device listing: one GPU (the RTX 3060) and five instance layers, none of
+  them VK_LAYER_KHRONOS_validation.
+- Row 76 wants that layer and a software device (lavapipe) on a Linux runner;
+  neither package is installed by any workflow, which is what the grep shows.
+- Rows 24 and 56 fail on absence, not on a run: there is no matrix entry point,
+  no junit output, no dump harness, and no template that reads OfxHost.
