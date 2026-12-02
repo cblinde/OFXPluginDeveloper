@@ -35,6 +35,7 @@ import re
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 SPDX = "SPDX-License-Identifier: BSD-3-Clause"
@@ -85,20 +86,25 @@ REFERENCE_SUFFIXES = {".c", ".cc", ".cpp", ".h", ".hpp", ".cxx"}
 # versions instead of true of the one tree that happens to be on disk: name them
 # in OFX_PROVENANCE_CORPUS, separated by os.pathsep (":" on Linux, ";" on
 # Windows), relative to the repository root or absolute. Unset means `.ofx-ref`,
-# and an absent checkout is reported rather than skipped silently.
+# and the two absences differ: a directory the caller named and that is gone is a
+# failure, because a corpus that moved or was deleted is not a corpus that passed;
+# the default `.ofx-ref` is where build.sh leaves the SDK, so a machine or a runner
+# that never fetched it has not answered the question - NOT VERIFIED, exit 0, the
+# rule the module docstring and `testing-layers.md` section 13 both state.
 CORPUS_ENV = "OFX_PROVENANCE_CORPUS"
 
 
 def corpora(root):
     raw = (os.environ.get(CORPUS_ENV) or "").strip()
-    names = [part.strip() for part in raw.split(os.pathsep) if part.strip()] or [REFERENCE_DIR]
+    named = [part.strip() for part in raw.split(os.pathsep) if part.strip()]
+    names = named or [REFERENCE_DIR]
     found, missing, seen = [], [], set()
     for name in names:
         path = Path(name)
         if not path.is_absolute():
             path = root / name
         if not path.is_dir():
-            missing.append(name)
+            missing.append((name, bool(named)))
             continue
         resolved = path.resolve()
         if resolved in seen:
@@ -255,6 +261,26 @@ def self_test(root):
                         ["tools/check-provenance.py"], [], lambda *a: reported.append(a))
     if result != 1 or reported:
         failures.append("this tool's own file did not pass the SPDX check")
+    # The two absences above, on a root that holds neither corpus: the default
+    # has to come back as optional (NOT VERIFIED, exit 0) and a name given through
+    # the environment as a failure. The first CI run of this tool made both
+    # failures out of the default, and every job that calls it went red.
+    saved = os.environ.pop(CORPUS_ENV, None)
+    try:
+        with tempfile.TemporaryDirectory() as empty:
+            found, missing = corpora(Path(empty))
+            if found or missing != [(REFERENCE_DIR, False)]:
+                failures.append("an unfetched default corpus was not reported as "
+                                "optional: %r" % (missing,))
+            os.environ[CORPUS_ENV] = "no-such-corpus-anywhere"
+            found, missing = corpora(Path(empty))
+            if found or missing != [("no-such-corpus-anywhere", True)]:
+                failures.append("a named but missing corpus was not reported as a "
+                                "failure: %r" % (missing,))
+    finally:
+        os.environ.pop(CORPUS_ENV, None)
+        if saved is not None:
+            os.environ[CORPUS_ENV] = saved
     for line in failures:
         print("  FAIL: %s" % line)
     print("self-test: %d failure(s)" % len(failures))
@@ -284,7 +310,9 @@ def main():
 
     found, missing = corpora(root)
     spdx_checked = check_spdx(root, files, found, report)
-    for name in missing:
+    for name, named_here in missing:
+        if not named_here:
+            continue
         report("error", name, "named in %s but not a directory: a corpus that was "
                "moved or deleted is not a corpus that passed" % CORPUS_ENV)
     copied = check_copied_lines(root, files, found, report) if found else None

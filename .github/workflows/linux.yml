@@ -183,8 +183,20 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
             libvulkan-dev glslc mesa-vulkan-drivers vulkan-tools vulkan-validationlayers
-          ls /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
-          ls /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json
+          # The ICD file name follows Mesa's architecture suffix rather than a
+          # constant: the 26.04 image names it lvp_icd.x86_64.json, but hard-coding
+          # that is what failed the first run. Find it, name the directory when it
+          # is absent, and pass the path to the later steps through GITHUB_ENV so a
+          # static `env:` block cannot disagree with the file system.
+          icd="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json 2>/dev/null | head -1)"
+          if [ -z "${icd}" ]; then
+            echo "no lavapipe ICD manifest under /usr/share/vulkan/icd.d:" >&2
+            ls -1 /usr/share/vulkan/icd.d >&2 || true
+            exit 1
+          fi
+          echo "lavapipe ICD: ${icd}"
+          test -f /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json
+          echo "VK_ICD_FILENAMES=${icd}" >> "${GITHUB_ENV}"
           glslc --version | head -1
 
       - name: The loader found lavapipe
@@ -193,7 +205,6 @@ jobs:
         # software result read like a hardware one.
         run: |
           set -euo pipefail
-          export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json
           vulkaninfo --summary | tee vulkaninfo.txt
           grep -qE 'deviceName *= *llvmpipe' vulkaninfo.txt
 
@@ -206,7 +217,6 @@ jobs:
         env:
           VULKAN_INCLUDE_DIR: /usr/include
           VULKAN_SHADER_COMPILER: /usr/bin/glslc
-          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
           RUN_VALGRIND: "0"
         run: |
           set -o pipefail
@@ -222,7 +232,6 @@ jobs:
         env:
           VULKAN_INCLUDE_DIR: /usr/include
           VULKAN_SHADER_COMPILER: /usr/bin/glslc
-          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
           VK_LAYER_PATH: /usr/share/vulkan/explicit_layer.d
           RUN_VALGRIND: "0"
         run: |
