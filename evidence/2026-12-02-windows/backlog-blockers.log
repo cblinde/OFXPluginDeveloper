@@ -1,0 +1,189 @@
+# The blocking check for every open backlog row, run on this machine
+
+One pass on 2026-12-02: the command each row would need to be closed, and what
+it answered. Every Status entry in references/improvement-backlog.md quotes a
+line from this file. Nothing here is transcribed from an older log.
+
+## Row 10 - a second GPU and a second driver
+
+$ nvidia-smi -L
+GPU 0: NVIDIA GeForce RTX 3060 (UUID: GPU-779f0a20-32e7-cfd0-d0f8-f87f69ec5e2d)
+[exit 0]
+$ nvidia-smi --query-gpu=index,name,driver_version,memory.total --format=csv
+index, name, driver_version, memory.total [MiB]
+0, NVIDIA GeForce RTX 3060, 621.40, 12288 MiB
+[exit 0]
+
+## Rows 13, 24, 45, 56, 89 - the host: launch, connect, and the host own log
+
+$ .venv/Scripts/python.exe .validation/resolve-connect52.py
+launched pid 20188
+CONNECTED Resolve (0x00007FF7680A00E0) [App: 'Resolve' on 127.0.0.1, UUID: 844aba34-b433-4bd7-becf-6225b4a58b40]
+host exit code 1
+[exit 0]
+
+$ reg query "HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Resolve.exe"
+
+HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Resolve.exe
+    DumpFolder    REG_EXPAND_SZ    %appdata%\Blackmagic Design\DaVinci Resolve\Support\Logs
+    DumpCount    REG_DWORD    0x5
+    DumpType    REG_DWORD    0x1
+
+
+$ ls -t "$APPDATA/Blackmagic Design/DaVinci Resolve/Support/Logs"
+ResolveDebug.txt
+davinci_resolve.log
+resolve_graphics_log.txt
+ddm.log
+gpudetect.bin
+LogArchive
+davinci_resolve.log.1
+davinci_resolve.log.2
+mcp.log
+davinci_resolve.log.3
+davinci_resolve.log.4
+davinci_resolve.log.5
+HelperDebug.txt
+
+$ tail -n 200 davinci_resolve.log | grep -A 14 "Started script server"
+[0x00000974] | Fusion               | INFO  | 2026-12-02 21:25:29,305 | Started script server: 23712
+Failed to connect to script server, retrying
+Started script server: 20576
+Failed to connect to script server, retrying
+Started script server: 2888
+Script server connection succeeded
+Script server log:
+706.562 [ 6724] ScriptServerMain
+706.562 [ 6724] ScriptServerApp construct
+706.562 [ 6724] ScriptServerApp::Main() enter
+706.562 [ 6724] Script Server Started
+706.968 [ 6724] Incoming connection
+706.968 [ 6724] HostApp create
+706.968 [ 6724] RemoteApp::Connect (00000000000002A8) - ioctlsocket(block) err 1
+706.968 [ 26448] HostApp::AppThreadFunc()
+707.062 [ 6724] Incoming connection
+707.062 [ 6724] HostApp create
+707.062 [ 6724] RemoteApp::Connect (00000000000002BC) - ioctlsocket(block) err 1
+707.062 [ 6724] HostApp destroy
+
+$ where.exe NatronRenderer
+INFORMATION: Es konnten keine Dateien mit dem angegebenen
+Muster gefunden werden.
+[exit 1]
+
+## Row 36 - the AOT toolchain and the Vulkan HAL device list
+
+$ ./.venv/Scripts/python.exe -m pip install iree-compiler
+ERROR: Could not find a version that satisfies the requirement iree-compiler (from versions: none)
+ERROR: No matching distribution found for iree-compiler
+
+[notice] A new release of pip available: 22.2.1 -> 26.3
+[notice] To update, run: Z:\Tools-DEV\OFXPluginDeveloper_Local\.venv\Scripts\python.exe -m pip install --upgrade pip
+[exit 1]
+$ ./.venv/Scripts/python.exe -c import iree.compiler
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'iree'
+[exit 1]
+
+$ bash tools/aot-compile-model.sh (three tools checked before anything else)
+aot: skipped - iree-import-onnx is not on PATH (pip install iree-compiler iree-runtime)
+[exit 3]
+
+## Row 44 - an Apple machine and its Metal toolchain
+
+$ uname -s
+MINGW64_NT-10.0-26300
+[exit 0]
+$ where.exe metal
+INFORMATION: Es konnten keine Dateien mit dem angegebenen
+Muster gefunden werden.
+[exit 1]
+$ where.exe xcrun
+INFORMATION: Es konnten keine Dateien mit dem angegebenen
+Muster gefunden werden.
+[exit 1]
+
+## Row 46 - the CUDA execution provider and a model near the VRAM limit
+
+$ ./.venv/Scripts/python.exe -c import onnxruntime as o; print(o.__version__); print(o.get_available_providers())
+1.23.2
+['AzureExecutionProvider', 'CPUExecutionProvider']
+[exit 0]
+
+$ PYTHON=.venv/Scripts/python.exe bash tools/sweep-vram.sh test_conv.onnx --halo 2 --start 64 --step 64 --max 128
+Z:\Tools-DEV\OFXPluginDeveloper_Local\.venv\lib\site-packages\onnxruntime\capi\onnxruntime_inference_collection.py:123: UserWarning: Specified provider 'CUDAExecutionProvider' is not in available provider names.Available providers: 'AzureExecutionProvider, CPUExecutionProvider'
+  warnings.warn(
+model        test_conv.onnx  (611 B)
+halo         2 px, from --halo
+provider     CUDAExecutionProvider  (session ended up with CPUExecutionProvider)
+steps        core 64 .. 128 step 64, input = core + 2*halo
+
+    core    input   median ms  result
+-------------------------------------
+      64       68       0.049  ok
+     128      132       0.103  ok
+
+no OOM up to core 128 (input 132); raise --max to keep going
+[exit 0]
+
+$ ls -l templates/onnx-inference-ofx/models/*.onnx
+-rw-r--r-- 1 cblinde 197121 195 Nov 30 20:56 templates/onnx-inference-ofx/models/cpu_node.onnx
+-rw-r--r-- 1 cblinde 197121 207 Dec  1 16:10 templates/onnx-inference-ofx/models/gather_oob_3ch.onnx
+-rw-r--r-- 1 cblinde 197121 267 Dec  1 15:50 templates/onnx-inference-ofx/models/mask_2in_3ch.onnx
+-rw-r--r-- 1 cblinde 197121 611 Nov 30 20:56 templates/onnx-inference-ofx/models/test_conv.onnx
+
+## Row 62 - TensorRT, at build time and as a plugin EP
+
+$ where.exe trtexec
+INFORMATION: Es konnten keine Dateien mit dem angegebenen
+Muster gefunden werden.
+[exit 1]
+$ ./.venv/Scripts/python.exe -c import tensorrt
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'tensorrt'
+[exit 1]
+$ ./.venv/Scripts/python.exe -c import onnxruntime as o; print(o.get_available_providers())
+['AzureExecutionProvider', 'CPUExecutionProvider']
+[exit 0]
+
+$ grep -n "default:" .github/actions/onnx-runtime/action.yml
+27:    default: "1.32.0"
+33:    default: "Microsoft.ML.OnnxRuntime"
+37:    default: "linux-x64"
+
+## Row 63 - a GPU without CUDA: the WebGPU plugin EP
+
+$ ./.venv/Scripts/python.exe -c import onnxruntime as o; print(o.get_available_providers())
+['AzureExecutionProvider', 'CPUExecutionProvider']
+[exit 0]
+$ nvidia-smi -L
+GPU 0: NVIDIA GeForce RTX 3060 (UUID: GPU-779f0a20-32e7-cfd0-d0f8-f87f69ec5e2d)
+[exit 0]
+
+## Row 73 - a GPU runner, so the device rows can close without a human
+
+$ where.exe gh
+INFORMATION: Es konnten keine Dateien mit dem angegebenen
+Muster gefunden werden.
+[exit 1]
+
+$ gh api /repos/:owner/:repo/actions/runners
+.validation/blockers.sh: line 69: gh: command not found
+[exit 127]
+
+## Row 82 - OpenCL as a backend of its own: what the template code does
+
+$ grep -rq "clCreateContext" templates/minimal-opencl-ofx/src
+[exit 1] (1 = the template never creates a context)
+
+$ grep -c "cl_mem" templates/minimal-opencl-ofx/src/Plugin.cpp
+9
+
+## Notes on the run
+
+- The host launch is `resolve_api.launch(..., nogui=True)` from tests/resolve, so
+  no window is opened; the script terminates the process it started.
+- `python3` does not exist on this machine, which is why every Python call above
+  names .venv/Scripts/python.exe and sweep-vram.sh gets PYTHON=.

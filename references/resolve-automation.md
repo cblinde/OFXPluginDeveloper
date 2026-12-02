@@ -961,6 +961,24 @@ process = subprocess.Popen([exe, "-nogui"], cwd=str(Path(exe).parent))
   What a rerun has to change is the machine, not the code: a desktop session the
   host accepts, a firewall or winsock provider that lets the local script server
   accept its own client, or another machine.
+- **2026-12-02: it answers again.** Same machine, same layout, same harness -
+  `poc.py`, `resolve_api.py` and `checks.py` unchanged - and `--build-project`
+  against `ReferenceGain.ofx.bundle` passes every step: validate, install,
+  launch, connect in **29.03 s** to `DaVinci Resolve Studio 21.2.0.5`, `gpu`
+  (CUDA), build, render in **11.55 s** (1920x1080), check, quit in 14.45 s, exit
+  0. The host's log says why the 2026-11-28 shape is still there and what was
+  different this time: `Failed to connect to script server, retrying` twice,
+  then `Started script server: 2888`, then `Script server connection
+  succeeded` - the first connections still die, and a deadline that outlasts a
+  few attempts is what collects the one that works.
+- **A bundle can be the difference, and then the failure is not the machine's.**
+  On the same evening `OpenCLGain.ofx.bundle` connected in 34.53 s and rendered,
+  while `OnnxInference.ofx.bundle` with `ONNX_MODEL_PATH` set never answered:
+  `TimeoutError: no Resolve after 240s (last error: None)`, with the script
+  server logging `RemoteApp::Connect ... - ioctlsocket(block) err 1` and
+  `HostApp destroy`. Treat a connect failure as evidence about the plug-in only
+  after another bundle has connected on the same host start sequence (row 13)
+  (**[V]**, [`../evidence/2026-12-02-windows/resolve-host-return.log`](../evidence/2026-12-02-windows/resolve-host-return.log)).
 
 ### 14.5 Install the bundle before the host starts, then prove the host saw it
 

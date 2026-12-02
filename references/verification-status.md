@@ -124,6 +124,8 @@ not the console transcript.
 | `Resolve Studio 21.2.0.5` | CUDA gain, host stream | GPU | 2026-11-27 | [`resolve-cuda-stream.log`](../evidence/2026-11-27-windows/resolve-cuda-stream.log) |
 | `Resolve Studio 21.2.0.5` | ONNX Inference | CPU | 2026-11-27 | [`resolve-crash-narrowing.log`](../evidence/2026-11-27-windows/resolve-crash-narrowing.log) |
 | `Resolve Studio 21.2.0.5` | reference | kill | 2026-11-25 | [`resolve-poc-kill-report.json`](../evidence/2026-11-25-windows/resolve-poc-kill-report.json) |
+| `Resolve Studio 21.2.0.5` | Reference Gain | CPU | 2026-12-02 | [`resolve-reference-report.json`](../evidence/2026-12-02-windows/resolve-reference-report.json) |
+| `Resolve Studio 21.2.0.5` | OpenCL Gain | CPU | 2026-12-02 | [`resolve-opencl-probe-report.json`](../evidence/2026-12-02-windows/resolve-opencl-probe-report.json) |
 | `NatronRenderer` | reference | CPU | 2026-11-24 | [`report.txt`](../evidence/2026-11-24-windows/report.txt) |
 
 - CUDA-enabled configure + build compiles `Kernel.cu` with real `nvcc` for

@@ -1,0 +1,143 @@
+# Resolve on this machine, 2026-12-02: the host answers again, and the bundles in it
+
+The 2026-11-28 attempt left every host run stopped at `connect` (row 89). This
+run is the retry: the same machine, the same layout (§14.2: Resolve on `E:`),
+`-nogui`, and `tests/resolve/poc.py --build-project` against three bundles.
+Two of them render; the provider bundle still never answers. Everything below
+is from this run; the JSON reports named beside each table are the ones the
+same run wrote to `tests/resolve/reports/`.
+
+## 1. Reference Gain: the automation answers and a frame comes out
+
+    .venv/Scripts/python.exe tests/resolve/poc.py --build-project \
+        --bundle templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle \
+        --effect "Reference Gain" --source build/resolve/source.png \
+        --out .validation/frames-89 \
+        --resolve "E:\Program Files\Blackmagic Design\DaVinci Resolve\Resolve.exe" \
+        --timeout 300
+
+    report: tests/resolve/reports/poc-2026-12-02T20-26-23+00-00.json
+
+    validate  pass    0.01s  1 .ofx, decoders ['ffmpeg']
+    install   pass    0.03s  C:\Program Files\Common Files\OFX\Plugins\ReferenceGain.ofx.bundle
+    launch    pass    0.00s  pid 16812
+    connect   pass    29.03s  DaVinci Resolve Studio 21.2.0.5
+    gpu       pass    0.02s  2026-12-02 21:26:24,426 | Compute API set to automatic, defaulting to CUDA.;
+                              ... | Selected compute API: CUDA
+    build     pass    2.39s  poc: Reference Gain on source.png
+    render    pass    11.55s  poc00108000.png
+    check     pass    1.02s  1920x1080 via ffmpeg
+    quit      pass    14.45s  API quit, then the recorded PID
+
+    frame     .validation/frames-89/poc00108000.png, 235068 bytes
+
+Every step passes and the script exits 0. The host is up 29.0 s after launch,
+which is the same order as the 18.2 s of 2026-11-26 and far from the 351 s that
+a 673 MB provider bundle cost.
+
+The host's own log shows what 2026-11-28 saw, and what changed: the Fusion
+script server is started more than once and the first attempts die -
+
+    [Fusion] Started script server: 23712
+    Failed to connect to script server, retrying
+    Started script server: 20576
+    Failed to connect to script server, retrying
+    Started script server: 2888
+    Script server connection succeeded
+
+- and the connection that succeeds is the one that answers. The refusal is not
+new; the host now reaches a server that accepts. Nothing in the harness was
+changed for this run (`poc.py`, `resolve_api.py`, `checks.py`, `decode.py`
+untouched).
+
+## 2. OpenCL Gain: the host renders it, on the CPU path
+
+The committed bundle first, to see the host path without instrumentation -
+
+    .venv/Scripts/python.exe tests/resolve/poc.py --build-project \
+        --bundle templates/minimal-opencl-ofx/build/bundle/OpenCLGain.ofx.bundle \
+        --effect "OpenCL Gain" --source build/resolve/source.png \
+        --out .validation/frames-45 --resolve "...\Resolve.exe" --timeout 300
+
+    report: tests/resolve/reports/poc-2026-12-02T20-27-39+00-00.json
+    validate pass, install pass, launch pass (pid 28128),
+    connect  pass  DaVinci Resolve Studio 21.2.0.5,
+    gpu      pass  Selected compute API: CUDA
+    build    pass, render pass poc00108000.png, check pass 1920x1080, quit pass
+    exit 0, frame 140210 bytes
+
+then the probe build from 2026-11-27 (`OFXCL_PROBE` writes one line per render
+call), to see the arguments the host passes -
+
+    OFXCL_PROBE=...\.validation\opencl-path-45.log \
+    .venv/Scripts/python.exe tests/resolve/poc.py --build-project \
+        --bundle .validation/opencl-probe/build/bundle/OpenCLGain.ofx.bundle \
+        --effect "OpenCL Gain" --source build/resolve/source.png \
+        --out .validation/frames-45 --path-log .validation/opencl-path-45.log \
+        --resolve "...\Resolve.exe" --timeout 300
+
+    report: tests/resolve/reports/poc-2026-12-02T20-30-06+00-00.json
+    connect  pass  34.53s  DaVinci Resolve Studio 21.2.0.5
+    gpu      unknown  the host logged no compute API line
+    build    pass  2.08s, render pass 7.64s, check pass 0.95s, quit pass
+    exit 0
+
+    describe opencl_property=accepted
+    describe cpu_property=rejected reason=OfxImageEffectPropCPURenderSupported
+    render t=108000.000 opencl=0 queue=null cuda=0 metal=0 srcRowBytes=30720 window=1920x1080
+    path=cpu
+    ... 9 render calls in the log, 9 of them `opencl=0 queue=null ... path=cpu`
+    (the last at window=208x117 for the thumbnail)
+
+Nine calls, no queue in any of them: the host accepts the OpenCL property at
+describe time and then renders through the CPU path, exactly as the 2026-11-27
+run did. The compute-API line is missing from this host start's log while the
+run before it logged `Selected compute API: CUDA` - the `gpu` step reports
+`unknown` rather than borrowing the earlier start's line.
+
+## 3. ONNX Inference: this host start never answers the scripting API
+
+    ONNX_MODEL_PATH=...\templates\onnx-inference-ofx\models\test_conv.onnx \
+    .venv/Scripts/python.exe tests/resolve/poc.py --build-project \
+        --bundle templates/onnx-inference-ofx/build/bundle/OnnxInference.ofx.bundle \
+        --effect "ONNX Inference" --source build/resolve/source.png \
+        --out .validation/frames-13 --resolve "...\Resolve.exe" --timeout 240
+
+    validate  pass    1 .ofx, decoders ['ffmpeg']
+    install   pass    C:\Program Files\Common Files\OFX\Plugins\OnnxInference.ofx.bundle
+    launch    pass    pid 29136
+    error     fail    TimeoutError: no Resolve after 240s (last error: None)
+      the host log ends with:
+        Failed to connect to script server, retrying
+        Started script server: 19496
+        Failed to connect to script server
+        Script server log:
+        422.734 [  8424] ScriptServerMain
+        422.734 [  8424] ScriptServerApp construct
+        422.734 [  8424] ScriptServerApp::Main() enter
+        422.734 [  8424] Script Server Started
+        422.937 [  8424] Incoming connection
+        422.937 [  8424] HostApp create
+        422.937 [  8424] RemoteApp::Connect (0000000000000298) - ioctlsocket(block) err 1
+        422.937 [ 28392] HostApp::AppThreadFunc()
+        423.046 [  8424] HostApp destroy
+        423.046 [  8424] Script Server Terminated: done: 1, err: 0
+        423.046 [  8424] ScriptServerApp::Main() exit
+    quit      pass     API quit, then the recorded PID
+    report: tests/resolve/reports/poc-2026-12-02T20-36-48+00-00.json
+    exit 1
+
+The reference and OpenCL bundles answer within 29-35 s on the same host in the
+same session; the provider bundle is installed, the host starts, and the script
+server drops every connection for 240 s. An earlier attempt the same evening ran 295 s in the tool and wrote no report at all. No crash report and no
+dump appears: the host does not abort, it never gets as far as a render.
+
+## 4. What these runs do not say
+
+- Nothing about OpenCL on a device: the queue is null in all nine calls, so the
+  pixel work is the CPU path, and the frame is not evidence about a GPU kernel.
+- Nothing about the provider bundle's cause: the trigger reproduces (installed
+  bundle, no answer), but no stack, no dump and no host-side error line names
+  the reason. `LocalDumps\Resolve.exe` is configured with `DumpType=0x1`, and a
+  hang produces no dump anyway.
+- Nothing about macOS or Metal, and nothing about a second GPU or driver.
