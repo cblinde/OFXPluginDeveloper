@@ -1229,8 +1229,10 @@ python tests/resolve/poc.py --build-project --effect "Minimal CUDA Gain" \
   throughput number - the 7.1 s of `render` cover hot-start host overhead and one
   frame.
 
-Log: `../evidence/2026-11-26-windows/resolve-poc-cuda-gain.log`; report
-`tests/resolve/reports/poc-2026-11-26T14-49-40+00-00.json`.
+Log: `../evidence/2026-11-26-windows/resolve-poc-cuda-gain.log`. The run's own
+JSON report, poc-2026-11-26T14-49-40+00-00.json, is written beside the other
+runs into the gitignored tests/resolve/reports/ and is not committed; the log
+is the committed half.
 
 ## 15. The API surface a plug-in developer needs
 

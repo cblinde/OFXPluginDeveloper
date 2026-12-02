@@ -71,3 +71,4 @@
 - `tools/opencl-spike.sh`
 - `tools/probe-env.py`
 - `tools/sweep-vram.sh`
+- `tools/unpack-ort-nuget.py`

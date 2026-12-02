@@ -63,26 +63,7 @@ runs:
         else
           curl -fsSL -o /tmp/ort.nupkg \
             "https://www.nuget.org/api/v2/package/${ORT_PACKAGE}/${ORT_VERSION}"
-          python3 - "${root}" "${ORT_PLATFORM}" <<'PY'
-          import os, shutil, sys, zipfile
-
-          root, platform = sys.argv[1], sys.argv[2]
-          native = "runtimes/%s/native/" % platform
-          for sub in ("include", "lib", "bin"):
-              os.makedirs(f"{root}/{sub}", exist_ok=True)
-          with zipfile.ZipFile("/tmp/ort.nupkg") as package:
-              for name in package.namelist():
-                  if "/native/include/" in name and name.endswith(".h"):
-                      target = f"{root}/include/{os.path.basename(name)}"
-                  elif name.startswith(native) and name.endswith(".dll"):
-                      target = f"{root}/bin/{os.path.basename(name)}"
-                  elif name.startswith(native) and name.endswith((".lib", ".so")):
-                      target = f"{root}/lib/{os.path.basename(name)}"
-                  else:
-                      continue
-                  with package.open(name) as source, open(target, "wb") as destination:
-                      shutil.copyfileobj(source, destination)
-          PY
+          python3 tools/unpack-ort-nuget.py /tmp/ort.nupkg "${root}" "${ORT_PLATFORM}"
         fi
         test -f "${root}/include/onnxruntime_cxx_api.h"
         test -f "${marker}"
