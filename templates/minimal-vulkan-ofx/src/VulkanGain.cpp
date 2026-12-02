@@ -252,7 +252,8 @@ bool Engine::create()
     }
     d.destroyInstance = (PFN_vkDestroyInstance)d.gipa(VK_NULL_HANDLE, "vkDestroyInstance");
 
-    VkApplicationInfo appInfo{VK_STRUCTURE_TYPE_APPLICATION_INFO};
+    VkApplicationInfo appInfo{};
+    appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
     appInfo.pApplicationName = "minimal-vulkan-ofx";
     appInfo.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
     appInfo.pEngineName = "minimal-vulkan-ofx";
@@ -269,7 +270,8 @@ bool Engine::create()
         validation == "1" || validation == "on" || validation == "true";
     const char *layerName = "VK_LAYER_KHRONOS_validation";
 
-    VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
+    VkInstanceCreateInfo instanceInfo{};
+    instanceInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     instanceInfo.pApplicationInfo = &appInfo;
     if (wantValidation) {
         instanceInfo.enabledLayerCount = 1;
@@ -360,11 +362,13 @@ bool Engine::create()
     const char *budgetExtensionName = "VK_EXT_memory_budget";
 
     const float priority = 1.0f;
-    VkDeviceQueueCreateInfo queueInfo{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
+    VkDeviceQueueCreateInfo queueInfo{};
+    queueInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
     queueInfo.queueFamilyIndex = d.family;
     queueInfo.queueCount = 1;
     queueInfo.pQueuePriorities = &priority;
-    VkDeviceCreateInfo deviceInfo{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
+    VkDeviceCreateInfo deviceInfo{};
+    deviceInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     deviceInfo.queueCreateInfoCount = 1;
     deviceInfo.pQueueCreateInfos = &queueInfo;
     if (d.budgetExtension) {
@@ -473,7 +477,8 @@ bool Engine::create()
     binding.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     binding.descriptorCount = 1;
     binding.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
-    VkDescriptorSetLayoutCreateInfo setInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    VkDescriptorSetLayoutCreateInfo setInfo{};
+    setInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     setInfo.bindingCount = 1;
     setInfo.pBindings = &binding;
     if (d.createSetLayout(d.device, &setInfo, nullptr, &d.setLayout) != VK_SUCCESS) {
@@ -485,7 +490,8 @@ bool Engine::create()
     pushRange.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
     pushRange.offset = 0;
     pushRange.size = sizeof(PushConstants);
-    VkPipelineLayoutCreateInfo layoutInfo{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    VkPipelineLayoutCreateInfo layoutInfo{};
+    layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     layoutInfo.setLayoutCount = 1;
     layoutInfo.pSetLayouts = &d.setLayout;
     layoutInfo.pushConstantRangeCount = 1;
@@ -497,7 +503,8 @@ bool Engine::create()
 
     // The SPIR-V is embedded at build time (gain_spv.h), so the bundle carries
     // no .spv file to lose and no shader compiler at run time.
-    VkShaderModuleCreateInfo shaderInfo{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+    VkShaderModuleCreateInfo shaderInfo{};
+    shaderInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
     shaderInfo.codeSize = sizeof(kGainSpv);
     shaderInfo.pCode = reinterpret_cast<const uint32_t *>(kGainSpv);
     VkShaderModule shader = VK_NULL_HANDLE;
@@ -505,7 +512,8 @@ bool Engine::create()
         _reason = "vkCreateShaderModule rejected the embedded SPIR-V";
         return false;
     }
-    VkComputePipelineCreateInfo pipelineInfo{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
+    VkComputePipelineCreateInfo pipelineInfo{};
+    pipelineInfo.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
     pipelineInfo.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     pipelineInfo.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
     pipelineInfo.stage.module = shader;
@@ -521,7 +529,8 @@ bool Engine::create()
     VkDescriptorPoolSize poolSize{};
     poolSize.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     poolSize.descriptorCount = 1;
-    VkDescriptorPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+    VkDescriptorPoolCreateInfo poolInfo{};
+    poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     poolInfo.maxSets = 1;
     poolInfo.poolSizeCount = 1;
     poolInfo.pPoolSizes = &poolSize;
@@ -529,7 +538,8 @@ bool Engine::create()
         _reason = "vkCreateDescriptorPool failed";
         return false;
     }
-    VkDescriptorSetAllocateInfo allocateInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+    VkDescriptorSetAllocateInfo allocateInfo{};
+    allocateInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     allocateInfo.descriptorPool = d.pool;
     allocateInfo.descriptorSetCount = 1;
     allocateInfo.pSetLayouts = &d.setLayout;
@@ -538,14 +548,16 @@ bool Engine::create()
         return false;
     }
 
-    VkCommandPoolCreateInfo commandPoolInfo{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+    VkCommandPoolCreateInfo commandPoolInfo{};
+    commandPoolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
     commandPoolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     commandPoolInfo.queueFamilyIndex = d.family;
     if (d.createCommandPool(d.device, &commandPoolInfo, nullptr, &d.commandPool) != VK_SUCCESS) {
         _reason = "vkCreateCommandPool failed";
         return false;
     }
-    VkCommandBufferAllocateInfo commandInfo{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+    VkCommandBufferAllocateInfo commandInfo{};
+    commandInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
     commandInfo.commandPool = d.commandPool;
     commandInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     commandInfo.commandBufferCount = 1;
@@ -554,7 +566,8 @@ bool Engine::create()
         return false;
     }
 
-    VkFenceCreateInfo fenceInfo{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+    VkFenceCreateInfo fenceInfo{};
+    fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
     if (d.createFence(d.device, &fenceInfo, nullptr, &d.fence) != VK_SUCCESS) {
         _reason = "vkCreateFence failed";
         return false;
@@ -667,7 +680,8 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
 
         auto createBuffer = [&](VkDeviceSize bytes, unsigned int typeIndex, VkBuffer *buffer,
                                 VkDeviceMemory *memory, const char *what) -> bool {
-            VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+            VkBufferCreateInfo info{};
+            info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
             info.size = bytes;
             info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT |
                          VK_BUFFER_USAGE_TRANSFER_DST_BIT;
@@ -684,7 +698,8 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
                 *buffer = VK_NULL_HANDLE;
                 return false;
             }
-            VkMemoryAllocateInfo allocation{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+            VkMemoryAllocateInfo allocation{};
+            allocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
             allocation.allocationSize = requirements.size;
             allocation.memoryTypeIndex = typeIndex;
             if (d.allocateMemory(d.device, &allocation, nullptr, memory) != VK_SUCCESS) {
@@ -753,7 +768,8 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
         bufferDescriptor.buffer = d.storage;
         bufferDescriptor.offset = 0;
         bufferDescriptor.range = VK_WHOLE_SIZE;
-        VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+        VkWriteDescriptorSet write{};
+        write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         write.dstSet = d.set;
         write.dstBinding = 0;
         write.descriptorCount = 1;
@@ -767,7 +783,8 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
 
     auto barrier = [&](VkBuffer buffer, VkAccessFlags from, VkAccessFlags to,
                        VkPipelineStageFlags fromStage, VkPipelineStageFlags toStage) {
-        VkBufferMemoryBarrier range{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
+        VkBufferMemoryBarrier range{};
+        range.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
         range.srcAccessMask = from;
         range.dstAccessMask = to;
         range.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
@@ -795,7 +812,8 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
         error = std::string("vkResetCommandBuffer failed: ") + vkName(result);
         return false;
     }
-    VkCommandBufferBeginInfo beginInfo{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    VkCommandBufferBeginInfo beginInfo{};
+    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     if (d.beginCommand(d.commands, &beginInfo) != VK_SUCCESS) {
         error = "vkBeginCommandBuffer failed";
@@ -858,7 +876,8 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
         return false;
     }
 
-    VkSubmitInfo submitInfo{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    VkSubmitInfo submitInfo{};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     submitInfo.commandBufferCount = 1;
     submitInfo.pCommandBuffers = &d.commands;
     const double beforeDispatch = nowMs();
