@@ -573,13 +573,19 @@ bool Engine::create()
         return false;
     }
 
-    char label[256];
-    std::snprintf(label, sizeof(label), "%s (Vulkan %u.%u.%u, queue family %u, %u px per dispatch%s)",
-                  props.deviceName, VK_VERSION_MAJOR(props.apiVersion),
-                  VK_VERSION_MINOR(props.apiVersion), VK_VERSION_PATCH(props.apiVersion), d.family,
-                  d.maxGroups * kLocalSize,
-                  wantValidation ? ", validation layer on" : "");
-    _device = label;
+    // Assembled with std::string instead of snprintf: deviceName is up to
+    // VK_MAX_PHYSICAL_DEVICE_NAME_SIZE bytes, and GCC cannot prove a fixed-size
+    // buffer large enough, so -Wformat-truncation turns the call into an error
+    // under -Werror. Appending cannot truncate at all.
+    _device = props.deviceName;
+    _device += " (Vulkan ";
+    _device += std::to_string(VK_VERSION_MAJOR(props.apiVersion)) + ".";
+    _device += std::to_string(VK_VERSION_MINOR(props.apiVersion)) + ".";
+    _device += std::to_string(VK_VERSION_PATCH(props.apiVersion));
+    _device += ", queue family " + std::to_string(d.family);
+    _device += ", " + std::to_string(d.maxGroups * kLocalSize) + " px per dispatch";
+    if (wantValidation) _device += ", validation layer on";
+    _device += ")";
     return true;
 }
 
@@ -662,10 +668,10 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
         // apply() built, plus whatever else the device gained meanwhile.
         auto heapUsageMiB = [&](double *mib) -> bool {
             if (!d.budgetExtension) return false;
-            VkPhysicalDeviceMemoryBudgetPropertiesEXT budget{
-                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT};
-            VkPhysicalDeviceMemoryProperties2 asked{
-                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2};
+            VkPhysicalDeviceMemoryBudgetPropertiesEXT budget{};
+            budget.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
+            VkPhysicalDeviceMemoryProperties2 asked{};
+            asked.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
             asked.pNext = &budget;
             d.memoryProperties2(d.physical, &asked);
             double total = 0.0;
