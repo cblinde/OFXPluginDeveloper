@@ -1,0 +1,187 @@
+Vulkan resident frames: k passes on one upload, measured 2026-12-02
+=====================================================================
+
+Machine: Windows, NVIDIA GeForce RTX 3060; Vulkan device line and suite
+command are in the raw runs below. Build: Release, VulkanGain.cpp with
+Engine::applyPasses() (one upload, k dispatches, one download). Three runs
+of 40 frames per cell, back to back; every run interleaves the two memory
+arrangements per pass count, so a machine that slows down shifts all cells
+of that run together and the comparison between arrangements stays paired.
+
+Why this run exists: references/vulkan-compute.md section 9 said the
+resident-frame case was reasoned and not measured - every earlier run sent
+one frame per submit and read it back, the worst case for device-local.
+
+Raw runs
+---------
+
+--- run 1 ---
+device: NVIDIA GeForce RTX 3060 (Vulkan 1.4.357, queue family 0, 4294967040 px per dispatch)
+memory: auto picks device-local storage + host-visible staging
+ through 1920x1080, 40 frames each:
+  k=1  host-visible   102.09 ms/frame, 102.09 per pass, dispatch   9.40, copies  92.64 (1 GB/s both ways)
+  k=2  host-visible   107.81 ms/frame,  53.91 per pass, dispatch  16.32, copies  91.43 (1 GB/s both ways)
+  k=4  host-visible   121.15 ms/frame,  30.29 per pass, dispatch  30.15, copies  90.95 (1 GB/s both ways)
+  k=8  host-visible   123.32 ms/frame,  15.41 per pass, dispatch  32.73, copies  90.53 (1 GB/s both ways)
+  k=1  device-local   105.88 ms/frame, 105.88 per pass, dispatch  14.68, copies  91.14 (1 GB/s both ways)
+  k=2  device-local   111.00 ms/frame,  55.50 per pass, dispatch  19.87, copies  91.07 (1 GB/s both ways)
+  k=4  device-local   117.15 ms/frame,  29.29 per pass, dispatch  24.49, copies  92.60 (1 GB/s both ways)
+  k=8  device-local   117.03 ms/frame,  14.63 per pass, dispatch  24.45, copies  92.53 (1 GB/s both ways)
+  k=1  CPU              3.51 ms/frame (the loop render() falls back to)
+  k=2  CPU              6.56 ms/frame (the loop render() falls back to)
+  k=4  CPU             13.30 ms/frame (the loop render() falls back to)
+  k=8  CPU             26.36 ms/frame (the loop render() falls back to)
+ through 3840x2160, 40 frames each:
+  k=1  host-visible   416.96 ms/frame, 416.96 per pass, dispatch  35.42, copies 381.49 (1 GB/s both ways)
+  k=2  host-visible   422.89 ms/frame, 211.45 per pass, dispatch  47.08, copies 375.76 (1 GB/s both ways)
+  k=4  host-visible   445.52 ms/frame, 111.38 per pass, dispatch  69.03, copies 376.42 (1 GB/s both ways)
+  k=8  host-visible   497.99 ms/frame,  62.25 per pass, dispatch 122.16, copies 375.77 (1 GB/s both ways)
+  k=1  device-local   423.04 ms/frame, 423.04 per pass, dispatch  45.76, copies 377.23 (1 GB/s both ways)
+  k=2  device-local   418.88 ms/frame, 209.44 per pass, dispatch  40.25, copies 378.57 (1 GB/s both ways)
+  k=4  device-local   427.84 ms/frame, 106.96 per pass, dispatch  48.19, copies 379.59 (1 GB/s both ways)
+  k=8  device-local   424.49 ms/frame,  53.06 per pass, dispatch  51.66, copies 372.78 (1 GB/s both ways)
+  k=1  CPU             13.85 ms/frame (the loop render() falls back to)
+  k=2  CPU             27.90 ms/frame (the loop render() falls back to)
+  k=4  CPU             56.51 ms/frame (the loop render() falls back to)
+  k=8  CPU            115.72 ms/frame (the loop render() falls back to)
+vulkan_suite: 28 checks, 0 failed
+
+--- run 2 ---
+device: NVIDIA GeForce RTX 3060 (Vulkan 1.4.357, queue family 0, 4294967040 px per dispatch)
+memory: auto picks device-local storage + host-visible staging
+ through 1920x1080, 40 frames each:
+  k=1  host-visible   101.45 ms/frame, 101.45 per pass, dispatch   7.27, copies  94.13 (1 GB/s both ways)
+  k=2  host-visible   112.89 ms/frame,  56.44 per pass, dispatch  17.74, copies  95.09 (1 GB/s both ways)
+  k=4  host-visible   119.99 ms/frame,  30.00 per pass, dispatch  25.54, copies  94.38 (1 GB/s both ways)
+  k=8  host-visible   129.25 ms/frame,  16.16 per pass, dispatch  34.43, copies  94.76 (1 GB/s both ways)
+  k=1  device-local   106.71 ms/frame, 106.71 per pass, dispatch  13.27, copies  93.38 (1 GB/s both ways)
+  k=2  device-local   115.69 ms/frame,  57.85 per pass, dispatch  21.61, copies  94.03 (1 GB/s both ways)
+  k=4  device-local   116.87 ms/frame,  29.22 per pass, dispatch  24.06, copies  92.75 (1 GB/s both ways)
+  k=8  device-local   114.13 ms/frame,  14.27 per pass, dispatch  21.72, copies  92.34 (1 GB/s both ways)
+  k=1  CPU              3.42 ms/frame (the loop render() falls back to)
+  k=2  CPU              6.89 ms/frame (the loop render() falls back to)
+  k=4  CPU             14.21 ms/frame (the loop render() falls back to)
+  k=8  CPU             29.48 ms/frame (the loop render() falls back to)
+ through 3840x2160, 40 frames each:
+  k=1  host-visible   412.41 ms/frame, 412.41 per pass, dispatch  37.54, copies 374.82 (1 GB/s both ways)
+  k=2  host-visible   426.72 ms/frame, 213.36 per pass, dispatch  50.00, copies 376.68 (1 GB/s both ways)
+  k=4  host-visible   441.41 ms/frame, 110.35 per pass, dispatch  63.53, copies 377.82 (1 GB/s both ways)
+  k=8  host-visible   498.36 ms/frame,  62.30 per pass, dispatch 118.45, copies 379.85 (1 GB/s both ways)
+  k=1  device-local   415.80 ms/frame, 415.80 per pass, dispatch  44.66, copies 371.09 (1 GB/s both ways)
+  k=2  device-local   423.44 ms/frame, 211.72 per pass, dispatch  50.81, copies 372.58 (1 GB/s both ways)
+  k=4  device-local   423.90 ms/frame, 105.98 per pass, dispatch  49.83, copies 374.01 (1 GB/s both ways)
+  k=8  device-local   420.14 ms/frame,  52.52 per pass, dispatch  47.23, copies 372.84 (1 GB/s both ways)
+  k=1  CPU             14.27 ms/frame (the loop render() falls back to)
+  k=2  CPU             30.22 ms/frame (the loop render() falls back to)
+  k=4  CPU             57.82 ms/frame (the loop render() falls back to)
+  k=8  CPU            117.25 ms/frame (the loop render() falls back to)
+vulkan_suite: 28 checks, 0 failed
+
+--- run 3 ---
+device: NVIDIA GeForce RTX 3060 (Vulkan 1.4.357, queue family 0, 4294967040 px per dispatch)
+memory: auto picks device-local storage + host-visible staging
+ through 1920x1080, 40 frames each:
+  k=1  host-visible   102.03 ms/frame, 102.03 per pass, dispatch   7.94, copies  94.05 (1 GB/s both ways)
+  k=2  host-visible   113.53 ms/frame,  56.76 per pass, dispatch  19.28, copies  94.19 (1 GB/s both ways)
+  k=4  host-visible   120.76 ms/frame,  30.19 per pass, dispatch  25.73, copies  94.97 (1 GB/s both ways)
+  k=8  host-visible   124.76 ms/frame,  15.59 per pass, dispatch  32.24, copies  92.46 (1 GB/s both ways)
+  k=1  device-local   106.90 ms/frame, 106.90 per pass, dispatch  14.14, copies  92.70 (1 GB/s both ways)
+  k=2  device-local   113.62 ms/frame,  56.81 per pass, dispatch  20.67, copies  92.90 (1 GB/s both ways)
+  k=4  device-local   116.66 ms/frame,  29.17 per pass, dispatch  25.42, copies  91.19 (1 GB/s both ways)
+  k=8  device-local   115.58 ms/frame,  14.45 per pass, dispatch  24.34, copies  91.18 (1 GB/s both ways)
+  k=1  CPU              3.37 ms/frame (the loop render() falls back to)
+  k=2  CPU              6.64 ms/frame (the loop render() falls back to)
+  k=4  CPU             13.17 ms/frame (the loop render() falls back to)
+  k=8  CPU             26.57 ms/frame (the loop render() falls back to)
+ through 3840x2160, 40 frames each:
+  k=1  host-visible   405.79 ms/frame, 405.79 per pass, dispatch  38.01, copies 367.74 (1 GB/s both ways)
+  k=2  host-visible   423.72 ms/frame, 211.86 per pass, dispatch  49.73, copies 373.94 (1 GB/s both ways)
+  k=4  host-visible   429.64 ms/frame, 107.41 per pass, dispatch  65.00, copies 364.58 (1 GB/s both ways)
+  k=8  host-visible   477.98 ms/frame,  59.75 per pass, dispatch 114.22, copies 363.70 (1 GB/s both ways)
+  k=1  device-local   419.80 ms/frame, 419.80 per pass, dispatch  56.04, copies 363.71 (1 GB/s both ways)
+  k=2  device-local   420.70 ms/frame, 210.35 per pass, dispatch  57.39, copies 363.26 (1 GB/s both ways)
+  k=4  device-local   415.14 ms/frame, 103.79 per pass, dispatch  51.39, copies 363.70 (1 GB/s both ways)
+  k=8  device-local   420.55 ms/frame,  52.57 per pass, dispatch  57.10, copies 363.38 (1 GB/s both ways)
+  k=1  CPU             13.53 ms/frame (the loop render() falls back to)
+  k=2  CPU             27.32 ms/frame (the loop render() falls back to)
+  k=4  CPU             53.74 ms/frame (the loop render() falls back to)
+  k=8  CPU            108.08 ms/frame (the loop render() falls back to)
+vulkan_suite: 28 checks, 0 failed
+
+Summary: ms/frame, min / median / max over the three runs
+--------------------------------------------------------
+
+1920x1080 RGBA32F (33.2 MB per direction)
+  k   arrangement    total ms/frame          per pass (median)   dispatch (median)
+  1   host-visible    101.45 /  102.03 /  102.09     102.03                7.94
+  1   device-local    105.88 /  106.71 /  106.90     106.71               14.14
+  1   CPU               3.37 /    3.42 /    3.51   (CPU loop, k passes)
+  2   host-visible    107.81 /  112.89 /  113.53      56.44               17.74
+  2   device-local    111.00 /  113.62 /  115.69      56.81               20.67
+  2   CPU               6.56 /    6.64 /    6.89   (CPU loop, k passes)
+  4   host-visible    119.99 /  120.76 /  121.15      30.19               25.73
+  4   device-local    116.66 /  116.87 /  117.15      29.22               24.49
+  4   CPU              13.17 /   13.30 /   14.21   (CPU loop, k passes)
+  8   host-visible    123.32 /  124.76 /  129.25      15.59               32.73
+  8   device-local    114.13 /  115.58 /  117.03      14.45               24.34
+  8   CPU              26.36 /   26.57 /   29.48   (CPU loop, k passes)
+
+  device-local vs host-visible, median totals:
+    k=1  host-visible 102.03  device-local 106.71  (+4.6%)
+    k=2  host-visible 112.89  device-local 113.62  (+0.6%)
+    k=4  host-visible 120.76  device-local 116.87  (-3.2%)
+    k=8  host-visible 124.76  device-local 115.58  (-7.4%)
+
+  extra dispatch per additional pass, from the median dispatch column:
+    host-visible 3.54 ms over 7 passes; device-local 1.46 ms over 7 passes
+
+3840x2160 RGBA32F (132.7 MB per direction)
+  k   arrangement    total ms/frame          per pass (median)   dispatch (median)
+  1   host-visible    405.79 /  412.41 /  416.96     412.41               37.54
+  1   device-local    415.80 /  419.80 /  423.04     419.80               45.76
+  1   CPU              13.53 /   13.85 /   14.27   (CPU loop, k passes)
+  2   host-visible    422.89 /  423.72 /  426.72     211.86               49.73
+  2   device-local    418.88 /  420.70 /  423.44     210.35               50.81
+  2   CPU              27.32 /   27.90 /   30.22   (CPU loop, k passes)
+  4   host-visible    429.64 /  441.41 /  445.52     110.35               65.00
+  4   device-local    415.14 /  423.90 /  427.84     105.98               49.83
+  4   CPU              53.74 /   56.51 /   57.82   (CPU loop, k passes)
+  8   host-visible    477.98 /  497.99 /  498.36      62.25              118.45
+  8   device-local    420.14 /  420.55 /  424.49      52.57               51.66
+  8   CPU             108.08 /  115.72 /  117.25   (CPU loop, k passes)
+
+  device-local vs host-visible, median totals:
+    k=1  host-visible 412.41  device-local 419.80  (+1.8%)
+    k=2  host-visible 423.72  device-local 420.70  (-0.7%)
+    k=4  host-visible 441.41  device-local 423.90  (-4.0%)
+    k=8  host-visible 497.99  device-local 420.55  (-15.6%)
+
+  extra dispatch per additional pass, from the median dispatch column:
+    host-visible 11.56 ms over 7 passes; device-local 0.84 ms over 7 passes
+
+What the runs say
+-----------------
+1. Per formed frame, the transfers dominate at k=1: ~90 ms of CPU copies at
+   1080p and ~365 ms at 4K, which is why both arrangements land within 1-4%
+   of each other there (1080p host-visible 102.0 against device-local 106.7;
+   4K 412.4 against 419.8, medians).
+2. The per-pass cost separates them. Between k=1 and k=8 the dispatch column
+   grows by 3.5 ms per pass on host-visible and 1.5 ms on device-local at
+   1080p, and by 11.6 against 0.8 ms at 4K: host-visible reads the frame
+   over PCIe on every pass, device-local reads it in the GPU's own memory.
+3. That makes device-local the faster arrangement once the frame stays
+   resident: at k=8 it wins by 7% at 1080p (115.6 against 124.8 ms/frame)
+   and by 16% at 4K (420.5 against 498.4), and at 4K it is already ahead
+   from k=2. At k=1 it is the slower one, as section 3 already said.
+4. It does not make the GPU competitive with the CPU loop for this shader:
+   eight resident passes cost 115.6 ms at 1080p and 420.5 ms at 4K against
+   27.5 and 111.9 ms for the CPU loop, about 4x. A pointwise multiply with
+   no per-pixel work worth a device does not become a GPU win by amortising
+   its transfers; the crossover toward the device needs heavier passes,
+   which is what section 3 calls "the per-pixel work is large".
+
+Correctness in the same runs: both arrangements returned the CPU reference
+bit for bit at k=4 (8,294,400 channels, worst 0), including alpha, and the
+suite finished 28 checks with 0 failed in each of the three runs. The
+barrier between two dispatches is what that case exercises: without it the
+second pass can read a pixel the first has not written yet.

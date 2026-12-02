@@ -98,6 +98,39 @@ Read it as three facts and one consequence:
   cold pages and reported 19.8 ms for the CPU loop, which is why the table above
   quotes the warm runs and not that one.
 
+**Resident frames, measured 2026-12-02.** The sentence above - device-local earns
+its place when a frame stays resident - is now a number, because
+`Engine::applyPasses()` sends one upload through *k* dispatches before the
+download and `vulkan_suite --frames 40 --passes 1,2,4,8` ran both arrangements at
+k = 1, 2, 4, 8, three times, at 1080p and 4K (**[V]**,
+[`../evidence/2026-12-02-windows/vulkan-resident-frames.log`](../evidence/2026-12-02-windows/vulkan-resident-frames.log)):
+
+| k | 1080p host-visible | 1080p device-local | 4K host-visible | 4K device-local |
+|---|---|---|---|---|
+| 1 | 102.0 | 106.7 | 412.4 | 419.8 |
+| 2 | 112.9 | 113.6 | 423.7 | 420.7 |
+| 4 | 120.8 | 116.9 | 441.4 | 423.9 |
+| 8 | 124.8 | 115.6 | 498.0 | 420.6 |
+
+Milliseconds per frame, median of three 40-frame runs. The transfers are paid once
+per frame, so they dominate at k=1 and the two arrangements sit within 5% of each
+other; what separates them is the per-pass cost. Between k=1 and k=8 the dispatch
+column grows by 3.5 ms per pass on host-visible against 1.5 ms on device-local at
+1080p, and by 11.6 against 0.8 ms at 4K - host-visible reads the frame over PCIe
+on every pass, device-local reads it in the GPU's own memory. The crossover is
+therefore real and early: device-local is ahead from k=4 at both sizes (3% at
+1080p, 4% at 4K), level with host-visible at 4K k=2 (0.7%, inside the run-to-run
+spread), and at k=8 ahead by 7% at 1080p and 16% at 4K. One frame per submit -
+every earlier run in this repository - is the arrangement's worst case, and the
+only case in which host-visible won.
+
+What the same runs do *not* say is that the GPU becomes worth it. Eight resident
+passes cost 115.6 ms at 1080p and 420.6 ms at 4K against 26.6 and 115.7 ms for the
+CPU loop, still about 4x. Amortising the transfers moves the comparison between
+the two arrangements, not between the device and the CPU: the crossover toward
+the device needs passes whose per-pixel work is worth a GPU - the "large" in the
+sentence above - and this shader does not have it.
+
 `Memory::Auto` picks device-local when the device has a device-local memory type
 without host visibility, and host-visible otherwise; `Engine::memory()` reports
 which one ran, because "the frames went through the GPU" is not the same claim as
@@ -121,6 +154,12 @@ failing. The template records, in order:
 3. `SHADER_WRITE` → `TRANSFER_READ` on the storage buffer before the download
    copy.
 4. `TRANSFER_WRITE` → `HOST_READ` on the staging buffer after it.
+
+A resident sequence (§3) needs one more, between two dispatches: `SHADER_WRITE`
+→ `SHADER_READ|SHADER_WRITE` on the storage buffer, with
+`VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT` on both sides. Without it the second pass
+may read a pixel the first has not written; the suite's four-pass case is what
+would show that on a device that reorders two dispatches in one command buffer.
 
 The host-visible path needs the same treatment with the host stages as
 `VK_PIPELINE_STAGE_HOST_BIT`: `HOST_WRITE` → shader before, `SHADER_WRITE` →
@@ -291,9 +330,3 @@ machine has Windows, and the repo's `run-tests.sh` sends the Windows path to the
 - **No in-flight pipelining.** One frame, one submit, one wait: no overlap of the
   upload of frame *n+1* with the dispatch of frame *n*, which is where further
   throughput would come from.
-- **No resident-frame sequence.** §3 says staging earns its place when a frame
-  stays in device memory across passes and the per-pixel work is large. That case
-  is reasoned from the measurement and not measured: every run here sends one
-  frame per submit and reads it back, which is the arrangement's worst case. A
-  suite that dispatches *k* passes on one upload is what would turn the sentence
-  into a number.

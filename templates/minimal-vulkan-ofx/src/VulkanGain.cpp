@@ -512,10 +512,16 @@ bool Engine::create()
 
 bool Engine::apply(float *pixels, unsigned int count, float gain, std::string &error)
 {
-    return apply(pixels, count, gain, Memory::Auto, error);
+    return applyPasses(pixels, count, gain, 1, Memory::Auto, error);
 }
 
 bool Engine::apply(float *pixels, unsigned int count, float gain, Memory how, std::string &error)
+{
+    return applyPasses(pixels, count, gain, 1, how, error);
+}
+
+bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned int passes,
+                         Memory how, std::string &error)
 {
     if (!ready()) {
         error = _reason.empty() ? "no Vulkan device" : _reason;
@@ -530,6 +536,10 @@ bool Engine::apply(float *pixels, unsigned int count, float gain, Memory how, st
         // keeps the tail *it* sees correct, and nothing keeps the pixels past
         // maxComputeWorkGroupCount from being untouched.
         error = "frame needs more workgroups than this device allows; tile it";
+        return false;
+    }
+    if (passes == 0) {
+        error = "no passes to dispatch";
         return false;
     }
 
@@ -664,6 +674,7 @@ bool Engine::apply(float *pixels, unsigned int count, float gain, Memory how, st
     std::memcpy(d.mapped, pixels, (size_t)needed);
     _stats.uploadMs = nowMs() - beforeUpload;
     _stats.bytes = (unsigned long long)needed;
+    _stats.passes = passes;
 
     VkResult result = d.resetFences(d.device, 1, &d.fence);
     if (result != VK_SUCCESS) {
@@ -701,12 +712,24 @@ bool Engine::apply(float *pixels, unsigned int count, float gain, Memory how, st
                 VK_PIPELINE_STAGE_HOST_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
     }
 
-    d.bindPipeline(d.commands, VK_PIPELINE_BIND_POINT_COMPUTE, d.pipeline);
-    d.bindSet(d.commands, VK_PIPELINE_BIND_POINT_COMPUTE, d.pipelineLayout, 0, 1, &d.set, 0, nullptr);
+    // k passes on one upload: the frame stays in the buffer the shader reads,
+    // so the transfers happen once per frame instead of once per pass. Two
+    // dispatches still need a barrier between them - the second pass reads what
+    // the first wrote, and without an execution dependency they may overlap.
     PushConstants push{gain, count};
-    d.pushConstants(d.commands, d.pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0,
-                    sizeof(push), &push);
-    d.dispatch(d.commands, (count + kLocalSize - 1) / kLocalSize, 1, 1);
+    for (unsigned int pass = 0; pass < passes; ++pass) {
+        if (pass > 0) {
+            barrier(d.storage, VK_ACCESS_SHADER_WRITE_BIT,
+                    VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT,
+                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+        }
+        d.bindPipeline(d.commands, VK_PIPELINE_BIND_POINT_COMPUTE, d.pipeline);
+        d.bindSet(d.commands, VK_PIPELINE_BIND_POINT_COMPUTE, d.pipelineLayout, 0, 1, &d.set, 0,
+                  nullptr);
+        d.pushConstants(d.commands, d.pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0,
+                        sizeof(push), &push);
+        d.dispatch(d.commands, (count + kLocalSize - 1) / kLocalSize, 1, 1);
+    }
 
     if (!d.stagingIsSharing) {
         barrier(d.storage, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,

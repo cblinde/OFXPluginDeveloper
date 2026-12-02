@@ -5,9 +5,9 @@ answered by `./run-tests.sh` and recorded in [`testing-layers.md`](testing-layer
 §13. *What that costs, and how the four GPU paths compare on identical work* is a
 different measurement, and it had no home: the check counts were in §13, the
 per-frame numbers were wherever the argument that needed them lived, and nothing
-put them side by side. This document does, on one machine on 2026-11-28, and every
+put them side by side. This document does, on one machine on 2026-12-02, and every
 number in §1 - the counts and the wall clock - comes from the same pass
-(**[V]**, [`../evidence/2026-11-28-windows/suite-timings.log`](../evidence/2026-11-28-windows/suite-timings.log)).
+(**[V]**, [`../evidence/2026-12-02-windows/suite-timings.log`](../evidence/2026-12-02-windows/suite-timings.log)).
 Where a number is another section's, the row says so and repeats it only to make
 the comparison possible.
 
@@ -18,23 +18,23 @@ below is the checks, not the compiler.
 
 | Suite | Wall clock | Assertions | Verdict |
 |---|---|---|---|
-| docs: `check-docs.py` + its `--selftest`, `check-workflows.py`, `check-shell.sh` | 9.6 s | 33 documents, 4 workflows, 27 scripts | 0 problems |
-| provenance: `check-provenance.py --self-test`, then the scan | 12.4 s | every source file with an SPDX line, every line of 45+ characters compared against the SDK, each allowlisted idiom re-checked against it | 0 problems |
-| `minimal-ofx`: build, artifact, contract ×5, install/load | 20.8 s | 592 | `all Windows checks passed` |
-| `minimal-cuda-ofx`: build, artifact, GPU harness, contract ×3 with `--cuda --cuda-stream`, the hybrid run, the `gpux` run, mode gates | 46.2 s | 516 + 128 + 104 | `all Windows checks passed` |
-| `minimal-opencl-ofx`: build, path policy, artifact, contract ×3 + the forced-CPU pass, `opencl_suite` | 29.0 s | 372 + 100 + 29 + 38 | `OK: the OpenCL template passed on this machine` |
-| `minimal-vulkan-ofx`: build, path policy, artifact, contract ×7 + device label, `vulkan_suite` | 37.9 s | 496 + 300 + 96 + 29 + 26 | `all Windows checks passed` |
-| `onnx-inference-ofx`: `build.bat`, then `test/test.bat` | 35.1 s | 706 | `all checks passed` |
-| negative controls: `testkit/run-negative-controls.bat` | 15.7 s | 16 controls, 9 of them broken; 769 checks from the 15 `contract_test` runs, 18 skipped | every fault detected, the pattern still passes |
-| **total** | **207.0 s** (one stopwatch; the rows add up to 206.7 s) | **3,532 assertions + 2 skipped, and 769 + 18 across the sixteen control runs** | - |
+| docs: `check-docs.py` + its `--selftest`, `check-workflows.py`, `check-shell.sh` | 1.4 s | 33 documents, 4 workflows, 27 scripts | 0 problems |
+| provenance: `check-provenance.py --self-test`, then the scan | 10.6 s | every source file with an SPDX line, every line of 45+ characters compared against the SDK, each allowlisted idiom re-checked against it | 0 problems |
+| `minimal-ofx`: build, artifact, contract ×5, install/load | 19.2 s | 592 | `all Windows checks passed` |
+| `minimal-cuda-ofx`: build, artifact, GPU harness, contract ×3 with `--cuda --cuda-stream`, the hybrid run, the `gpux` run, mode gates | 52.9 s | 516 + 128 + 104 | `all Windows checks passed` |
+| `minimal-opencl-ofx`: build, path policy, artifact, contract ×3 + the forced-CPU pass, `opencl_suite` | 27.9 s | 372 + 100 + 29 + 38 | `OK: the OpenCL template passed on this machine` |
+| `minimal-vulkan-ofx`: build, path policy, artifact, contract ×7 + device label, `vulkan_suite` | 50.2 s | 496 + 300 + 96 + 29 + 28 | `all Windows checks passed` |
+| `onnx-inference-ofx`: `build.bat`, then `test/test.bat` | 20.3 s | 706 | `all checks passed` |
+| negative controls: `testkit/run-negative-controls.bat` | 12.6 s | 16 controls, 9 of them broken; 769 checks from the 15 `contract_test` runs, 18 skipped | every fault detected, the pattern still passes |
+| **total** | **205.8 s** (one stopwatch; the rows add up to 195.0 s) | **3,534 assertions + 2 skipped, and 769 + 18 across the sixteen control runs** | - |
 
 **Two numbers, and which one is which.** The eight rows are eight stages of one
-pass, each stopped on its own: they add up to **206.7 s**. One stopwatch around
-the same pass, from the first stage to the last, reads **207.0 s** - the 0.3 s
-between them is the eight `date` calls and the shell that starts each stage, so
-the sum of the rows is the work and the stopwatch is the sitting. Both are
-recorded in
-[`../evidence/2026-12-01-windows/suite-timings.log`](../evidence/2026-12-01-windows/suite-timings.log),
+pass, each stopped on its own: they add up to **195.0 s**. One stopwatch around
+the same pass, from the first stage to the last, reads **205.8 s** - the 10.8 s
+between them is the eight interpreter starts and the log writes between the
+stages, so the sum of the rows is the work and the stopwatch is the sitting. Both
+are recorded in
+[`../evidence/2026-12-02-windows/suite-timings.log`](../evidence/2026-12-02-windows/suite-timings.log),
 and the counts printed in the same pass are the counts this table shows, the
 CUDA row included: 172 × 3 + 128 + 104 = 748, which is the suite that grew its
 entry guard, its `gpux` contract run, the device handover that added two label
@@ -57,11 +57,11 @@ re-recorded from the five `.bat` runners after the skip counter landed - every
 totals are the 3,238 this section no longer quotes. On 2026-12-01 the whole gate
 ran in one sitting with the environment the runners need (`OFX_SOURCE_DIR`,
 `ONNXRUNTIME_ROOT`, `VULKAN_INCLUDE_DIR`, `VULKAN_SHADER_COMPILER`): exit 0,
-every stage green, and its per-template sums are the rows of this section - 592, 748, 539, 947, 706, 3,532, which is what the re-recorded
+every stage green, and its per-template sums are the rows of this section - 592, 748, 539, 949, 706, 3,534, which is what the re-recorded
 excerpt had been assembled to say. The capture keeps the counted lines in the
 order the pass printed them, and it names the stages it does not count (the
 CPU-only compile check, the CUDA kernel suite, the execution-mode gates and the
-self-tests) so a reader can tell which line came from which stage. **[V]**, [`run-tests-full.log`](../evidence/2026-12-01-windows/run-tests-full.log).
+self-tests) so a reader can tell which line came from which stage. **[V]**, [`run-tests-full.log`](../evidence/2026-12-02-windows/run-tests-full.log).
 
 The first attempt at that pass was red, and not for a count: the ROI-context
 skip message had lost the word "skipped" when the skip counter landed, while
@@ -77,19 +77,19 @@ elapsed wall clock for the whole set and not as a target (**V**).
 A cold checkout is a different number, and the difference is the compiler: this
 table was taken after the run that built all five templates, which is the larger
 cost and depends on the toolchain rather than on the tests. What the table is
-good for is the shape: the five template suites are 169 s of the 207.0, the two
-documentation gates 20 s, the negative controls 15.7 s - and no single suite needs
+good for is the shape: the five template suites are 170 s of the 205.8, the two
+documentation gates 12 s, the negative controls 12.6 s - and no single suite needs
 long enough that a contributor would skip it.
 
 ## 2. How the counters add up
 
-**3,532** is 592 + (516 + 128 + 104) + (372 + 100 + 29 + 38) + (496 + 300 + 96 + 29 + 26) + 706, every
+**3,534** is 592 + (516 + 128 + 104) + (372 + 100 + 29 + 38) + (496 + 300 + 96 + 29 + 28) + 706, every
 one printed by the suite that ran it as `contract_test: N checks, M skipped, 0
 failed` or `opencl_suite:` / `vulkan_suite:` / `vulkan_mode_test: N checks, 0
 failed`. The inference row is 154 x 3 + 156 + 88: three host profiles, the step
 that renders the model the bundle ships, and the tiled pass. A check is one
 assertion: one struct field, one action answer, one pixel comparison, one label.
-**Two skips are not in the 3,532.** `contract_main.cpp` prints one as `skip N -
+**Two skips are not in the 3,534.** `contract_main.cpp` prints one as `skip N -
 ...` on its own numbered line with a counter of its own (2026-11-30), because a
 property the run did not exercise must not look like one it asserted: two such
 lines in this pass, both in the inference template's tiled run, where

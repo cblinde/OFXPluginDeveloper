@@ -1,0 +1,31 @@
+# What the exhaustive run costs: one pass, eight stages, and the counts that pass
+# printed. Windows 11 10.0.26300, RTX 3060, nvcc 13.0, warm build directories
+# (every template had been built already), 2026-12-02.
+#
+# This pass was taken after the Vulkan template grew a resident-frame sequence
+# (backlog row 71): the device suite dispatches k passes on one upload and the
+# throughput block prints both arrangements at k=1 and k=8, at 1080p and 4K, so
+# it prints 28 checks instead of 26 and the Vulkan row is 124 x 4 + 100 x 3 + 96
+# + 29 + 28 = 949. The run total follows to 3,534.
+#
+# One pass, in this order, eight stages. Each stage was stopped on its own with a
+# stopwatch around the commands it names, so the rows and the total describe the
+# same sitting; the CUDA row includes the CPU-only configure run-tests.sh runs in
+# the same block, whose output sits below under a header that names no template.
+##
+## Wall clock, and what each stage printed
+
+docs                       1.4 s     0 check(s)  check-docs: 33 documents, 0 problems; check-workflows: 4 workflow(s) and 1 action(s), every remote action pinned and every job under a deadline; check-shell: 27 script(s) parse
+provenance                10.6 s     0 check(s)  check-provenance: 0 problems
+minimal-ofx               19.2 s   592 check(s)  all Windows checks passed
+minimal-cuda-ofx          52.9 s   748 check(s)  all Windows checks passed
+minimal-opencl-ofx        27.9 s   539 check(s)  OK: the OpenCL template passed on this machine
+minimal-vulkan-ofx        50.2 s   949 check(s)  all Windows checks passed
+onnx-inference-ofx        20.3 s   706 check(s)  all checks passed
+negative-controls         12.6 s  769 in 15 runs across 16 controls, 9 intended failures - every fault
+                                          detected, the pattern still passes, harness is not a rubber stamp
+# sum of the eight rows, each stopped on its own:      195.0 s
+# one stopwatch around the block:                    205.8 s
+#
+# The 10.8 s between them is the interpreter starts and the log writes between
+# stages: each row is the commands it names, the stopwatch is the sitting.

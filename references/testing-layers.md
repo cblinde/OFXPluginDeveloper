@@ -1017,10 +1017,10 @@ therefore a claim about the wrong harness, so quote the route with it:
 
 | Route | `ReferenceGain` | `MinimalCudaGain` | `OpenCLGain` | `OnnxInference` | `VulkanGain` |
 |---|---|---|---|---|---|
-| Windows `.bat` runners, 2026-12-01 | 124 × 4 + 96 = **592** | 172 × 3 + 128 + 104 = **748** | 124 × 3 + 100 + 29 + 38 = **539** | 154 × 3 + 156 + 88 = **706** | 124 × 4 + 100 × 3 + 96 + 29 + 26 = **947** |
+| Windows `.bat` runners, 2026-12-02 | 124 × 4 + 96 = **592** | 172 × 3 + 128 + 104 = **748** | 124 × 3 + 100 + 29 + 38 = **539** | 154 × 3 + 156 + 88 = **706** | 124 × 4 + 100 × 3 + 96 + 29 + 28 = **949** |
 | Linux `.sh` runners, 2026-11-26 | 118 × 3 + 90 = **444** | 144 × 3 = **432** | not run | 168 × 3 + 90 = **594** | not run |
 
-The Windows row is [`run-tests-full.log`](../evidence/2026-11-27-windows/run-tests-full.log)
+The Windows row is [`run-tests-full.log`](../evidence/2026-12-02-windows/run-tests-full.log)
 and the Linux row [`v151-properties.log`](../evidence/2026-11-26-linux/v151-properties.log);
 `tools/check-docs.py` fails when `runtime-comparison.md`'s totals disagree with the
 Windows log, so that row cannot drift silently. The OpenCL and Vulkan templates

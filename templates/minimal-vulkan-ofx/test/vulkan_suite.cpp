@@ -19,6 +19,9 @@
 //     frame, which is the path that runs on every project that changes size.
 //   * five applies on one buffer - the frame goes in and out five times without
 //     a re-creation, so a stale barrier or a stale descriptor shows up here.
+//   * 4 passes on one upload - the frame stays in the buffer between dispatches,
+//     which is where the barrier between two passes is exercised, and the
+//     arrangement section 3 of references/vulkan-compute.md calls resident.
 //   * both memory arrangements, and the same frame through each - device-local
 //     staging and host-visible memory must agree bit for bit, or one of the two
 //     transfers is wrong.
@@ -100,19 +103,22 @@ const char *modeName(Memory mode)
 
 /// One frame through the engine and through the CPU loop, channel by channel.
 void compareCase(vkgain::Engine &engine, Memory mode, const char *name, unsigned int count,
-                 float gain, unsigned int seed, float tolerance = 1e-6f)
+                 float gain, unsigned int seed, unsigned int passes = 1,
+                 float tolerance = 1e-6f)
 {
     const Frame source = makeFrame(count, seed);
     std::vector<float> gpu = source.values;
     std::string error;
     char detail[192];
-    if (!engine.apply(gpu.data(), count, gain, mode, error)) {
+    if (!engine.applyPasses(gpu.data(), count, gain, passes, mode, error)) {
         std::snprintf(detail, sizeof(detail), "%s", error.c_str());
         report(false, name, detail);
         return;
     }
     std::vector<float> cpu = source.values;
-    cpuGain(cpu, gain);
+    for (unsigned int pass = 0; pass < passes; ++pass) {
+        cpuGain(cpu, gain);
+    }
 
     float worst = 0.0f;
     size_t bad = 0;
@@ -160,13 +166,40 @@ int main(int argc, char **argv)
     // quick, and --frames makes the publication number reproducible from the
     // command line instead of living in a constant: the documents quote a
     // 300-frame run, and this is how to take it again.
-    int frames = 20;
+    // Ten frames: the block runs at 1080p and at 4K, and a 4K frame costs ~0.4 s,
+    // so twenty would put half a minute into every template run. The checks above
+    // are the gate; this block is a number to read, and --frames takes a longer
+    // run when the number is the point (the evidence log uses 40).
+    int frames = 10;
+    // The pass counts the throughput block measures. The default is the two
+    // ends - one pass, and eight resident passes - because the block runs at
+    // 1080p and 4K and a 4K frame is ~0.4 s; --passes 1,2,4,8 reproduces the
+    // full table the document quotes. Same reason --frames exists.
+    std::vector<unsigned int> passCounts{1, 8};
     for (int index = 1; index < argc; ++index) {
         const std::string argument = argv[index];
         if (argument == "--frames" && index + 1 < argc) {
             frames = std::atoi(argv[++index]);
+        } else if (argument == "--passes" && index + 1 < argc) {
+            passCounts.clear();
+            const char *list = argv[++index];
+            while (*list != '\0') {
+                char *end = nullptr;
+                const unsigned long value = std::strtoul(list, &end, 10);
+                if (end == list || value == 0 || value > 64) {
+                    std::fprintf(stderr, "vulkan_suite: --passes wants counts in 1..64, got '%s'\n",
+                                 list);
+                    return 3;
+                }
+                passCounts.push_back((unsigned int)value);
+                list = (*end == ',') ? end + 1 : end;
+            }
+            if (passCounts.empty()) {
+                std::fprintf(stderr, "vulkan_suite: --passes needs at least one count\n");
+                return 3;
+            }
         } else {
-            std::fprintf(stderr, "usage: vulkan_suite [--frames N]\n");
+            std::fprintf(stderr, "usage: vulkan_suite [--frames N] [--passes k[,k...]]\n");
             // 3, not 2: 2 is the suite's "no Vulkan device" and the runners
             // turn it into NOT VERIFIED. A bad argument is a failure, not a
             // missing device.
@@ -232,6 +265,10 @@ int main(int argc, char **argv)
         // Grow, then reuse the same buffer for a smaller frame.
         std::snprintf(name, sizeof(name), "%s 61 px after 4K (reuse)", modeName(mode));
         compareCase(engine, mode, name, 61, 2.0f, 20);
+        // Four passes on one upload: same frame, same buffer, no transfer in
+        // between - the barrier between two dispatches is what this checks.
+        std::snprintf(name, sizeof(name), "%s 1920x1080 gain 1.5 x 4 passes", modeName(mode));
+        compareCase(engine, mode, name, full, 1.5f, 22, 4);
 
         // Five applies on one buffer: the frame goes in and out five times.
         {
@@ -295,43 +332,60 @@ int main(int argc, char **argv)
                zeroRefused ? error.c_str() : "dispatched");
     }
 
-    // Throughput, printed rather than asserted: device, both transfers, and the
-    // CPU loop it replaces, on the same frame, measured here and now.
+    // Throughput, printed rather than asserted: both arrangements, the CPU loop
+    // they replace, and the same frame through k passes on one upload - the
+    // arrangement section 3 of references/vulkan-compute.md says is where
+    // staging earns its place, measured here instead of argued. k comes from
+    // --passes, so the number is reproducible from the command line.
     {
-        const Frame source = makeFrame(full, 51);
-        std::printf(" through 1920x1080, %d frames each:\n", frames);
-        for (Memory mode : modes) {
-            std::vector<float> pixels = source.values;
-            std::string error;
-            engine.apply(pixels.data(), source.count, 1.01f, mode, error); // warm-up
-            const double start = nowMs();
-            double upload = 0.0, dispatch = 0.0, download = 0.0;
-            bool ok = true;
-            for (int i = 0; i < frames && ok; ++i) {
-                ok = engine.apply(pixels.data(), source.count, 1.01f, mode, error);
-                upload += engine.stats().uploadMs;
-                dispatch += engine.stats().dispatchMs;
-                download += engine.stats().downloadMs;
+        const struct {
+            unsigned int w, h;
+        } sizes[] = {{1920u, 1080u}, {3840u, 2160u}};
+        for (const auto &size : sizes) {
+            const unsigned int count = size.w * size.h;
+            const Frame source = makeFrame(count, 51);
+            std::printf(" through %ux%u, %d frames each:\n", size.w, size.h, frames);
+            for (Memory mode : modes) {
+                for (unsigned int passes : passCounts) {
+                    std::vector<float> pixels = source.values;
+                    std::string error;
+                    engine.applyPasses(pixels.data(), count, 1.01f, passes, mode, error); // warm-up
+                    const double start = nowMs();
+                    double upload = 0.0, dispatch = 0.0, download = 0.0;
+                    bool ok = true;
+                    for (int i = 0; i < frames && ok; ++i) {
+                        ok = engine.applyPasses(pixels.data(), count, 1.01f, passes, mode, error);
+                        upload += engine.stats().uploadMs;
+                        dispatch += engine.stats().dispatchMs;
+                        download += engine.stats().downloadMs;
+                    }
+                    const double total = nowMs() - start;
+                    const double gb = (double)frames * (double)count * 16.0 * 2.0 / 1e9;
+                    if (ok) {
+                        std::printf("  k=%-2u %-14s %6.2f ms/frame, %6.2f per pass, "
+                                    "dispatch %6.2f, copies %6.2f (%.0f GB/s both ways)\n",
+                                    passes, modeName(mode), total / frames,
+                                    total / frames / passes, dispatch / frames,
+                                    (upload + download) / frames, gb / (total / 1000.0));
+                    } else {
+                        std::printf("  k=%-2u %-14s not measured: %s\n", passes, modeName(mode),
+                                    error.c_str());
+                    }
+                }
             }
-            const double total = nowMs() - start;
-            const double gb = (double)frames * (double)source.count * 16.0 * 2.0 / 1e9;
-            if (ok) {
-                std::printf("  %-14s %.2f ms/frame total, dispatch %.2f, copies %.2f "
-                            "(%.0f GB/s over both directions)\n",
-                            modeName(mode), total / frames, dispatch / frames,
-                            (upload + download) / frames, gb / (total / 1000.0));
-            } else {
-                std::printf("  %-14s not measured: %s\n", modeName(mode), error.c_str());
+            std::vector<float> cpu = source.values;
+            for (unsigned int passes : passCounts) {
+                const double start = nowMs();
+                for (int i = 0; i < frames; ++i) {
+                    for (unsigned int pass = 0; pass < passes; ++pass) {
+                        cpuGain(cpu, 1.01f);
+                    }
+                }
+                const double cpuTotal = nowMs() - start;
+                std::printf("  k=%-2u %-14s %6.2f ms/frame (the loop render() falls back to)\n",
+                            passes, "CPU", cpuTotal / frames);
             }
         }
-        const double start = nowMs();
-        std::vector<float> cpu = source.values;
-        for (int i = 0; i < frames; ++i) {
-            cpuGain(cpu, 1.01f);
-        }
-        const double cpuTotal = nowMs() - start;
-        std::printf("  %-14s %.2f ms/frame (the loop render() falls back to)\n", "CPU",
-                    cpuTotal / frames);
     }
 
     std::printf("vulkan_suite: %d checks, %d failed\n", checks, failures);

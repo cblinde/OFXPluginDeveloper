@@ -46,6 +46,14 @@ namespace vkgain {
 /// is large. `Auto` still selects it, because the template is where both are
 /// visible; a plug-in that knows its frames never stay resident should ask for
 /// `HostVisible`.
+///
+/// Measured again, 2026-12-02, with `applyPasses()` and a frame that stays in
+/// the buffer: at 1920x1080 eight passes cost 115.6 ms against 124.8 for
+/// host-visible, and at 3840x2160 420.6 against 498.0 (median of three runs,
+/// evidence/2026-12-02-windows/vulkan-resident-frames.log). So the sentence
+/// above holds once the frame is resident - ahead from four passes at 1080p and
+/// from four at 4K, where k=2 is level - and neither arrangement beats the CPU
+/// loop for this shader.
 enum class Memory {
     Auto,        ///< DeviceLocal when the device offers it, else HostVisible.
     HostVisible, ///< Never fails on a machine whose device has host-visible memory.
@@ -60,6 +68,7 @@ struct Stats {
     double dispatchMs = 0.0; ///< submit and fence wait, the shader's own pass
     double downloadMs = 0.0; ///< staging -> CPU
     unsigned long long bytes = 0;
+    unsigned int passes = 0; ///< dispatches one apply() ran (1 unless applyPasses)
 };
 
 /// One device, created on first use and kept for the plug-in's lifetime.
@@ -102,6 +111,14 @@ public:
     /// The same, with the arrangement chosen explicitly - what the device suite
     /// uses to prove both paths agree pixel for pixel.
     bool apply(float *pixels, unsigned int count, float gain, Memory how, std::string &error);
+
+    /// One upload, `passes` dispatches, one download - the resident-frame
+    /// arrangement section 3 of references/vulkan-compute.md describes, where the
+    /// frame stays in the buffer the shader reads instead of crossing PCIe per
+    /// pass. `gain` is applied once per pass, so the CPU reference is `gain`
+    /// applied `passes` times. `apply()` is this with `passes = 1`.
+    bool applyPasses(float *pixels, unsigned int count, float gain, unsigned int passes,
+                     Memory how, std::string &error);
 
 private:
     bool create();
