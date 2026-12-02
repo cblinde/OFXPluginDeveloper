@@ -188,10 +188,10 @@ jobs:
           # that is what failed the first run. Find it, name the directory when it
           # is absent, and pass the path to the later steps through GITHUB_ENV so a
           # static `env:` block cannot disagree with the file system.
-          icd="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json 2>/dev/null | head -1)"
+          icd="$(find /usr/share/vulkan/icd.d -maxdepth 1 -name 'lvp_icd*.json' | sort | head -1)"
           if [ -z "${icd}" ]; then
             echo "no lavapipe ICD manifest under /usr/share/vulkan/icd.d:" >&2
-            ls -1 /usr/share/vulkan/icd.d >&2 || true
+            find /usr/share/vulkan/icd.d -maxdepth 1 -type f >&2 || true
             exit 1
           fi
           echo "lavapipe ICD: ${icd}"
