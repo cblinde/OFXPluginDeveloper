@@ -125,16 +125,41 @@ the assertion count.
 1920×1080 RGBA32F, one pointwise multiplication, 33.2 MB per buffer. Each row says
 what is inside its number, because that is the whole argument.
 
-| Path | ms/frame | What the number contains | Run |
-|---|---|---|---|
-| CUDA `vec4`, `cudaMalloc` buffers | **0.20 - 0.31** (211-329 GB/s) | kernel only; the frame is already on the device | three runs today: 0.202, 0.210, 0.314 ([`../evidence/2026-11-27-windows/cuda-suite.log`](../evidence/2026-11-27-windows/cuda-suite.log), `suite-timings.log`) |
-| CUDA scalar, same buffers | 0.20 - 0.31 | same | same runs |
-| CUDA pageable H2D+D2H copy of that frame | 6.5 - 8.1 (8-10 GB/s) | the transfer the kernel row leaves out | same runs |
-| CPU loop, in the CUDA harness | 3.26 - 3.92 (12.5-19.3× slower than vec4) | the loop `render()` falls back to | same runs |
-| Vulkan, host-visible coherent buffer | 95.4 / 102.5-106.7 | `memcpy` in, dispatch, `memcpy` out - dispatch 5.7-15.5, copies 88.3-91.2 | 20-frame suite runs and three 300-frame runs in [`vulkan-compute.md`](vulkan-compute.md) §3 |
-| Vulkan, device-local + staging | 115.1 / 117.2-117.6 | the same frame over PCIe twice; dispatch 26-28, copies 88.7-91.2 | the same runs |
-| CPU loop, in the Vulkan suite | 3.25 | the same fallback, measured by another harness | `suite-timings.log` |
-| OpenCL, host queue | not printed | `opencl_suite` has no clock; it asserts pixels and refusals | [`testing-layers.md`](testing-layers.md) §13 |
+| Path | ms/frame | Holds on the device | What the number contains | Run |
+|---|---|---|---|---|
+| CUDA `vec4`, `cudaMalloc` buffers | **0.20 - 0.31** (211-329 GB/s) | 64.0 MiB at 1080p, 256.0 at 4K (`cuMemGetInfo`) | kernel only; the frame is already on the device | three runs today: 0.202, 0.210, 0.314 ([`../evidence/2026-11-27-windows/cuda-suite.log`](../evidence/2026-11-27-windows/cuda-suite.log), `suite-timings.log`) |
+| CUDA scalar, same buffers | 0.20 - 0.31 | the same 64.0 MiB | same | same runs |
+| CUDA pageable H2D+D2H copy of that frame | 6.5 - 8.1 (8-10 GB/s) | the same 64.0 MiB | the transfer the kernel row leaves out | same runs |
+| CPU loop, in the CUDA harness | 3.26 - 3.92 (12.5-19.3× slower than vec4) | none - no device allocation | the loop `render()` falls back to | same runs |
+| Vulkan, host-visible coherent buffer | 95.4 / 102.5-106.7 | 31.6 MiB at 1080p, 126.6 at 4K (`VK_EXT_memory_budget`) | `memcpy` in, dispatch, `memcpy` out - dispatch 5.7-15.5, copies 88.3-91.2 | 20-frame suite runs and three 300-frame runs in [`vulkan-compute.md`](vulkan-compute.md) §3 |
+| Vulkan, device-local + staging | 115.1 / 117.2-117.6 | 63.3 MiB at 1080p, 253.1 at 4K (the same query) | the same frame over PCIe twice; dispatch 26-28, copies 88.7-91.2 | the same runs |
+| CPU loop, in the Vulkan suite | 3.25 | none - no device allocation | the same fallback, measured by another harness | `suite-timings.log` |
+| OpenCL, host queue | not printed | 63.3 MiB in two `cl_mem` (`clGetMemObjectInfo`) | `opencl_suite` has no clock; it asserts pixels and refusals | [`testing-layers.md`](testing-layers.md) §13 |
+
+### What each path holds on the device
+
+Measured 2026-12-02, same frame size, from the API that owns the allocation, three
+runs per row ([`../evidence/2026-12-02-windows/vram-footprint.log`](../evidence/2026-12-02-windows/vram-footprint.log)):
+
+| Path | 1080p | 4K | Query | What the number is |
+|---|---|---|---|---|
+| CPU loop | none | none | - | no device allocation is made |
+| CUDA, device pointers (`CUDA_ONLY`) | 64.0 MiB | 256.0 MiB | `cuMemGetInfo`, free-memory delta | the two `cudaMalloc` frames. The primary context is retained and made current before the baseline, so the context's own memory is in the baseline and not in the figure; the delta is taken again before `destroyInstance`, while the buffers are still allocated |
+| Vulkan, host-visible coherent buffer | 31.6 MiB | 126.6 MiB | `VK_EXT_memory_budget`, `heapUsage` delta | the one mapped buffer |
+| Vulkan, device-local + staging | 63.3 MiB | 253.1 MiB | the same query | the storage buffer and the host-visible staging buffer |
+| OpenCL, the host's queue | 63.3 MiB | not measured | `clGetMemObjectInfo(CL_MEM_SIZE)` per object | the two `cl_mem`s the host hands over; the plug-in creates none of its own ([`testing-layers.md`](testing-layers.md) §13) |
+
+`heapUsage` is device-wide, so the Vulkan and OpenCL figures are the delta the
+harness took around its own allocation - the process's share, not the machine's -
+and the OpenCL row sums what the driver reports per object rather than
+width×height×16, which is why its 63.3 MiB has the driver's rounding in it. The
+1080p numbers land where the arithmetic says they must: 31.6 MiB is one 33.2 MB
+buffer, 63.3 is two, and 64.0 is the CUDA pair. That is what makes them a
+measurement rather than a restatement of the frame size.
+
+None of this is a saving or a speedup. The Vulkan row that holds twice as much is
+the one that was 20 ms/frame slower in the table above, and the CUDA path holds
+the frame it was handed, not memory it won.
 
 ### The standardised frame benchmark
 
@@ -188,7 +213,7 @@ What that run could not answer, and what would answer it:
 | CPU vs OpenCL | measured: 4.07 against 12.3 ms at 1080p, 16.3 against 5.4 GB/s |
 | CUDA vs Vulkan | not as a pair; the Vulkan side is measured, the CUDA side is the row above |
 | 1080p / 4K / 8K | measured for all three paths that render |
-| GPU memory | not measured: `nvidia-smi` answers `[N/A]` for per-process memory on this WDDM machine and the machine-wide counter did not move measurably inside a run (backlog row 108) |
+| GPU memory | measured per path since 2026-12-02 from the API that owns the allocation - `cuMemGetInfo`, `VK_EXT_memory_budget`, `clGetMemObjectInfo` - in the table above. The standardised benchmark reports it for a CUDA row run with `--cuda` (`64 (driver)`); its Vulkan and OpenCL rows still print `n/a`, because neither plug-in tells the host what it holds: no OFX property carries a device footprint, and the device label is a string. `nvidia-smi` stays unusable here - `[N/A]` per process on WDDM, and the machine-wide counter does not move for one frame |
 | Latency per frame | measured: min/median/p90/p99/max |
 | Throughput | measured: frames per second and GB/s read+written |
 | Host stream vs own stream | not measured as a *timing*: the contract stage and the benchmark driver both supply `kOfxImageEffectPropCudaStream` since 2026-12-01 and assert the render on it, but no run compares the two forms against each other |

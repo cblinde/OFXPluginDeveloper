@@ -372,6 +372,21 @@ int main(int argc, char** argv)
         } else {
             std::printf("  images   NOT RUN: the device reports no image support\n");
         }
+
+        // Row 108: what the path holds on the device, from the driver rather
+        // than from the frame arithmetic. clGetMemObjectInfo is the only
+        // memory question OpenCL answers about an allocated object, and both
+        // objects are the host's - the plug-in creates no cl_mem of its own
+        // (row 82), which is why this is the whole OpenCL footprint here.
+        unsigned long long heldBytes = 0;
+        int heldObjects = 0;
+        if (host.openclBufferFootprint(&heldBytes, &heldObjects)) {
+            std::printf("  device   %.1f MiB in %d cl_mem(s), clGetMemObjectInfo "
+                        "CL_MEM_SIZE (the host's two frames; the plug-in allocates none)\n",
+                        heldBytes / (1024.0 * 1024.0), heldObjects);
+        } else {
+            std::printf("  device   unavailable: clGetMemObjectInfo answered no object\n");
+        }
     }
 
     // A host that loads the plug-in also lets it go: destroy the instance (so

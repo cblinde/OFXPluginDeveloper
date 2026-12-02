@@ -129,6 +129,10 @@ struct Engine::Impl {
     PFN_vkGetDeviceProcAddr gdpa = nullptr;
     PFN_vkDestroyDevice destroyDevice = nullptr;
     PFN_vkGetPhysicalDeviceMemoryProperties memoryProperties = nullptr;
+    PFN_vkGetPhysicalDeviceMemoryProperties2 memoryProperties2 = nullptr;
+    // VK_EXT_memory_budget: the only query this device answers about what the
+    // buffers actually occupy (row 108). Enabled only when it is offered.
+    bool budgetExtension = false;
 
     PFN_vkGetDeviceQueue getQueue = nullptr;
     PFN_vkCreateBuffer createBuffer = nullptr;
@@ -285,6 +289,10 @@ bool Engine::create()
         (PFN_vkCreateDevice)d.gipa(d.instance, "vkCreateDevice");
     d.memoryProperties =
         (PFN_vkGetPhysicalDeviceMemoryProperties)d.gipa(d.instance, "vkGetPhysicalDeviceMemoryProperties");
+    PFN_vkEnumerateDeviceExtensionProperties deviceExtensions =
+        (PFN_vkEnumerateDeviceExtensionProperties)d.gipa(d.instance, "vkEnumerateDeviceExtensionProperties");
+    d.memoryProperties2 =
+        (PFN_vkGetPhysicalDeviceMemoryProperties2)d.gipa(d.instance, "vkGetPhysicalDeviceMemoryProperties2");
     if (!enumerateDevices || !properties || !families || !createDevice || !d.memoryProperties) {
         _reason = "the Vulkan loader is missing instance entry points";
         return false;
@@ -324,6 +332,27 @@ bool Engine::create()
     properties(d.physical, &props);
     d.maxGroups = props.limits.maxComputeWorkGroupCount[0];
 
+    // VK_EXT_memory_budget turns the memory-properties query into a usage
+    // report. It is a device extension, so it has to be enabled here - a vk
+    // command that asked for it without enabling it would be invalid usage.
+    if (deviceExtensions != nullptr && d.memoryProperties2 != nullptr) {
+        unsigned int extensionCount = 0;
+        if (deviceExtensions(d.physical, nullptr, &extensionCount, nullptr) == VK_SUCCESS &&
+            extensionCount > 0) {
+            std::vector<VkExtensionProperties> offered(extensionCount);
+            if (deviceExtensions(d.physical, nullptr, &extensionCount, offered.data()) ==
+                VK_SUCCESS) {
+                for (const VkExtensionProperties &extension : offered) {
+                    if (std::strcmp(extension.extensionName, "VK_EXT_memory_budget") == 0) {
+                        d.budgetExtension = true;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    const char *budgetExtensionName = "VK_EXT_memory_budget";
+
     const float priority = 1.0f;
     VkDeviceQueueCreateInfo queueInfo{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
     queueInfo.queueFamilyIndex = d.family;
@@ -332,6 +361,10 @@ bool Engine::create()
     VkDeviceCreateInfo deviceInfo{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
     deviceInfo.queueCreateInfoCount = 1;
     deviceInfo.pQueueCreateInfos = &queueInfo;
+    if (d.budgetExtension) {
+        deviceInfo.enabledExtensionCount = 1;
+        deviceInfo.ppEnabledExtensionNames = &budgetExtensionName;
+    }
     result = createDevice(d.physical, &deviceInfo, nullptr, &d.device);
     if (result != VK_SUCCESS) {
         _reason = std::string("vkCreateDevice failed: ") + vkName(result);
@@ -605,6 +638,27 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
         d.mode = chosen;
         d.stagingIsSharing = chosen == Memory::HostVisible;
 
+        // The heap usage the extension reports is device-wide, so the delta
+        // around the allocation is this process's share: the buffers this
+        // apply() built, plus whatever else the device gained meanwhile.
+        auto heapUsageMiB = [&](double *mib) -> bool {
+            if (!d.budgetExtension) return false;
+            VkPhysicalDeviceMemoryBudgetPropertiesEXT budget{
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT};
+            VkPhysicalDeviceMemoryProperties2 asked{
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2};
+            asked.pNext = &budget;
+            d.memoryProperties2(d.physical, &asked);
+            double total = 0.0;
+            for (unsigned int heap = 0; heap < asked.memoryProperties.memoryHeapCount; ++heap) {
+                total += (double)budget.heapUsage[heap];
+            }
+            *mib = total / (1024.0 * 1024.0);
+            return true;
+        };
+        double usageBefore = 0.0;
+        const bool measuredBefore = heapUsageMiB(&usageBefore);
+
         auto createBuffer = [&](VkDeviceSize bytes, unsigned int typeIndex, VkBuffer *buffer,
                                 VkDeviceMemory *memory, const char *what) -> bool {
             VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
@@ -658,6 +712,9 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
         }
         d.size = needed;
         d.buffersBuilt = true;
+        double usageAfter = 0.0;
+        _stats.heldMiB =
+            measuredBefore && heapUsageMiB(&usageAfter) ? usageAfter - usageBefore : -1.0;
 
         // The descriptor points at the buffer the shader reads and writes - the
         // device-local one in that mode, never the staging copy.

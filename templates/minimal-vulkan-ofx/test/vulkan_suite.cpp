@@ -228,6 +228,17 @@ int main(int argc, char **argv)
             return 1;
         }
         std::printf("memory: auto picks %s\n", engine.memory().c_str());
+        // Row 108: the device's own account of what the buffers cost, not the
+        // frame arithmetic. heapUsage is device-wide; the delta the engine took
+        // around the allocation is this process's share of it.
+        if (engine.stats().heldMiB >= 0.0) {
+            std::printf("held: %.1f MiB (VK_EXT_memory_budget heapUsage, before and after "
+                        "the first buffer set)\n",
+                        engine.stats().heldMiB);
+        } else {
+            std::printf("held: unavailable (this device does not offer "
+                        "VK_EXT_memory_budget)\n");
+        }
     }
 
     const unsigned int full = 1920u * 1080u;
@@ -371,6 +382,18 @@ int main(int argc, char **argv)
                         std::printf("  k=%-2u %-14s not measured: %s\n", passes, modeName(mode),
                                     error.c_str());
                     }
+                }
+                // Row 108: what this size and arrangement holds on the device,
+                // from the device's own budget query. heapUsage is device-wide,
+                // so what is printed is the delta the engine measured around the
+                // allocation - not the frame arithmetic and not a guess.
+                if (engine.stats().heldMiB >= 0.0) {
+                    std::printf("  %-14s holds %.1f MiB (VK_EXT_memory_budget heapUsage, "
+                                "before and after the buffer set)\n",
+                                modeName(mode), engine.stats().heldMiB);
+                } else {
+                    std::printf("  %-14s holds n/a (this device does not offer "
+                                "VK_EXT_memory_budget)\n", modeName(mode));
                 }
             }
             std::vector<float> cpu = source.values;

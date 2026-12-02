@@ -34,9 +34,13 @@
 // protocol time all three execution modes of the CUDA template on the same frame:
 // CPU_ONLY, CUDA_ONLY, and (with --param analyse=1) CPU_CUDA_HYBRID.
 //
-// What it does not measure: VRAM held by the plug-in, which needs a device-side
-// query the harness does not have (provided instead by tools/bench-frames.py,
-// which samples nvidia-smi around this process).
+// What it reports about memory, and how: with --cuda the CUDA driver's own
+// cuMemGetInfo is asked before the plug-in creates anything and again after the
+// last frame, and the drop in free device memory is the footprint the CUDA path
+// holds. That number is a real query against the process's primary context, not
+// a sum of allocation sizes, and it is what row 108 of the backlog asked for. On
+// a CPU-only run nothing is allocated on a device, and the run says so instead of
+// printing a zero that would read like a measurement.
 //
 // Exit status: 0 measured, 1 the bundle failed to load or render, 2 bad usage.
 
@@ -153,6 +157,122 @@ double percentile(const std::vector<double>& sorted, double fraction) {
   if (sorted.empty()) return 0.0;
   const size_t index = static_cast<size_t>(std::ceil(fraction * sorted.size())) - 1;
   return sorted[std::min(index, sorted.size() - 1)];
+}
+
+// The CUDA driver's own answer to "how much is left on the device", resolved at
+// run time so this binary links no CUDA and still measures a machine that has it.
+// cuMemGetInfo is asked against the process's primary context - the one a CUDA
+// plug-in creates and allocates from - so the free-before/free-after delta of a
+// run is the footprint that path holds: the context, the frame buffers and
+// whatever the kernel keeps between frames.
+struct CudaMemory {
+  bool ok = false;
+  std::string why = "not asked";
+  unsigned long long freeBytes = 0;
+  unsigned long long totalBytes = 0;
+};
+
+CudaMemory cudaMemory() {
+  CudaMemory result;
+  using GetInfo = int (*)(std::size_t*, std::size_t*); // CUresult, 0 is CUDA_SUCCESS
+  using Init = int (*)(unsigned int);
+  using GetDevice = int (*)(int*, int);
+  using PrimaryRetain = int (*)(void**, int);
+  using SetCurrent = int (*)(void*);
+  static GetInfo getInfo = nullptr;
+  static Init init = nullptr;
+  static GetDevice getDevice = nullptr;
+  static PrimaryRetain retainPrimary = nullptr;
+  static SetCurrent setCurrent = nullptr;
+  static bool tried = false;
+  if (!tried) {
+    tried = true;
+    void* library = nullptr;
+    void* entry = nullptr;
+    void* initEntry = nullptr;
+    void* deviceEntry = nullptr;
+    void* retainEntry = nullptr;
+    void* currentEntry = nullptr;
+#if defined(_WIN32)
+    library = static_cast<void*>(::LoadLibraryA("nvcuda.dll"));
+    if (library != nullptr) {
+      entry = reinterpret_cast<void*>(
+          ::GetProcAddress(static_cast<HMODULE>(library), "cuMemGetInfo_v2"));
+      if (entry == nullptr) {
+        entry = reinterpret_cast<void*>(
+            ::GetProcAddress(static_cast<HMODULE>(library), "cuMemGetInfo"));
+      }
+      initEntry = reinterpret_cast<void*>(
+          ::GetProcAddress(static_cast<HMODULE>(library), "cuInit"));
+      deviceEntry = reinterpret_cast<void*>(
+          ::GetProcAddress(static_cast<HMODULE>(library), "cuDeviceGet"));
+      retainEntry = reinterpret_cast<void*>(
+          ::GetProcAddress(static_cast<HMODULE>(library), "cuDevicePrimaryCtxRetain"));
+      currentEntry = reinterpret_cast<void*>(
+          ::GetProcAddress(static_cast<HMODULE>(library), "cuCtxSetCurrent"));
+    }
+#else
+    library = ::dlopen("libcuda.so.1", RTLD_NOW | RTLD_LOCAL);
+    if (library != nullptr) {
+      entry = ::dlsym(library, "cuMemGetInfo_v2");
+      if (entry == nullptr) entry = ::dlsym(library, "cuMemGetInfo");
+      initEntry = ::dlsym(library, "cuInit");
+      deviceEntry = ::dlsym(library, "cuDeviceGet");
+      retainEntry = ::dlsym(library, "cuDevicePrimaryCtxRetain");
+      currentEntry = ::dlsym(library, "cuCtxSetCurrent");
+    }
+#endif
+    if (entry != nullptr) std::memcpy(&getInfo, &entry, sizeof(getInfo));
+    if (initEntry != nullptr) std::memcpy(&init, &initEntry, sizeof(init));
+    if (deviceEntry != nullptr) std::memcpy(&getDevice, &deviceEntry, sizeof(getDevice));
+    if (retainEntry != nullptr) {
+      std::memcpy(&retainPrimary, &retainEntry, sizeof(retainPrimary));
+    }
+    if (currentEntry != nullptr) std::memcpy(&setCurrent, &currentEntry, sizeof(setCurrent));
+  }
+  if (getInfo == nullptr) {
+    result.why = "no CUDA driver library with cuMemGetInfo";
+    return result;
+  }
+  // cuMemGetInfo needs an initialized driver and a current context: without one
+  // it answers 3 (CUDA_ERROR_NOT_INITIALIZED) or 201 (CUDA_ERROR_INVALID_CONTEXT),
+  // which the first two runs printed instead of a number. The primary context is
+  // retained once, before the baseline, and made current; a CUDA plug-in's runtime
+  // API calls run in that same primary context. So the baseline is "device free,
+  // context up" and the figure below is what the path allocates in it - the frame
+  // buffers and what the kernel keeps between frames - not the driver's own
+  // bookkeeping, which the context already carried at the baseline.
+  static bool initialized = false;
+  if (!initialized) {
+    initialized = true;
+    if (init == nullptr || getDevice == nullptr || retainPrimary == nullptr ||
+        setCurrent == nullptr) {
+      result.why = "the CUDA driver library lacks cuInit/cuDeviceGet/cuDevicePrimaryCtxRetain";
+      return result;
+    }
+    int device = 0;
+    void* context = nullptr;
+    int status = init(0);
+    if (status == 0) status = getDevice(&device, 0);
+    if (status == 0) status = retainPrimary(&context, device);
+    if (status == 0) status = setCurrent(context);
+    if (status != 0) {
+      result.why = "initializing the CUDA primary context answered " + std::to_string(status);
+      return result;
+    }
+  }
+  std::size_t freeBytes = 0;
+  std::size_t totalBytes = 0;
+  const int status = getInfo(&freeBytes, &totalBytes);
+  if (status != 0) {
+    result.why = "cuMemGetInfo answered " + std::to_string(status);
+    return result;
+  }
+  result.ok = true;
+  result.why.clear();
+  result.freeBytes = freeBytes;
+  result.totalBytes = totalBytes;
+  return result;
 }
 
 struct Options {
@@ -285,6 +405,9 @@ int main(int argc, char** argv) {
   const double setupStart = nowMs();
   testkit::FakeHost host;
   host.setHostProfile(options.profile);
+  // Asked before the plug-in creates anything, so the delta covers the context
+  // and the buffers - what the path costs a host that uses it.
+  const CudaMemory cudaBefore = options.cuda ? cudaMemory() : CudaMemory{};
   if (options.cuda) {
     if (!host.setCuda(true)) {
       std::fprintf(stderr, "bench_main: --cuda asked for a device this machine does not have\n");
@@ -352,6 +475,10 @@ int main(int argc, char** argv) {
     }
   }
 
+  // Read before destroyInstance, while the buffers are still allocated: a
+  // footprint taken after teardown would only say that the run cleaned up.
+  const CudaMemory cudaAfter = options.cuda ? cudaMemory() : CudaMemory{};
+
   // The label is read while the instance still exists: destroyInstance clears
   // the parameter values a host reads back, and the module must stay loaded until
   // the host itself is destroyed - unloading it first left the images' destructors
@@ -407,6 +534,28 @@ int main(int argc, char** argv) {
               trimNumber(framesPerSecond, 2).c_str(),
               trimNumber(gigabytesPerSecond, 2).c_str(),
               trimNumber(frameBytes / 1e6, 1).c_str());
+  std::string vramJson = "\"vram_mib\":null,\"vram_basis\":\"not applicable (no device path)\" ";
+  if (options.cuda) {
+    const CudaMemory& failed = cudaBefore.ok ? cudaAfter : cudaBefore;
+    if (cudaBefore.ok && cudaAfter.ok) {
+      const double held = (static_cast<double>(cudaBefore.freeBytes) -
+                           static_cast<double>(cudaAfter.freeBytes)) /
+                          (1024.0 * 1024.0);
+      std::printf("  vram      %.1f MiB held (cuMemGetInfo: %.1f free before, %.1f after, "
+                  "of %.1f MiB)\n",
+                  held, cudaBefore.freeBytes / 1048576.0, cudaAfter.freeBytes / 1048576.0,
+                  cudaAfter.totalBytes / 1048576.0);
+      char buffer[128];
+      std::snprintf(buffer, sizeof(buffer),
+                    "\"vram_mib\":%.1f,\"vram_basis\":\"cuMemGetInfo delta\" ", held);
+      vramJson = buffer;
+    } else {
+      std::printf("  vram      unavailable: %s\n", failed.why.c_str());
+      vramJson = "\"vram_mib\":null,\"vram_basis\":\"unavailable\" ";
+    }
+  } else {
+    std::printf("  vram      not applicable (no device path: --cuda not given)\n");
+  }
   if (options.digest) {
     std::printf("  digest    0x%016llx over %zu component(s)\n", digestValue, digestComponents);
   }
@@ -416,11 +565,11 @@ int main(int argc, char** argv) {
         "bench-json: {\"bundle\":\"%s\",\"width\":%d,\"height\":%d,\"frames\":%d,"
         "\"warmup\":%d,\"path\":\"%s\",\"setup_ms\":%.3f,\"first_ms\":%.3f,"
         "\"min_ms\":%.3f,\"median_ms\":%.3f,\"p90_ms\":%.3f,\"p99_ms\":%.3f,"
-        "\"max_ms\":%.3f,\"fps\":%.2f,\"gbps\":%.3f}\n",
+        "\"max_ms\":%.3f,\"fps\":%.2f,\"gbps\":%.3f,%s}\n",
         jsonEscape(options.bundle).c_str(), options.width, options.height, options.frames,
         options.warmup, jsonEscape(path).c_str(), setupMs, firstFrameMs, minMs, medianMs, p90Ms,
         p99Ms, maxMs,
-        framesPerSecond, gigabytesPerSecond);
+        framesPerSecond, gigabytesPerSecond, vramJson.c_str());
   }
   return 0;
 }

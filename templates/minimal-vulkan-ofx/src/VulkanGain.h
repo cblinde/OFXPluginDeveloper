@@ -74,6 +74,11 @@ struct Stats {
     double downloadMs = 0.0; ///< staging -> CPU
     unsigned long long bytes = 0;
     unsigned int passes = 0; ///< dispatches one apply() ran (1 unless applyPasses)
+    /// What the buffer set costs on the device, from the device's own budget
+    /// query: `VK_EXT_memory_budget` `heapUsage` summed over the heaps before
+    /// and after the buffers are allocated. -1 when the device does not offer
+    /// the extension - then nothing is reported, because nothing was asked.
+    double heldMiB = -1.0;
 };
 
 /// One device, created on first use and kept for the plug-in's lifetime.

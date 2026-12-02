@@ -309,6 +309,14 @@ public:
   std::string openclPlatformName() const;
   std::string openclDeviceName() const;
 
+  // What the OpenCL frames in flight occupy on the device, asked of the
+  // driver with clGetMemObjectInfo(CL_MEM_SIZE): the source and destination
+  // cl_mem of the last render (buffers, or their image2d_t counterparts).
+  // False when no device is open or neither object exists. The plug-in
+  // allocates no device memory of its own, so these two objects are the whole
+  // device footprint of an OpenCL render in this host (row 108).
+  bool openclBufferFootprint(unsigned long long* bytes, int* objects) const;
+
   // Destination read back tightly packed, top-down, RGBA float.
   std::vector<float> destination() const;
   // The whole destination allocation in memory order, margins included; use it

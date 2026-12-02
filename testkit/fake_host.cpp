@@ -2327,6 +2327,34 @@ std::string FakeHost::openclDeviceName() const {
                           : std::string();
 }
 
+bool FakeHost::openclBufferFootprint(unsigned long long* bytes, int* objects) const {
+  if (bytes != nullptr) *bytes = 0;
+  if (objects != nullptr) *objects = 0;
+  if (!impl_->clOn || impl_->clInfo.api.GetMemObjectInfo == nullptr) return false;
+  // The size is asked per object, never derived from the frame geometry: the
+  // driver rounds a cl_mem up to its own granularity, and that rounding is
+  // part of what the path holds.
+  const ImageObj* frames[2] = {impl_->srcImage, impl_->dstImage};
+  unsigned long long total = 0;
+  int count = 0;
+  for (const ImageObj* img : frames) {
+    if (img == nullptr) continue;
+    const cl::cl_mem handle = img->clBuffer != nullptr ? img->clBuffer : img->clImage;
+    if (handle == nullptr) continue;
+    std::size_t size = 0;
+    if (impl_->clInfo.api.GetMemObjectInfo(handle, cl::CL_MEM_SIZE, sizeof(size), &size,
+                                          nullptr) != cl::CL_SUCCESS) {
+      continue;
+    }
+    total += size;
+    ++count;
+  }
+  if (count == 0) return false;
+  if (bytes != nullptr) *bytes = total;
+  if (objects != nullptr) *objects = count;
+  return true;
+}
+
 void FakeHost::setSourcePixels(const std::vector<float>& rgba, int width, int height) {
   impl_->imgW = width;
   impl_->imgH = height;

@@ -1,0 +1,115 @@
+# Row 108 - what each path holds on the device
+
+RTX 3060 (12 GB), Windows, Vulkan 1.4.357, OpenCL 3.0 CUDA, the machine's CUDA
+driver. Every block below is the command that produced it and its raw output; no
+figure in references/runtime-comparison.md section 3 is computed by hand from
+these. 2026-12-02.
+
+## CUDA: `cuMemGetInfo`, free-memory delta around the run
+
+`cuMemGetInfo` is asked through the driver library the process already has
+(`nvcuda.dll`), after the primary context is retained and made current - a CUDA
+plug-in's runtime runs in that same primary context - and again before
+`destroyInstance`, while the buffers are still allocated. 1080p, three runs:
+
+```
+=== cuda 1080p run 1
+  path      CUDA_ONLY - no independent CPU work to overlap
+  vram      64.0 MiB held (cuMemGetInfo: 11255.0 free before, 11191.0 after, of 12287.4 MiB)
+=== cuda 1080p run 2
+  path      CUDA_ONLY - no independent CPU work to overlap
+  vram      64.0 MiB held (cuMemGetInfo: 11255.0 free before, 11191.0 after, of 12287.4 MiB)
+=== cuda 1080p run 3
+  path      CUDA_ONLY - no independent CPU work to overlap
+  vram      64.0 MiB held (cuMemGetInfo: 11255.0 free before, 11191.0 after, of 12287.4 MiB)
+=== cuda 4K run 1
+  vram      256.0 MiB held (cuMemGetInfo: 11255.0 free before, 10999.0 after, of 12287.4 MiB)
+=== cuda 4K run 2
+  vram      256.0 MiB held (cuMemGetInfo: 11255.0 free before, 10999.0 after, of 12287.4 MiB)
+```
+
+## Vulkan: `VK_EXT_memory_budget`, `heapUsage` before and after the buffer set
+
+The extension is enumerated, enabled at device creation, and `heapUsage` summed
+over the heaps is asked through `vkGetPhysicalDeviceMemoryProperties2` around the
+allocation. Three suite runs, 1080p then 4K, both arrangements:
+
+```
+=== vulkan suite run 1
+  host-visible   holds 31.6 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
+  device-local   holds 63.3 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
+  host-visible   holds 126.6 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
+  device-local   holds 253.1 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
+vulkan_suite: 28 checks, 0 failed
+=== vulkan suite run 2
+  host-visible   holds 31.6 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
+  device-local   holds 63.3 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
+  host-visible   holds 126.6 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
+  device-local   holds 253.1 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
+vulkan_suite: 28 checks, 0 failed
+=== vulkan suite run 3
+  host-visible   holds 31.6 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
+  device-local   holds 63.3 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
+  host-visible   holds 126.6 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
+  device-local   holds 253.1 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
+vulkan_suite: 28 checks, 0 failed
+```
+
+## OpenCL: `clGetMemObjectInfo(CL_MEM_SIZE)` on the two frames the host hands over
+
+`opencl_suite` asks the driver for each object's size instead of deriving it from
+the frame geometry - the driver rounds a `cl_mem` up to its own granularity, and
+that rounding is part of what the path holds. The plug-in creates no `cl_mem` of
+its own (backlog row 82), so these two are the whole OpenCL footprint in this
+host. Three suite runs at the suite's 1080p bench size:
+
+```
+=== opencl suite run 1
+  device   63.3 MiB in 2 cl_mem(s), clGetMemObjectInfo CL_MEM_SIZE (the host's two frames; the plug-in allocates none)
+opencl_suite: 38 checks, 0 failed
+=== opencl suite run 2
+  device   63.3 MiB in 2 cl_mem(s), clGetMemObjectInfo CL_MEM_SIZE (the host's two frames; the plug-in allocates none)
+opencl_suite: 38 checks, 0 failed
+=== opencl suite run 3
+  device   63.3 MiB in 2 cl_mem(s), clGetMemObjectInfo CL_MEM_SIZE (the host's two frames; the plug-in allocates none)
+opencl_suite: 38 checks, 0 failed
+```
+
+## The standardised benchmark's VRAM column, with a device handed over
+
+`tools/bench-frames.py --cuda` builds the harness with the CUDA runtime API,
+hands the CUDA template device pointers, and lets `bench_main` report the
+`cuMemGetInfo` delta in its JSON (`vram_basis: "cuMemGetInfo delta"`). Without
+`--cuda` every row is a CPU-path row and the column says `n/a`, which is what it
+always did:
+
+```
+| Plug-in | Size | Path | Median ms | p90 | p99 | FPS | GB/s | VRAM MiB |
+|---|---|---|---|---|---|---|---|---|
+| ReferenceGain (CPU) | 1920x1080 | unlabelled | 3.539 | 3.929 | 4.648 | 282.6 | 18.8 | n/a |
+| MinimalCudaGain | 1920x1080 | CUDA_ONLY - no independent CPU work to overlap | 4.350 | 4.924 | 4.972 | 229.9 | 15.3 | 64 (driver) |
+| OpenCLGain | 1920x1080 | CPU - the host did not enable OpenCL on this render | 3.818 | 4.321 | 5.410 | 261.9 | 17.4 | n/a |
+| VulkanGain | 1920x1080 | NVIDIA GeForce RTX 3060 (Vulkan 1.4.357, queue family 0, 4294967040 px per dispatch) | 111.822 | 116.282 | 118.321 | 8.9 | 0.6 | n/a |
+
+VRAM: `(driver)` is `cuMemGetInfo`'s free-memory delta around the run; a bare number is nvidia-smi's per-process figure; `*` is the machine-wide delta, an upper bound that can include another application; `n/a` means neither answered.
+```
+
+## What failed on the way, and why the numbers look the way they do
+
+- `cuMemGetInfo` answered **3** (`CUDA_ERROR_NOT_INITIALIZED`) before `cuInit`,
+  then **201** (`CUDA_ERROR_INVALID_CONTEXT`) without a current context; both
+  were printed instead of a number, which is the honest output of an unmeasured
+  run. The benchmark now calls `cuInit`, `cuDeviceGet`, `cuDevicePrimaryCtxRetain`
+  and `cuCtxSetCurrent` first, so the baseline is taken with the context up.
+- `CL_MEM_SIZE` asked with `0x1101` answered the object's *flags* (1 byte each),
+  which printed as `0.0 MiB in 2 cl_mem(s)`. `0x1101` is `CL_MEM_FLAGS`; the byte
+  count is `0x1102`.
+- `tools/bench-frames.py`'s machine-wide sampler wrote `peak[2]` into a
+  two-element list, so its thread raised `IndexError` on every run and the
+  machine-wide fallback never reported a figure. Fixed by sizing the list to
+  three slots; the counter still does not move for a single frame on this WDDM
+  machine, so `nvidia-smi` remains useless here and the driver queries are the
+  only source.
+- `nvidia-smi --query-compute-apps=pid,used_memory` still answers `[N/A]` for a
+  per-process figure, which is why the column had no fallback at all.
+

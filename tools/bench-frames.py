@@ -21,8 +21,11 @@ What each row answers, and what it cannot:
   exist to show overhead that dominates a frame.
 * latency and throughput - min/median/p90/p99/max and frames per second from one
   run, so a stall shows up in p99 rather than being averaged away.
-* GPU memory - the peak `nvidia-smi` per-process figure sampled while the binary
-  runs. It is the process's whole allocation, not the plug-in's alone.
+* GPU memory - two sources, labelled apart. `cuMemGetInfo` is the one the
+  harness itself asks when a run takes a device (a real driver query, the
+  delta of free device memory around the run); a bare `nvidia-smi` figure is
+  the process's whole allocation sampled from outside, and a `*` marks the
+  machine-wide delta, which can include another application.
 * host stream vs own stream - NOT measured: the fake host supplies no
   kOfxImageEffectPropCudaStream (backlog row 107).
 
@@ -66,12 +69,18 @@ def ofx_include():
     return None
 
 
-def build_bench():
-    """Compile testkit/bench_main.cpp next to the bundle it will time."""
+def build_bench(cuda=False):
+    """Compile testkit/bench_main.cpp next to the bundle it will time.
+
+    `cuda` adds the CUDA runtime API to the harness, which is what lets it hand
+    the CUDA plug-in device pointers (and ask cuMemGetInfo on the way); the two
+    variants are separate binaries so a plain run never links a driver library.
+    """
     out_dir = ROOT / ".validation" / "bench"
     out_dir.mkdir(parents=True, exist_ok=True)
     windows = platform.system() == "Windows"
-    out = out_dir / ("bench_main.exe" if windows else "bench_main")
+    name = "bench_main-cuda" if cuda else "bench_main"
+    out = out_dir / ((name + ".exe") if windows else name)
     include = ofx_include()
     if include is None:
         print("bench-frames: no .ofx-ref/include; run the build first", file=sys.stderr)
@@ -82,11 +91,15 @@ def build_bench():
             "cmd", "/c", str(ROOT / "testkit" / "build-contract-test.bat"),
             str(out), str(include), "bench_main.cpp",
         ]
+        if cuda:
+            command.append("cuda")
     else:
         command = [
             "bash", str(ROOT / "testkit" / "build-contract-test.sh"),
             str(out), str(include), "bench_main.cpp",
         ]
+        if cuda:
+            command.append("cuda")
     result = subprocess.run(command, capture_output=True)
     # cmd.exe answers in the OEM code page; the compiler diagnostics are not the
     # measurement, so a replacement character in the log is acceptable where a
@@ -148,15 +161,20 @@ def sample_peak_vram(process, stop, peak, baseline):
         stop.wait(0.2)
 
 
-def run_one(bench, bundle, size, frames, warmup, extra, opencl):
+def run_one(bench, bundle, size, frames, warmup, extra, opencl, cuda=False):
     width, height = (int(v) for v in size.split("x"))
     command = [str(bench), str(bundle), "--width", str(width), "--height", str(height),
                "--frames", str(frames), "--warmup", str(warmup), "--json"]
     if opencl:
         command.append("--opencl")
+    if cuda:
+        command.append("--cuda")
     command += extra
-    # [per-process MiB, machine-wide delta MiB]
-    peak = [0, 0]
+    # [per-process MiB, machine-wide delta MiB, machine-wide max seen]
+    # The third slot is the running maximum of the delta; with only two slots the
+    # sampler raised IndexError in its thread and the machine-wide fallback never
+    # reported a number (row 108).
+    peak = [0, 0, 0]
     stop = threading.Event()
     started = time.monotonic()
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -183,7 +201,11 @@ def run_one(bench, bundle, size, frames, warmup, extra, opencl):
     if process.returncode != 0 or payload is None:
         return {"error": (stderr or stdout).strip().splitlines()[-1:] or ["exit %d" % process.returncode],
                 "elapsed": elapsed}
-    if peak[0]:
+    # A figure the harness measured through the driver wins over the sampling:
+    # it is the allocation the path holds, not an outside guess at it.
+    if payload.get("vram_mib") is not None:
+        pass
+    elif peak[0]:
         payload["vram_mib"] = peak[0]
         payload["vram_basis"] = "per-process"
     elif peak[1]:
@@ -205,17 +227,22 @@ def main():
                         help="plug-in parameter, name=value (repeatable)")
     parser.add_argument("--opencl", action="store_true",
                         help="hand the OpenCL template a real device (FakeHost::setOpenCL)")
+    parser.add_argument("--cuda", action="store_true",
+                        help="hand the CUDA template device pointers (FakeHost::setCuda); "
+                             "the binary has to be built with the cuda flag, and the row "
+                             "then reports cuMemGetInfo's free-memory delta")
     parser.add_argument("--out", help="write the Markdown table here as well")
     parser.add_argument("--json", help="write the raw results here")
     parser.add_argument("--no-build", action="store_true", help="reuse .validation/bench/bench_main")
     args = parser.parse_args()
 
-    bench = Path(".validation/bench") / ("bench_main.exe" if platform.system() == "Windows" else "bench_main")
+    name = "bench_main-cuda" if args.cuda else "bench_main"
+    bench = Path(".validation/bench") / (name + ".exe" if platform.system() == "Windows" else name)
     bench = ROOT / bench
     if args.no_build and bench.is_file():
         pass
     else:
-        bench = build_bench()
+        bench = build_bench(args.cuda)
         if bench is None:
             return 2
 
@@ -229,7 +256,8 @@ def main():
         for size in args.sizes.split(","):
             result = run_one(bench, bundle, size.strip(), args.frames, args.warmup,
                              [arg for value in args.param for arg in ("--param", value)],
-                             args.opencl and template == "minimal-opencl-ofx")
+                             args.opencl and template == "minimal-opencl-ofx",
+                             args.cuda and template == "minimal-cuda-ofx")
             rows.append({"template": template, "label": label, "size": size.strip(), **result})
 
     lines = ["| Plug-in | Size | Path | Median ms | p90 | p99 | FPS | GB/s | VRAM MiB |",
@@ -241,6 +269,8 @@ def main():
             continue
         if row.get("vram_mib") is None:
             vram = "n/a"
+        elif row.get("vram_basis", "").startswith("cuMemGetInfo"):
+            vram = "%d (driver)" % row["vram_mib"]
         elif row.get("vram_basis") == "per-process":
             vram = "%d" % row["vram_mib"]
         else:
@@ -252,9 +282,10 @@ def main():
         lines.append("| %s | - | NOT RUN | %s | - | - | - | - | - |" % (template, why))
 
     lines.append("")
-    lines.append("VRAM: a bare number is this process's own allocation; `*` is the "
+    lines.append("VRAM: `(driver)` is `cuMemGetInfo`'s free-memory delta around the "
+                 "run; a bare number is nvidia-smi's per-process figure; `*` is the "
                  "machine-wide delta, an upper bound that can include another "
-                 "application; `n/a` means nvidia-smi answered neither.")
+                 "application; `n/a` means neither answered.")
     table = "\n".join(lines)
     print(table)
     if args.out:

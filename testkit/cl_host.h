@@ -68,6 +68,11 @@ constexpr cl_uint CL_QUEUE_DEVICE = 0x1091;
 constexpr cl_device_type CL_DEVICE_TYPE_ALL = 0xFFFFFFFFull;
 constexpr cl_mem_flags CL_MEM_READ_WRITE = 1ull << 0;
 constexpr cl_mem_flags CL_MEM_COPY_HOST_PTR = 1ull << 5;
+// clGetMemObjectInfo(.., CL_MEM_SIZE, ..): the bytes an object actually
+// occupies, which is the one memory question OpenCL can answer about a
+// device object (references/improvement-backlog.md, row 108).
+constexpr cl_uint CL_MEM_SIZE = 0x1102; // 0x1101 is CL_MEM_FLAGS, and asking for it
+                                          // returns the flags, not a byte count
 constexpr cl_bool CL_TRUE = 1;
 constexpr cl_uint CL_RGBA = 0x10B5;
 constexpr cl_uint CL_FLOAT = 0x10DE;
@@ -90,6 +95,7 @@ struct Api {
   cl_command_queue (*CreateCommandQueue)(cl_context, cl_device_id, cl_command_queue_properties,
                                          cl_int*);
   cl_mem (*CreateBuffer)(cl_context, cl_mem_flags, std::size_t, void*, cl_int*);
+  cl_int (*GetMemObjectInfo)(cl_mem, cl_uint, std::size_t, void*, std::size_t*);
   cl_int (*EnqueueWriteBuffer)(cl_command_queue, cl_mem, cl_bool, std::size_t, std::size_t,
                                const void*, cl_uint, const void*, void*);
   cl_int (*EnqueueReadBuffer)(cl_command_queue, cl_mem, cl_bool, std::size_t, std::size_t, void*,
@@ -216,6 +222,7 @@ inline DeviceInfo openDevice()
       detail::symbol(h, "clEnqueueWriteBuffer", api.EnqueueWriteBuffer) &&
       detail::symbol(h, "clEnqueueReadBuffer", api.EnqueueReadBuffer) &&
       detail::symbol(h, "clFinish", api.Finish) &&
+      detail::symbol(h, "clGetMemObjectInfo", api.GetMemObjectInfo) &&
       detail::symbol(h, "clReleaseMemObject", api.ReleaseMemObject) &&
       detail::symbol(h, "clReleaseCommandQueue", api.ReleaseCommandQueue) &&
       detail::symbol(h, "clReleaseContext", api.ReleaseContext);
