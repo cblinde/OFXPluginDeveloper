@@ -275,6 +275,44 @@ if(OFXPLUGIN_VULKAN)
 
   set(_spv "${CMAKE_BINARY_DIR}/generated/gain.spv")
   set(_spv_header "${CMAKE_BINARY_DIR}/generated/gain_spv.h")
+
+  # The two shader compilers this template is built with spell the same option
+  # differently and each rejects the other's form: the LunarG SDK's glslc takes
+  # `--target-env vulkan1.0` and calls `--target-env=vulkan1.0` an unrecognised
+  # option, while the Ubuntu package's glslc (2026.1, what the linux workflow
+  # installs) does the opposite and says "unsupported option: '--target-env'".
+  # Neither name nor version tells them apart, so both forms are compiled against
+  # a throwaway shader at configure time and the one that works is kept.
+  file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/generated")
+  set(_probe_shader "${CMAKE_BINARY_DIR}/generated/target-env-probe.comp")
+  file(WRITE "${_probe_shader}"
+       "#version 450
+layout(local_size_x = 1) in;
+void main() {}
+")
+  execute_process(
+    COMMAND "${VULKAN_SHADER_COMPILER}" "${_probe_shader}"
+            -o "${CMAKE_BINARY_DIR}/generated/target-env-probe.spv"
+            --target-env=vulkan1.0
+    RESULT_VARIABLE _probe_equals
+    OUTPUT_QUIET ERROR_QUIET)
+  if(_probe_equals EQUAL 0)
+    set(_target_env "--target-env=vulkan1.0")
+  else()
+    execute_process(
+      COMMAND "${VULKAN_SHADER_COMPILER}" "${_probe_shader}"
+              -o "${CMAKE_BINARY_DIR}/generated/target-env-probe.spv"
+              --target-env vulkan1.0
+      RESULT_VARIABLE _probe_space
+      OUTPUT_QUIET ERROR_QUIET)
+    if(_probe_space EQUAL 0)
+      set(_target_env "--target-env" "vulkan1.0")
+    else()
+      message(FATAL_ERROR
+        "${VULKAN_SHADER_COMPILER} accepts neither --target-env=vulkan1.0 nor "
+        "--target-env vulkan1.0; install a Vulkan SDK or the distro's glslc.")
+    endif()
+  endif()
   add_custom_command(
     OUTPUT "${_spv_header}"
     # glslang needs -o; glslc takes -o too, so one command line covers both.
@@ -285,7 +323,7 @@ if(OFXPLUGIN_VULKAN)
     # refuse outright. Vulkan 1.0 takes SPIR-V 1.0 and covers every feature the
     # shader uses.
     COMMAND "${VULKAN_SHADER_COMPILER}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/gain.comp"
-            -o "${_spv}" --target-env vulkan1.0
+            -o "${_spv}" ${_target_env}
     COMMAND "${CMAKE_COMMAND}" -DSPV=${_spv} -DOUTPUT=${_spv_header} -DNAME=kGainSpv
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/spv-header.cmake"
     DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/gain.comp"
