@@ -47,6 +47,11 @@ namespace vkgain {
 /// visible; a plug-in that knows its frames never stay resident should ask for
 /// `HostVisible`.
 ///
+/// `OFXPLUGIN_VULKAN_VALIDATION=1` asks the instance for
+/// `VK_LAYER_KHRONOS_validation` and appends ", validation layer on" to
+/// `device()`; without the layer the instance fails rather than running
+/// unvalidated. See references/vulkan-compute.md section 9 for the run.
+///
 /// Measured again, 2026-12-02, with `applyPasses()` and a frame that stays in
 /// the buffer: at 1920x1080 eight passes cost 115.6 ms against 124.8 for
 /// host-visible, and at 3840x2160 420.6 against 498.0 (median of three runs,

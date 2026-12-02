@@ -14,6 +14,7 @@
 #include <dlfcn.h>
 #endif
 
+#include "Environment.h"
 #include "gain_spv.h"
 
 namespace vkgain {
@@ -247,11 +248,30 @@ bool Engine::create()
     appInfo.pEngineName = "minimal-vulkan-ofx";
     appInfo.apiVersion = instanceVersion < VK_API_VERSION_1_1 ? instanceVersion : VK_API_VERSION_1_1;
 
+    // A validation-layer run: OFXPLUGIN_VULKAN_VALIDATION=1 asks the loader for
+    // VK_LAYER_KHRONOS_validation on this instance. It is a development switch
+    // and not a default - the layer is not installed everywhere, and asking for
+    // it on such a machine fails at vkCreateInstance with
+    // VK_ERROR_LAYER_NOT_PRESENT instead of silently running without it, which
+    // is the only honest way for a check to say it did not happen.
+    const std::string validation = env::Value("OFXPLUGIN_VULKAN_VALIDATION");
+    const bool wantValidation =
+        validation == "1" || validation == "on" || validation == "true";
+    const char *layerName = "VK_LAYER_KHRONOS_validation";
+
     VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     instanceInfo.pApplicationInfo = &appInfo;
+    if (wantValidation) {
+        instanceInfo.enabledLayerCount = 1;
+        instanceInfo.ppEnabledLayerNames = &layerName;
+    }
     VkResult result = createInstance(&instanceInfo, nullptr, &d.instance);
     if (result != VK_SUCCESS) {
         _reason = std::string("vkCreateInstance failed: ") + vkName(result);
+        if (wantValidation) {
+            _reason += " (OFXPLUGIN_VULKAN_VALIDATION asked for VK_LAYER_KHRONOS_validation;"
+                       " is the layer on VK_LAYER_PATH?)";
+        }
         return false;
     }
 
@@ -502,10 +522,11 @@ bool Engine::create()
     }
 
     char label[256];
-    std::snprintf(label, sizeof(label), "%s (Vulkan %u.%u.%u, queue family %u, %u px per dispatch)",
+    std::snprintf(label, sizeof(label), "%s (Vulkan %u.%u.%u, queue family %u, %u px per dispatch%s)",
                   props.deviceName, VK_VERSION_MAJOR(props.apiVersion),
                   VK_VERSION_MINOR(props.apiVersion), VK_VERSION_PATCH(props.apiVersion), d.family,
-                  d.maxGroups * kLocalSize);
+                  d.maxGroups * kLocalSize,
+                  wantValidation ? ", validation layer on" : "");
     _device = label;
     return true;
 }

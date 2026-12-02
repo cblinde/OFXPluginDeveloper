@@ -278,8 +278,14 @@ if(OFXPLUGIN_VULKAN)
   add_custom_command(
     OUTPUT "${_spv_header}"
     # glslang needs -o; glslc takes -o too, so one command line covers both.
+    # vulkan1.0, not vulkan1.2 as before: this used to emit SPIR-V 1.5 for a
+    # plug-in that asks for a Vulkan 1.1 instance, which the validation layer
+    # rejects (VUID-VkShaderModuleCreateInfo-pCode-08737, "Invalid SPIR-V binary
+    # version 1.5 for target environment SPIR-V 1.3") and a 1.0 driver would
+    # refuse outright. Vulkan 1.0 takes SPIR-V 1.0 and covers every feature the
+    # shader uses.
     COMMAND "${VULKAN_SHADER_COMPILER}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/gain.comp"
-            -o "${_spv}" --target-env vulkan1.2
+            -o "${_spv}" --target-env vulkan1.0
     COMMAND "${CMAKE_COMMAND}" -DSPV=${_spv} -DOUTPUT=${_spv_header} -DNAME=kGainSpv
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/spv-header.cmake"
     DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/gain.comp"

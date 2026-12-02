@@ -264,6 +264,40 @@ echo   device label
     --clip Output ^
     --label-param device ^
     --label-contains "device=%DEVICE_LABEL%" || goto :error
+
+rem The same suite under the Khronos validation layer, when this machine has it.
+rem Every barrier in VulkanGain.cpp is hand-written and the layer is the only
+rem thing that checks them; VK_LAYER_PATH is the loader's own search path, so a
+rem layer installed anywhere can be named without rebuilding. No layer means the
+rem step says NOT VERIFIED instead of a green line nobody earned.
+if not defined VK_LAYER_PATH goto :validation_absent
+if not exist "%VK_LAYER_PATH%\VkLayer_khronos_validation.json" goto :validation_absent
+echo   validation layer: %VK_LAYER_PATH%\VkLayer_khronos_validation.json
+set "VALIDATION_LOG=%TEMP%\vulkan-validation-%RANDOM%%RANDOM%.log"
+set "OFXPLUGIN_VULKAN_VALIDATION=1"
+"%SELFTEST%" --frames 1 --passes 1 > "%VALIDATION_LOG%" 2>&1
+set "VALIDATION_STATUS=%ERRORLEVEL%"
+set "OFXPLUGIN_VULKAN_VALIDATION="
+findstr /C:"VUID-" /C:"Validation Error" "%VALIDATION_LOG%" >nul
+if not errorlevel 1 (
+  echo   FAIL: the validation layer reported a message:
+  type "%VALIDATION_LOG%"
+  del "%VALIDATION_LOG%" 2>nul
+  goto :error
+)
+if not "%VALIDATION_STATUS%"=="0" (
+  type "%VALIDATION_LOG%"
+  del "%VALIDATION_LOG%" 2>nul
+  goto :error
+)
+rem Prefixed with two spaces on purpose: the count walk in check-docs.py adds up
+rem lines that start with the suite's own name, and this run is the same 28
+rem checks on a machine that happens to have the layer, not a second suite.
+for /f "tokens=*" %%L in ('findstr /B /C:"vulkan_suite:" "%VALIDATION_LOG%"') do echo   %%L - no VUID message
+del "%VALIDATION_LOG%" 2>nul
+goto :selftest_done
+:validation_absent
+echo   validation layer NOT VERIFIED - no VK_LAYER_PATH with VkLayer_khronos_validation.json
 goto :selftest_done
 :selftest_absent
 echo   NOT VERIFIED no device suite binary - configured with OFXPLUGIN_VULKAN=OFF

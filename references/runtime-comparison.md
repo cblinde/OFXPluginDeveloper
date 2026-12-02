@@ -19,18 +19,18 @@ below is the checks, not the compiler.
 | Suite | Wall clock | Assertions | Verdict |
 |---|---|---|---|
 | docs: `check-docs.py` + its `--selftest`, `check-workflows.py`, `check-shell.sh` | 1.4 s | 33 documents, 4 workflows, 27 scripts | 0 problems |
-| provenance: `check-provenance.py --self-test`, then the scan | 10.6 s | every source file with an SPDX line, every line of 45+ characters compared against the SDK, each allowlisted idiom re-checked against it | 0 problems |
-| `minimal-ofx`: build, artifact, contract ×5, install/load | 19.2 s | 592 | `all Windows checks passed` |
-| `minimal-cuda-ofx`: build, artifact, GPU harness, contract ×3 with `--cuda --cuda-stream`, the hybrid run, the `gpux` run, mode gates | 52.9 s | 516 + 128 + 104 | `all Windows checks passed` |
-| `minimal-opencl-ofx`: build, path policy, artifact, contract ×3 + the forced-CPU pass, `opencl_suite` | 27.9 s | 372 + 100 + 29 + 38 | `OK: the OpenCL template passed on this machine` |
-| `minimal-vulkan-ofx`: build, path policy, artifact, contract ×7 + device label, `vulkan_suite` | 50.2 s | 496 + 300 + 96 + 29 + 28 | `all Windows checks passed` |
-| `onnx-inference-ofx`: `build.bat`, then `test/test.bat` | 20.3 s | 706 | `all checks passed` |
-| negative controls: `testkit/run-negative-controls.bat` | 12.6 s | 16 controls, 9 of them broken; 769 checks from the 15 `contract_test` runs, 18 skipped | every fault detected, the pattern still passes |
-| **total** | **205.8 s** (one stopwatch; the rows add up to 195.0 s) | **3,534 assertions + 2 skipped, and 769 + 18 across the sixteen control runs** | - |
+| provenance: `check-provenance.py --self-test`, then the scan | 10.0 s | every source file with an SPDX line, every line of 45+ characters compared against the SDK, each allowlisted idiom re-checked against it | 0 problems |
+| `minimal-ofx`: build, artifact, contract ×5, install/load | 18.5 s | 592 | `all Windows checks passed` |
+| `minimal-cuda-ofx`: build, artifact, GPU harness, contract ×3 with `--cuda --cuda-stream`, the hybrid run, the `gpux` run, mode gates | 50.8 s | 516 + 128 + 104 | `all Windows checks passed` |
+| `minimal-opencl-ofx`: build, path policy, artifact, contract ×3 + the forced-CPU pass, `opencl_suite` | 27.6 s | 372 + 100 + 29 + 38 | `OK: the OpenCL template passed on this machine` |
+| `minimal-vulkan-ofx`: build, path policy, artifact, contract ×7 + device label, `vulkan_suite` | 51.1 s | 496 + 300 + 96 + 29 + 28 | `all Windows checks passed` |
+| `onnx-inference-ofx`: `build.bat`, then `test/test.bat` | 20.6 s | 706 | `all checks passed` |
+| negative controls: `testkit/run-negative-controls.bat` | 12.9 s | 16 controls, 9 of them broken; 769 checks from the 15 `contract_test` runs, 18 skipped | every fault detected, the pattern still passes |
+| **total** | **203.8 s** (one stopwatch; the rows add up to 192.9 s) | **3,534 assertions + 2 skipped, and 769 + 18 across the sixteen control runs** | - |
 
 **Two numbers, and which one is which.** The eight rows are eight stages of one
-pass, each stopped on its own: they add up to **195.0 s**. One stopwatch around
-the same pass, from the first stage to the last, reads **205.8 s** - the 10.8 s
+pass, each stopped on its own: they add up to **192.9 s**. One stopwatch around
+the same pass, from the first stage to the last, reads **203.8 s** - the 10.9 s
 between them is the eight interpreter starts and the log writes between the
 stages, so the sum of the rows is the work and the stopwatch is the sitting. Both
 are recorded in
@@ -77,8 +77,8 @@ elapsed wall clock for the whole set and not as a target (**V**).
 A cold checkout is a different number, and the difference is the compiler: this
 table was taken after the run that built all five templates, which is the larger
 cost and depends on the toolchain rather than on the tests. What the table is
-good for is the shape: the five template suites are 170 s of the 205.8, the two
-documentation gates 12 s, the negative controls 12.6 s - and no single suite needs
+good for is the shape: the five template suites are 169 s of the 203.8, the two
+documentation gates 11 s, the negative controls 12.9 s - and no single suite needs
 long enough that a contributor would skip it.
 
 ## 2. How the counters add up
@@ -316,12 +316,14 @@ fallbacks, not throughput.
 - **One GPU, one driver, one toolkit.** RTX 3060, CUDA 13.5 UMD, toolkit 13.0.48,
   desktop Windows. A workstation card with more PCIe lanes moves the copy column,
   and a tiled host removes the round trip entirely - neither was measured
-  ([`vulkan-compute.md`](vulkan-compute.md) §9 lists the same gap from its side).
+  ([`vulkan-compute.md`](vulkan-compute.md) §10 lists the same gap from its side).
 - **Pageable copies only.** Neither path used pinned memory for the timing loop;
   a pinned host buffer is the one change most likely to move the Vulkan copy
   column, and it was not tried.
-- **One pointwise pass.** No multi-pass graph, no resident frame, no tile - the
-  arrangement where device-local and a persistent buffer win.
+- **A resident frame, one shape of it.** `vulkan-compute.md` §3 measures *k*
+  passes on one upload at 1080p and 4K, where device-local takes the lead from
+  k=4; a multi-pass graph whose passes do different work, and a tiled host that
+  removes the round trip, are still unmeasured.
 - **Wall clock here is a warm checkout.** It says what a contributor waits for
   after the first build, not what CI waits for on a cold runner.
 - **A frame time on two graphs.** The §5 table is a convolution pair at three

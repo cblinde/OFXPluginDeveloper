@@ -299,6 +299,37 @@ run_device_suite() {
 
 run_device_suite "${TPL}/build/self-test/vulkan_suite" || exit 1
 
+# The same suite under the Khronos validation layer, when this machine has one.
+# Every barrier in VulkanGain.cpp is hand-written and the layer is the only thing
+# that checks them; VK_LAYER_PATH is the loader's own search path, so a layer
+# installed anywhere can be named without rebuilding. No layer means NOT
+# VERIFIED, not a green line nobody earned. The summary line is indented so the
+# count walk in tools/check-docs.py, which adds up lines starting with the
+# suite's name, does not count the same 28 checks twice.
+if [[ "${VULKAN}" != "OFF" && -n "${VK_LAYER_PATH:-}" && \
+      -f "${VK_LAYER_PATH}/VkLayer_khronos_validation.json" ]]; then
+  validation_log="$(mktemp)"
+  validation_status=0
+  OFXPLUGIN_VULKAN_VALIDATION=1 "${TPL}/build/self-test/vulkan_suite" \
+    --frames 1 --passes 1 >"${validation_log}" 2>&1 || validation_status=$?
+  if grep -qE 'VUID-|Validation Error' "${validation_log}"; then
+    echo "  FAIL: the validation layer reported a message:" >&2
+    cat "${validation_log}" >&2
+    rm -f "${validation_log}"
+    exit 1
+  fi
+  if [[ ${validation_status} -ne 0 ]]; then
+    echo "  FAIL: the device suite under the layer exited ${validation_status}" >&2
+    cat "${validation_log}" >&2
+    rm -f "${validation_log}"
+    exit 1
+  fi
+  echo "  $(grep -E '^vulkan_suite:' "${validation_log}") - no VUID message"
+  rm -f "${validation_log}"
+else
+  echo "  validation layer NOT VERIFIED - no VK_LAYER_PATH with VkLayer_khronos_validation.json"
+fi
+
 echo
 echo "== memcheck (Linux only; the .bat has no step for it) =="
 WANT="${RUN_VALGRIND:-auto}"

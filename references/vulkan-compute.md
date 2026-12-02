@@ -191,6 +191,12 @@ SPIR-V is produced at build time by `glslc`/`glslang` and embedded as a header
 (`cmake/spv-header.cmake`), so the bundle carries no `.spv`, nothing resolves a
 shader path at run time, and the shader compiler is a build dependency only.
 
+The target environment is `vulkan1.0`, not the compiler's default and not the
+`vulkan1.2` this template shipped with until the validation layer ran (§9): a
+`vulkan1.2` target writes SPIR-V 1.5, which a Vulkan 1.1 instance rejects, and a
+1.0 driver rejects more. The shader uses a storage buffer, push constants and a
+guard - all Vulkan 1.0 core - so 1.0 is the honest target.
+
 ## 7. Choosing the path: six gates, one environment override
 
 `src/VulkanMode.h` holds the decision between the device and the CPU loop and
@@ -284,7 +290,9 @@ loop is still `vulkan_suite`'s question, and it still needs the hardware.
 order - build, the path-policy test, artifact, the host contract through the fake
 host (two renders: one with the CPU override, one with `gpux`, a word the parser
 rejects), the install round trip,
-and the device self-test - and they decide the last one the same way:
+and the device self-test, whose step 6 also repeats the suite under the
+validation layer when `VK_LAYER_PATH` names one (§9) - and they decide the last
+one the same way:
 **exit 0 is a pass, exit 2 is the suite's "no Vulkan device on this machine" and
 reports `NOT VERIFIED`, anything else fails the run**. `NOT VERIFIED` is the
 answer for a CPU-only configure as well (`OFXPLUGIN_VULKAN=OFF`, which the shell
@@ -311,16 +319,45 @@ The shell runner's device branch is exercised without a device - stubs that exit
 machine has Windows, and the repo's `run-tests.sh` sends the Windows path to the
 `.bat`.
 
-## 9. What has not been measured here
+## 9. The validation layer, and what it found
+
+The template asks the instance for `VK_LAYER_KHRONOS_validation` when
+`OFXPLUGIN_VULKAN_VALIDATION=1` is set, and `device()` then ends in
+`, validation layer on`. Without the layer the instance fails with
+`VK_ERROR_LAYER_NOT_PRESENT` and the reason says which switch asked for it: a
+run that silently dropped the layer would be a layer-clean claim nobody checked.
+
+Measured 2026-12-02 with the layer from the LunarG 1.4.363.1 SDK, extracted and
+named through `VK_LAYER_PATH` (**[V]**,
+[`../evidence/2026-12-02-windows/vulkan-validation-layer.log`](../evidence/2026-12-02-windows/vulkan-validation-layer.log)):
+
+- `vulkan_suite` - 28 checks, both memory arrangements, 1/61/256/257/4096 px,
+  1080p, 4K, buffer reuse after 4K, four passes on one upload, and the two
+  refusals - reports **0 validation messages**, and the device label carries
+  `, validation layer on`.
+- the natron host profile through the contract harness - tiles, background
+  renderer, four concurrent renders - reports 124 checks and **0 validation
+  messages**.
+- both runners run the same suite again under the layer inside step 6 when
+  `VK_LAYER_PATH` holds `VkLayer_khronos_validation.json`; where it does not,
+  the step prints `validation layer NOT VERIFIED` instead of a green line. The
+  `.sh` twin carries the same block and has not been run on Linux here, like the
+  rest of that runner (§8).
+
+The first run was not clean, and the finding was real: the shader was built with
+`--target-env vulkan1.2`, which writes SPIR-V 1.5, while the plug-in asks for a
+Vulkan 1.1 instance - `VUID-VkShaderModuleCreateInfo-pCode-08737`, "Invalid
+SPIR-V binary version 1.5 for target environment SPIR-V 1.3". The build now
+targets `vulkan1.0` (§6), and the second run is the clean one quoted above.
+Nothing else was reported: the hand-written barriers of §4, both transfer paths
+and the four-pass sequence are layer-clean on this driver.
+
+## 10. What has not been measured here
 
 - **No host render.** No host has loaded the Vulkan template and rendered a
   frame; the device suite and the host contract suite are the two halves that
   exist, and `verification-matrix.tsv` records nothing for this template in
   Resolve, Nuke or Natron.
-- **No validation layers.** `VK_LAYER_KHRONOS_validation` is not installed on the
-  machine these numbers come from, so the template neither enables it nor claims
-  a layer-clean run. Enabling it is the first thing to do on the machine that has
-  it.
 - **One GPU, one driver.** NVIDIA RTX 3060, Vulkan 1.4.357. Nothing here says how
   AMD or Intel drivers behave, and nothing selects between two GPUs beyond "the
   first with a compute queue".
