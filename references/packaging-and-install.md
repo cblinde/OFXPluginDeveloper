@@ -711,6 +711,15 @@ and its licence), each `create`d and then `verify`d with `0` exit; a copied
 lost its licence column, a ledger missing the runtime's row, and the Linux
 runtime's own file name being labelled.
 
+**In CI it runs on the bundles the job just built.** The `suites` job of
+`linux.yml` (run `47182637974`, job `144525839064`, on `e04cdc8`) prints the stage's
+own lines: `ReferenceGain`, `MinimalCudaGain`, `OpenCLGain` and `OnnxInference`
+each created and then verified, `1`, `1`, `1` and `3` file(s), and the self-test
+`9 case(s), 0 failed` - including the planted `helper.dll` it must reject
+([`manifest-ci.log`](../evidence/2026-12-03-bundle-manifest/manifest-ci.log)).
+`package.yml` carries the same step for a release build and writes
+`release-manifests/*.json` and `*.sha256` beside the uploaded bundles.
+
 **What it does not prove.** That the plug-in works (the suites), that it is
 complete for a host (the build's `OFXPLUGIN_REQUIRE_ALL` and the artifact check),
 or that a hash matches what a user downloaded - only the downloader's own `verify`

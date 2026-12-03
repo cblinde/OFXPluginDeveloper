@@ -1,0 +1,37 @@
+# The release manifest gate inside CI: the `suites` job of linux.yml, run
+# 47182637974, job 144525839064, on e04cdc8. Timestamps stripped. The four
+# bundles are the Linux build: the runtimes are .so, which is what made the
+# first attempt at this gate fail (see packaging-and-install.md section 3).
+
+== release manifest: every built bundle, created then verified ==
+bundle-manifest: ReferenceGain.ofx.bundle: 1 file(s), 408680 byte(s) -> /tmp/tmp.J3LzriKLAy/ReferenceGain.json
+bundle-manifest: checksums for 1 file(s) -> /tmp/tmp.J3LzriKLAy/ReferenceGain.sha256
+bundle-manifest: ReferenceGain.ofx.bundle: 1 file(s) match the manifest
+-- minimal-ofx: ReferenceGain manifest verified against the bundle
+bundle-manifest: MinimalCudaGain.ofx.bundle: 1 file(s), 427144 byte(s) -> /tmp/tmp.J3LzriKLAy/MinimalCudaGain.json
+bundle-manifest: checksums for 1 file(s) -> /tmp/tmp.J3LzriKLAy/MinimalCudaGain.sha256
+bundle-manifest: MinimalCudaGain.ofx.bundle: 1 file(s) match the manifest
+-- minimal-cuda-ofx: MinimalCudaGain manifest verified against the bundle
+bundle-manifest: OpenCLGain.ofx.bundle: 1 file(s), 434800 byte(s) -> /tmp/tmp.J3LzriKLAy/OpenCLGain.json
+bundle-manifest: checksums for 1 file(s) -> /tmp/tmp.J3LzriKLAy/OpenCLGain.sha256
+bundle-manifest: OpenCLGain.ofx.bundle: 1 file(s) match the manifest
+-- minimal-opencl-ofx: OpenCLGain manifest verified against the bundle
+bundle-manifest: OnnxInference.ofx.bundle: 3 file(s), 35351439 byte(s) -> /tmp/tmp.J3LzriKLAy/OnnxInference.json
+bundle-manifest: checksums for 3 file(s) -> /tmp/tmp.J3LzriKLAy/OnnxInference.sha256
+bundle-manifest: OnnxInference.ofx.bundle: 3 file(s) match the manifest
+-- onnx-inference-ofx: OnnxInference manifest verified against the bundle
+
+== release manifest self-test: an unlisted file must be reported ==
+bundle-manifest: error: Contents/Win64/helper.dll: present but not in the manifest
+bundle-manifest: error: Contents/Win64/FakeGain.ofx: 7 byte(s) here, 6 in the manifest
+bundle-manifest: error: Contents/Win64/FakeGain.ofx: 7 byte(s) here, 6 in the manifest
+bundle-manifest: error: Contents/Resources/ONNXRuntime-LICENSE: in the manifest but not in the bundle
+bundle-manifest: error: Contents/Resources/weights.bin: no licence rule, so its licence is a question nobody answered
+bundle-manifest: error: Contents/Linux-x86-64/libonnxruntime.so.1: needs the 'ONNX Runtime' row in the licence ledger, which is not there
+bundle-manifest: error: Contents/Resources/ONNXRuntime-LICENSE: needs the 'ONNX Runtime' row in the licence ledger, which is not there
+bundle-manifest: error: Contents/Win64/onnxruntime-ofx.dll: needs the 'ONNX Runtime' row in the licence ledger, which is not there
+bundle-manifest: error: Contents/Linux-x86-64/libonnxruntime.so.1: the manifest has no 'licence' for it
+bundle-manifest: error: Contents/Win64/FakeGain.ofx: 7 byte(s) here, 6 in the manifest
+bundle-manifest: FakeGain.ofx.bundle: 4 file(s), 23 byte(s) -> /tmp/bundle-manifest-l2nskrj3/manifest.json
+bundle-manifest: FakeGain.ofx.bundle: 4 file(s) match the manifest
+bundle-manifest: selftest, 9 case(s), 0 failed
