@@ -404,13 +404,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          status=0
           for template in minimal-ofx minimal-cuda-ofx minimal-opencl-ofx \
                           onnx-inference-ofx minimal-vulkan-ofx; do
             echo "== ${template}"
-            REQUIRE_ANALYSIS=1 "./templates/${template}/test/run-analysis.sh" 2>&1 \
-              | tee "analysis-${template}.log"
-            grep -qF 'static analysis: clean' "analysis-${template}.log"
+            if ! REQUIRE_ANALYSIS=1 "./templates/${template}/test/run-analysis.sh" 2>&1 \
+                 | tee "analysis-${template}.log"; then
+              status=1
+            fi
+            if ! grep -qF 'static analysis: clean' "analysis-${template}.log"; then
+              echo "::error::${template} did not report 'static analysis: clean'"
+              status=1
+            fi
           done
+          # Every template is analysed before the step fails: a finding in the
+          # second one must not hide the fourth, and the log then carries all of
+          # them (2026-12-03: two cppcheck findings stopped the job before three
+          # templates had been looked at). The exit status is still non-zero.
+          exit "${status}"
 
       - name: memcheck, all four suites
         # The greps refuse a run whose valgrind stage disappeared or whose passes
