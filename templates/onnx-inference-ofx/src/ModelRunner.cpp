@@ -553,7 +553,7 @@ std::wstring ProviderLibraryPath()
         return std::wstring();
     }
     const std::wstring folder = FolderOf(LoadedModulePath(module));
-    return folder.empty() ? std::wstring() : folder + L"\onnxruntime_providers_cuda.dll";
+    return folder.empty() ? std::wstring() : folder + L"\\onnxruntime_providers_cuda.dll";
 }
 #else
 /// The same answer on POSIX, through dladdr.
