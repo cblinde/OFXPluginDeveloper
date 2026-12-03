@@ -299,12 +299,18 @@ bool AnalyseWindow(const void* hostPixels, int width, int height, std::int64_t p
 
     switch (depth) {
     case OFX::eBitDepthFloat: {
+        // OFX hands over a byte pointer (`kOfxImagePropData`); this clip is
+        // float32, which is the depth this branch just tested for, so the byte
+        // pointer addresses floats by contract.
+        // cppcheck-suppress invalidPointerCast
         const float* firstPixel = reinterpret_cast<const float*>(base);
         for (int c = 0; c < 4; ++c) {
             low[c] = firstPixel[c];
             high[c] = firstPixel[c];
         }
         for (int y = 0; y < height; ++y) {
+            // The same byte-to-float contract per row, with the host's stride.
+            // cppcheck-suppress invalidPointerCast
             const float* row = reinterpret_cast<const float*>(base + static_cast<std::int64_t>(y) * rowBytes);
             for (int x = 0; x < width; ++x) {
                 const float* pixel = row + static_cast<std::int64_t>(x) * 4;
