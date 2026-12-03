@@ -73,6 +73,9 @@ int main()
     // ---- parsing: three words, a typo, and nothing at all --------------------
     {
         bool recognised = false;
+        // The default is a constant by construction - that is the claim - so
+        // cppcheck 2.19 folds the comparison and reports it as always true.
+        // cppcheck-suppress knownConditionTrueFalse
         expectMode(vkgain::ParseModeOverride(nullptr, &recognised) == vkgain::Mode::Auto &&
                        recognised,
                    "OFXPLUGIN_VULKAN_MODE unset reads as auto", vkgain::Mode::Auto,

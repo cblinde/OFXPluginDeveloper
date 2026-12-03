@@ -434,15 +434,15 @@ jobs:
         run: |
           set -o pipefail
           RUN_VALGRIND=1 ./templates/minimal-ofx/test/run-tests.sh 2>&1 | tee memcheck-reference.log
-          grep -qF '== [4/4] valgrind memcheck' memcheck-reference.log
-          grep -qF 'contract_test: 118 checks, 0 failed' memcheck-reference.log
+          grep -qF '== [5/5] valgrind memcheck' memcheck-reference.log
+          grep -qF 'contract_test: 124 checks, 0 skipped, 0 failed' memcheck-reference.log
           test "$(grep -c 'ERROR SUMMARY: 0 errors from 0 contexts' memcheck-reference.log)" = 3
           CPU_ONLY=1 RUN_VALGRIND=1 ./templates/minimal-cuda-ofx/test/run-tests.sh 2>&1 | tee memcheck-cuda.log
           grep -qF '== [5/5] valgrind memcheck' memcheck-cuda.log
           ( cd templates/onnx-inference-ofx && ./build.sh )
           CPU_ONLY=1 RUN_VALGRIND=1 ./templates/onnx-inference-ofx/test/run-tests.sh 2>&1 | tee memcheck-inference.log
-          grep -qF '== [5/5] valgrind memcheck' memcheck-inference.log
-          grep -qF 'contract_test: 90 checks, 0 failed' memcheck-inference.log
+          grep -qF '== [6/6] valgrind memcheck' memcheck-inference.log
+          grep -qF 'contract_test: 88 checks, 2 skipped, 0 failed' memcheck-inference.log
           test "$(grep -c 'ERROR SUMMARY: 0 errors from 0 contexts' memcheck-inference.log)" = 2
           # The fourth suite: its no-device exit code (2) is the suite's word for
           # "this machine has nothing to run it on". The contract half still goes

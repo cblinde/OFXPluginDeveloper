@@ -18,6 +18,7 @@
 // Exit status 0 only if every case behaves as expected.
 
 #include <algorithm>
+#include <numeric>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -506,22 +507,22 @@ void TestTwoInputModel(const std::string& dir, aiofx::ModelRunner& singleInput)
         opaque[i] = 1.0f;
     }
     aiofx::PackMaskFromAlpha(opaque.data(), pitch, 0, 0, w, h, mask.data());
-    double worstMask = 0.0;
-    for (float value : mask) {
-        worstMask = std::max(worstMask, std::fabs(static_cast<double>(value)));
-    }
-    Check(worstMask < 1e-6, "an opaque frame packs as a mask of zeros", worstMask);
+    const double zeroMask = std::accumulate(
+        mask.begin(), mask.end(), 0.0, [](double acc, float value) {
+            return std::max(acc, std::fabs(static_cast<double>(value)));
+        });
+    Check(zeroMask < 1e-6, "an opaque frame packs as a mask of zeros", zeroMask);
 
     std::vector<float> transparent(rgba);
     for (size_t i = 3; i < transparent.size(); i += 4) {
         transparent[i] = 0.0f;
     }
     aiofx::PackMaskFromAlpha(transparent.data(), pitch, 0, 0, w, h, mask.data());
-    worstMask = 1.0;
-    for (float value : mask) {
-        worstMask = std::min(worstMask, std::fabs(static_cast<double>(value) - 1.0));
-    }
-    Check(worstMask < 1e-6, "a transparent frame packs as a mask of ones", worstMask);
+    const double oneMask = std::accumulate(
+        mask.begin(), mask.end(), 1.0, [](double acc, float value) {
+            return std::min(acc, std::fabs(static_cast<double>(value) - 1.0));
+        });
+    Check(oneMask < 1e-6, "a transparent frame packs as a mask of ones", oneMask);
 
     // Both wrong ways round are refusals, not guesses: a one-plane call on a
     // two-input model, and two planes on a one-input model.
@@ -819,6 +820,9 @@ int main(int argc, char** argv)
             {
                 std::shared_ptr<aiofx::ModelRunner> holder =
                     aiofx::AcquireSharedRunner(modelPath, request);
+                // Read, not just held: without this the variable is only a
+                // lifetime, and cppcheck 2.19 calls it unread.
+                Check(holder != nullptr, "the shared session was acquired");
                 const size_t afterHolder = ResidentBytes();
                 // KiB, because the shipped model is 611 bytes: a session for it
                 // is below the working set's granularity, and "0.0 MiB" would

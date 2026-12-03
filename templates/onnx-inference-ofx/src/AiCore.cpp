@@ -245,7 +245,6 @@ void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, i
     }
 
     TileAccumulator acc(width, height, channels);
-    std::vector<float> in;
     std::vector<float> out;
     for (const TileRect& core : tiles) {
         const TileRect data = Expand(core, halo, width, height);

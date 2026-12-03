@@ -81,6 +81,9 @@ int main()
     {
         bool recognised = false;
         const oclgain::Request unset = oclgain::ParseModeOverride(nullptr, &recognised);
+        // The default is a constant by construction - that is the claim - so
+        // cppcheck 2.19 folds the comparison and reports it as always true.
+        // cppcheck-suppress knownConditionTrueFalse
         expect(unset == oclgain::Request::Auto && recognised,
                "OFXPLUGIN_OPENCL_MODE unset reads as auto",
                oclgain::RequestName(unset), oclgain::RequestName(oclgain::Request::Auto));

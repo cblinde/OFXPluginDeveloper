@@ -1265,11 +1265,12 @@ void ModelRunner::Run(const std::vector<const float*>& inputs, int height, int w
     if (output == nullptr || height <= 0 || width <= 0) {
         throw std::runtime_error("ModelRunner: null buffer or empty image");
     }
-    for (size_t index = 0; index < inputs.size(); ++index) {
-        if (inputs[index] == nullptr) {
-            throw std::runtime_error("ModelRunner: input " + std::to_string(index) +
-                                     " is a null buffer");
-        }
+    const auto nullInput =
+        std::find_if(inputs.begin(), inputs.end(), [](const float* plane) { return plane == nullptr; });
+    if (nullInput != inputs.end()) {
+        throw std::runtime_error(
+            "ModelRunner: input " +
+            std::to_string(static_cast<size_t>(nullInput - inputs.begin())) + " is a null buffer");
     }
 
     const int channels = _impl->inputChannels[0];
