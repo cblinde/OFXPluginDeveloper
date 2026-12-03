@@ -133,6 +133,27 @@ jobs:
             echo "$template: OFXPLUGIN_REQUIRE_ALL=ON in $cache"
           done
 
+      - name: Release manifest and checksums
+        # What a download carries beside the binaries: every file's size and
+        # SHA-256 and the licence row it answers to, so a component that changes
+        # or disappears between two builds is visible to whoever receives it.
+        # The self-test runs first, because a verifier that cannot fail is not a
+        # gate.
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/bundle-manifest.py --selftest
+          mkdir -p release-manifests
+          for bundle in templates/minimal-cuda-ofx/build/bundle/*.ofx.bundle \
+                        templates/onnx-inference-ofx/build/bundle/*.ofx.bundle; do
+            name="$(basename "${bundle}" .ofx.bundle)"
+            python tools/bundle-manifest.py create "${bundle}" \
+              --out "release-manifests/${name}.json" \
+              --sums "release-manifests/${name}.sha256"
+            python tools/bundle-manifest.py verify "${bundle}" \
+              --manifest "release-manifests/${name}.json"
+          done
+
       - name: Upload the bundles
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
@@ -140,6 +161,7 @@ jobs:
           path: |
             templates/minimal-cuda-ofx/build/bundle/*.ofx.bundle
             templates/onnx-inference-ofx/build/bundle/*.ofx.bundle
+            release-manifests/*
           if-no-files-found: error
           retention-days: 14
 

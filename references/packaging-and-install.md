@@ -668,6 +668,51 @@ template, 154 x 3 + 156 + 88 (2 skipped) for the inference one. What the job doe
 not prove stays what `windows.yml` already says: no kernel ran, no provider
 loaded, no host rendered - the runner has no GPU and no host.
 
+## 3. The release manifest: every file, its hash and its licence
+
+A bundle that loads is not a bundle whose download can be checked. `tools/bundle-manifest.py`
+writes the list a release verification starts from - every file under the bundle
+with its size and SHA-256 - and attaches the licence row each one answers to in
+[`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md):
+
+```bash
+tools/bundle-manifest.py create NAME.ofx.bundle --out NAME.json --sums NAME.sha256
+tools/bundle-manifest.py verify NAME.ofx.bundle --manifest NAME.json
+tools/bundle-manifest.py --selftest
+```
+
+**Licences are rules, not a hand-written table.** A file that matches no rule is
+an error, so a new runtime, a stray DLL or a model dropped into `Contents/Resources`
+cannot enter a release without someone deciding what it is: `create` names the
+file and exits 1. The rule's `notice` key has to exist as a row in
+`THIRD_PARTY_NOTICES.md`, which is what makes the manifest point into the ledger
+instead of keeping a second copy that can drift - remove the ONNX Runtime row and
+`create` refuses the bundle that ships `onnxruntime-ofx.dll`. The rules today:
+`.ofx` is this repository's BSD-3-Clause code with the OpenFX SDK compiled in,
+`onnxruntime*.dll`/`.so*`/`.dylib` and its `ONNXRuntime-LICENSE` are MIT beside the
+module, and anything else is a question.
+
+**It runs where the bundles are built.** `./run-tests.sh` creates and then verifies
+a manifest for every bundle it produced, in a temporary directory - the bundle is
+never modified, because the release artifact is what `package.yml` builds, not
+what a developer run leaves - and `package.yml` writes `release-manifests/*.json`
+and `*.sha256` beside the bundles it uploads. Measured on 2026-12-03 from the
+Windows build tree **[[V]**](../evidence/2026-12-03-bundle-manifest/manifest.log):
+`ReferenceGain` 1 file / 130 048 bytes, `MinimalCudaGain` 1 / 308 736,
+`OpenCLGain` 1 / 151 552, `OnnxInference` 3 / 12 635 751 (the module, the runtime
+and its licence), each `create`d and then `verify`d with `0` exit; a copied
+`MinimalCudaGain` bundle with one `extra.dll` planted in `Contents/Win64` fails
+`verify` with `Contents/Win64/extra.dll: present but not in the manifest` and exit
+1, and the self-test's eight cases cover the same defects plus a manifest that
+lost its licence column and a ledger missing the runtime's row.
+
+**What it does not prove.** That the plug-in works (the suites), that it is
+complete for a host (the build's `OFXPLUGIN_REQUIRE_ALL` and the artifact check),
+or that a hash matches what a user downloaded - only the downloader's own `verify`
+run can say that. It also says nothing about a bundle's *contents* being the right
+ones: a build that silently left out a component produces a manifest of what it
+did build, which is why the completeness question stays with the build's switch.
+
 ## Provenance labels
 
 Tags in this document mean exactly what they meant in the document it came from:

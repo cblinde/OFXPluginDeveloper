@@ -919,7 +919,7 @@ understands.** Silence is the only wrong answer.
 | Every commit | build, L0 tests, L1 exports, L2 greps, clang-format/shellcheck |
 | Every PR | the above + ASan/UBSan + cppcheck + the doc link check |
 | Nightly | TSan, valgrind, the full geometry matrix, the largest frame sizes |
-| Release | everything + L8 in two hosts + the bundle assertions + a written verification status |
+| Release | everything + L8 in two hosts + the bundle assertions + the release manifest (every file's SHA-256 and its licence row, `tools/bundle-manifest.py`) + a written verification status |
 
 CI rules that keep the suite honest: no network in tests (commit the fixtures —
 the 611-byte model exists for this), fixed seeds, a timeout on every test (a hang

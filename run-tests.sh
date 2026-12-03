@@ -392,6 +392,12 @@ run_tool_self_tests() {
   echo "== glibc bound self-test: the comparison must fail on a bound that is too low =="
   "${ROOT}/tools/check-glibc.sh" --max 2.17 --selftest
 
+  # A release manifest is a gate on what ships, so it is shown refusing an
+  # unlisted file before a release is credited with a clean one.
+  echo
+  echo "== release manifest self-test: an unlisted file must be reported =="
+  "${documentation_python}" "${ROOT}/tools/bundle-manifest.py" --selftest
+
   # The workflows are the one part of the tree nothing here compiles: a floating
   # action tag or an indentation error otherwise surfaces in CI, after the push.
   echo
@@ -807,6 +813,46 @@ if [[ "${onnx}" == "1" ]]; then
 else
   echo "-- onnx-inference-ofx: NOT CHECKED (ONNXRUNTIME_ROOT unset, no bundle built)"
 fi
+
+# ---------------------------------------------------------------------------
+# Release manifest
+# ---------------------------------------------------------------------------
+# The artifact check reads the exports; this stage reads the tree a release
+# would ship. Every file's size and SHA-256 and the licence row it answers to in
+# THIRD_PARTY_NOTICES.md, written and then verified against the bundle it came
+# from: a component that gained a file with no licence rule fails at `create`,
+# and a manifest that no longer matches the tree fails at `verify`. The bundle
+# itself is untouched - the manifest lands in a temporary directory, because a
+# release artifact is what package.yml builds, not what a developer run leaves.
+echo
+echo "== release manifest: every built bundle, created then verified =="
+MANIFEST_TMP="$(mktemp -d)"
+manifest_gate() {
+  local name="$1"
+  local bundle
+  for bundle in "${ROOT}/templates/${name}/build/bundle/"*.ofx.bundle; do
+    [[ -d "${bundle}" ]] || continue
+    local base
+    base="$(basename "${bundle}" .ofx.bundle)"
+    "${documentation_python}" "${ROOT}/tools/bundle-manifest.py" create "${bundle}" \
+      --out "${MANIFEST_TMP}/${base}.json" --sums "${MANIFEST_TMP}/${base}.sha256"
+    "${documentation_python}" "${ROOT}/tools/bundle-manifest.py" verify "${bundle}" \
+      --manifest "${MANIFEST_TMP}/${base}.json"
+    echo "-- ${name}: ${base} manifest verified against the bundle"
+  done
+}
+manifest_gate minimal-ofx
+manifest_gate minimal-cuda-ofx
+manifest_gate minimal-opencl-ofx
+if [[ "${vulkan}" == "ran" ]]; then
+  manifest_gate minimal-vulkan-ofx
+fi
+if [[ "${onnx}" == "1" ]]; then
+  manifest_gate onnx-inference-ofx
+else
+  echo "-- onnx-inference-ofx: NOT CHECKED (ONNXRUNTIME_ROOT unset, no bundle built)"
+fi
+rm -rf "${MANIFEST_TMP}"
 
 # The controls assert their own failures and exit 0 when every fault is caught,
 # so running them here keeps a green run green. They need a C compiler, which a
