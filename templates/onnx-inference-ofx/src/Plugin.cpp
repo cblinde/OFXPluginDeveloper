@@ -50,6 +50,17 @@
 #include <windows.h>
 #else
 #include <dlfcn.h>
+
+// glibc 2.34 moved dladdr into libc and versioned it GLIBC_2.34, and the
+// inference bundle's floor is 2.32: linux.yml's suites job failed the glibc
+// stage with "needs GLIBC_2.34, bound 2.32" on 2026-12-03, and dladdr here was
+// the symbol that asked for it. libc still carries the GLIBC_2.2.5
+// compatibility symbol, so naming it keeps the floor - the same block
+// minimal-opencl-ofx/src/ClRuntime.cpp uses for dlopen/dlsym/dlerror
+// (references/cmake-and-linking.md section 6).
+#if defined(__GLIBC__) && !defined(__UCLIBC__)
+__asm__(".symver dladdr,dladdr@GLIBC_2.2.5");
+#endif
 #endif
 
 #include "AiCore.h"
