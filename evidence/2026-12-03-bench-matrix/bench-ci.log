@@ -1,0 +1,12 @@
+# The bench job inside CI: the `bench` job of linux.yml, run 47188093323,
+# job 144545614697, on d8610dc. Timestamps stripped. The runner is a different
+# machine from the one that wrote the baseline, which is the point of
+# comparing ratios: its 4K row is 1.27x the baseline's ratio, inside the 2.0
+# tolerance.
+
+| Plug-in | Size | Path | Median ms | p90 | p99 | FPS | GB/s | VRAM MiB |
+| ReferenceGain (CPU) | 1920x1080 | unlabelled | 2.015 | 2.162 | 2.359 | 496.4 | 32.9 | n/a |
+| ReferenceGain (CPU) | 3840x2160 | unlabelled | 9.676 | 10.386 | 11.268 | 103.3 | 27.4 | n/a |
+| ReferenceGain (CPU) | 96x54 | unlabelled | 0.022 | 0.032 | 0.048 | 44539.5 | 7.4 | n/a |
+== regression check: tests/bench/cpu-baseline.json (reference 1920x1080, tolerance 2.0)
+  3 row(s) compared, 0 over tolerance
