@@ -452,7 +452,7 @@ jobs:
           RUN_VALGRIND=1 ./templates/minimal-opencl-ofx/test/run-tests.sh \
             > memcheck-opencl.log 2>&1 || opencl_status=$?
           cat memcheck-opencl.log
-          grep -qF '== [7/7] valgrind memcheck' memcheck-opencl.log
+          grep -qF '[7/7] valgrind memcheck' memcheck-opencl.log
           grep -qF 'ERROR SUMMARY: 0 errors from 0 contexts' memcheck-opencl.log
           if [[ "${opencl_status}" == 2 ]]; then
             echo "NOT RUN: minimal-opencl-ofx - the OpenCL suite needs a device"
