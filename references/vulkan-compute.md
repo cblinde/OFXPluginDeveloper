@@ -336,7 +336,7 @@ named through `VK_LAYER_PATH` (**[V]**,
   refusals - reports **0 validation messages**, and the device label carries
   `, validation layer on`.
 - the natron host profile through the contract harness - tiles, background
-  renderer, four concurrent renders - reports 124 checks and **0 validation
+  renderer, four concurrent renders - reports 124 checks **[V]** and **0 validation
   messages**.
 - both runners run the same suite again under the layer inside step 6 when
   `VK_LAYER_PATH` holds `VkLayer_khronos_validation.json`; where it does not,
