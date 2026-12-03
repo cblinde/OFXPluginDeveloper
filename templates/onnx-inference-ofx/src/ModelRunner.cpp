@@ -13,6 +13,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -40,6 +41,9 @@
 // be found, and ORTCHAR_T is `char` here, not `wchar_t`.
 #  include <dlfcn.h>
 #  include <limits.h>
+#  if !defined(__APPLE__)
+#    include <link.h>
+#  endif
 #endif
 
 #include <onnxruntime_cxx_api.h>
@@ -556,12 +560,10 @@ std::wstring ProviderLibraryPath()
     return folder.empty() ? std::wstring() : folder + L"\\onnxruntime_providers_cuda.dll";
 }
 #else
-/// The same answer on POSIX, through dladdr.
+#if defined(__APPLE__)
+/// The provider library beside this module, or empty when the folder is unknown.
 ///
-/// The Windows calls were compiled here unconditionally until 2026-12-03, so the
-/// file did not build at all with GCC (linux.yml's suites job: "`HMODULE` was not
-/// declared in this scope"). dladdr is the POSIX twin of GetModuleHandleExW, and
-/// ORTCHAR_T is `char` here, so the registration takes the narrow path.
+/// dladdr answers the question on macOS, where there is no glibc floor to keep.
 std::basic_string<ORTCHAR_T> ProviderLibraryPath()
 {
     Dl_info info;
@@ -580,6 +582,53 @@ std::basic_string<ORTCHAR_T> ProviderLibraryPath()
     }
     return path.substr(0, slash + 1) + "libonnxruntime_providers_cuda.so";
 }
+#else
+/// The same question on glibc, answered without dladdr.
+///
+/// dladdr is versioned GLIBC_2.34 on a current glibc, and the inference
+/// bundle's floor is 2.32 (references/cmake-and-linking.md section 5) - the
+/// Linux suites job failed the glibc stage with "needs GLIBC_2.34, bound 2.32"
+/// on 2026-12-03, with dladdr the only symbol the plug-in had not linked
+/// before. dl_iterate_phdr has been GLIBC_2.2.5 since it existed and answers
+/// the same question: which loaded object holds this address.
+std::basic_string<ORTCHAR_T> ProviderLibraryPath()
+{
+    struct Lookup {
+        std::uintptr_t address;
+        const char* name;
+    };
+    Lookup lookup{reinterpret_cast<std::uintptr_t>(&ProviderLibraryPath), nullptr};
+    dl_iterate_phdr(
+        [](dl_phdr_info* info, size_t, void* data) -> int {
+            Lookup* out = static_cast<Lookup*>(data);
+            for (int i = 0; i < info->dlpi_phnum; ++i) {
+                const ElfW(Phdr)& phdr = info->dlpi_phdr[i];
+                if (phdr.p_type != PT_LOAD || phdr.p_memsz == 0) continue;
+                const std::uintptr_t start =
+                    static_cast<std::uintptr_t>(info->dlpi_addr) + phdr.p_vaddr;
+                if (out->address >= start && out->address < start + phdr.p_memsz) {
+                    out->name = info->dlpi_name;
+                    return 1;
+                }
+            }
+            return 0;
+        },
+        &lookup);
+    if (lookup.name == nullptr || lookup.name[0] == '\0') {
+        return std::basic_string<ORTCHAR_T>();
+    }
+    char resolved[PATH_MAX];
+    if (realpath(lookup.name, resolved) == nullptr) {
+        return std::basic_string<ORTCHAR_T>();
+    }
+    const std::string path(resolved);
+    const std::string::size_type slash = path.find_last_of('/');
+    if (slash == std::string::npos) {
+        return std::basic_string<ORTCHAR_T>();
+    }
+    return path.substr(0, slash + 1) + "libonnxruntime_providers_cuda.so";
+}
+#endif
 #endif
 
 
