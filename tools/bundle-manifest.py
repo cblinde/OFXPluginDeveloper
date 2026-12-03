@@ -47,11 +47,14 @@ SCHEMA = 1
 RULES = (
     ("Contents/*/*.ofx", "BSD-3-Clause",
      "this repository's code, with the OpenFX SDK compiled in", "OpenFX SDK"),
-    ("Contents/*/onnxruntime*.dll", "MIT",
+    # The loader's own names, not a guess: Windows ships onnxruntime-ofx.dll,
+    # Linux ships libonnxruntime.so.1, and the first CI run of this gate failed
+    # on exactly that difference.
+    ("Contents/*/*onnxruntime*.dll", "MIT",
      "ONNX Runtime, shipped beside the module", "ONNX Runtime"),
-    ("Contents/*/onnxruntime*.so*", "MIT",
+    ("Contents/*/*onnxruntime*.so*", "MIT",
      "ONNX Runtime, shipped beside the module", "ONNX Runtime"),
-    ("Contents/*/onnxruntime*.dylib", "MIT",
+    ("Contents/*/*onnxruntime*.dylib", "MIT",
      "ONNX Runtime, shipped beside the module", "ONNX Runtime"),
     ("Contents/Resources/ONNXRuntime-LICENSE", "licence text",
      "ONNX Runtime's own licence, shipped with the runtime", "ONNX Runtime"),
@@ -242,6 +245,7 @@ def selftest():
         bundle = os.path.join(root, "FakeGain.ofx.bundle")
         for rel, body in (("Contents/Win64/FakeGain.ofx", b"module"),
                           ("Contents/Win64/onnxruntime-ofx.dll", b"runtime"),
+                          ("Contents/Linux-x86-64/libonnxruntime.so.1", b"runtime"),
                           ("Contents/Resources/ONNXRuntime-LICENSE", b"MIT")):
             full = os.path.join(bundle, rel.replace("/", os.sep))
             os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -255,6 +259,17 @@ def selftest():
 
         case("create", 0, create)
         case("verify a good bundle", 0, lambda: verify(bundle, manifest_path) or 0)
+
+        def linux_runtime_is_labelled():
+            with open(manifest_path, encoding="utf-8") as handle:
+                manifest = json.load(handle)
+            entries = {e["path"]: e for e in manifest["files"]}
+            entry = entries.get("Contents/Linux-x86-64/libonnxruntime.so.1")
+            if not entry:
+                print("  siblings: %s" % sorted(entries), file=sys.stderr)
+                return 1
+            return 0 if entry["licence"] == "MIT" and entry["notice"] == "ONNX Runtime" else 1
+        case("the Linux runtime's own name is labelled", 0, linux_runtime_is_labelled)
 
         extra = os.path.join(bundle, "Contents", "Win64", "helper.dll")
         with open(extra, "wb") as handle:

@@ -689,8 +689,12 @@ file and exits 1. The rule's `notice` key has to exist as a row in
 instead of keeping a second copy that can drift - remove the ONNX Runtime row and
 `create` refuses the bundle that ships `onnxruntime-ofx.dll`. The rules today:
 `.ofx` is this repository's BSD-3-Clause code with the OpenFX SDK compiled in,
-`onnxruntime*.dll`/`.so*`/`.dylib` and its `ONNXRuntime-LICENSE` are MIT beside the
-module, and anything else is a question.
+`*onnxruntime*.dll`/`.so*`/`.dylib` and its `ONNXRuntime-LICENSE` are MIT beside the
+module, and anything else is a question. The Linux name is not the Windows one:
+`Contents/Linux-x86-64/libonnxruntime.so.1`, and the first CI run of the gate
+failed on exactly that - `no licence rule, so its licence is a question nobody
+answered` - which is the rule doing its job. The fix was a rule, not a whitelist
+entry for that one path.
 
 **It runs where the bundles are built.** `./run-tests.sh` creates and then verifies
 a manifest for every bundle it produced, in a temporary directory - the bundle is
@@ -703,8 +707,9 @@ Windows build tree **[[V]**](../evidence/2026-12-03-bundle-manifest/manifest.log
 and its licence), each `create`d and then `verify`d with `0` exit; a copied
 `MinimalCudaGain` bundle with one `extra.dll` planted in `Contents/Win64` fails
 `verify` with `Contents/Win64/extra.dll: present but not in the manifest` and exit
-1, and the self-test's eight cases cover the same defects plus a manifest that
-lost its licence column and a ledger missing the runtime's row.
+1, and the self-test's nine cases cover the same defects plus a manifest that
+lost its licence column, a ledger missing the runtime's row, and the Linux
+runtime's own file name being labelled.
 
 **What it does not prove.** That the plug-in works (the suites), that it is
 complete for a host (the build's `OFXPLUGIN_REQUIRE_ALL` and the artifact check),

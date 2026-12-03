@@ -8,18 +8,19 @@ bundle-manifest: error: Contents/Win64/FakeGain.ofx: 7 byte(s) here, 6 in the ma
 bundle-manifest: error: Contents/Win64/FakeGain.ofx: 7 byte(s) here, 6 in the manifest
 bundle-manifest: error: Contents/Resources/ONNXRuntime-LICENSE: in the manifest but not in the bundle
 bundle-manifest: error: Contents/Resources/weights.bin: no licence rule, so its licence is a question nobody answered
+bundle-manifest: error: Contents/Linux-x86-64/libonnxruntime.so.1: needs the 'ONNX Runtime' row in the licence ledger, which is not there
 bundle-manifest: error: Contents/Resources/ONNXRuntime-LICENSE: needs the 'ONNX Runtime' row in the licence ledger, which is not there
 bundle-manifest: error: Contents/Win64/onnxruntime-ofx.dll: needs the 'ONNX Runtime' row in the licence ledger, which is not there
-bundle-manifest: error: Contents/Resources/ONNXRuntime-LICENSE: the manifest has no 'licence' for it
+bundle-manifest: error: Contents/Linux-x86-64/libonnxruntime.so.1: the manifest has no 'licence' for it
 bundle-manifest: error: Contents/Win64/FakeGain.ofx: 7 byte(s) here, 6 in the manifest
-bundle-manifest: FakeGain.ofx.bundle: 3 file(s), 16 byte(s) -> C:\Users\cblinde\AppData\Local\Temp\bundle-manifest-2c6h4oi_\manifest.json
-bundle-manifest: FakeGain.ofx.bundle: 3 file(s) match the manifest
-bundle-manifest: selftest, 8 case(s), 0 failed
+bundle-manifest: FakeGain.ofx.bundle: 4 file(s), 23 byte(s) -> C:\Users\cblinde\AppData\Local\Temp\bundle-manifest-f99fsdj7\manifest.json
+bundle-manifest: FakeGain.ofx.bundle: 4 file(s) match the manifest
+bundle-manifest: selftest, 9 case(s), 0 failed
 exit: 0
 
 $ tools/bundle-manifest.py create templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle
-bundle-manifest: ReferenceGain.ofx.bundle: 1 file(s), 130048 byte(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.zyqnhbNPJd/ReferenceGain.json
-bundle-manifest: checksums for 1 file(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.zyqnhbNPJd/ReferenceGain.sha256
+bundle-manifest: ReferenceGain.ofx.bundle: 1 file(s), 130048 byte(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.MslXPPo1cE/ReferenceGain.json
+bundle-manifest: checksums for 1 file(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.MslXPPo1cE/ReferenceGain.sha256
 exit: 0
 $ tools/bundle-manifest.py verify templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle --manifest ReferenceGain.json
 bundle-manifest: ReferenceGain.ofx.bundle: 1 file(s) match the manifest
@@ -28,8 +29,8 @@ $ cat ReferenceGain.sha256
 dfc4c661f0565210d37d8f9bf7e53ca6d491164163548d99c8146e6d02236d50  Contents/Win64/ReferenceGain.ofx
 
 $ tools/bundle-manifest.py create templates/minimal-cuda-ofx/build/bundle/MinimalCudaGain.ofx.bundle
-bundle-manifest: MinimalCudaGain.ofx.bundle: 1 file(s), 308736 byte(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.zyqnhbNPJd/MinimalCudaGain.json
-bundle-manifest: checksums for 1 file(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.zyqnhbNPJd/MinimalCudaGain.sha256
+bundle-manifest: MinimalCudaGain.ofx.bundle: 1 file(s), 308736 byte(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.MslXPPo1cE/MinimalCudaGain.json
+bundle-manifest: checksums for 1 file(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.MslXPPo1cE/MinimalCudaGain.sha256
 exit: 0
 $ tools/bundle-manifest.py verify templates/minimal-cuda-ofx/build/bundle/MinimalCudaGain.ofx.bundle --manifest MinimalCudaGain.json
 bundle-manifest: MinimalCudaGain.ofx.bundle: 1 file(s) match the manifest
@@ -38,8 +39,8 @@ $ cat MinimalCudaGain.sha256
 257b218f47ccc58760110f720183aa97e4384450d5d44fbf357ed2959b6e360b  Contents/Win64/MinimalCudaGain.ofx
 
 $ tools/bundle-manifest.py create templates/minimal-opencl-ofx/build/bundle/OpenCLGain.ofx.bundle
-bundle-manifest: OpenCLGain.ofx.bundle: 1 file(s), 151552 byte(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.zyqnhbNPJd/OpenCLGain.json
-bundle-manifest: checksums for 1 file(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.zyqnhbNPJd/OpenCLGain.sha256
+bundle-manifest: OpenCLGain.ofx.bundle: 1 file(s), 151552 byte(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.MslXPPo1cE/OpenCLGain.json
+bundle-manifest: checksums for 1 file(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.MslXPPo1cE/OpenCLGain.sha256
 exit: 0
 $ tools/bundle-manifest.py verify templates/minimal-opencl-ofx/build/bundle/OpenCLGain.ofx.bundle --manifest OpenCLGain.json
 bundle-manifest: OpenCLGain.ofx.bundle: 1 file(s) match the manifest
@@ -48,8 +49,8 @@ $ cat OpenCLGain.sha256
 887ca23aeec0031f8f24f065275595d94aacf9e3419a54959b3ebc53cb463c22  Contents/Win64/OpenCLGain.ofx
 
 $ tools/bundle-manifest.py create templates/onnx-inference-ofx/build/bundle/OnnxInference.ofx.bundle
-bundle-manifest: OnnxInference.ofx.bundle: 3 file(s), 12635751 byte(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.zyqnhbNPJd/OnnxInference.json
-bundle-manifest: checksums for 3 file(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.zyqnhbNPJd/OnnxInference.sha256
+bundle-manifest: OnnxInference.ofx.bundle: 3 file(s), 12635751 byte(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.MslXPPo1cE/OnnxInference.json
+bundle-manifest: checksums for 3 file(s) -> C:/Users/cblinde/AppData/Local/Temp/tmp.MslXPPo1cE/OnnxInference.sha256
 exit: 0
 $ tools/bundle-manifest.py verify templates/onnx-inference-ofx/build/bundle/OnnxInference.ofx.bundle --manifest OnnxInference.json
 bundle-manifest: OnnxInference.ofx.bundle: 3 file(s) match the manifest
