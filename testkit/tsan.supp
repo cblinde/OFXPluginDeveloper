@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# ThreadSanitizer suppressions, one reason and one library.
+#
+# ONNX Runtime ships in this template as a prebuilt shared object, not built with
+# -fsanitize=thread. TSan sees a synchronisation edge only when the code that
+# establishes it is instrumented or an intercepted libc/pthread primitive is
+# used; the runtime's thread pool hands work to its workers through atomics
+# inside the uninstrumented library, so an allocation the session thread makes
+# (operator new, which TSan intercepts) and a pool thread frees (operator
+# delete, also intercepted) are reported as a race even though the handoff is
+# ordered inside the runtime.
+#
+# Measured 2026-12-03, linux.yml's thread-sanitizer job, the inference template:
+# "SUMMARY: ThreadSanitizer: data race (.../build-sanitize/libonnxruntime.so.1
+# +0x13d7d01)" with a main-thread operator new inside
+# aiofx::ModelRunner::ModelRunner and an operator delete on a thread the same
+# library created - no frame of this repository's code in either access.
+#
+# The suppression names that library and nothing else. The reference and CUDA
+# templates run without this file, and the inference template's own fake-host
+# stages (its contract harness and its concurrent render) still report through
+# TSan: they do not load the runtime, so a race in this repository's code is
+# never suppressed. The suite prints TSAN_OPTIONS and TSan prints its
+# "Suppressed N reports" summary, so the log says the file was in effect.
+# Both spellings, because an uninstrumented frame arrives without a symbol:
+# `race:` matches a function name and `called_from_lib:` matches the module
+# the top frame belongs to, which is what this library produces.
+race:libonnxruntime.so.1
+called_from_lib:libonnxruntime.so.1

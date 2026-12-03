@@ -112,6 +112,21 @@ else
   cmake --build "${ROOT}/build" --target ai_pipeline_test --parallel
   TEST_BIN="${ROOT}/build/ai_pipeline_test"
 fi
+
+# ONNX Runtime is a prebuilt, uninstrumented library here, so TSan cannot see the
+# handoff inside its thread pool and reports the runtime's own allocation
+# bookkeeping as a race - measured 2026-12-03 in linux.yml's thread-sanitizer job.
+# testkit/tsan.supp names that one library (and says why); the suites that do not
+# load it run without the file, so this repository's own code is never suppressed.
+# Printed rather than implied: the log has to say what the run was allowed to ignore.
+if [[ "${SAN}" == *thread* ]]; then
+  TSAN_SUPP="$(cd "${ROOT}/../.." && pwd)/testkit/tsan.supp"
+  if [[ -f "${TSAN_SUPP}" ]]; then
+    TSAN_OPTIONS="suppressions=${TSAN_SUPP}:print_suppressions=1${TSAN_OPTIONS:+:${TSAN_OPTIONS}}"
+    export TSAN_OPTIONS
+    echo "TSAN_OPTIONS=${TSAN_OPTIONS}"
+  fi
+fi
 "${TEST_BIN}" "${ROOT}/models"
 
 echo
