@@ -28,7 +28,7 @@ arguments, and the `ONNXRUNTIME_ROOT`, `CPU_ONLY` and `.venv/` rules:
 | Check a `[B]` claim | `references/verification-status.md` -> its `evidence/` link | the design docs, until the evidence contradicts them |
 | Host behaviour differs | `references/host-resolve.md` -> `references/host-nuke-scratch-natron.md`, grades A/B/C | anything claiming a host was tested |
 | Test in Resolve | `references/resolve-automation.md` §14, §15 -> `tests/resolve/README.md` | the host quirks until a run fails |
-| Plan an improvement | `references/improvement-backlog.md` -> the document that owns the subject | nothing: a row is a candidate, not a claim |
+| Plan an improvement, or the agent platform | `references/improvement-backlog.md` -> the document that owns the subject; for the platform, `references/competitive-analysis.md` and `references/ai-plugin-factory.md` | nothing: a row is a candidate, not a claim |
 
 ## Hard rules
 

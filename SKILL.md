@@ -94,6 +94,7 @@ relative to this file.
 | How fast each runtime is on the same frame, and what the whole suite costs | `references/runtime-comparison.md` | host quirks, colour |
 | Plugin/instance/render lifecycle, what may block, thread safety | `references/ofx-lifecycle-and-threads.md` | colour, packaging |
 | The stream contract, `cudaDeviceSynchronize`, zero-copy, who owns a GPU object | `references/cuda-streams-and-memory.md` | pitch arithmetic |
+| What to build next, and how an outside project or an agent platform changes the plan | `references/improvement-backlog.md` -> `references/competitive-analysis.md` -> `references/ai-plugin-factory.md` | rows that need hardware or a commercial seat |
 | Whether Resolve can be driven headlessly, and what its scripting API does not expose | `references/resolve-automation.md` | §14 was measured on a Studio seat (2026-11-25); §15 maps the API, its version gates and its gaps |
 | `rowBytes`, stride, padded rows, depth matrix, drawing into the frame | `references/pixel-formats-and-pitch.md` | RoD/RoI |
 | RoD, RoI, tiles, `kOfxImageEffectPropNoSpatialAwareness`, render hints | `references/roi-tiling-and-render-hints.md` | colour |

@@ -1,0 +1,281 @@
+# Competitive analysis: four sources, what to take, what to leave
+
+The analysis behind backlog rows 114-123 and the architecture in
+[`ai-plugin-factory.md`](ai-plugin-factory.md). Four sources were named for
+review on 2026-12-03; this document says what each one actually is, what this
+repository already has, and which gap is worth a row. Where a source could not
+be read, that is the finding - an analysis of code nobody can open is invention,
+not research.
+
+**Labels:** **[V]** verified here, **[I]** inferred, **[B]** external evidence;
+definitions in [`cmake-and-linking.md`](cmake-and-linking.md). Every external
+statement below is **[B]**: it comes from the project's own repository page,
+README or licence file, read on 2026-12-03, and none of the four was cloned,
+built or run in this tree. Nothing here is a claim about this code.
+
+## 1. The verdict in one table
+
+| Source | What it is | Licence | Taken | Not taken |
+|---|---|---|---|---|
+| `ssoj13/boilerplate_openfx` | the repository answers **404** through the GitHub API and the web page; the author's own project index names a project by that title and links the same URL - no source, no licence, no history readable | **unknown** - no `LICENSE` to read | nothing | everything: there is no accessible code to compare, and "the idea must be in the file names" is not evidence |
+| `AcademySoftwareFoundation/openfx` | the standard: headers, the C++ Support library, ten Support example plug-ins and twelve raw-C examples; latest release `OFX_Release_1.5.1` (2025-11-20) | BSD-3-Clause (`LICENSE.md`; `Support/README` says the same) | the SDK is already the spine of this tree - the gaps are contexts and examples it ships that this tree never exercises | nothing, but see §4.1: it is not a test harness, a host or a packaging recipe |
+| `nweston/openfx-runner` | a Rust **scriptable host** for automated OFX testing: JSON command files, EXR in and out, one render per command | MIT | a row (114): a headless rendering host beside the fake host, driven by a command file | its claim to replace host testing; its contexts beyond Filter are advertised but not implemented |
+| `emlcpfx/ae-sdk-docs` plugin-development-methodology | a community After Effects/OFX page on AI-assisted plug-in development: features, PRD, test-per-feature loop | not a code source | the process half of row 122: spec before code, one feature at a time, a test that can fail per feature | every AE API mechanic on the page; OFX is a different contract |
+
+### The ten rows by kind, and why no row is P0
+
+The rows are 114-123 in [`improvement-backlog.md`](improvement-backlog.md), each
+tagged **P1**, **P2** or **P3**. **No row is P0**, and that is a statement about
+the tree rather than modesty: the foundation a P0 would name - the five
+templates, the fake host, the contract harness, the sanitizers, the artifact
+gates, the host record - is here and green ([`testing-layers.md`](testing-layers.md)
+§13). What is missing is the layer above it.
+
+| Kind | Rows |
+|---|---|
+| Quick win, no new hardware and no new dependency | 118 (the three failure cases), 120 (the release manifest) |
+| Architectural change | 121 (the generator), 122 (the orchestrator), which is the sum of 114, 115, 120 and 121 |
+| Research, payoff uncertain | 116 (temporal - the harness must model time first), 123 (an agent benchmark), and the LPIPS question inside 115 |
+| Needs a toolchain or hardware this machine lacks | 114 (a Rust toolchain for the runner), 119 (a GPU runner for the GPU rows), 10, 45, 46, 73 |
+| Needs a commercial host installation - a user decision | 117 (Nuke, SCRATCH) |
+
+## 2. How each one was checked
+
+- The four sources, as given for this analysis:
+  - <https://github.com/ssoj13/boilerplate_openfx> - 404 (§10)
+  - <https://github.com/AcademySoftwareFoundation/openfx>
+  - <https://github.com/nweston/openfx-runner>
+  - <https://emlcpfx.github.io/ae-sdk-docs/guides/plugin-development-methodology/>
+- Repository pages, READMEs, `LICENSE` files and file listings were read on
+  2026-12-03 through the public GitHub pages and the API. No clone, no build, no
+  run: the runner needs a Rust toolchain this machine does not have (§5.3), and
+  the SDK is already vendored here.
+- `boilerplate_openfx`: `gh api repos/ssoj13/boilerplate_openfx` and the web page
+  both answer 404, and the `LICENSE` path answers 404 too. The author's index at
+  `joss13.net` does list "OpenFX plug-in boilerplate" with that link - so the
+  project existed to its author, and nothing about its contents can be checked.
+- The SDK facts are cut against the version this tree already pins: the
+  `FetchContent` block in every template's `CMakeLists.txt` asks for
+  `OFX_Release_1.5.1`, and [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)
+  already carries its BSD-3-Clause row.
+
+## 3. `boilerplate_openfx`: nothing adopted, and that is the finding
+
+The prompt for this analysis asks which of its ideas are superior to this tree's
+implementation, which patterns could be adopted "without introducing unnecessary
+dependencies", and whether the templates would benefit from "a more unified
+shared C++ infrastructure". None of those questions can be answered from a 404.
+
+What can be said without the source:
+
+- **The concept is not new here.** The templates already are the boilerplate:
+  five buildable plug-ins that share one CMake shape, one bundle layout, one
+  test ladder ([`testing-layers.md`](testing-layers.md) §1) and one Support-library
+  entry point. A sixth scaffold would have to beat that, and the way to prove it
+  is a generated template that passes the same ladder (row 121), not a parallel
+  base class.
+- **The licence is the first question, not the last.** A boilerplate is code a
+  reader copies; without a `LICENSE` file nothing in it could be copied into a
+  BSD-3-Clause tree even if the repository came back.
+- **If it reappears**, the checklist for reading it is in §7: same five
+  questions, same verdict vocabulary, one row if any of them wins.
+
+## 4. The official SDK: what it gives, and the three gaps that matter
+
+### 4.1 What the Support library already does here
+
+This tree compiles `Support/Library/*.cpp` into every `.ofx`
+(`templates/minimal-ofx/CMakeLists.txt` lists the translation units), so the
+following are already in use, not candidates:
+
+| Support class | What it replaces | Where this tree relies on it |
+|---|---|---|
+| `OFX::PropertySet` | hand-written `propGet*`/`propSet*` suites | every `describe()` and `describeInContext()` in the five templates |
+| `OFX::ImageEffect`, `OFX::Clip`, `OFX::Image`, `OFX::ImageMemory` | image fetching, locking, ownership | `Plugin.cpp` in all five templates (`fetchImage`, `ImageMemory`) |
+| `OFX::MultiThread::Processor`, `Mutex`, `AutoMutex` | thread pools and locking | the CPU path (`multiThreadProcessImages`) |
+| `OFX::PluginFactoryHelper`, `OFX::Plugin::getPluginIDs` | `OfxGetNumberOfPlugins`/`OfxGetPlugin`/`OfxSetHost` | the single registration hook each template implements |
+
+That table is the answer to "should there be a shared C++ infrastructure layer":
+**there already is one, and it is the SDK's.** A layer on top of it would be a
+second abstraction over the same C calls, with its own version to keep in step
+with the SDK tag - which is why no row proposes one.
+
+### 4.2 Gap: contexts beyond Filter are never exercised
+
+Every template registers through `OFX::PluginFactoryHelper` with identifier and
+version only, i.e. the Support library's default **Filter** context; no template
+names `Generator`, `Transition`, `Paint` or `Retimer`. The SDK ships examples for
+four of those (`Support/Plugins/Generator`, `Transition`, `Retimer`, `Field`,
+plus the raw-C `Rectangle`, `Overlay`, `DrawSuite`), and this tree's five-seam
+skeleton ([`reference-projects.md`](reference-projects.md) §2) is written from
+the Filter side. A second context is where `describeInContext` diverges, and
+nothing here tests it. That is not a defect in the templates - one effect,
+deliberately - but it is a real limit on what the "five templates" prove, and it
+belongs in the factory's architecture (§8 of
+[`ai-plugin-factory.md`](ai-plugin-factory.md)) rather than in a row of its own:
+the first non-Filter template is the row.
+
+### 4.3 Gap: the SDK's licence file and its stale comment disagree
+
+`Support/include/ofxsCore.h` carries an SPDX BSD-3-Clause header and an old
+Doxygen comment that still says LGPL; the repository's `LICENSE.md` is BSD-3 and
+`Support/README` says the library was relicensed to BSD-3. This tree's
+[`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) already states BSD-3 for
+the SDK - correct against the licence file, and worth a sentence there so the
+next reader does not re-open the question **[B]**.
+
+### 4.4 Gap: `MultiBundle` - two factories in one module - is untested here
+
+`Support/Plugins/MultiBundle/PluginRegistration.cpp` pushes two static factories
+into one module, which is how one `.ofx` can ship several plug-ins. Every bundle
+this tree builds carries exactly one. The bundle and export checks
+(`scripts/check-artifact.sh`, `testkit/check-ofx-artifact.bat`) look for **two
+strong exports**, not for two registered plug-ins, so the multi-plugin case would
+pass the artifact check while the loader saw one id. Cheap to close with a
+negative-control-style stub (row 118 lists it with the other artifact cases).
+
+## 5. `openfx-runner`: a headless rendering host, and what it cannot be
+
+### 5.1 What it is
+
+A scriptable OFX **host** in Rust: a JSON array of commands (load, describe,
+create instance, set parameters, render, inspect), each run from the CLI
+(`list`, `describe`, `describe-in-context`, `run <file>`), with EXR input and
+numbered EXR output per frame. It reads an `.ofx.bundle` with the standard
+`Contents/Info.plist` layout, and its test tree carries EXR inputs plus malformed
+bundle fixtures. Licence MIT; Rust 1.88 with edition 2024; a small C file for the
+OFX variadic calls; optional `metal` and `cuda` features **[B]**.
+
+### 5.2 What it proves, and what it does not
+
+| Question | Fake host (`testkit/fake_host.cpp`) | `openfx-runner` |
+|---|---|---|
+| Does the plug-in survive the action sequence? | yes, with assertions per action | yes, as a side effect of rendering |
+| Does a **third-party** host load and render it? | no - ours, written to our expectations | yes, for the Filter context and float RGBA/Alpha |
+| Does the host hand over a GPU queue or stream? | yes, modelled, and it is the only place they are modelled | no documented GPU handover; the `cuda`/`metal` features are build options, not a test of our stream contract |
+| Image correctness against a golden? | yes, bit-exact and thresholded, whole frame and tiled | only as far as EXR round-trip and a human looking at the file |
+| What it cannot do | - | Filter context only (the other five contexts are advertised but the README says Filter "works"); **float depth only**, RGBA/Alpha; the plugin-facing multithread suite is unimplemented (`panic!` in `suite_impls.rs`); conformance checking is explicitly not a goal **[B]** |
+
+So it is **not** a replacement for Resolve or Natron - it is a second,
+independent host that can run in CI without a GUI, which is exactly the gap
+[`testing-layers.md`](testing-layers.md) §10 leaves between our fake host and the
+host acceptance script. That is row 114, with the limitations above as its
+acceptance criteria rather than as fine print.
+
+### 5.3 Which layer proves which property
+
+| Layer | Proves | Cannot prove |
+|---|---|---|
+| Unit tests (L0 in [`testing-layers.md`](testing-layers.md) §2) | the maths, portably and fast | anything about OFX |
+| Contract harness + fake host (L3, §5) | the action sequence, pitch arithmetic, RoI and windows, buffers and streams, error codes, **our** stream contract | that a host that is not ours behaves the same |
+| A headless third-party host (§5.1, row 114) | a host written from the specification loads, describes and renders; EXR round-trip | the contexts, depths and threading it does not implement; GPU handover |
+| NatronRenderer (L8) | one real host's one-frame CPU path | a GPU queue, and every other host's quirks |
+| Resolve (L8, `tests/resolve/`) | the target host: apply, render, GPU buffers and streams, crash behaviour | other hosts, and only what a row in [`verification-matrix.tsv`](verification-matrix.tsv) records |
+
+The order is the ladder's: each layer is cheap enough to run on every change, and
+the expensive ones only answer the questions the cheap ones cannot.
+
+### 5.3 The prerequisite is a toolchain this machine does not have
+
+`cargo --version` and `rustc --version` both answer `command not found` **[V]**,
+so the row's first step is installing Rust (or building the runner in CI, where
+a setup action exists), not an afternoon of harness work. It also needs a C
+compiler for `variadic_functions.c`, which every template build already has.
+
+## 6. The AE methodology page: the process, not the API
+
+The page is community documentation for building After Effects plug-ins **and**
+OFX plug-ins with AI assistance. Its headings: Core Principles, Quality In =
+Quality Out, Feature-Driven Development, Test-Driven Workflow, The Planning
+Process (Initial Feature List, Ask User Question, Document Critical Technical
+Details, Create `PRD.md`), Development Workflow (without automation, then the
+"RAPH Loop"), Summary Checklist **[B]**.
+
+Transferable, and already half-present here:
+
+| Practice | Where this tree already has it | What is missing |
+|---|---|---|
+| Requirements before code | [`checklists.md`](checklists.md) §1's pre-flight questions, the five-seam skeleton | nothing that turns a natural-language spec into those answers, which is stage 1-2 of the factory |
+| One feature, one test, run it | the test ladder and the negative controls | a per-feature test template the generator emits (row 121) |
+| Document data flow, coordinates, memory, threading, edge cases | [`ofx-lifecycle-and-threads.md`](ofx-lifecycle-and-threads.md), [`pixel-formats-and-pitch.md`](pixel-formats-and-pitch.md) | the agent is not made to answer those five questions before it writes code |
+| A test that can fail | negative controls (`testkit/negative-controls/`) | applying the same discipline to generated plug-ins |
+
+Not transferable: `PreRender`/`SmartRender`, AE mask checkouts, AE composition
+coordinates, AE selectors - they are AE's contract, not OFX's. The page's own
+"For OFX Plugins" subsection already says which planning items are OFX-specific
+(plugin identity, host capabilities, depths, contexts, action sequence, RoI/RoD,
+parameters); that list, not the AE pipeline, is what a factory prompt should
+carry.
+
+## 7. Gap analysis: capability by capability
+
+| Capability | This tree today (evidence) | Where the external source is ahead | Verdict |
+|---|---|---|---|
+| Scaffolding a new plug-in | copy a template and edit; no generator (`grep` for a scaffold tool finds none) **[V]** | the boilerplate's premise (unverifiable) | **adopt as row 121**: a generator that emits a template and proves it on the ladder |
+| Headless host for rendering | fake host (ours), `testkit/official-host` (the SDK's own `cacheDemo`, load/describe only), Resolve/Natron by hand | `openfx-runner`: scripted render + EXR | **adopt as row 114**, with its limits named |
+| Image metrics | MAE and max-pixel against a golden (`tests/resolve/checks.py`), byte-exact contract harness, per-instance IoU (`tools/compare-instances.py`) | - (the prompt's metric list is broader than any of the four sources) | **adopt as row 115** for PSNR/SSIM and a fixture matrix; not because a source has it |
+| Temporal behaviour | nothing: the fake host's `paramGetValueAtTimeFn` ignores its `time` argument **[V]**, so an animated parameter reads the same at every frame | - | **adopt as row 116**, after the harness models time |
+| Contexts beyond Filter | none exercised (§4.2) | SDK examples | **no row**: a second context is a template's decision, taken when someone needs it |
+| Host coverage | Resolve 21.2.0.5 and NatronRenderer rows in [`verification-matrix.tsv`](verification-matrix.tsv); no Nuke, no SCRATCH | the prompt's list | **row 117**, which needs commercial installs - a user decision |
+| GPU failure paths | shapes and pitches over 162 and 164 cases; `-depth`, bounds insets, negative pitch; no device-loss or allocation-failure injection (`grep` finds the guard, not a test) **[V]** | - | **row 118**, as concrete cases |
+| Benchmarks | `tools/bench-frames.py`, `bench_ep.py`, `measure-halo.sh`, `sweep-vram.sh`, numbers in [`performance-model.md`](performance-model.md) and [`runtime-comparison.md`](runtime-comparison.md); nothing runs in CI | - | **row 119**: a matrix and a regression threshold, CPU-only where CI has no GPU |
+| Release engineering | `package.yml` builds and uploads the bundles with `OFXPLUGIN_REQUIRE_ALL=ON`; `check-artifact.sh`, `check-glibc.sh`; no checksums, no manifest, no SBOM in the job **[V]** | - | **row 120** |
+| Agent-level quality | nothing: no fixed task set, no scoring | the AE page's process; nothing measures an agent | **row 123** |
+| Shared C++ layer | the Support library (§4.1) | - | **rejected** (§9) |
+
+## 8. What this repository already has, so no row rebuilds it
+
+| Already here | Where | Consequence for this analysis |
+|---|---|---|
+| Five buildable templates, one CMake shape | `templates/*/CMakeLists.txt` | a generator has a target to emit, not a design to invent |
+| Fake host with actions, GPU queues, streams | `testkit/fake_host.cpp` | the runner is a second host, not a better one |
+| The SDK's own host demo built unmodified | `testkit/official-host` | "a third-party host loads it" is half-answered already - it loads and describes |
+| Contract harness with tiled/whole, bounds insets, depths | `testkit/contract_main.cpp` | metrics attach to an existing comparison, not a new runner |
+| Golden fixtures and their generator | `templates/onnx-inference-ofx/models/`, `tools/make-testmodels.py` | the fixture matrix (row 115) extends this pattern |
+| Negative controls | `testkit/negative-controls/` | the "test that can fail" rule is already enforced |
+| Sanitizers, memcheck, TSan, cppcheck, shellcheck in CI | `linux.yml`, `testkit/tsan.supp` | an agent's "tests pass" cannot mean "compiled" |
+| Resolve automation + host record | `tests/resolve/`, [`resolve-automation.md`](resolve-automation.md), `verification-matrix.tsv` | host evidence has one authority; rows 117 feed it |
+| Artifact and glibc gates | `scripts/check-artifact.sh`, `tools/check-glibc.sh` | release work (row 120) starts from checks that exist |
+| Benchmark scripts and their tables | `tools/bench-frames.py`, [`performance-model.md`](performance-model.md) | row 119 adds a matrix and a threshold, not a harness |
+| Per-instance comparison for mask outputs | `tools/compare-instances.py` | row 46's real-model work already has its gate |
+| Sky-box of documented limits | [`verification-status.md`](verification-status.md), [`field-evidence.md`](field-evidence.md) | a factory must read them before promising anything |
+
+## 9. Proposals this analysis rejects, with reasons
+
+- **A shared runtime base class over the Support library.** The Support library
+  is the base class (§4.1). A second one would carry the SDK version, the GPU
+  backends and the bundle layout into one header, and every template would then
+  need it - including the CPU-only one that must not acquire a GPU dependency.
+- **One universal image threshold.** Byte-exactness is the right gate where the
+  code path is identical (CPU vs CPU), a written tolerance where it is not (GPU
+  vs CPU), and a different question again for a model's output. A single number
+  would either pass a real regression or fail every GPU run.
+- **LPIPS as a CI gate.** It needs a PyTorch stack in a tree whose only Python is
+  stdlib plus three ONNX packages, and a perceptual metric's threshold cannot be
+  argued from first principles the way a pixel bound can. Research item, not a
+  gate ([`ai-plugin-factory.md`](ai-plugin-factory.md) §9).
+- **An auto-repair loop without gates.** A loop that compiles and reports
+  "validated" is the failure mode the prompt itself names; the factory's gates
+  ([`ai-plugin-factory.md`](ai-plugin-factory.md) §3) are the answer, and the
+  first gate is the one that refuses to proceed on compile success.
+- **Copying anything from a repository with no readable licence.** §3.
+
+## 10. The sources, and what exactly was read
+
+| Source | URL | Read | Not read |
+|---|---|---|---|
+| `boilerplate_openfx` | <https://github.com/ssoj13/boilerplate_openfx> | the 404 from the API, the web page and the `LICENSE` path; the author's index entry at <https://joss13.net/category/projects> | everything else - there is no tree to read |
+| OpenFX SDK | <https://github.com/AcademySoftwareFoundation/openfx> | `LICENSE.md`, `Support/README`, the `Support/include` and `Support/Library` listings, the `Support/Plugins` and `Examples` listings, `install.md`, the 1.5.1 release notes | the programming guide in full; no source was built here (the tag is already vendored by the templates) |
+| `openfx-runner` | <https://github.com/nweston/openfx-runner> | `README`, `LICENSE`, `Cargo.toml`, `build.rs`, the `src/` listing (`lib.rs`, `commands.rs`, `suite_impls.rs`, `variadic_functions.c`), the `test/` listing, the commit page | the source in full, and any run: no Rust toolchain here (§5.3) |
+| AE methodology | <https://emlcpfx.github.io/ae-sdk-docs/guides/plugin-development-methodology/> | the page's headings and its workflow sections, including the "For OFX Plugins" subsection | its AE-specific API sections, which were read only to say what does not transfer |
+
+## 11. What this analysis does not establish
+
+- It does not establish that `boilerplate_openfx` has nothing to teach: it
+  establishes that nothing about it can be read today. If it returns, §7's table
+  is the comparison to redo.
+- It does not run `openfx-runner`, so every statement about it is its own
+  documentation **[B]**, and row 114 is the experiment that would replace that
+  with **[V]**.
+- It is not a licence review. It reports the licence files; whether a BSD-3
+  tree may copy a given file is a question for whoever ships it.

@@ -1,0 +1,273 @@
+# The AI plugin factory: stages, gates, and what it may not claim
+
+The target architecture behind backlog rows 121-123, and the process the
+backlog's open work packages were sorted into. The analysis of the four external
+sources is in [`competitive-analysis.md`](competitive-analysis.md); this document
+is the plan that came out of it.
+
+The one sentence the rest of this file serves: **an agent may not call a plug-in
+validated because it compiled.** Every stage below either produces an artifact a
+reviewer can read or a gate that fails by name, and the report at the end is
+assembled from those artifacts, not from an agent's summary.
+
+## 1. Scope and non-goals
+
+**In scope:** a natural-language specification in, a verified bundle and a report
+out, with every step mapped onto machinery this repository already has (five
+templates, the fake host, the contract harness, the test ladder, the sanitizers,
+`package.yml`, the host automation).
+
+**Out of scope, deliberately:**
+
+- A new build system, a new test framework, or a new base class over the OFX
+  Support library (why: [`competitive-analysis.md`](competitive-analysis.md) §9).
+- An agent that decides a frame "looks right". Visual judgment stays with a
+  metric or with a person; an agent may read the metric.
+- Host runs that need a GUI session on a machine nobody provisioned. The factory
+  stops at the host gate and says so; the host record
+  ([`verification-matrix.tsv`](verification-matrix.tsv)) is still written by a run.
+- Generating plug-ins in contexts this tree has never built (§8).
+
+## 2. The pipeline: seventeen stages, and where each one stands today
+
+| # | Stage | Artifact | Machinery today | Gap |
+|---|---|---|---|---|
+| 1 | Read the specification | `spec.md` - the request in the user's words | - | a prompt, not code |
+| 2 | Extract functional and technical requirements | `requirements.md` - effects, depths, contexts, host, performance budget | [`checklists.md`](checklists.md) §1 asks the same questions of a person | no template that makes the answers mandatory |
+| 3 | Choose the context | `decision.md` | Filter is all five templates register (§8) | a second context needs its own template |
+| 4 | Choose CPU, CUDA, OpenCL, Vulkan or ONNX | `decision.md`, one paragraph per rejected option | [`ai-architectures-and-runtimes.md`](ai-architectures-and-runtimes.md) §2's four architectures | the decision is prose, not a rule an agent can be held to |
+| 5 | Choose or generate the template | `templates/<name>/` | copy one of five | **row 121**: a generator that emits and proves it |
+| 6 | Implement | source + `CMakeLists.txt` | - | - |
+| 7 | Generate tests | `test/` with a test that can fail per feature | the ladder in [`testing-layers.md`](testing-layers.md) §1 | no per-feature test template |
+| 8 | Build | `.ofx.bundle` | `templates/*/build.sh`, `windows.yml`, `package.yml` | - |
+| 9 | Static analysis | `analysis.log` | cppcheck + shellcheck, in `static-analysis` | - |
+| 10 | Validate the bundle | artifact report | `scripts/check-artifact.sh`, `tools/check-glibc.sh`, `testkit/verify-bundle.bat` | - |
+| 11 | Deploy to an isolated location | install log | `.validation/` convention, `tools/stage-bundle.ps1` | - |
+| 12 | Execute host tests | host log | `tests/resolve/`, `testkit/official-host`, Natron | headless rendering host: **row 114**; Nuke/SCRATCH: **row 117** |
+| 13 | Render test sequences | frames | Resolve automation | temporal model: **row 116** |
+| 14 | Analyse the results | `metrics.json` | MAE/max-pixel, byte-exact comparisons, IoU | **row 115** adds PSNR/SSIM and the fixture matrix |
+| 15 | Repair | diff + a re-run of the failing stage, never a re-run of the whole ladder | - | the loop below |
+| 16 | Repeat verification | the same stage, fresh evidence | - | - |
+| 17 | Package and report | bundle + `report.html` + manifest | `package.yml` uploads bundles | **row 120** adds the manifest, checksums and SBOM |
+
+Stages 8-12 already exist as CI jobs and scripts; the factory's contribution is
+the **order and the refusal**: an agent may not skip 9-10 because 8 passed, and
+may not write "host tested" because 12 printed a file name.
+
+## 3. Gates, retries, and who approves
+
+A gate is a machine-checkable condition attached to an artifact. The factory
+advances only through the gate, and each gate names its failure in the report.
+
+| Gate | Passes when | Fails by name | Who may waive |
+|---|---|---|---|
+| G1 requirements | every field in `requirements.md` is answered, including the performance budget's "not measured" | a blank field, or "as needed" | nobody: it is the input |
+| G2 architecture | one architecture chosen, and one sentence per rejected alternative | two architectures, or none | the user, in writing |
+| G3 build | exit 0 on the documented toolchain, rebuilt from a clean tree | compiler error, or a build that reused a stale `build/` | nobody |
+| G4 analysis | `static analysis: clean` in every template built | a finding, a suppression without a row in [`checklists.md`](checklists.md) §2 | the user, per suppression |
+| G5 artifact | two strong exports, the documented glibc bound, the bundle's file list as expected | a missing component, an error inside the artifact check's output | nobody |
+| G6 correctness | the contract harness's checks pass, and the negative control **fails** | any check count lower than the last recorded one | nobody |
+| G7 sanitizers | ASan/UBSan clean, memcheck `0 errors`, TSan clean where threads exist | a report, or a stage that says `skipped` without a reason | nobody |
+| G8 host | a render in a host that is not ours, written into the matrix | a log that only loads the plug-in | the user, and only as "host: NOT RUN" |
+| G9 visual | every fixture in the matrix within its written threshold | a metric over threshold, or a fixture missing | the user |
+| G10 package | manifest, checksums, licence inventory, all runtime components present | a DLL outside the manifest | nobody |
+
+**Retry policy.** A failure re-runs the failing stage only, at most **three**
+times. Each attempt records what changed; a fourth failure stops the run and
+reports the wall rather than widening the change. A gate may not be loosened to
+pass: changing a threshold is a diff like any other, and it is reviewed as one
+(it changes `metrics.json`'s expectation, so the report shows the old and the new
+number).
+
+**Human approval.** Three steps are the user's, never the agent's: choosing to
+ship (G10's package becomes a release), accepting a visual threshold (G9), and
+any host claim beyond what a row in
+[`verification-matrix.tsv`](verification-matrix.tsv) already records (G8). These
+are the three places where "the machine said yes" and "this is right" differ.
+
+## 4. What a factory run leaves on disk
+
+One directory per run, under `.validation/factory/<run-id>/` (git-ignored, like
+the rest of `.validation/`), because a deliverable that only exists in a chat
+cannot be reviewed:
+
+```
+.validation/factory/2026-12-03-gain-4x/
+  spec.md requirements.md decision.md       # stages 1-4
+  prompts/                                  # every prompt and its answer, in order
+  templates/<generated>/                    # stage 5-6, the generated tree
+  logs/build.log analysis.log artifact.log  # stages 8-10
+  logs/host.log metrics.json frames/        # stages 12-14
+  report.html report.json                   # stage 17, assembled from the above
+```
+
+`report.json` is the machine-readable half (one object per gate, each with its
+log path and a `pass/fail/skipped` plus a reason); `report.html` is the same
+tables for a person. The bundle itself goes to the path the specification names,
+and the manifest sits beside it.
+
+The run directory is **not** committed: like every other log in this tree, only
+the lines a document quotes enter `evidence/`, and
+[`check-docs.py`](../tools/check-docs.py) requires every file there to be named by
+a document.
+
+## 5. Agent roles, and what each may not do
+
+| Role | Owns | May not |
+|---|---|---|
+| Interpreter | stages 1-2: the specification and the requirement table | invent a requirement the user did not state; that is a question, not a default |
+| Architect | stages 3-5: context, architecture, template choice | choose CUDA for a plug-in whose specification says CPU-only, or a backend this machine cannot test |
+| Implementer | stages 6-7: code and its tests | touch a test to make it pass; the diff to a test is reviewed by the Verifier role |
+| Verifier | stages 8-14: runs the gates, writes the report | waive a gate, or report a stage it did not run as passed |
+| Repairer | stage 15: one hypothesis per attempt, the smallest diff | change two stages at once, or retry a fourth time without a new hypothesis |
+
+One agent may hold several roles in a small run; the constraint that matters is
+that **the Verifier's verdict is computed from artifacts**, so a Repairer's
+summary cannot become evidence.
+
+## 6. Reproducibility
+
+The factory's build is reproducible only if it pins what the tree pins:
+
+- the SDK tag comes from the template's `FetchContent` (`OFX_Release_1.5.1` in all
+  five), not from a "latest";
+- the ONNX Runtime version comes from `.github/actions/onnx-runtime/action.yml`,
+  the one place [`versions.md`](versions.md) tracks;
+- every tool's version is written into `report.json` (compiler, cppcheck,
+  shellcheck, valgrind, the host's own version), because "it passed on the
+  runner" without the versions is not repeatable;
+- the run names the tree state it built: commit hash, plus `git status
+  --porcelain` being empty. A dirty tree is a named failure at G3, not a warning.
+
+## 7. Target architecture
+
+```
+ specification (natural language)
+        |
+   [Interpreter]  -> requirements.md
+        |
+   [Architect]    -> decision.md: context, architecture, template
+        |
+   [Implementer]  -> templates/<name>/  (row 121's generator, five starting points)
+        |
+   +----v------------------ build -------------------------+
+   |  build.sh / CMake        -> .ofx.bundle              |  G3
+   |  cppcheck + shellcheck   -> analysis.log             |  G4
+   |  check-artifact/glibc    -> artifact.log             |  G5
+   |  contract harness        -> checks, negative control |  G6
+   |  ASan/UBSan/memcheck/TSan-> sanitizer logs            |  G7
+   |  fake host / official-host (loads, describes)         |
+   |  openfx-runner (renders) -> frames/  (row 114)        |  G8 (headless)
+   |  Resolve / Natron        -> host.log                 |  G8 (host)
+   |  metrics + fixtures      -> metrics.json (row 115)   |  G9
+   |  package.yml             -> bundle + manifest        |  G10
+   +----+--------------------------------------------------+
+        |
+   [Repairer] on a named failure -> one change, re-run that stage (<=3)
+        |
+   [Verifier] -> report.json + report.html, then a human decides to ship
+```
+
+The two boxes that do not exist yet are named with their rows: the generator
+(121), the headless rendering host (114), the metrics (115), the manifest (120)
+and the agent benchmark that scores the whole loop (123). Everything else is a
+job or a script in this tree today.
+
+## 8. Choosing an architecture and a context
+
+The architecture question is already answered in prose by
+[`ai-architectures-and-runtimes.md`](ai-architectures-and-runtimes.md) §2 - four
+architectures, and when each is right. What a factory needs is the **refusal
+list**, the cases where the answer is "not this tree":
+
+- **CUDA** only when a host will hand over a stream or the machine has a GPU that
+  CI can reach; the CUDA template's CPU path exists so a machine without a
+  toolkit still builds (`CPU_ONLY=1`, [`testing-layers.md`](testing-layers.md) §13).
+- **OpenCL** when the plug-in may own its context; the template today uses only
+  the host's queue, and no host here has handed it one (row 82, row 45). A
+  specification that needs an OpenCL backend is a template change first.
+- **Vulkan** when the host offers a device; CI has lavapipe, which proves barriers
+  and policy, not vendor behaviour (row 76).
+- **ONNX** when a model exists; a specification with no model is not an inference
+  plug-in, and the shipped model is a fixture, not a product.
+
+**Context.** Every template registers the Filter context (the Support library's
+default), and the SDK's Generator, Transition, Retimer and Paint examples are the
+only place in this tree's references where those action sequences are described
+([`competitive-analysis.md`](competitive-analysis.md) §4.2). A specification for
+a generator is therefore **stage 3 blocked**: the factory may write the
+requirements and the decision, and must stop before the implementer, until a
+non-Filter template exists. That is the honest state, and it is cheaper than an
+agent inventing a transition's source-clip semantics.
+
+## 9. Quick wins, and the research that is not a quick win
+
+**Quick wins** (no new hardware, no new dependency, each one closes a gap this
+document names):
+
+1. **A `--json` mode for the contract harness.** The factory's `metrics.json`
+   needs machine-readable check counts; the harness prints them today and a
+   parser in the factory would break on the first wording change. Row 115.
+2. **Regenerate `llms.txt` and the routing tables from the tree** - already a
+   check (`--write-llms`), so a generated document cannot drift.
+3. **A fixture directory with the ten image classes the prompt lists**
+   (gradient, high frequency, sharp edge, transparent, premultiplied, HDR
+   highlight, wide gamut, extreme values, noise, odd dimensions) as committed
+   inputs with a generator, the way `models/` already works. Row 115.
+4. **A second-template negative control for `MultiBundle`** - two factories in
+   one module is the SDK's one packaging lesson this tree does not test
+   ([`competitive-analysis.md`](competitive-analysis.md) §4.4). Row 118.
+5. **Version stamps in `report.json`** - the compiler, cppcheck, shellcheck,
+   valgrind and host versions are already printed by the jobs; collecting them is
+   a script, not a platform. Row 119.
+
+**Research, in order of decreasing confidence:**
+
+- **PSNR/SSIM as fixtures-specific gates.** The metrics are standard and cheap to
+  compute; what is unproven is which threshold means "regression" for which
+  fixture. Row 115 starts with MAE and adds SSIM where it discriminates; a gate
+  needs a measured distribution, not a round number.
+- **LPIPS.** Needs a PyTorch stack, and its threshold cannot be argued from
+  first principles. Research item only; not a CI gate
+  ([`competitive-analysis.md`](competitive-analysis.md) §9).
+- **Temporal consistency metrics.** Frame-to-frame difference and flicker are
+  computable, but the harness does not model time yet (row 116), so any number
+  today would be measured at one `time` value.
+- **An agent benchmark with a fixed task set.** Row 123. The scoring is the easy
+  half; the hard half is a task set whose answer is not memorised by whoever
+  writes the next prompt.
+- **A GPU CI runner.** Row 73, and it gates rows 10, 45, 46, 62. Hardware, not
+  research, but it is the same decision: what a machine may spend.
+
+## 10. Dependency graph
+
+```
+row 121 generator ──────────────┐
+                                ├─> row 122 factory orchestrator ─> row 123 agent benchmark
+row 114 headless host ──────────┤
+row 115 metrics + fixtures ─────┤
+row 120 release manifest ───────┘
+
+row 116 temporal harness ── needs row 114 (a host that renders frames) and a
+                              fake host that honours `time`
+row 118 artifact/GPU failure cases ── independent, closes G5/G7's edges
+row 119 benchmark matrix ── needs a runner that repeats (row 73 for the GPU half)
+row 117 Nuke/SCRATCH rows ── needs commercial installs (user decision)
+row 82 OpenCL backend ── unblocks row 45's host half only on an AMD/Intel GPU
+```
+
+Read it as: **122 is the sum of four rows and cannot start before two of them
+exist**; 114 and 115 are the two that also stand alone (a headless host and a
+fixture set are useful without an agent); 116, 117, 118 and 119 are parallel;
+123 needs a working 122 to score anything.
+
+## 11. What this plan does not solve
+
+- **It cannot make a host appear.** G8 stops at "NOT RUN" on a machine without
+  Resolve, Natron or a GPU, which is the same wall rows 10, 45, 117 and 73 hit.
+- **It cannot judge taste.** "Looks right" is a metric or a person (§1).
+- **It cannot make an agent's code review itself.** The Verifier reads
+  artifacts; whether the artifact set is the right one is a human decision that
+  changes with every new claim in [`verification-status.md`](verification-status.md).
+- **It cannot promise the first version works.** The point of the gates is that
+  the first version's failures are named, counted and re-run - not absent.
