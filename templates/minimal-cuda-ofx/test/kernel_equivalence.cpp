@@ -49,6 +49,35 @@ namespace {
 
 int g_failures = 0;
 
+/// Allocates or stops the run, because there is nothing left to test with.
+///
+/// Every buffer below is a few kilobytes, and the previous shape - arithmetic on
+/// whatever std::malloc returned - is what cppcheck's
+/// nullPointerArithmeticOutOfMemory names (ten findings in this file, linux.yml's
+/// static-analysis job, 2026-12-03). It is right about the consequence even when
+/// the allocation is tiny: the harness would read address 0 and report a kernel
+/// mismatch instead of saying it could not test anything.
+void* mustAllocate(size_t bytes)
+{
+    void* const p = std::malloc(bytes);
+    if (p == nullptr) {
+        std::fprintf(stderr, "error: could not allocate %zu bytes\n", bytes);
+        std::exit(2);
+    }
+    return p;
+}
+
+/// The zeroed twin, for the buffers that start as `0x00` rather than `0x7f`.
+void* mustCallocate(size_t count, size_t size)
+{
+    void* const p = std::calloc(count, size);
+    if (p == nullptr) {
+        std::fprintf(stderr, "error: could not allocate %zu bytes\n", count * size);
+        std::exit(2);
+    }
+    return p;
+}
+
 void fail(const char* what, int w, int h, int pad, int shift, int ox, int oy, int where)
 {
     if (g_failures < 10) {
@@ -277,7 +306,7 @@ void testKernels()
 
                             const size_t rowBytes = static_cast<size_t>(w) * 16;
                             unsigned char* expected = static_cast<unsigned char*>(
-                                std::malloc(rowBytes * static_cast<size_t>(h > 0 ? h : 1) + 1));
+                                mustAllocate(rowBytes * static_cast<size_t>(h > 0 ? h : 1) + 1));
                             for (int y = 0; y < h; ++y) {
                                 std::memcpy(expected + rowBytes * static_cast<size_t>(y),
                                             dstOrigin + static_cast<long long>(y) * dp, rowBytes);
@@ -510,8 +539,8 @@ void testHalfKernel()
         const int boundsH = flipped.h + 2;
         const int pitch = boundsW * 8;
         const size_t bytes = static_cast<size_t>(pitch) * static_cast<size_t>(boundsH);
-        unsigned char* src = static_cast<unsigned char*>(std::malloc(bytes));
-        unsigned char* dst = static_cast<unsigned char*>(std::malloc(bytes));
+        unsigned char* src = static_cast<unsigned char*>(mustAllocate(bytes));
+        unsigned char* dst = static_cast<unsigned char*>(mustAllocate(bytes));
         for (int y = 0; y < boundsH; ++y) {
             __half* row = asHalf(src + static_cast<long long>(y) * pitch);
             for (int i = 0; i < boundsW * 4; ++i) {
@@ -573,8 +602,8 @@ int runByteShape(const ByteShape& shape, const float4 gain)
     const int pitch = boundsW * 4 + shape.pad;
     const size_t bytes = static_cast<size_t>(pitch) * static_cast<size_t>(boundsH);
 
-    unsigned char* src = static_cast<unsigned char*>(std::malloc(bytes));
-    unsigned char* dst = static_cast<unsigned char*>(std::malloc(bytes));
+    unsigned char* src = static_cast<unsigned char*>(mustAllocate(bytes));
+    unsigned char* dst = static_cast<unsigned char*>(mustAllocate(bytes));
     for (size_t i = 0; i < bytes; ++i) {
         src[i] = nextByte();
     }
@@ -689,8 +718,8 @@ void testByteKernel()
         const int boundsH = h + 2;
         const int pitch = boundsW * 4;
         const size_t bytes = static_cast<size_t>(pitch) * static_cast<size_t>(boundsH);
-        unsigned char* src = static_cast<unsigned char*>(std::malloc(bytes));
-        unsigned char* dst = static_cast<unsigned char*>(std::malloc(bytes));
+        unsigned char* src = static_cast<unsigned char*>(mustAllocate(bytes));
+        unsigned char* dst = static_cast<unsigned char*>(mustAllocate(bytes));
         for (size_t i = 0; i < bytes; ++i) src[i] = nextByte();
         std::memset(dst, 0x7f, bytes);
         unsigned char* srcOrigin = src + static_cast<long long>(boundsH - 2) * pitch + 4;
@@ -778,11 +807,11 @@ void testCpuLoop()
         const int oy = 2;
 
         unsigned char* src = static_cast<unsigned char*>(
-            std::calloc(static_cast<size_t>(pitch) * boundsH, 1));
+            mustCallocate(static_cast<size_t>(pitch) * boundsH, 1));
         unsigned char* oldWay = static_cast<unsigned char*>(
-            std::calloc(static_cast<size_t>(pitch) * boundsH, 1));
+            mustCallocate(static_cast<size_t>(pitch) * boundsH, 1));
         unsigned char* newWay = static_cast<unsigned char*>(
-            std::calloc(static_cast<size_t>(pitch) * boundsH, 1));
+            mustCallocate(static_cast<size_t>(pitch) * boundsH, 1));
         for (size_t i = 0; i < static_cast<size_t>(pitch) * boundsH; ++i) {
             src[i] = static_cast<unsigned char>(i * 31 + 7);
         }
