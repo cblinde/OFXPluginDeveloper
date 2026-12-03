@@ -301,7 +301,7 @@ further rules the template teaches by construction:
   errors are invisible until a synchronisation point, which is precisely why the
   sync policy above matters.
 - **Advertise the capability only when the path exists.** The whole block is
-  behind `#ifdef OFXPLUGIN_WITH_CUDA` (`templates/minimal-cuda-ofx/src/Plugin.cpp:264`);
+  behind `#ifdef OFXPLUGIN_WITH_CUDA` (`templates/minimal-cuda-ofx/src/Plugin.cpp:76`);
   a build without a toolkit must not tell the host it can take device pointers.
 
 ### 3.6 Region of interest and tiling
