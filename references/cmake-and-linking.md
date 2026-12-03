@@ -532,7 +532,14 @@ gate stayed green while a hand-run check found it (2026-11-26):
 | `OnnxInference.ofx` | 2.32 | ships a prebuilt ONNX Runtime that needs 2.28, and the plug-in links 2.32 with this container's toolchain |
 
 Measured on the three bundles built here: 2.14, 2.14, and 2.32/2.28
-(`../evidence/2026-11-26-linux/check-glibc.log`). The numbers in the table are
+(`../evidence/2026-11-26-linux/check-glibc.log`). Measured again on all four in
+the `linux` job's `suites` run of 2026-12-03 (run `47150621177`, job
+`144410738079`): `max GLIBC_2.14` for the reference, CUDA and OpenCL bundles,
+`GLIBC_2.32` for `OnnxInference.ofx` beside `GLIBC_2.28` for its shipped
+`libonnxruntime.so.1` ([`suites.log`](../evidence/2026-12-03-linux/suites.log)).
+That run is also where the inference template learned to pin `dladdr`: its first
+POSIX build called `dladdr` and the gate answered `needs GLIBC_2.34, bound 2.32`,
+because glibc 2.34 moved the function into `libc` under a 2.34 version. The numbers in the table are
 the claims the gate enforces; `GLIBC_MAX_MINIMAL_OFX`, `GLIBC_MAX_MINIMAL_CUDA`
 and `GLIBC_MAX_ONNX` override them when you target another platform, so a bound
 can be tested rather than trusted. A bundle above its bound fails
@@ -638,7 +645,12 @@ Four more things that cost a run here:
   compatibility symbols are still in `libc`; `ClRuntime.cpp` names them with
   `__asm__(".symver dlopen,dlopen@GLIBC_2.2.5")` (and the same for `dlsym` and
   `dlerror`), and the bundle is back at a 2.14 maximum. Copy that block into any
-  plug-in that links the dynamic loader.
+  plug-in that links the dynamic loader - `dladdr` moved in the same release, and
+  the inference template needed exactly that for its `ModuleDirectory()`
+  (`__asm__(".symver dladdr,dladdr@GLIBC_2.2.5")`, 2026-12-03). Where the old
+  version is not wanted at all, `dl_iterate_phdr` has been `GLIBC_2.2.5` since it
+  existed and answers the same "which loaded object holds this address" question;
+  the provider path in `ModelRunner.cpp` uses it for that reason.
 - **The queue is the host's, and so is the readback.** The plug-in enqueues and
   returns; `ofxGPURender.h` says not to finish the queue. Nothing is observable
   until the host reads the buffer, which is why the harness owns the context, the

@@ -928,6 +928,17 @@ instead of shipping a smaller bundle. The `templates` job that ran
 the whole gate a second time was deleted, so a green tick has one meaning and one
 runtime download.
 
+Both `suites` jobs are green since 2026-12-03: run `47150621177` on `0b029f5`, the
+`linux` job `144410738079` and the `windows` job `144410739242`, logs in
+[`evidence/2026-12-03-linux/suites.log`](../evidence/2026-12-03-linux/suites.log) and
+[`evidence/2026-12-03-windows/suites.log`](../evidence/2026-12-03-windows/suites.log).
+The Linux job is the transcript behind the Linux row in §13 - five templates, the
+negative controls (`every fault detected`), the tool self-tests (`44 checks, 0
+failed`), the glibc stage of every bundle and the valgrind steps, which print
+`skipped: RUN_VALGRIND=0` rather than disappearing - and the Windows job ends
+`all Windows checks passed` after the MSVC builds, the `nvcc` compile and the
+negative controls.
+
 One check is in both on purpose: `check-workflows.py` reads the files these jobs
 are made of, so it runs in `docs.yml` as the fast gate **and** as the first step
 of `linux.yml`'s `suites` job - where the file it validates is the one whose
@@ -1022,19 +1033,25 @@ therefore a claim about the wrong harness, so quote the route with it:
 | Route | `ReferenceGain` | `MinimalCudaGain` | `OpenCLGain` | `OnnxInference` | `VulkanGain` |
 |---|---|---|---|---|---|
 | Windows `.bat` runners, 2026-12-02 | 124 × 4 + 96 = **592** | 172 × 3 + 128 + 104 = **748** | 124 × 3 + 100 + 29 + 38 = **539** | 154 × 3 + 156 + 88 = **706** | 124 × 4 + 100 × 3 + 96 + 29 + 28 = **949** |
-| Linux `.sh` runners, 2026-11-26 | 118 × 3 + 90 = **444** | 144 × 3 = **432** | not run | 168 × 3 + 90 = **594** | 29 + 124 × 4 + 100 × 2 + 96 + 128 + 28 = **977** (2026-12-02) |
+| Linux `.sh` runners, 2026-12-03 | 124 × 4 + 96 = **592** | 168 × 3 + 104 = **608** | 124 × 3 + 100 + 29 + 38 = **539** | 104 × 3 + 154 × 3 + 88 + 122 = **984** | 29 + 124 × 4 + 100 × 2 + 96 + 128 + 28 = **977** (2026-12-02) |
 
 The Windows row is [`run-tests-full.log`](../evidence/2026-12-02-windows/run-tests-full.log)
-and the Linux row [`v151-properties.log`](../evidence/2026-11-26-linux/v151-properties.log);
+and the Linux row [`suites.log`](../evidence/2026-12-03-linux/suites.log), the whole
+of `linux.yml`'s `suites` job on 2026-12-03 (run `47150621177`, job `144410738079`);
 `tools/check-docs.py` fails when `runtime-comparison.md`'s totals disagree with the
-Windows log, so that row cannot drift silently. The OpenCL template has no Linux
-row because its suite has never run there; the Vulkan cell is the `vulkan` job's own
+Windows log, so that row cannot drift silently. The Linux cell for the OpenCL
+template was `not run` until that job: it installs PoCL, and the suite renders
+through the CPU device there and prints `opencl_suite: 38 checks, 0 failed` beside
+`opencl_path_test: 29 checks, 0 failed`. The Vulkan cell is the `vulkan` job's own
 run (`46979228838`, `938e2dd`): 29 path-policy checks, the contract passes 124 × 4
 + 100 × 2 + 96, the 128-check label pass, `vulkan_suite: 28 checks, 0 failed`
 on lavapipe `Vulkan 1.4.354` and the same suite repeated under
 `VK_LAYER_KHRONOS_validation` 1.4.341, whose indented summary line the count
 walk does not add twice ([`vulkan-lavapipe.log`](../evidence/2026-12-02-linux/vulkan-lavapipe.log),
 [`vulkan-validation.log`](../evidence/2026-12-02-linux/vulkan-validation.log)).
+`suites` skips that template by name (`== test: minimal-vulkan-ofx (skipped: no
+Vulkan SDK)`) because the runner has no SDK, which is why the device route is a job
+of its own.
 
 ### Choosing the interpreter
 
