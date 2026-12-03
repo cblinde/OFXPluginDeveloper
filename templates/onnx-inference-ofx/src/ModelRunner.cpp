@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
+// dladdr is a GNU extension of <dlfcn.h>, and the template is built with
+// CXX_EXTENSIONS OFF - so this file is C++17, where glibc stops declaring it.
+#if !defined(_WIN32) && !defined(_GNU_SOURCE)
+#  define _GNU_SOURCE
+#endif
+
 #include "ModelRunner.h"
 #include "Environment.h"
 
@@ -28,6 +34,12 @@
 #  endif
 #  include <windows.h>
 #  include <mutex>
+#else
+// dladdr answers on POSIX what GetModuleHandleExW answers on Windows: the file
+// this address lives in. Without it the provider library beside the module cannot
+// be found, and ORTCHAR_T is `char` here, not `wchar_t`.
+#  include <dlfcn.h>
+#  include <limits.h>
 #endif
 
 #include <onnxruntime_cxx_api.h>
@@ -531,7 +543,7 @@ void V2Stage(const char* what)
 }
 
 #if ORT_API_VERSION >= 22
-/// The provider library beside this module, or empty when the folder is unknown.
+#if defined(_WIN32)
 std::wstring ProviderLibraryPath()
 {
     HMODULE module = nullptr;
@@ -541,8 +553,35 @@ std::wstring ProviderLibraryPath()
         return std::wstring();
     }
     const std::wstring folder = FolderOf(LoadedModulePath(module));
-    return folder.empty() ? std::wstring() : folder + L"\\onnxruntime_providers_cuda.dll";
+    return folder.empty() ? std::wstring() : folder + L"\onnxruntime_providers_cuda.dll";
 }
+#else
+/// The same answer on POSIX, through dladdr.
+///
+/// The Windows calls were compiled here unconditionally until 2026-12-03, so the
+/// file did not build at all with GCC (linux.yml's suites job: "`HMODULE` was not
+/// declared in this scope"). dladdr is the POSIX twin of GetModuleHandleExW, and
+/// ORTCHAR_T is `char` here, so the registration takes the narrow path.
+std::basic_string<ORTCHAR_T> ProviderLibraryPath()
+{
+    Dl_info info;
+    if (dladdr(reinterpret_cast<void*>(&ProviderLibraryPath), &info) == 0 ||
+        info.dli_fname == nullptr) {
+        return std::basic_string<ORTCHAR_T>();
+    }
+    char resolved[PATH_MAX];
+    if (realpath(info.dli_fname, resolved) == nullptr) {
+        return std::basic_string<ORTCHAR_T>();
+    }
+    const std::string path(resolved);
+    const std::string::size_type slash = path.find_last_of('/');
+    if (slash == std::string::npos) {
+        return std::basic_string<ORTCHAR_T>();
+    }
+    return path.substr(0, slash + 1) + "libonnxruntime_providers_cuda.so";
+}
+#endif
+
 
 /// The same six options, through the 1.22 registration API instead of the
 /// built-in table.
@@ -575,7 +614,7 @@ bool AppendCudaProviderV2(Ort::SessionOptions& options, const char* const* keys,
 
     const std::lock_guard<std::mutex> lock(mutex);
     if (!registered) {
-        const std::wstring library = ProviderLibraryPath();
+        const std::basic_string<ORTCHAR_T> library = ProviderLibraryPath();
         if (library.empty()) {
             *reason = "the plug-in directory cannot be determined";
             return false;

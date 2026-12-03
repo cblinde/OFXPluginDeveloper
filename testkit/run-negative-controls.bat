@@ -48,6 +48,15 @@ for %%I in ("%HERE%..") do set "ROOT=%%~fI"
 
 set "OPENFX=%~1"
 if not defined OPENFX set "OPENFX=%OFX_SOURCE_DIR%"
+rem The Windows builds never create .ofx-ref: that is build.sh's POSIX fallback,
+rem and CMake fetches into <template>uild\_deps\openfx-src instead. This
+rem script ran as windows.yml's suites step, which does not go through
+rem run-tests.sh - the only thing that exports OFX_SOURCE_DIR - so it stopped at
+rem "no openfx checkout" on a runner whose templates had all just built (measured
+rem 2026-12-03). Look where the Windows builds put it, like the templates' own
+rem runners do, and keep .ofx-ref first for a machine that has it.
+if not defined OPENFX if exist "%ROOT%\.ofx-ref\include\ofxCore.h" set "OPENFX=%ROOT%\.ofx-ref"
+if not defined OPENFX for /d %%T in ("%ROOT%\templates\*") do if not defined OPENFX if exist "%%~fT\build\_deps\openfx-src\include\ofxCore.h" set "OPENFX=%%~fT\build\_deps\openfx-src"
 if not defined OPENFX set "OPENFX=%ROOT%\.ofx-ref"
 set "INC=%OPENFX%\include"
 if not exist "%INC%\ofxCore.h" if exist "%OPENFX%\ofxCore.h" set "INC=%OPENFX%"
