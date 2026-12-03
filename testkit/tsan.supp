@@ -28,3 +28,14 @@
 # the top frame belongs to, which is what this library produces.
 race:libonnxruntime.so.1
 called_from_lib:libonnxruntime.so.1
+
+# The runtime's global mutex, unlocked at its static destruction: the lock was
+# taken inside the uninstrumented library through libc's own entry point (which
+# the interceptor cannot see), the unlock arrives through the interceptor - so
+# TSan answers "unlock of an unlocked mutex (or by a wrong thread)" with libc in
+# the stack and no frame of this repository's code (measured 2026-12-03,
+# "SUMMARY: ThreadSanitizer: unlock of an unlocked mutex ... libc.so.6+0x4a8ff",
+# Location libonnxruntime.so.1+0x21359c0). libc in a mutex stack only appears for
+# libc's internal unlocks - this code's own unlocks reach the interceptor from
+# std::mutex - so pinning the pattern to libc keeps every other mutex report.
+mutex:libc.so.6
