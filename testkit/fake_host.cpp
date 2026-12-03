@@ -517,14 +517,12 @@ struct Impl {
   ImageObj* srcImage = nullptr;
   ImageObj* dstImage = nullptr;
 
-  // OpenCL device, opened by setOpenCL(); see FakeHost::setOpenCL. `clDstWritten`
-  // is recomputed by every OpenCL render.
+  // OpenCL device, opened by setOpenCL(); see FakeHost::setOpenCL.
   cl::DeviceInfo clInfo;
   bool clOn = false;
   OpenCLHandover handover = OpenCLHandover::Buffers;
   cl::cl_context clContext = nullptr;
   cl::cl_command_queue clQueue = nullptr;
-  bool clDstWritten = false;
 
   // CUDA device, opened by setCuda(); see FakeHost::setCuda.
   bool cudaOn = false;
@@ -579,6 +577,17 @@ struct ThreadImages {
   ImageObj* dst = nullptr;
 };
 thread_local ThreadImages tlsImages;
+
+/// Whether the last OpenCL render on *this* thread wrote the destination.
+///
+/// It used to live in Impl, which every worker of renderConcurrently() shares:
+/// two renders then wrote the same byte, and ThreadSanitizer reported it as a
+/// data race in FakeHost::render (fake_host.cpp:1990, linux.yml's
+/// thread-sanitizer job, 2026-12-03) - and before TSan said so, worker A could
+/// read worker B's answer through openclDestinationWritten(). The destination a
+/// concurrent render writes is tlsImages.dst, so the flag that names it is per
+/// thread for the same reason.
+thread_local bool tlsClDstWritten = false;
 
 /// Frees every device mirror the harness still holds, host storage untouched.
 ///
@@ -1987,7 +1996,7 @@ OfxStatus FakeHost::render(double time, const OfxRectI& window) {
     // harness finishes the queue itself before it looks at the pixels.
     setPointer(&inArgs, kOfxImageEffectPropOpenCLCommandQueue, 0, impl_->clQueue);
   }
-  impl_->clDstWritten = false;
+  tlsClDstWritten = false;
   fillTimeArgs(&inArgs, time, window);
   setInt(&inArgs, kOfxPropIsInteractive, 0, 0);
   const OfxStatus st = mainEntry(kOfxImageEffectActionRender, &outArgs, &inArgs);
@@ -2078,10 +2087,10 @@ void FakeHost::readBackOpenCL() {
                              tight.data(), 0, nullptr, nullptr) != cl::CL_SUCCESS) {
       return;
     }
-    impl_->clDstWritten = false;
+    tlsClDstWritten = false;
     for (unsigned char byte : tight) {
       if (byte != 0x7f) {
-        impl_->clDstWritten = true;
+        tlsClDstWritten = true;
         break;
       }
     }
@@ -2109,7 +2118,7 @@ void FakeHost::readBackOpenCL() {
       break;
     }
   }
-  impl_->clDstWritten = !untouched;
+  tlsClDstWritten = !untouched;
   std::memcpy(pixelStorage(dst), read.data(), read.size());
   assertCanary(dst, "the OpenCL readback");
 }
@@ -2322,7 +2331,7 @@ OpenCLHandover FakeHost::openclHandover() const { return impl_->handover; }
 
 bool FakeHost::openclImageSupport() const { return impl_->clInfo.imageSupport; }
 
-bool FakeHost::openclDestinationWritten() const { return impl_->clDstWritten; }
+bool FakeHost::openclDestinationWritten() const { return tlsClDstWritten; }
 
 std::string FakeHost::openclPlatformName() const { return impl_->clInfo.platformName; }
 
