@@ -1,0 +1,33 @@
+# GitHub Actions run 46979228838, job 143815268080 (linux.yml 'vulkan'), commit
+# 938e2ddd0bd78a9cc2df930b4e45537ae6a3f5b8. Timestamps stripped; the lines
+# below are the step headers, the check totals, the device and the layer lines.
+# https://github.com/cblinde/OFXPluginDeveloper/actions/runs/46979228838/job/143815268080
+== [1/6] build skipped (nobuild; OFXPLUGIN_VULKAN=ON) ==
+== [2/6] path policy (six gates, no device needed) ==
+vulkan_mode_test: 29 checks, 0 failed
+== [3/6] artifact (exports, undefined OFX symbols) ==
+== [4/6] host contract (dlopen + fake host; sanitizer: none) ==
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+ok 32 - label parameter 'device' = "CPU - OFXPLUGIN_VULKAN_MODE=cpu was set"
+ok 33 - label parameter 'device' contains "CPU"
+ok 82 - label parameter 'device' = "CPU - OFXPLUGIN_VULKAN_MODE=cpu was set"
+ok 83 - label parameter 'device' contains "CPU"
+contract_test: 100 checks, 0 skipped, 0 failed
+ok 32 - label parameter 'device' = "llvmpipe (LLVM 22.1.2, 256 bits) (Vulkan 1.4.354, queue family 0, 16776960 px per dispatch); OFXPLUGIN_VULKAN_MODE='gpux' is not auto, cpu or gpu"
+ok 33 - label parameter 'device' contains "OFXPLUGIN_VULKAN_MODE='gpux' is not auto, cpu or gpu"
+ok 82 - label parameter 'device' = "llvmpipe (LLVM 22.1.2, 256 bits) (Vulkan 1.4.354, queue family 0, 16776960 px per dispatch); OFXPLUGIN_VULKAN_MODE='gpux' is not auto, cpu or gpu"
+ok 83 - label parameter 'device' contains "OFXPLUGIN_VULKAN_MODE='gpux' is not auto, cpu or gpu"
+contract_test: 100 checks, 0 skipped, 0 failed
+== [5/6] install and load the installed copy ==
+contract_test: 96 checks, 0 skipped, 0 failed
+== [6/6] device suite (Vulkan vs CPU) ==
+vulkan_suite: 28 checks, 0 failed
+ok 32 - label parameter 'device' = "llvmpipe (LLVM 22.1.2, 256 bits) (Vulkan 1.4.354, queue family 0, 16776960 px per dispatch)"
+ok 33 - label parameter 'device' contains "Vulkan"
+ok 96 - label parameter 'device' = "llvmpipe (LLVM 22.1.2, 256 bits) (Vulkan 1.4.354, queue family 0, 16776960 px per dispatch)"
+ok 97 - label parameter 'device' contains "Vulkan"
+contract_test: 128 checks, 0 skipped, 0 failed
+  vulkan_suite: 28 checks, 0 failed - no VUID message

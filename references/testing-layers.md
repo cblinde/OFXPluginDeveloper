@@ -914,8 +914,8 @@ their coverage against `4290e68`, the tool self-tests and the shell syntax,
 `linux.yml` runs the template suites of all five (its runners install PoCL, and
 a runner that still has no OpenCL device fails the run by name rather than
 leaving the step green, and a `vulkan` job of its own installs Mesa's lavapipe
-with the Khronos validation layer so the Vulkan template's six steps run there
-too), the sanitizers over the three whose scripts carry
+with the Khronos validation layer, so the Vulkan template's six steps run there
+too - first green run 2026-12-02, run `46979228838`), the sanitizers over the three whose scripts carry
 `SANITIZE`, and the glibc stage of every bundle,
 `windows.yml` builds all five templates with MSVC, installs a CUDA toolkit so that
 the CUDA template is also compiled by `nvcc` on a runner that has no GPU (the
@@ -1022,15 +1022,19 @@ therefore a claim about the wrong harness, so quote the route with it:
 | Route | `ReferenceGain` | `MinimalCudaGain` | `OpenCLGain` | `OnnxInference` | `VulkanGain` |
 |---|---|---|---|---|---|
 | Windows `.bat` runners, 2026-12-02 | 124 × 4 + 96 = **592** | 172 × 3 + 128 + 104 = **748** | 124 × 3 + 100 + 29 + 38 = **539** | 154 × 3 + 156 + 88 = **706** | 124 × 4 + 100 × 3 + 96 + 29 + 28 = **949** |
-| Linux `.sh` runners, 2026-11-26 | 118 × 3 + 90 = **444** | 144 × 3 = **432** | not run | 168 × 3 + 90 = **594** | not run |
+| Linux `.sh` runners, 2026-11-26 | 118 × 3 + 90 = **444** | 144 × 3 = **432** | not run | 168 × 3 + 90 = **594** | 29 + 124 × 4 + 100 × 2 + 96 + 128 + 28 = **977** (2026-12-02) |
 
 The Windows row is [`run-tests-full.log`](../evidence/2026-12-02-windows/run-tests-full.log)
 and the Linux row [`v151-properties.log`](../evidence/2026-11-26-linux/v151-properties.log);
 `tools/check-docs.py` fails when `runtime-comparison.md`'s totals disagree with the
-Windows log, so that row cannot drift silently. The OpenCL and Vulkan templates
-have no Linux row because those suites have never run there;
-`linux.yml`'s `vulkan` job is the one that would give the Vulkan template a row,
-and the row appears when its first run is recorded.
+Windows log, so that row cannot drift silently. The OpenCL template has no Linux
+row because its suite has never run there; the Vulkan cell is the `vulkan` job's own
+run (`46979228838`, `938e2dd`): 29 path-policy checks, the contract passes 124 × 4
++ 100 × 2 + 96, the 128-check label pass, `vulkan_suite: 28 checks, 0 failed`
+on lavapipe `Vulkan 1.4.354` and the same suite repeated under
+`VK_LAYER_KHRONOS_validation` 1.4.341, whose indented summary line the count
+walk does not add twice ([`vulkan-lavapipe.log`](../evidence/2026-12-02-linux/vulkan-lavapipe.log),
+[`vulkan-validation.log`](../evidence/2026-12-02-linux/vulkan-validation.log)).
 
 ### Choosing the interpreter
 
