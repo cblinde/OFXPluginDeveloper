@@ -157,6 +157,40 @@ jobs:
           path: run-tests.log
           if-no-files-found: warn
 
+  bench:
+    # The one path a runner can time: the CPU template, no device and no toolkit.
+    # What is compared is not milliseconds - those belong to the machine - but
+    # each size's ratio to 1920x1080 in the same run, which a lost cache or a
+    # per-frame allocation moves on any machine. The baseline is
+    # tests/bench/cpu-baseline.json and the tolerance is written inside it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+
+      - name: The CPU template
+        # The reference headers and the bundle come from the template's own build
+        # script, the same one the suites job runs a few minutes later.
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd templates/minimal-ofx
+          ./build.sh
+
+      - name: The matrix, compared against the committed baseline
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 tools/bench-frames.py             --templates minimal-ofx             --sizes 1920x1080,3840x2160,96x54             --frames 30 --warmup 5             --baseline tests/bench/cpu-baseline.json             --json bench.json 2>&1 | tee bench.log
+
+      - name: Upload the log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: linux-bench-log
+          path: bench.log
+          if-no-files-found: warn
+
   vulkan:
     # The device no runner has, from a package: Mesa's lavapipe is a Vulkan
     # implementation on the CPU, and vulkan-validationlayers is the Khronos

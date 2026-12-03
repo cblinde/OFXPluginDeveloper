@@ -1,0 +1,10 @@
+| Plug-in | Size | Path | Median ms | p90 | p99 | FPS | GB/s | VRAM MiB |
+|---|---|---|---|---|---|---|---|---|
+| ReferenceGain (CPU) | 1920x1080 | unlabelled | 4.735 | 5.309 | 5.575 | 211.2 | 14.0 | n/a |
+| ReferenceGain (CPU) | 3840x2160 | unlabelled | 16.825 | 18.710 | 21.962 | 59.4 | 15.8 | n/a |
+| ReferenceGain (CPU) | 96x54 | unlabelled | 0.022 | 0.023 | 0.023 | 45454.6 | 7.5 | n/a |
+
+VRAM: `(driver)` is `cuMemGetInfo`'s free-memory delta around the run; a bare number is nvidia-smi's per-process figure; `*` is the machine-wide delta, an upper bound that can include another application; `n/a` means neither answered.
+== regression check: .validation/baseline-shrunk.json (reference 1920x1080, tolerance 2.0)
+  REGRESSION: ReferenceGain (CPU) 3840x2160: 3.55x its 1920x1080, baseline 1.50x - 137% worse than the 2.00x tolerance
+  3 row(s) compared, 1 over tolerance

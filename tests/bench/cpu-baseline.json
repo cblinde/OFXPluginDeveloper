@@ -1,0 +1,11 @@
+{
+  "about": "Ratios to 1920x1080, measured by tools/bench-frames.py. Ratio, not milliseconds, because the milliseconds belong to the machine; rewrite it with --write-baseline from a run whose tree you trust.",
+  "reference_size": "1920x1080",
+  "tolerance": 2.0,
+  "measured_on": "Windows AMD64 (Windows-10-10.0.26300-SP0, 12 CPUs)",
+  "rows": {
+    "ReferenceGain (CPU)|1920x1080": 1.0,
+    "ReferenceGain (CPU)|3840x2160": 3.7897,
+    "ReferenceGain (CPU)|96x54": 0.0087
+  }
+}

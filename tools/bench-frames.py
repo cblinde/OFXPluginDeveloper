@@ -218,11 +218,152 @@ def run_one(bench, bundle, size, frames, warmup, extra, opencl, cuda=False):
     return payload
 
 
+# ---------------------------------------------------------- the ratio baseline
+#
+# An absolute millisecond figure is a fact about the machine that ran it, so a
+# committed one would go red on every runner and be relaxed until it caught
+# nothing. What is portable is the shape: how much slower one size is than
+# another in the same run, on the same binary. A change that adds a per-frame
+# allocation, drops a thread or loses a cache makes the large size grow faster
+# than the small one, and that ratio moves with it on any machine.
+#
+# The baseline therefore stores ratios to one reference size per plug-in, and a
+# tolerance says how far a ratio may drift before the row is called a regression.
+REFERENCE_SIZE = "1920x1080"
+
+
+def machine():
+    """One line about the machine, for the baseline and the JSON."""
+    return "%s %s (%s, %d CPUs)" % (platform.system(), platform.machine(),
+                                    platform.platform(), os.cpu_count() or 0)
+
+
+def ratios(rows, reference_size=REFERENCE_SIZE):
+    """Median ms of every measured row, divided by its bundle's reference size."""
+    per_label = {}
+    for row in rows:
+        if "error" in row:
+            continue
+        per_label.setdefault(row["label"], {})[row["size"]] = row["median_ms"]
+    out = {}
+    for label, sizes in per_label.items():
+        base = sizes.get(reference_size)
+        if not base or base <= 0:
+            continue
+        for size, median in sizes.items():
+            out["%s|%s" % (label, size)] = round(median / base, 4)
+    return out
+
+
+def build_baseline(rows, tolerance=None, measured_on=None):
+    """The committed file: ratios, the reference size and the tolerance."""
+    return {
+        "about": ("Ratios to %s, measured by tools/bench-frames.py. Ratio, not "
+                  "milliseconds, because the milliseconds belong to the machine; "
+                  "rewrite it with --write-baseline from a run whose tree you trust."
+                  % REFERENCE_SIZE),
+        "reference_size": REFERENCE_SIZE,
+        "tolerance": tolerance if tolerance is not None else 2.0,
+        "measured_on": measured_on or machine(),
+        "rows": ratios(rows),
+    }
+
+
+def compare(rows, baseline, tolerance=None):
+    """(problems, notes, compared) for this run against a baseline document."""
+    if tolerance is None:
+        tolerance = baseline.get("tolerance")
+    if not isinstance(tolerance, (int, float)) or isinstance(tolerance, bool) or tolerance <= 1.0:
+        return (["the tolerance is %r, and anything at or below 1.0 cannot call a "
+                 "slower row slower; write the factor you mean (2.0 allows double)"
+                 % (tolerance,)], [], 0)
+    reference = baseline.get("reference_size", REFERENCE_SIZE)
+    measured = ratios(rows, reference)
+    problems, notes, compared = [], [], 0
+    for key, want in sorted(baseline.get("rows", {}).items()):
+        got = measured.get(key)
+        readable = key.replace("|", " ")
+        if got is None:
+            notes.append("%s: in the baseline, not measured in this run" % readable)
+            continue
+        compared += 1
+        if got > want * tolerance:
+            problems.append("%s: %.2fx its %s, baseline %.2fx - %.0f%% worse than the "
+                            "%.2fx tolerance"
+                            % (readable, got, reference, want,
+                               (got / want - 1.0) * 100.0, tolerance))
+    for key in sorted(set(measured) - set(baseline.get("rows", {}))):
+        notes.append("%s: measured, no baseline row (not compared)"
+                     % key.replace("|", " "))
+    return problems, notes, compared
+
+
+def selftest():
+    """The comparison's truth table, with no bundle, no build and no device."""
+    failed = 0
+
+    def case(name, want, callback):
+        nonlocal failed
+        try:
+            got = callback()
+        except Exception as error:  # a selftest that raises is a failed case
+            got, name = "raised %s: %s" % (type(error).__name__, error), name
+        ok = got == want
+        print("  %-4s %s" % ("ok" if ok else "FAIL", name))
+        if not ok:
+            print("       want %r, got %r" % (want, got), file=sys.stderr)
+            failed += 1
+
+    def rows(mapping, label="ReferenceGain (CPU)"):
+        return [{"label": label, "size": size, "median_ms": ms}
+                for size, ms in mapping.items()]
+
+    steady = rows({"96x54": 0.30, "1920x1080": 3.0, "3840x2160": 12.0})
+    base = build_baseline(steady)
+    slower = rows({"1920x1080": 3.0, "3840x2160": 24.0})   # 8x, baseline 4x
+
+    def problems(rws, document=None, tolerance=None):
+        return compare(rws, document or base, tolerance)[0]
+
+    def summary(result):
+        return (result[0], len(result[1]), result[2])
+
+    case("the run a baseline was written from passes", (0, 3),
+         lambda: (len(problems(steady)), compare(steady, base)[2]))
+    case("ratios are to the reference size, not to the smallest",
+         {"ReferenceGain (CPU)|96x54": 0.1,
+          "ReferenceGain (CPU)|1920x1080": 1.0,
+          "ReferenceGain (CPU)|3840x2160": 4.0}, lambda: ratios(steady))
+    case("a row twice the baseline ratio is named", 1,
+         lambda: len(problems(slower, tolerance=1.5)))
+    case("and the name is the bundle and the size", True,
+         lambda: "ReferenceGain (CPU) 3840x2160" in problems(slower, tolerance=1.5)[0])
+    case("exactly at the tolerance still passes", [], lambda: problems(slower, tolerance=2.0))
+    case("one step over the tolerance fails", 1,
+         lambda: len(problems(rows({"1920x1080": 3.0, "3840x2160": 24.5}), tolerance=2.0)))
+    case("a bundle without its reference row is noted, not compared", ([], 3, 0),
+         lambda: summary(compare(rows({"3840x2160": 12.0}), base)))
+    case("a baseline row this run did not measure is noted", ([], 2, 1),
+         lambda: summary(compare(rows({"1920x1080": 3.0}), base)))
+    case("a measured row with no baseline entry is noted", ([], 1, 3),
+         lambda: summary(compare(rows({"96x54": 0.30, "1920x1080": 3.0,
+                                       "3840x2160": 12.0, "7680x4320": 60.0}), base)))
+    case("a tolerance of 1.0 is refused", 1, lambda: len(problems(steady, tolerance=1.0)))
+    case("a baseline without a tolerance key uses its own", 1,
+         lambda: len(problems(slower, {"rows": {"ReferenceGain (CPU)|3840x2160": 4.0},
+                                       "tolerance": 1.5})))
+    print("bench-frames: selftest, %d case(s), %d failed" % (11, failed))
+    return 1 if failed else 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="Standardized frame benchmark over every gain bundle.")
     parser.add_argument("--frames", type=int, default=30)
     parser.add_argument("--warmup", type=int, default=5)
     parser.add_argument("--sizes", default=",".join(SIZES))
+    parser.add_argument("--templates", default="",
+                        help="comma-separated template ids to time (default: every built "
+                             "bundle); the CPU-only CI job passes minimal-ofx")
     parser.add_argument("--param", action="append", default=[],
                         help="plug-in parameter, name=value (repeatable)")
     parser.add_argument("--opencl", action="store_true",
@@ -234,7 +375,18 @@ def main():
     parser.add_argument("--out", help="write the Markdown table here as well")
     parser.add_argument("--json", help="write the raw results here")
     parser.add_argument("--no-build", action="store_true", help="reuse .validation/bench/bench_main")
+    parser.add_argument("--baseline", help="compare this run's ratios against this "
+                                           "baseline JSON and fail on a regressed row")
+    parser.add_argument("--tolerance", type=float,
+                        help="how far a ratio may drift before it counts, as a factor "
+                             "(default: the baseline's own)")
+    parser.add_argument("--write-baseline", help="write this run's ratios as a baseline")
+    parser.add_argument("--selftest", action="store_true",
+                        help="run the comparison's truth table; needs no bundle")
     args = parser.parse_args()
+
+    if args.selftest:
+        return selftest()
 
     name = "bench_main-cuda" if args.cuda else "bench_main"
     bench = Path(".validation/bench") / (name + ".exe" if platform.system() == "Windows" else name)
@@ -248,7 +400,10 @@ def main():
 
     rows = []
     missing = []
+    wanted = [name.strip() for name in args.templates.split(",") if name.strip()]
     for template, label in TEMPLATES:
+        if wanted and template not in wanted:
+            continue
         bundle = bundle_for(template)
         if bundle is None:
             missing.append((template, "no built bundle"))
@@ -292,6 +447,27 @@ def main():
         Path(args.out).write_text(table + "\n", encoding="utf-8")
     if args.json:
         Path(args.json).write_text(json.dumps(rows, indent=2), encoding="utf-8")
+    if args.write_baseline:
+        document = build_baseline(rows, args.tolerance)
+        Path(args.write_baseline).write_text(json.dumps(document, indent=2) + "\n",
+                                             encoding="utf-8")
+        print("bench-frames: baseline of %d ratio(s) at tolerance %.2f -> %s"
+              % (len(document["rows"]), document["tolerance"], args.write_baseline))
+    regressions = []
+    if args.baseline:
+        document = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
+        problems, notes, compared = compare(rows, document, args.tolerance)
+        print("== regression check: %s (reference %s, tolerance %s)"
+              % (args.baseline, document.get("reference_size", REFERENCE_SIZE),
+                 args.tolerance if args.tolerance is not None else document.get("tolerance")))
+        for note in notes:
+            print("  note: " + note)
+        for problem in problems:
+            print("  REGRESSION: " + problem)
+        print("  %d row(s) compared, %d over tolerance" % (compared, len(problems)))
+        regressions = problems
+    if regressions:
+        return 1
     return 0 if any("error" not in row for row in rows) else 1
 
 

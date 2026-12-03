@@ -62,6 +62,44 @@ is the thing to control. One launch for a 1080p frame is nothing; one launch per
 row is 1080× the overhead. For elementwise work, the whole frame in one grid is
 almost always right.
 
+### What CI times, and what it compares
+
+`tools/bench-frames.py` is the one measurement that runs without a device, and
+since row 119 a workflow job holds it to a committed baseline. The matrix is
+small on purpose: `minimal-ofx`, three sizes (`1920x1080`, `3840x2160`, `96x54`),
+30 frames after 5 warm-up frames, through `testkit/bench_main.cpp` - one
+`render()` call is the measured unit, as everywhere else in that tool.
+
+The committed file is `tests/bench/cpu-baseline.json`, and it holds **ratios to
+1920x1080**, not milliseconds. A millisecond figure is a fact about the machine
+that produced it; the ratio between two sizes in the same run is the part a
+change can be blamed for. On the machine that wrote it: 1080p is the reference,
+4K is `3.7897` times its median, the 96x54 thumbnail `0.0087` times it
+([`baseline-run.log`](../evidence/2026-12-03-bench-matrix/baseline-run.log)).
+The tolerance is `2.0`, written inside the file: a row whose ratio more than
+doubles is called a regression and names itself, which is the scale of a lost
+cache, a per-frame allocation or a dropped thread. It is deliberately not a 10%
+alarm - on a shared runner that would fire on noise and be relaxed until it
+proved nothing.
+
+The comparison's own behaviour is tested without a bundle: eleven cases in
+`--selftest`, including a row exactly at the tolerance (passes), one step over
+it (fails, named), a baseline row this run did not measure (a note) and a
+tolerance of `1.0` (refused, because it cannot call anything slower). A run
+against a baseline whose 4K ratio was edited down to `1.5` fails with
+`ReferenceGain (CPU) 3840x2160: 4.28x its 1920x1080, baseline 1.50x` and exit 1
+([`compare-regression.log`](../evidence/2026-12-03-bench-matrix/compare-regression.log)),
+while the unedited baseline passes ([`compare-pass.log`](../evidence/2026-12-03-bench-matrix/compare-pass.log)).
+Before the mode existed the same test was a usage error, exit 2,
+`unrecognized arguments: --selftest`
+([`before.log`](../evidence/2026-12-03-bench-matrix/before.log)).
+
+**What it does not prove.** Not the absolute frame rate of any machine, not a
+10% drift, and nothing about the GPU paths: a runner has no device, so the CUDA,
+OpenCL and Vulkan rows are absent from the job and stay hand-measured. A
+regression in a *small* row is also invisible while its ratio stays under the
+tolerance - the matrix bounds the shape, not every constant.
+
 ---
 
 ## 2. Host-side practices

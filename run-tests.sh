@@ -398,6 +398,13 @@ run_tool_self_tests() {
   echo "== release manifest self-test: an unlisted file must be reported =="
   "${documentation_python}" "${ROOT}/tools/bundle-manifest.py" --selftest
 
+  # A benchmark that cannot say what a regression looks like is a table, not a
+  # gate, so the comparison is shown naming a row before the threshold is
+  # credited. It needs no bundle and no device.
+  echo
+  echo "== frame benchmark self-test: a row over its baseline ratio must be named =="
+  "${documentation_python}" "${ROOT}/tools/bench-frames.py" --selftest
+
   # The workflows are the one part of the tree nothing here compiles: a floating
   # action tag or an indentation error otherwise surfaces in CI, after the push.
   echo
@@ -448,6 +455,7 @@ summary_tool_tests() {
   echo "  glibc bound self-test           (tools/check-glibc.sh --selftest)"
   echo "  environment probe self-test     (tools/probe-env.py --self-test)"
   echo "  runtime inspection self-test    (tools/check-runtime.py --self-test)"
+  echo "  frame benchmark self-test       (tools/bench-frames.py --selftest)"
   echo "  resolve pixel checks            (tests/resolve/checks.py)"
   echo "  resolve stale-file test         (tests/resolve/test_stale_file.py)"
   if [[ "${fixtures}" == "ran" ]]; then

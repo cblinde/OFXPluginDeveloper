@@ -849,10 +849,14 @@ Rules that make a timing number mean something:
    not (**B**). Say what else was running, or the figure is a machine's mood, not
    the plug-in's cost.
 
-Nothing in this repository is timed: there is no GPU and no host, so every
-performance statement in these documents is deliberately absent. If you add a
-benchmark, put its numbers in a file next to it — a number in a commit message is
-lost the moment the machine changes.
+What this repository times, and where the number lives: `tools/bench-frames.py`
+runs one protocol over every built bundle (one `render()` call per sample, warm-up
+first, min/median/p90/p99/max), writes the raw rows as JSON beside the Markdown,
+and since row 119 a `linux.yml` job runs the CPU rows against the committed
+ratios in `tests/bench/cpu-baseline.json`, failing a row whose ratio to 1920x1080
+more than doubles. The ratios and the reasoning are in `performance-model.md`
+§1; the GPU rows have no workflow and stay hand-measured, which is why the
+device claims in these documents name their evidence log.
 
 What to profile, and with what: Nsight Systems for the whole frame (is your kernel
 serialised behind the host's?), Nsight Compute for the kernel itself, and

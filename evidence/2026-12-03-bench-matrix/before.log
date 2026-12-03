@@ -1,0 +1,4 @@
+usage: bench-frames.py [-h] [--frames FRAMES] [--warmup WARMUP]
+                       [--sizes SIZES] [--param PARAM] [--opencl] [--cuda]
+                       [--out OUT] [--json JSON] [--no-build]
+bench-frames.py: error: unrecognized arguments: --selftest
