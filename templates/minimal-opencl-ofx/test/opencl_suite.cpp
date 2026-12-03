@@ -82,8 +82,13 @@ std::string moduleError(const char* path)
     return std::string("LoadLibrary(") + path + ") failed, error " +
            std::to_string(::GetLastError());
 #else
+    // The path is in the message on POSIX too: it is the one thing the caller
+    // has and the loader's message does not, and naming it is also what keeps
+    // the parameter used (GCC's -Werror=unused-parameter refused the previous
+    // form in linux.yml's suites job on 2026-12-03).
     const char* message = dlerror();
-    return message != nullptr ? std::string(message) : std::string("dlopen failed");
+    return std::string("dlopen(") + path + ") failed: " +
+           (message != nullptr ? message : std::string("no dlerror"));
 #endif
 }
 

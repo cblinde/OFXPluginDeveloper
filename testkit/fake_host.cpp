@@ -463,10 +463,13 @@ bool downloadCudaMirror(const ImageObj* img) {
                     cudaMemcpyDeviceToHost) == cudaSuccess;
 }
 #else
+// No download twins: the two callers (readBackCuda's stream and blocking
+// branches) compile only with OFXPLUGIN_WITH_CUDA, so stubs here are unused
+// functions and GCC's -Werror=unused-function refuses them (linux.yml's suites
+// job, reference template, 2026-12-03). releaseCudaMirror and ensureCudaMirror
+// stay: the CPU paths call those.
 void releaseCudaMirror(ImageObj*) {}
 bool ensureCudaMirror(ImageObj*) { return false; }
-bool downloadCudaMirror(const ImageObj*) { return false; }
-bool enqueueCudaMirrorDownload(const ImageObj*, void*) { return false; }
 #endif
 
 struct Impl {
