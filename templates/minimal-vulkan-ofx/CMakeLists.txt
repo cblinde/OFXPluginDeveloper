@@ -42,7 +42,14 @@ if(NOT OFX_SOURCE_DIR)
     GIT_PROGRESS   TRUE
     SOURCE_SUBDIR  cmake/do-not-build)
   FetchContent_MakeAvailable(openfx)
-  set(OFX_SOURCE_DIR "${openfx_SOURCE_DIR}")
+  # CACHE ... FORCE, not a plain set: the cache entry is what the test
+  # runners read the include directory from (onnx-inference-ofx's test.bat
+  # greps OFX_SOURCE_DIR:PATH out of CMakeCache.txt, and the others take it
+  # from the environment), and a plain set leaves that entry empty, so a fetched
+  # checkout looked like no checkout at all - measured on windows.yml's suites
+  # job, ONNX template, "no OFX_SOURCE_DIR in build\CMakeCache.txt".
+  set(OFX_SOURCE_DIR "${openfx_SOURCE_DIR}" CACHE PATH
+      "Existing openfx checkout; leave empty to fetch OFX_Release_1.5.1" FORCE)
 endif()
 
 if(NOT EXISTS "${OFX_SOURCE_DIR}/include/ofxImageEffect.h")

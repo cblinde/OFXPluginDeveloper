@@ -107,6 +107,11 @@ FrameFacts RenderFacts(int width, int height, std::int64_t bytesPerPixel,
 }
 #endif // OFXPLUGIN_WITH_CUDA
 
+#ifdef OFXPLUGIN_WITH_CUDA
+// Guarded like its caller in Render(): with OFXPLUGIN_WITH_CUDA off nothing
+// calls it, and GCC's -Werror=unused-function refuses a definition nobody
+// uses (measured on linux.yml's suites job, which builds the CPU shim). MSVC
+// builds with the toolkit and never saw it.
 ExecutionMode RequestedMode()
 {
     static const ExecutionMode requested = [] {
@@ -123,6 +128,7 @@ ExecutionMode RequestedMode()
     }();
     return requested;
 }
+#endif // OFXPLUGIN_WITH_CUDA
 
 /// One line per render into $MCOFX_PATH_LOG, so a host run can be read back
 /// afterwards. Pixels cannot answer two questions a host run is asked: which
@@ -267,6 +273,9 @@ struct AnalysisResult
 ///
 /// Returns false for a depth that has no reader here; the caller then reports the
 /// analysis as failed rather than inventing statistics.
+#ifdef OFXPLUGIN_WITH_CUDA
+// The same guard as RequestedMode: only the hybrid path in Render() calls it,
+// and a CPU-only build has no use for it.
 bool AnalyseWindow(const void* hostPixels, int width, int height, std::int64_t pitch,
                    OFX::BitDepthEnum depth, AnalysisResult* out)
 {
@@ -361,6 +370,7 @@ bool AnalyseWindow(const void* hostPixels, int width, int height, std::int64_t p
     }
     return true;
 }
+#endif // OFXPLUGIN_WITH_CUDA
 
 } // namespace
 
