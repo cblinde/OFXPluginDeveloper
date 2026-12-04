@@ -18,6 +18,15 @@ cmake_minimum_required(VERSION 3.21)
 #   cmake --build tests/resolve/host-dump/build --config Release
 #
 # The bundle is then `.../build/bundle/HostDump.ofx.bundle`.
+#
+# The Fusion page route (row 56) needs two more switches, both OFF by default:
+# `-DHOST_DUMP_GENERAL=ON` declares the General context a Fusion node is
+# created in instead of Filter, and `-DHOST_DUMP_NO_PARAM=ON` skips the gain
+# parameter the host refuses with kOfxStatErrUnsupported. Build them into a
+# second directory so the Filter build above stays the record it was:
+#
+#   cmake -S tests/resolve/host-dump -B tests/resolve/host-dump/build-general ^
+#         -DOFX_SOURCE_DIR=... -DHOST_DUMP_GENERAL=ON -DHOST_DUMP_NO_PARAM=ON
 # ---------------------------------------------------------------------------
 
 project(host-dump LANGUAGES C)
@@ -40,6 +49,18 @@ endif()
 
 add_library(${PLUGIN_TARGET} MODULE "src/HostDump.c")
 
+# Row 56's Fusion attempt: a Fusion node is created in the General context,
+# while the Color-page record is a Filter-context effect. This switch keeps the
+# Filter build the default and gives the same probe a General descriptor for the
+# Fusion session, so the two records cannot be confused.
+option(HOST_DUMP_GENERAL "Declare the General context instead of Filter" OFF)
+
+# The host's paramDefine answered kOfxStatErrUnsupported for this probe's
+# `gain` scale parameter in both host sessions (Color page and Fusion). This
+# switch removes the parameter, so a Fusion run can tell whether the refused
+# parameter is what stops AddTool from adding the tool.
+option(HOST_DUMP_NO_PARAM "Define no parameter at all" OFF)
+
 target_include_directories(${PLUGIN_TARGET} SYSTEM PRIVATE "${OFX_SOURCE_DIR}/include")
 target_compile_features(${PLUGIN_TARGET} PRIVATE c_std_99)
 
@@ -50,6 +71,14 @@ if(MSVC)
   target_compile_definitions(${PLUGIN_TARGET} PRIVATE _CRT_SECURE_NO_WARNINGS)
 else()
   target_compile_options(${PLUGIN_TARGET} PRIVATE -Wall -Wextra -Werror)
+endif()
+
+if(HOST_DUMP_GENERAL)
+  target_compile_definitions(${PLUGIN_TARGET} PRIVATE HOST_DUMP_CONTEXT_GENERAL)
+endif()
+
+if(HOST_DUMP_NO_PARAM)
+  target_compile_definitions(${PLUGIN_TARGET} PRIVATE HOST_DUMP_NO_PARAM)
 endif()
 
 set_target_properties(${PLUGIN_TARGET} PROPERTIES

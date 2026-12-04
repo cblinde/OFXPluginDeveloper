@@ -1,0 +1,30 @@
+  provider-moved         C:\Program Files\Common Files\OFX\Plugins\ONNXLoader.ofx.bundle.moved-fusion
+  install                C:\Program Files\Common Files\OFX\Plugins\HostDump.ofx.bundle
+  launch                 pid 28036
+  connect                DaVinci Resolve Studio 21.2.1.7 in 23.4s
+  build                  fusion-dump: fusion-dump on source.png
+  open-page              True (fusion)
+  fusion-object          <BlackmagicFusion.PyRemoteObject object at 0x00000222CDE2FED0>
+  fusion-methods         ['ActionManager', 'AddConfig', 'AllowNetwork', 'AskQuit', 'BinManager', 'Bins', 'Build', 'CacheManager', 'ClearFileLog', 'ClearRecentCompList', 'Comp', 'Composition', 'Copy', 'CreateFloatingView', 'CreateMail', 'CurrentComp', 'CurrentFrame', 'CustomizeHotkeys', 'CustomizeToolbars', 'CustomizeToolbar
+  registered-note        fusion.GetRegList: called
+  registered             1544 ids, matches []
+  add-fusion-comp        item.AddFusionComp: called: Composition (0x0000021DB8B69600) [App: 'Resolve' on 127.0.0.1, UUID: caa4d501-9ffe-4a7e-9cc5-0a6b48623323]
+  comp-by-index          item.GetFusionCompByIndex: called: Composition (0x0000021DB90C9600) [App: 'Resolve' on 127.0.0.1, UUID: caa4d501-9ffe-4a7e-9cc5-0a6b48623323]
+  current-comp           fusion.GetCurrentComp: called: Composition (0x0000021DB90C9600) [App: 'Resolve' on 127.0.0.1, UUID: caa4d501-9ffe-4a7e-9cc5-0a6b48623323]
+  comp-count             2 (item.GetFusionCompCount: called)
+  AddFusionComp-methods  ['AbortRender', 'AbortRenderUI', 'ActiveTool', 'AddMedia', 'AddSettingAction', 'AddTool', 'AddToolAction', 'AskRenderSettings', 'AskUser', 'AutoPos', 'ChooseAction', 'ChooseTool', 'ClearUndo', 'Close', 'Comp', 'Composition', 'Copy', 'CopySettings', 'CurrentFrame', 'CurrentTime', 'DeletePrefs', 'Disa
+  AddFusionComp-tools    AddFusionComp.GetToolList: called; [{'name': '1', 'find': 'AddFusionComp.FindTool: called'}, {'name': '2', 'find': 'AddFusionComp.FindTool: called'}, {'name': '3', 'find': 'AddFusionComp.FindTool: called'}, {'name': '4', 'find': 'AddFusionComp.FindTool: called'}]
+  add-tool               AddFusionComp ofx.com.ofxplugindeveloper.hostdump: AddFusionComp.AddTool: called -> None; tools None
+  add-tool-stop          AddFusionComp: the comp stopped answering its tool list (AddFusionComp.GetToolList: attribute is None)
+  GetFusionCompByIndex(1)-methods []
+  GetFusionCompByIndex(1)-tools GetFusionCompByIndex(1).GetToolList: attribute is None; []
+  add-tool-stop          GetFusionCompByIndex(1): the comp stopped answering its tool list (GetFusionCompByIndex(1).GetToolList: attribute is None)
+  GetCurrentComp()-methods []
+  GetCurrentComp()-tools GetCurrentComp().GetToolList: attribute is None; []
+  add-tool-stop          GetCurrentComp(): the comp stopped answering its tool list (GetCurrentComp().GetToolList: attribute is None)
+  add-tool               no source and spelling added a tool
+  error                  TypeError: 'NoneType' object is not callable
+  quit                   API quit, then the recorded PID
+  provider-restored      C:\Program Files\Common Files\OFX\Plugins\ONNXLoader.ofx.bundle
+report: Z:\Tools-DEV\OFXPluginDeveloper_Local\tests\resolve\reports\fusion-dump-2026-12-04T22-53-26+00-00.json
+result: fail

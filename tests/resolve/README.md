@@ -98,6 +98,66 @@ reaching an item would add. The sessions and the per-configuration outcome are
 the dump is
 [`host-dump-resolve.log`](../../evidence/2026-12-04-windows/host-dump-resolve.log).
 
+### The same probe through a Fusion page
+
+`tests/resolve/fusion_dump.py` is the second route into the same host (row 56):
+the one-clip timeline, then `item.AddFusionComp()` and
+`comp.AddTool("ofx.com.ofxplugindeveloper.hostdump")` - Fusion's RegID for an
+OFX plugin carries the `ofx.` prefix (Fusion's own `FusionToolReference.md`:
+`comp.AddTool(id)`). `--tool-id` names the one RegID a session tries, because an
+id Fusion does not know leaves the composition unusable for the rest of the
+session (`GetToolList` then answers `attribute is None`), so each spelling needs
+its own session. `--registry` writes what `fusion.GetRegList()` answers and
+`--registry-only` stops after it; `--dump` is append-mode, so give each session
+a fresh path.
+
+The build has two switches for exactly this route, both OFF by default:
+
+```bash
+cmake -S tests/resolve/host-dump -B tests/resolve/host-dump/build-general \
+      -G "Visual Studio 18 2026" -A x64 \
+      -DOFX_SOURCE_DIR="$PWD/.ofx-ref" \
+      -DHOST_DUMP_GENERAL=ON -DHOST_DUMP_NO_PARAM=ON
+cmake --build tests/resolve/host-dump/build-general --config Release
+```
+
+`HOST_DUMP_GENERAL` declares `OfxImageEffectContextGeneral`, the context a
+Fusion node is created in, instead of `Filter`; `HOST_DUMP_NO_PARAM` skips the
+`gain` parameter, whose define the host answers `kOfxStatErrUnsupported`.
+
+Run one RegID per session, with the provider moved out and restored again:
+
+```bash
+python tests/resolve/fusion_dump.py --gui \
+    --bundle tests/resolve/host-dump/build-general/bundle/HostDump.ofx.bundle \
+    --source build/resolve/source.png \
+    --resolve "E:/Program Files/Blackmagic Design/DaVinci Resolve/Resolve.exe" \
+    --tool-id ofx.com.ofxplugindeveloper.hostdump \
+    --dump evidence/2026-12-04-windows/host-dump-fusion-general.log \
+    --out build/resolve/frames-fusion
+```
+
+Two sessions are committed (2026-12-04, 21.2.1.7). A Filter build reached
+`load`, `describe` and `describeInContext` with
+`OfxImageEffectContextFilter`
+([`host-dump-fusion-filter.log`](../../evidence/2026-12-04-windows/host-dump-fusion-filter.log)),
+and a General build without the parameter reached the same with
+`OfxImageEffectContextGeneral`
+([`host-dump-fusion-noparam.log`](../../evidence/2026-12-04-windows/host-dump-fusion-noparam.log)):
+the instance carries `OfxPropLabel: Host Dump`, `Source` and `Output` both
+answer `kOfxStatOK` with `OfxImageComponentRGBA` at `OfxBitDepthByte` and
+`OfxBitDepthFloat`, and the Filter build's `gain` define is refused while the
+parameter-less build answers the same, so the refused parameter is not what
+stops the tool. `AddTool` added no tool in either session, and immediately
+afterwards the composition's tool list stopped answering through
+`AddFusionComp`, `GetFusionCompByIndex(1)` and `fusion.GetCurrentComp()` alike,
+so the render-settings call raised `TypeError: 'NoneType' object is not
+callable` and no comp-placed frame could be queued
+([`resolve-fusion-filter.log`](../../evidence/2026-12-04-windows/resolve-fusion-filter.log),
+[`resolve-fusion-noparam.log`](../../evidence/2026-12-04-windows/resolve-fusion-noparam.log)).
+`fusion.GetRegList()` does not help find the RegID: it answers 1544 registry
+objects, and the entries do not expose the `GetID` the tool reference names.
+
 `test_stale_file.py` covers the rule `output_files.py` owns: a render is credited
 with the file that appeared after the directory was snapshotted **or changed
 since**, so a second run in the same directory that writes nothing is a failure

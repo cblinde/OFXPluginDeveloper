@@ -66,6 +66,20 @@
 #define DUMP_VERSION_MAJOR 1
 #define DUMP_VERSION_MINOR 0
 
+/* The descriptor's context. The Color-page record declares Filter, the context
+ * of an effect applied to a clip. A Fusion node is created in the General
+ * context: Fusion's Open FX loader loaded and described this Filter-only probe
+ * (the 2026-12-04 dump), but `comp.AddTool` returned no tool for it. Built with
+ * -DHOST_DUMP_GENERAL the same probe declares General instead, which is the
+ * one thing Fusion's node creation needs that the Color-page build lacks. */
+#if defined(HOST_DUMP_CONTEXT_GENERAL)
+#define DUMP_CONTEXT kOfxImageEffectContextGeneral
+#define DUMP_CONTEXT_NOTE "General, the context a Fusion node is created in"
+#else
+#define DUMP_CONTEXT kOfxImageEffectContextFilter
+#define DUMP_CONTEXT_NOTE "Filter, the context a clip effect is applied in"
+#endif
+
 static OfxHost *gHost = NULL;
 static OfxPropertySuiteV1 *gProp = NULL;
 static OfxImageEffectSuiteV1 *gEffect = NULL;
@@ -398,16 +412,17 @@ static void describe(OfxImageEffectHandle descriptor)
     status = gProp->propSetString(descriptorProps, kOfxPropPluginDescription, 0,
                                   "Dumps what the host offers (backlog row 56)");
     dumpStatus("descriptor", kOfxPropPluginDescription, status);
-    /* Filter, like the reference bundle the host lists and adds (a General-only
-     * descriptor is not listed at all; declaring both contexts preceded a host
-     * that exited before its scripting API answered). */
+    /* Filter by default, like the reference bundle the host lists and adds (a
+     * General-only descriptor is not listed at all; declaring both contexts
+     * preceded a host that exited before its scripting API answered). The
+     * Fusion build declares General instead (DUMP_CONTEXT). */
     status = gProp->propSetString(descriptorProps, kOfxImageEffectPropSupportedContexts, 0,
-                                  kOfxImageEffectContextFilter);
+                                  DUMP_CONTEXT);
     dumpStatus("descriptor", kOfxImageEffectPropSupportedContexts, status);
-    /* Filter only: the two sessions that declared Filter and General beside each
-     * other died before describeInContext reached this host, so the dump below
-     * is the configuration that keeps the host up. Filter is the context the
-     * host lists this effect under. */
+    dumpLine("descriptor", "context-note", DUMP_CONTEXT_NOTE);
+    /* One context only: the two sessions that declared Filter and General
+     * beside each other died before describeInContext reached this host, so the
+     * dump below is the configuration that keeps the host up. */
     /* The descriptor-level depth the reference bundle declares; this probe had
      * only the clips' depth, which the host does not read for AddEffect. */
     status = gProp->propSetString(descriptorProps, kOfxImageEffectPropSupportedPixelDepths, 0,
@@ -507,7 +522,10 @@ static void describeInContext(OfxImageEffectHandle instance, OfxPropertySetHandl
 
     /* One parameter, like the reference bundle: its lane is what a timeline
      * item offers, and an effect without parameters is the other thing AddEffect
-     * refused here. */
+     * refused here. The host's answer to that define was
+     * kOfxStatErrUnsupported (5) in every session, Fusion included, so
+     * -DHOST_DUMP_NO_PARAM builds the same probe without it. */
+#if !defined(HOST_DUMP_NO_PARAM)
     {
         OfxParamSetHandle paramSet = NULL;
         OfxPropertySetHandle gainProps = NULL;
@@ -526,6 +544,9 @@ static void describeInContext(OfxImageEffectHandle instance, OfxPropertySetHandl
             dumpLine("param", "gain", "no parameter set or no parameter suite");
         }
     }
+#else
+    dumpLine("param", "define", "skipped: this build defines no parameter");
+#endif
 
     gSrcClip = NULL;
     gDstClip = NULL;

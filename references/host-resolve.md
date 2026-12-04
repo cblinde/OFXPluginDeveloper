@@ -253,13 +253,15 @@ It changes four things below:
   `fieldToRender`, `preMultiplication`, `pixelDepth`, `components` and
   `colourManagementStyle` unset, with `supportsTiles` and
   `supportsMultiResolution` reading 0;
-- `AddEffect` refused `Open FX/Host Dump` on a timeline item, so this host is
-  measured at describe, not at a render of that probe.
+- `AddEffect` refused `Open FX/Host Dump` on a timeline item, so the Color page
+  is measured at describe, not at a render of that probe;
+- the Fusion page reaches `describeInContext` - an instance - but `AddTool` adds
+  no tool (below).
 
-**No instance and no render were obtainable ([V]), and the row's 21.2 provenance
-rests on this session dump, not on a render.** In eight sessions on 21.2.1.7 with
-the provider bundle moved out and restored each time, no configuration got the
-effect onto a timeline item: General alone was not listed at all, Filter and
+**No render was obtainable ([V]), and the row's 21.2 provenance rests on this
+session dump, not on a render.** In eight sessions on 21.2.1.7 with the provider
+bundle moved out and restored each time, no configuration got the effect onto a
+timeline item *and rendered it*: General alone was not listed at all, Filter and
 General together made the host exit before its scripting API answered (twice), and
 Filter alone (with and without plugin-level properties, then with descriptor
 depths and a gain parameter, whose define the host answered
@@ -270,6 +272,31 @@ The dump therefore holds `load`, `describe` and `describeInContext` from the
 Filter-only configuration, which is the one that keeps the host up, and no
 `createInstance` or `render` action: that is this host's answer, not a rendering
 claim.
+
+**The Fusion page creates an instance, and `AddTool` still returns no tool
+([V]).** A second route into the same host is the Fusion page
+(`tests/resolve/fusion_dump.py`): build the one-clip timeline, open the page,
+`item.AddFusionComp()`, then `comp.AddTool("ofx.com.ofxplugindeveloper.hostdump")`
+- Fusion's RegID for an OFX plugin carries the `ofx.` prefix (Fusion's own
+`FusionToolReference.md`). On 2026-12-04 the host answered with two preserved
+shapes. A Filter-context build reached `load`, `describe` and
+`describeInContext` with `OfxImageEffectContextFilter`
+([`host-dump-fusion-filter.log`](../evidence/2026-12-04-windows/host-dump-fusion-filter.log));
+a General-context build without the parameter reached the same with
+`OfxImageEffectContextGeneral`
+([`host-dump-fusion-noparam.log`](../evidence/2026-12-04-windows/host-dump-fusion-noparam.log)).
+In both, the instance carries `OfxPropLabel: Host Dump`, and `Source` and
+`Output` answer `kOfxStatOK` with `OfxImageComponentRGBA` at `OfxBitDepthByte`
+and `OfxBitDepthFloat`; the Filter build's `gain` define answers
+`kOfxStatErrUnsupported` and the parameter-less build answers the same, so the
+refused parameter is not what stops the tool. `AddTool` added no tool, and
+immediately afterwards that composition stopped answering its tool list through
+`AddFusionComp`, `GetFusionCompByIndex(1)` and `fusion.GetCurrentComp()` alike
+(`attribute is None`), so the render-settings call raised
+`TypeError: 'NoneType' object is not callable` and no comp-placed frame could be
+queued
+([`resolve-fusion-filter.log`](../evidence/2026-12-04-windows/resolve-fusion-filter.log),
+[`resolve-fusion-noparam.log`](../evidence/2026-12-04-windows/resolve-fusion-noparam.log)).
 
 The profile below keeps Resolve Lite 16's shape **(B)** where the dump agrees with
 it (`supportsTiles=0`, `supportsMultiResolution=0`, API 1.4) and stays the smaller

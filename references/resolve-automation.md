@@ -1315,7 +1315,7 @@ the edition is evidence of the edition.
 
 | Want | Answer |
 |---|---|
-| set or read an OFX parameter | nothing. `Effect` has six methods (§14.10), there is no `SetParameter` in 21.2's `.pyi`, and `FusionComp` is declared as `class FusionComp: ...` - a bare stub without methods, so the Fusion route does not exist either. The lever that does work is the **default**: rebuild with `-DREFERENCE_GAIN_DEFAULT=2.0` and the host cannot skip `render()` (§14.10) |
+| set or read an OFX parameter | nothing on the Color page. `Effect` has six methods (§14.10) and there is no `SetParameter` in 21.2's `.pyi`. The Fusion route does reach a composition: `TimelineItem.AddFusionComp()` and `fusion.GetCurrentComp()` answer a runtime `Composition` with `AddTool` and `GetToolList`, although 21.2's `.pyi` declares `class FusionComp: ...` as a bare stub. But `AddTool` returned no tool for the dump probe in both contexts and the composition's scripting then stopped answering (`host-resolve.md` §2.10, row 56), so no parameter can be set that way either. The lever that does work is the **default**: rebuild with `-DREFERENCE_GAIN_DEFAULT=2.0` and the host cannot skip `render()` (§14.10) |
 | read a frame's pixels | no. Pixels leave only as a file or an encoded string, through a render job or `ExportFrame` |
 | learn which backend the plug-in took | no. Not in the API, and Resolve logs nothing a plug-in prints through `OFX::Log::print`; the plug-in has to declare it, which the CUDA template does through `$MCOFX_PATH_LOG` and the inference template through `$ONNX_PROVIDER_LOG` (§8, §14.13) |
 | learn the OFX identifier from the host | no. `GetEffectsList` answers the host's id; the bundle's own id is in its `OFX` support XML |
