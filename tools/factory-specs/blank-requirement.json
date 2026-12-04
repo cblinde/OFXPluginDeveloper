@@ -1,0 +1,33 @@
+{
+  "id": "blank-requirement",
+  "title": "Reference gain, with the performance budget unanswered",
+  "template": "minimal-ofx",
+  "config": "Release",
+  "requirements": {
+    "identifier": "com.ofxplugindeveloper.referencegain",
+    "context": "Filter (eContextFilter) and General",
+    "pixel_formats": "float32 RGBA, four components",
+    "spatial": "no - output(x,y) depends only on input(x,y)",
+    "temporal": "no - only the frame at args.time is read",
+    "host": "none - the specification waives G8 in writing",
+    "performance_budget": ""
+  },
+  "decision": {
+    "architecture": "cpu",
+    "rejected": {
+      "cuda": "no device work in the specification, and no stream is required",
+      "opencl": "the host hands no queue (row 45), so an OpenCL path would be dead code",
+      "vulkan": "no device work in the specification",
+      "onnx": "no model exists to run"
+    }
+  },
+  "host": {
+    "name": "none"
+  },
+  "contract": {
+    "id": "com.ofxplugindeveloper.referencegain",
+    "version": "1.0",
+    "params": ["gain:double"],
+    "clips": ["Source", "Output"]
+  }
+}

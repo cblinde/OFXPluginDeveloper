@@ -270,4 +270,41 @@ fixture set are useful without an agent); 116, 117, 118 and 119 are parallel;
   artifacts; whether the artifact set is the right one is a human decision that
   changes with every new claim in [`verification-status.md`](verification-status.md).
 - **It cannot promise the first version works.** The point of the gates is that
-  the first version's failures are named, counted and re-run - not absent.
+the first version's failures are named, counted and re-run - not absent.
+
+## 12. The runner
+
+`tools/factory.py` is row 122's implementation: it takes a JSON specification,
+runs the stages in order and writes the report from the artifacts.
+
+```bash
+python3 tools/factory.py --spec tools/factory-specs/reference-gain.json
+python3 tools/factory.py --spec tools/factory-specs/blank-requirement.json    # stops at G1
+python3 tools/factory.py --spec tools/factory-specs/reference-gain-host.json  # stops at G8
+python3 tools/factory.py --selftest
+```
+
+Each run leaves `.validation/factory/<id>/`: `spec.json`, `requirements.md` and
+`decision.md` as the factory read them, one log per gate and per attempt,
+`manifest.json`, `report.json` and `report.html`. Every gate in `report.json`
+carries `pass`, `fail`, `skipped` or `not run`, a reason, and the log path it was
+decided from; a skipped gate names the capability that was missing. The stages
+are the tree's own - the template's `build.sh` or `build.bat` for G3, its
+`test/run-analysis.sh` for G4, `testkit/check-ofx-artifact.bat` or
+`scripts/check-artifact.sh` for G5, the contract harness plus the
+wrong-identifier control for G6, valgrind when it exists for G7 (otherwise a
+named skip pointing at `linux.yml`'s sanitizer jobs), the specification's own
+host evidence for G8, `tools/check-fixtures.py` for G9, and `cmake --install`
+plus `tools/bundle-manifest.py` for G10.
+
+The retry rule is the tool's rather than the prose's: the runner tries a failing
+stage at most three times and records the attempt count per gate. G1 refuses a
+blank requirement or `as needed` before any build starts; a specification that
+names a host but no evidence stops the run at G8 with `host: NOT RUN` instead of
+claiming one. Exit status: 0 the run completed, 1 a gate failed, 3 the run
+stopped where the specification could not answer a gate, 2 an unusable
+specification.
+
+What it still does not do: stages 1-4 are the specification file rather than an
+agent - the interpreter and architect roles stay a person - there is no host on
+this machine for G8, and `report.html` is a table, not a dashboard.

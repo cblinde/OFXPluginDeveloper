@@ -1,0 +1,690 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-3-Clause
+"""Run a factory specification through the ten gates and write the report.
+
+    python3 tools/factory.py --spec tools/factory-specs/reference-gain.json
+    python3 tools/factory.py --spec tools/factory-specs/blank-requirement.json
+    python3 tools/factory.py --spec tools/factory-specs/reference-gain-host.json
+    python3 tools/factory.py --selftest
+
+`references/ai-plugin-factory.md` names seventeen stages and ten gates; this is
+the runner that puts them in order. It is an orchestrator, not a second
+implementation: the build is the template's own script, the artifact check is
+`testkit/check-ofx-artifact.bat` (or `scripts/check-artifact.sh`), correctness is
+the shared contract harness with the negative control that has to fail, the
+fixture matrix is `tools/check-fixtures.py`, and packaging is
+`tools/bundle-manifest.py`. What this file adds is the refusal: a gate advances
+only on its own artifact, a blank requirement stops the run at G1, a run with no
+host evidence stops at G8 with `host: NOT RUN`, and a failing stage is retried
+at most three times before the run reports the wall.
+
+Every run leaves `.validation/factory/<id>/` (git-ignored): the specification
+copy, `requirements.md` and `decision.md` as the factory read them, one log per
+gate and per attempt, `manifest.json`, `report.json` and `report.html`. The
+report's gates are `pass`, `fail`, `skipped` or `not run`, each with its log path
+and a reason; there is no gate that passes without a file behind it.
+
+Exit status: 0 the run completed through G10 (pass or skip), 1 a gate failed,
+3 the run stopped where the specification could not answer a gate (G1, G2, G8),
+2 a usage error or an unusable specification.
+"""
+
+import argparse
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ARCHITECTURES = ("cpu", "cuda", "opencl", "vulkan", "onnx")
+REQUIRED_REQUIREMENTS = ("context", "pixel_formats", "spatial", "temporal",
+                         "host", "performance_budget")
+BLANK_VALUES = {"", "-", "n/a", "na", "tbd", "to be decided", "as needed",
+                "as-needed", "whatever", "tba"}
+MAX_ATTEMPTS = 3
+
+
+class SpecError(Exception):
+    pass
+
+
+def load_spec(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            spec = json.load(handle)
+    except OSError as error:
+        raise SpecError("cannot read %s: %s" % (path, error))
+    except ValueError as error:
+        raise SpecError("%s is not JSON: %s" % (path, error))
+    if not isinstance(spec, dict):
+        raise SpecError("%s must hold one JSON object" % path)
+    for field in ("id", "title", "template", "requirements", "decision", "contract"):
+        if not spec.get(field):
+            raise SpecError("%s does not set %s" % (path, field))
+    template = os.path.join(ROOT, "templates", spec["template"])
+    if not os.path.exists(os.path.join(template, "CMakeLists.txt")):
+        raise SpecError("%s: no templates/%s/CMakeLists.txt" % (path, spec["template"]))
+    if not str(spec["contract"].get("id", "")).strip():
+        raise SpecError("%s: contract.id is not answered" % path)
+    return spec
+
+
+def is_answered(value):
+    return str(value).strip().lower() not in BLANK_VALUES
+
+
+def missing_requirements(spec):
+    requirements = spec.get("requirements")
+    if not isinstance(requirements, dict):
+        return [(key, "<missing>") for key in REQUIRED_REQUIREMENTS]
+    problems = []
+    for key in REQUIRED_REQUIREMENTS:
+        if key not in requirements:
+            problems.append((key, "<missing>"))
+        elif not is_answered(requirements[key]):
+            problems.append((key, str(requirements[key]) or "<blank>"))
+    return problems
+
+
+def decision_problems(spec):
+    decision = spec.get("decision")
+    if not isinstance(decision, dict):
+        return ["no decision object"]
+    chosen = str(decision.get("architecture", "")).strip().lower()
+    problems = []
+    if chosen not in ARCHITECTURES:
+        problems.append("architecture '%s' is not one of %s"
+                        % (decision.get("architecture", ""), ", ".join(ARCHITECTURES)))
+    rejected = decision.get("rejected")
+    if not isinstance(rejected, dict):
+        problems.append("no rejected-alternatives object")
+        return problems
+    for alternative in ARCHITECTURES:
+        if alternative == chosen:
+            continue
+        if not is_answered(rejected.get(alternative, "")):
+            problems.append("no sentence for the rejected %s" % alternative)
+    return problems
+
+
+def attempt_stage(action, attempts=MAX_ATTEMPTS):
+    """Run a stage at most `attempts` times; the first success wins.
+
+    The retry policy in `ai-plugin-factory.md` section 3 is "at most three
+    times"; a fourth failure stops the run. Enforced here rather than in prose:
+    the loop cannot exceed the bound and the caller reports the attempt count.
+    """
+    outcome = None
+    tried = 0
+    while tried < attempts:
+        tried += 1
+        outcome = action(tried)
+        if outcome[0]:
+            break
+    return outcome, tried
+
+
+def relative(path):
+    try:
+        return os.path.relpath(path, ROOT).replace(os.sep, "/")
+    except ValueError:
+        return path.replace(os.sep, "/")
+
+
+class Run:
+    def __init__(self, spec, spec_path, out_dir):
+        self.spec = spec
+        self.spec_path = spec_path
+        self.dir = out_dir
+        self.logs = os.path.join(out_dir, "logs")
+        self.gates = []
+        self.stages = []
+        self.started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        self.plugin = None
+        self.harness = None
+        self.template = os.path.join(ROOT, "templates", spec["template"])
+        os.makedirs(self.logs, exist_ok=True)
+
+    # ---- artifacts -------------------------------------------------------
+    def log_path(self, name, attempt=None):
+        suffix = "" if attempt is None else "-attempt%d" % attempt
+        return os.path.join(self.logs, name + suffix + ".log")
+
+    def write(self, name, text, attempt=None):
+        path = self.log_path(name, attempt)
+        with open(path, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text if text.endswith("\n") else text + "\n")
+        return path
+
+    def command(self, name, command, cwd=ROOT, env=None, attempt=None):
+        log = self.log_path(name, attempt)
+        with open(log, "wb") as handle:
+            proc = subprocess.run(command, cwd=cwd, env=env,
+                                  stdout=handle, stderr=subprocess.STDOUT)
+        with open(log, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+        return proc.returncode, log, text
+
+    def environment(self, extra=None):
+        env = dict(os.environ)
+        headers = os.path.join(ROOT, ".ofx-ref")
+        if os.path.isdir(headers) and "OFX_SOURCE_DIR" not in env:
+            env["OFX_SOURCE_DIR"] = headers
+        if extra:
+            env.update(extra)
+        return env
+
+    def record(self, gate_id, name, status, reason="", log=None):
+        entry = {"gate": gate_id, "name": name, "status": status, "reason": reason,
+                 "log": relative(log) if log else None}
+        self.gates.append(entry)
+        print("factory: %-3s %-13s %-8s %s" % (gate_id, name, status, reason))
+        return entry
+
+    def stage(self, gate_id, attempts, log, status):
+        self.stages.append({"gate": gate_id, "attempts": attempts,
+                            "log": relative(log), "status": status})
+
+    # ---- G1 / G2: the input -------------------------------------------------
+    def gate_requirements(self):
+        problems = missing_requirements(self.spec)
+        lines = ["# Requirements", "",
+                 "| Field | Answer |", "|---|---|"]
+        for key, value in self.spec["requirements"].items():
+            lines.append("| %s | %s |" % (key, value))
+        if problems:
+            lines += ["", "G1 fails: the following fields are not answered:"]
+            lines += ["- %s: %s" % (key, value) for key, value in problems]
+        log = self.write("G1-requirements", "\n".join(lines))
+        if problems:
+            self.record("G1", "requirements", "fail",
+                        "blank field(s): " + ", ".join(key for key, _ in problems), log)
+            return False
+        self.record("G1", "requirements", "pass",
+                    "%d field(s) answered" % len(self.spec["requirements"]), log)
+        return True
+
+    def gate_decision(self):
+        problems = decision_problems(self.spec)
+        decision = self.spec["decision"]
+        lines = ["# Decision", "",
+                 "Architecture: %s" % decision.get("architecture", ""), ""]
+        for alternative, sentence in (decision.get("rejected") or {}).items():
+            lines.append("- %s: %s" % (alternative, sentence))
+        if problems:
+            lines += ["", "G2 fails:"] + ["- %s" % problem for problem in problems]
+        log = self.write("G2-decision", "\n".join(lines))
+        if problems:
+            self.record("G2", "architecture", "fail", problems[0], log)
+            return False
+        self.record("G2", "architecture", "pass",
+                    "chosen %s, %d alternative(s) refused in writing"
+                    % (decision.get("architecture"), len(decision.get("rejected") or {})),
+                    log)
+        return True
+
+    # ---- G3 build -----------------------------------------------------------
+    def gate_build(self):
+        status = subprocess.run(["git", "-C", ROOT, "status", "--porcelain"],
+                                capture_output=True, text=True)
+        dirty = status.stdout.strip()
+        if dirty:
+            log = self.write("G3-build", "the tree is not clean:\n" + dirty)
+            self.record("G3", "build", "fail",
+                        "the tree is dirty; a build from a dirty tree is not reproducible", log)
+            return False
+        if os.name == "nt":
+            command = ["cmd", "/c", os.path.join(self.template, "build.bat"),
+                       self.spec.get("config", "Release")]
+        else:
+            command = ["bash", os.path.join(self.template, "build.sh")]
+
+        def action(attempt):
+            code, log, _text = self.command("G3-build", command, cwd=self.template,
+                                            env=self.environment(), attempt=attempt)
+            if code != 0:
+                return False, "build exited %d" % code, log
+            found = []
+            for dirpath, _dirs, names in os.walk(os.path.join(self.template, "build")):
+                found += [os.path.join(dirpath, name) for name in names
+                          if name.endswith(".ofx")]
+            if not found:
+                return False, "the build produced no .ofx", log
+            self.plugin = found[0]
+            return True, "built %s" % relative(found[0]), log
+
+        (ok, reason, log), attempts = attempt_stage(action)
+        self.stage("G3", attempts, log, "pass" if ok else "fail")
+        self.record("G3", "build", "pass" if ok else "fail", reason, log)
+        return ok
+
+    # ---- G4 analysis --------------------------------------------------------
+    def gate_analysis(self):
+        script = os.path.join(self.template, "test", "run-analysis.sh")
+
+        def action(attempt):
+            code, log, text = self.command("G4-analysis", ["bash", script],
+                                           env=self.environment({"REQUIRE_ANALYSIS": "0"}),
+                                           attempt=attempt)
+            if code != 0:
+                return False, "static analysis reported a finding", log
+            if "static analysis: clean" in text:
+                return True, "static analysis: clean", log
+            if "static analysis: incomplete" in text:
+                skipped = [line.strip() for line in text.splitlines()
+                           if line.strip().startswith("skipped:")]
+                detail = skipped[0] if skipped else "a tool was missing"
+                return "skipped", detail, log
+            return False, "the analysis printed neither clean nor incomplete", log
+
+        (ok, reason, log), attempts = attempt_stage(action)
+        self.stage("G4", attempts, log, ok if isinstance(ok, str) else ("pass" if ok else "fail"))
+        status = ok if isinstance(ok, str) else ("pass" if ok else "fail")
+        self.record("G4", "analysis", status, reason, log)
+        return status != "fail"
+
+    # ---- G5 artifact --------------------------------------------------------
+    def gate_artifact(self):
+        if os.name == "nt":
+            command = ["cmd", "/c", os.path.join(ROOT, "testkit", "check-ofx-artifact.bat"),
+                       self.plugin, "--strict"]
+        else:
+            command = ["bash", os.path.join(ROOT, "scripts", "check-artifact.sh"),
+                       self.plugin, "--strict"]
+
+        def action(attempt):
+            code, log, _text = self.command("G5-artifact", command, attempt=attempt)
+            return (code == 0, "artifact check exited %d" % code, log)
+
+        (ok, reason, log), attempts = attempt_stage(action)
+        self.stage("G5", attempts, log, "pass" if ok else "fail")
+        self.record("G5", "artifact", "pass" if ok else "fail", reason, log)
+        return ok
+
+    # ---- G6 correctness -----------------------------------------------------
+    def build_harness(self):
+        output = os.path.join(self.dir, "contract_test.exe" if os.name == "nt"
+                              else "contract_test")
+        headers = os.path.join(ROOT, ".ofx-ref")
+        if os.name == "nt":
+            command = ["cmd", "/c", os.path.join(ROOT, "testkit", "build-contract-test.bat"),
+                       output, headers]
+        else:
+            command = ["bash", os.path.join(ROOT, "testkit", "build-contract-test.sh"),
+                       output]
+
+        def action(attempt):
+            code, log, _text = self.command("G6-harness", command,
+                                            env=self.environment(), attempt=attempt)
+            if code != 0:
+                return False, "the harness build exited %d" % code, log
+            self.harness = output
+            return True, "harness built", log
+
+        (ok, reason, log), attempts = attempt_stage(action)
+        if not ok:
+            self.stage("G6", attempts, log, "fail")
+            self.record("G6", "correctness", "fail", reason, log)
+        return ok
+
+    def contract_command(self, identifier):
+        contract = self.spec["contract"]
+        command = [self.harness, self.plugin, "--host-profile", "resolve",
+                   "--id", identifier,
+                   "--version", str(contract.get("version", "1.0"))]
+        for parameter in contract.get("params", []):
+            command += ["--param", parameter]
+        for clip in contract.get("clips", []):
+            command += ["--clip", clip]
+        return command
+
+    def gate_correctness(self):
+        if not self.build_harness():
+            return False
+        contract = self.spec["contract"]
+
+        def action(attempt):
+            code, log, text = self.command("G6-contract", self.contract_command(contract["id"]),
+                                           attempt=attempt)
+            match = re.search(r"contract_test: (\d+) checks?, (\d+) skipped?, (\d+) failed", text)
+            if code != 0 or not match:
+                return False, "the contract harness exited %d" % code, log
+            checks, _skipped, failed = (int(part) for part in match.groups())
+            if failed:
+                return False, "%d of %d checks failed" % (failed, checks), log
+            return True, "%d checks, 0 failed" % checks, log
+
+        (ok, reason, log), attempts = attempt_stage(action)
+        self.stage("G6", attempts, log, "pass" if ok else "fail")
+        if not ok:
+            self.record("G6", "correctness", "fail", reason, log)
+            return False
+
+        # The negative control: the harness must refuse the wrong plug-in. A
+        # harness that accepts anything is not a gate, so this is part of G6.
+        code, negative_log, text = self.command(
+            "G6-negative-control",
+            self.contract_command("com.example.not-this-plug-in"))
+        if code == 0:
+            self.record("G6", "correctness", "fail",
+                        "the negative control passed: the harness accepted the wrong identifier",
+                        negative_log)
+            return False
+        self.record("G6", "correctness", "pass",
+                    "%s; the negative control failed as it must" % reason, log)
+        return True
+
+    # ---- G7 sanitizers ------------------------------------------------------
+    def gate_sanitizers(self):
+        if os.name != "nt" and shutil.which("valgrind"):
+            def action(attempt):
+                code, log, text = self.command(
+                    "G7-sanitizers",
+                    ["valgrind", "--error-exitcode=1", "--leak-check=full",
+                     "--errors-for-leak-kinds=definite", self.harness, self.plugin,
+                     "--host-profile", "resolve", "--id", self.spec["contract"]["id"]],
+                    attempt=attempt)
+                if code != 0:
+                    return False, "memcheck reported errors", log
+                return True, "memcheck clean", log
+
+            (ok, reason, log), attempts = attempt_stage(action)
+            self.stage("G7", attempts, log, "pass" if ok else "fail")
+            self.record("G7", "sanitizers", "pass" if ok else "fail", reason, log)
+            return ok
+        reason = ("valgrind is not on PATH on this platform; linux.yml's "
+                  "thread-sanitizer and address-undefined jobs are this tree's G7 "
+                  "evidence, and this run cannot claim them")
+        log = self.write("G7-sanitizers", "G7 skipped: " + reason)
+        self.record("G7", "sanitizers", "skipped", reason, log)
+        return True
+
+    # ---- G8 host ------------------------------------------------------------
+    def gate_host(self):
+        host = self.spec.get("host") or {}
+        name = str(host.get("name", "")).strip()
+        if name.lower() in ("", "none"):
+            reason = ("host: NOT RUN - the specification waives the host gate in "
+                      "writing; no host claim is made")
+            log = self.write("G8-host", reason)
+            self.record("G8", "host", "skipped", reason, log)
+            return "waived"
+        evidence = host.get("evidence")
+        expected = str(host.get("pass_line", "")).strip()
+        path = os.path.join(ROOT, evidence) if evidence else None
+        if path and os.path.exists(path):
+            with open(path, encoding="utf-8", errors="replace") as handle:
+                text = handle.read()
+            log = self.write("G8-host", "evidence: %s\nexpected line: %s\nfound: %s\n"
+                             % (evidence, expected, str(expected in text).lower()))
+            if expected and expected in text:
+                self.record("G8", "host", "pass",
+                            "%s rendered; evidence %s names '%s'"
+                            % (name, evidence, expected), log)
+                return "pass"
+            self.record("G8", "host", "fail",
+                        "the evidence %s does not contain '%s'" % (evidence, expected), log)
+            return "fail"
+        reason = ("host: NOT RUN - the specification requires %s but names no "
+                  "evidence file, so the run stops here instead of claiming a host"
+                  % name)
+        log = self.write("G8-host", reason)
+        self.record("G8", "host", "stopped", reason, log)
+        return "stopped"
+
+    # ---- G9 visual ----------------------------------------------------------
+    def gate_visual(self):
+        def action(attempt):
+            code, log, text = self.command(
+                "G9-visual",
+                [sys.executable, os.path.join(ROOT, "tools", "check-fixtures.py"),
+                 "--harness", self.harness, "--bundle", self.plugin,
+                 "--id", self.spec["contract"]["id"]],
+                attempt=attempt)
+            if code != 0:
+                return False, "the fixture matrix is outside its floors", log
+            summary = [line for line in text.splitlines()
+                       if "fixture(s) within their recorded floors" in line]
+            return True, (summary[-1].strip() if summary else "matrix passed"), log
+
+        (ok, reason, log), attempts = attempt_stage(action)
+        self.stage("G9", attempts, log, "pass" if ok else "fail")
+        self.record("G9", "visual", "pass" if ok else "fail", reason, log)
+        return ok
+
+    # ---- G10 package --------------------------------------------------------
+    def gate_package(self):
+        # G10 packages what a release would hand over, which is the installed
+        # bundle and not the build tree: the build directory also holds the .pdb,
+        # and the manifest refuses a file no licence rule answers for - as it
+        # should, because a symbol file is not something to ship by accident.
+        prefix = os.path.join(self.dir, "install")
+        manifest = os.path.join(self.dir, "manifest.json")
+        sums = os.path.join(self.dir, "manifest.sha256")
+
+        def action(attempt):
+            code, log, _text = self.command(
+                "G10-install",
+                ["cmake", "--install", os.path.join(self.template, "build"),
+                 "--prefix", prefix, "--config", self.spec.get("config", "Release")],
+                attempt=attempt)
+            if code != 0:
+                return False, "cmake --install exited %d" % code, log
+            found = []
+            for dirpath, _dirs, names in os.walk(prefix):
+                found += [os.path.join(dirpath, name) for name in names
+                          if name.endswith(".ofx")]
+            if not found:
+                return False, "the install wrote no .ofx", log
+            bundle = found[0]
+            for _ in range(3):
+                bundle = os.path.dirname(bundle)
+            code, log, _text = self.command(
+                "G10-manifest-create",
+                [sys.executable, os.path.join(ROOT, "tools", "bundle-manifest.py"),
+                 "create", bundle, "--out", manifest, "--sums", sums],
+                attempt=attempt)
+            if code != 0:
+                return False, "the manifest could not be created", log
+            code, log, _text = self.command(
+                "G10-manifest-verify",
+                [sys.executable, os.path.join(ROOT, "tools", "bundle-manifest.py"),
+                 "verify", bundle, "--manifest", manifest],
+                attempt=attempt)
+            if code != 0:
+                return False, "the manifest does not verify", log
+            return True, "the installed bundle matches its manifest", log
+
+        (ok, reason, log), attempts = attempt_stage(action)
+        self.stage("G10", attempts, log, "pass" if ok else "fail")
+        self.record("G10", "package", "pass" if ok else "fail", reason, log)
+        return ok
+
+    # ---- report -------------------------------------------------------------
+    def versions(self):
+        found = {}
+        for tool in ("cmake", "git", "cppcheck", "shellcheck", "valgrind"):
+            path = shutil.which(tool)
+            found[tool] = path or "not on PATH"
+        commit = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"],
+                                capture_output=True, text=True).stdout.strip()
+        tree = subprocess.run(["git", "-C", ROOT, "status", "--porcelain"],
+                              capture_output=True, text=True).stdout.strip()
+        return {"commit": commit, "tree": "clean" if not tree else "dirty",
+                "python": sys.version.split()[0], "tools": found}
+
+    def finish(self, result, reason):
+        for gate_id, name in (("G1", "requirements"), ("G2", "architecture"),
+                              ("G3", "build"), ("G4", "analysis"),
+                              ("G5", "artifact"), ("G6", "correctness"),
+                              ("G7", "sanitizers"), ("G8", "host"),
+                              ("G9", "visual"), ("G10", "package")):
+            if not any(entry["gate"] == gate_id for entry in self.gates):
+                self.record(gate_id, name, "not run", reason)
+        report = {"run": {"id": self.spec["id"], "title": self.spec["title"],
+                          "spec": relative(os.path.abspath(self.spec_path)),
+                          "started": self.started,
+                          "finished": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                          "result": result, "reason": reason,
+                          "versions": self.versions()},
+                  "gates": self.gates, "stages": self.stages}
+        json_path = os.path.join(self.dir, "report.json")
+        with open(json_path, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump(report, handle, indent=2)
+            handle.write("\n")
+        rows = "".join(
+            "<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>\n"
+            % (html.escape(g["gate"]), html.escape(g["name"]),
+               html.escape(g["status"]), html.escape(g["reason"]),
+               html.escape(g["log"] or ""))
+            for g in self.gates)
+        page = ("<!doctype html><meta charset=\"utf-8\"><title>factory %s</title>\n"
+                "<h1>factory run: %s</h1>\n<p>%s - %s</p>\n<p>commit %s, tree %s</p>\n"
+                "<table border=\"1\" cellpadding=\"4\"><tr><th>Gate</th><th>Name</th>"
+                "<th>Status</th><th>Reason</th><th>Log</th></tr>\n%s</table>\n"
+                % (html.escape(self.spec["id"]), html.escape(self.spec["title"]),
+                   html.escape(result), html.escape(reason),
+                   html.escape(report["run"]["versions"]["commit"]),
+                   html.escape(report["run"]["versions"]["tree"]), rows))
+        with open(os.path.join(self.dir, "report.html"), "w", encoding="utf-8",
+                  newline="\n") as handle:
+            handle.write(page)
+        print("factory: %s - %s" % (result, reason))
+        print("factory: report %s" % relative(json_path))
+        return 0 if result == "complete" else (1 if result == "failed" else 3)
+
+
+def execute(spec, spec_path, out_dir):
+    run = Run(spec, spec_path, out_dir)
+    with open(os.path.join(out_dir, "spec.json"), "w", encoding="utf-8",
+              newline="\n") as handle:
+        json.dump(spec, handle, indent=2)
+        handle.write("\n")
+    if not run.gate_requirements():
+        return run.finish("stopped", "G1: a blank requirement stops the run before any work")
+    if not run.gate_decision():
+        return run.finish("stopped", "G2: the architecture decision is not answered")
+    if not run.gate_build():
+        return run.finish("failed", "G3: the build did not pass from a clean tree")
+    if not run.gate_analysis():
+        return run.finish("failed", "G4: static analysis reported a finding")
+    if not run.gate_artifact():
+        return run.finish("failed", "G5: the artifact check refused the bundle")
+    if not run.gate_correctness():
+        return run.finish("failed", "G6: the contract harness did not pass")
+    if not run.gate_sanitizers():
+        return run.finish("failed", "G7: a sanitizer reported an error")
+    host = run.gate_host()
+    if host == "stopped":
+        return run.finish("stopped", "G8: host: NOT RUN")
+    if host == "fail":
+        return run.finish("failed", "G8: the host evidence does not show a render")
+    if not run.gate_visual():
+        return run.finish("failed", "G9: a fixture is outside its recorded floor")
+    if not run.gate_package():
+        return run.finish("failed", "G10: the package does not verify")
+    return run.finish("complete", "every gate passed or was skipped with a reason")
+
+
+def selftest():
+    checks = 0
+    failures = []
+
+    def check(condition, what):
+        nonlocal checks
+        checks += 1
+        if not condition:
+            failures.append(what)
+
+    answered = {"context": "filter", "pixel_formats": "float32 RGBA",
+                "spatial": "no", "temporal": "no", "host": "none",
+                "performance_budget": "not measured"}
+    check(not missing_requirements({"requirements": dict(answered)}),
+          "a fully answered requirements table passes G1")
+    blank = dict(answered)
+    blank["performance_budget"] = ""
+    check(missing_requirements({"requirements": blank}) == [("performance_budget", "<blank>")],
+          "a blank field is named by G1")
+    as_needed = dict(answered)
+    as_needed["context"] = "as needed"
+    check(missing_requirements({"requirements": as_needed}),
+          "'as needed' is not an answer")
+    del blank["host"]
+    check(("host", "<missing>") in missing_requirements({"requirements": blank}),
+          "a missing field is named by G1")
+
+    decision = {"architecture": "cpu",
+                "rejected": {"cuda": "no device work", "opencl": "no queue",
+                             "vulkan": "no device work", "onnx": "no model"}}
+    check(not decision_problems({"decision": decision}),
+          "a complete decision passes G2")
+    partial = {"architecture": "cpu", "rejected": {"cuda": "no device work"}}
+    check(any("opencl" in problem for problem in decision_problems({"decision": partial})),
+          "a rejected alternative without a sentence fails G2")
+    check(decision_problems({"decision": {"architecture": "metal", "rejected": {}}}),
+          "an architecture outside the tree fails G2")
+
+    tries = {"count": 0}
+
+    def twice_then_pass(_attempt):
+        tries["count"] += 1
+        return (tries["count"] >= 3, "ok" if tries["count"] >= 3 else "not yet", None)
+
+    outcome, tried = attempt_stage(twice_then_pass)
+    check(outcome[0] and tried == MAX_ATTEMPTS,
+          "a stage that fails twice can still pass on the third attempt")
+
+    counter = {"count": 0}
+
+    def failing(_attempt):
+        counter["count"] += 1
+        return (False, "still broken", None)
+
+    outcome, tried = attempt_stage(failing)
+    check(tried == MAX_ATTEMPTS and not outcome[0],
+          "a stage that always fails is tried exactly %d times" % MAX_ATTEMPTS)
+    check(counter["count"] == MAX_ATTEMPTS, "the action ran %d times" % MAX_ATTEMPTS)
+
+    first = {"count": 0}
+
+    def once(_attempt):
+        first["count"] += 1
+        return (True, "ok", None)
+
+    outcome, tried = attempt_stage(once)
+    check(tried == 1 and first["count"] == 1, "a passing stage runs once")
+
+    print("factory: selftest %d checks, %d failed" % (checks, len(failures)))
+    for failure in failures:
+        print("  FAIL: %s" % failure, file=sys.stderr)
+    return 0 if not failures else 1
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--spec", help="the factory specification (JSON)")
+    parser.add_argument("--out", help="run directory (default .validation/factory/<id>)")
+    parser.add_argument("--selftest", action="store_true")
+    args = parser.parse_args()
+    if args.selftest:
+        return selftest()
+    if not args.spec:
+        parser.error("pass --spec or --selftest")
+    try:
+        spec = load_spec(args.spec)
+    except SpecError as error:
+        print("factory: %s" % error, file=sys.stderr)
+        return 2
+    out = args.out or os.path.join(ROOT, ".validation", "factory", spec["id"])
+    if os.path.exists(out):
+        shutil.rmtree(out)
+    os.makedirs(out)
+    return execute(spec, args.spec, out)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
