@@ -20,6 +20,7 @@ Exit status: 0 every outcome matched, 1 an outcome did not, 2 usage.
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -132,21 +133,24 @@ def score_task(task, report, seconds):
             "reason": task["spec"]["requirements"].get("performance_budget", "")}
 
 
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
 def environment(runs):
     versions = {}
     for run in runs:
         if run["report"]:
             versions = run["report"]["run"]["versions"]
             break
-    tasks = 0
+    task_bytes = b""
     for name in sorted(os.listdir(TASKS)):
         if name.endswith(".json"):
-            tasks = (tasks * 131 + int.from_bytes(
-                open(os.path.join(TASKS, name), "rb").read()[:4096], "big")) % (1 << 61)
+            task_bytes += open(os.path.join(TASKS, name), "rb").read()
     versions = dict(versions)
-    versions["factory"] = int.from_bytes(
-        open(os.path.join(ROOT, "tools", "factory.py"), "rb").read()[:4096], "big")
-    versions["tasks"] = tasks
+    versions["factory"] = digest(
+        open(os.path.join(ROOT, "tools", "factory.py"), "rb").read())
+    versions["tasks"] = digest(task_bytes)
     return versions
 
 
@@ -214,7 +218,7 @@ def selftest():
          "totals add the runtimes"),
         (totals([{"matches": True}])["matches"], 1,
          "totals count the matches"),
-        (environment([])["tasks"] >= 0, True, "the task-set hash is recorded"),
+        (len(environment([])["tasks"]), 64, "the task-set hash is recorded"),
     ]
     failed = [why for got, want, why in checks if got != want]
     for got, want, why in checks:
