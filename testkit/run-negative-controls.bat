@@ -79,6 +79,11 @@ call "%HERE%build-contract-test.bat" "%BIN%" "%OPENFX%" || goto :bad_harness
 echo == [2/4] control plug-ins (cl /LD) ==
 call :stub bad_status "" stub_bad_status.c || goto :bad_stub
 call :stub bad_type "" stub_bad_type.c || goto :bad_stub
+rem The temporal pair: the same multiply, one decision apart. The default build
+rem reads gain at the frame's time; /DTIME_BLIND reads the current value, which
+rem a still-only harness cannot tell apart from the aware build.
+call :stub sequence_ok "" stub_sequence.c || goto :bad_stub
+call :stub sequence_blind "/DTIME_BLIND" stub_sequence.c || goto :bad_stub
 rem Same source, one decision apart: clamp the filter taps to the published
 rem source bounds (the context the plug-in asked for) or to the window it was
 rem told to render.
@@ -117,13 +122,14 @@ for %%I in ("%TMPDIR%\roi_source.bin") do set "FIXSIZE=%%~zI"
 if not "%FIXSIZE%"=="36864" goto :bad_fixture
 echo   3 x 48 x 64 float32 = %FIXSIZE% bytes
 
-echo == [4/4] sixteen controls ==
+echo == [4/4] eighteen controls ==
 set "SRC=%TMPDIR%\roi_source.bin"
 set "ROI=--clip Source --clip Output --concurrency-threads 0 --roi-context --size 64x48 --src ""%SRC%"""
 set "TILED=--clip Source --clip Output --concurrency-threads 0 --roi-context-tolerance 0.02 --size 64x48 --src ""%SRC%"""
 set "LABEL=--clip Source --clip Output --concurrency-threads 0 --size 64x48 --src ""%SRC%"""
 set "CLIP=--clip Source --clip Output --concurrency-threads 0 --size 64x48 --src ""%SRC%"" --label-param ""mediaId=take1"" --clip-prop mediaID=take1 --clip-prop-change mediaID=take2"
 set "MARK=--clip Source --clip Output --concurrency-threads 0 --size 64x48 --src ""%SRC%"" --mark ""24,8"""
+set "SEQ=--param gain:double --clip Source --clip Output --concurrency-threads 0 --size 64x48 --sequence gain"
 
 rem Each control sets ARGV to the harness command line and then names the title
 rem and the assertion. Passing the command line as an argument does not survive:
@@ -133,6 +139,12 @@ call :control fail "describe returns kOfxStatReplyDefault" "FAIL kOfxActionDescr
 
 set ARGV="%TMPDIR%\bad_type.ofx" --id com.testkit.negative.badtype --param gain:double
 call :control fail "parameter declared with the wrong type" "FAIL param 'gain' type: OfxParamTypeInteger (expected OfxParamTypeDouble)"
+
+set ARGV="%TMPDIR%\sequence_blind.ofx" --id com.testkit.negative.timeblind %SEQ%
+call :control fail "a time-blind plug-in reads the current value, not the frame's" "the two frames are bit-identical, so the time was not read"
+
+set ARGV="%TMPDIR%\sequence_ok.ofx" --id com.testkit.control.sequence %SEQ%
+call :control pass "gain read at the frame's time follows the animation" ""
 
 set ARGV="%TMPDIR%\roi_ignored.ofx" --id com.testkit.negative.roiignored %ROI%
 call :control fail "declared context region ignored by render" "FAIL roi context: the inset window matches the whole frame bit for bit"

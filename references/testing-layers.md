@@ -442,9 +442,9 @@ and the templates share it rather than each carrying a copy.
 | `testkit/fake_host.cpp` | ~2,400 | the five suites + message suite, the object model (descriptor, instance, clips, parameters, images) |
 | `testkit/contract_main.cpp` | ~2,000 | the checks, the `dlopen`, and the command line |
 | `testkit/build-contract-test.sh` | ~50 | compiles both into one binary; finds headers from the template's `CMakeCache.txt` |
-| `testkit/negative-controls/` | 2 stubs + 1 eleven-way | deliberately broken plug-ins that prove the harness fails, plus one ROI stub built plain or internally tiled with the context read or ignored, twice more for the label check (`-DNO_LABEL` never writes it, `-DWITH_LABEL` does), once that draws a mark (`-DDRAW_MARK`), and once that answers `GetRegionsOfInterest` with the request itself (`-DROI_SELF`, a global effect) |
-| `testkit/run-negative-controls.bat` | ~295 | the same sixteen controls on Windows: `cl /LD /TC` DLLs with `/link /EXPORT` for the two entry points (a PE image exports nothing by default), the harness from `build-contract-test.bat`, and the varying source fixture written by PowerShell and size-checked; `./run-tests.sh` runs it there |
-| `testkit/run-negative-controls.sh` | ~271 | builds the sixteen controls, asserts each fault is rejected with the right message **and** that the context-reading, label-writing and clip-re-reading builds pass while the mark build passes only in the bottom-up layouts and the clip-caching build fails on the second media id |
+| `testkit/negative-controls/` | 3 stubs + 1 eleven-way | deliberately broken plug-ins that prove the harness fails, plus one ROI stub built plain or internally tiled with the context read or ignored, twice more for the label check (`-DNO_LABEL` never writes it, `-DWITH_LABEL` does), once that draws a mark (`-DDRAW_MARK`), and once that answers `GetRegionsOfInterest` with the request itself (`-DROI_SELF`, a global effect). The third stub is the temporal pair: `stub_sequence.c` reads gain at the frame's time, and `-DTIME_BLIND` reads the current value instead |
+| `testkit/run-negative-controls.bat` | ~295 | the same eighteen controls on Windows: `cl /LD /TC` DLLs with `/link /EXPORT` for the two entry points (a PE image exports nothing by default), the harness from `build-contract-test.bat`, and the varying source fixture written by PowerShell and size-checked; `./run-tests.sh` runs it there |
+| `testkit/run-negative-controls.sh` | ~271 | builds the eighteen controls, asserts each fault is rejected with the right message **and** that the context-reading, label-writing, clip-re-reading and time-aware builds pass while the mark build passes only in the bottom-up layouts, the clip-caching build fails on the second media id and the time-blind build's frame is bit-identical to the previous one |
 
 Coverage, precisely: all **18** `OfxPropertySuiteV1` functions (including the `*N`
 and `propGetDimension` variants), all **13** `OfxImageEffectSuiteV1` functions,
@@ -680,6 +680,11 @@ them, which is the difference between this layer and L0.
 3. **How a real host reports errors.** The message suite only records strings —
    nothing here proves an error reaches a user, that progress appears, or that
    cancel works mid-render.
+4. **A real host's sequence.** The fake host keys a numeric parameter and reads
+   it at `kOfxPropTime` (§11's time-blind control is what proves the read), but
+   no host application has been driven across more than one frame: `tests/resolve/`
+   renders a single still. What Resolve or Nuke does with an animated parameter
+   over a frame range is still an inference from OFX, not a run.
 
 ---
 
@@ -910,9 +915,25 @@ Each of these has a defined correct answer; test that you produce it.
 | Sidecar stalls | bounded timeout, no hang ([`ai-architectures-and-runtimes.md`](ai-architectures-and-runtimes.md) §3) |
 | Device out of memory | `kOfxStatGPUOutOfMemory` |
 | GPU kernel launch fails | `kOfxStatGPURenderFailed`, with a log |
+| Animated parameter read at the current settings | the value at `kOfxPropTime`; a frame bit-identical to the previous one is a still, not a sequence |
 
 The pattern behind all of them: **log what happened and return a code the host
 understands.** Silence is the only wrong answer.
+
+The last row is the one a still cannot express, and it was the fake host's own
+fault until 2026-12-04: `paramGetValueAtTimeFn` took the time and dropped it
+(`(void)time;`), so an animated parameter read the same at every frame. It now
+keys a double parameter at 0, 1 and 2 seconds with 1, 2 and 3 and answers the
+piecewise-linear value between them, and `--sequence NAME` renders that loop on
+one instance and compares each frame with the source times the value at that
+time. Two checks make it a test rather than a description: the second frame must
+differ from the first, and the frame at 0.5 must be the source times 1.5, not a
+snap to the next key. The pair of controls is what proves the check can tell the
+two plugs apart - the aware build passes, the `-DTIME_BLIND` build fails with
+`the two frames are bit-identical, so the time was not read`. With the old host
+the *aware* build failed the same line and the blind one passed, which is what
+the before run records ([`before.log`](../evidence/2026-12-04-temporal/before.log),
+[`after.log`](../evidence/2026-12-04-temporal/after.log)).
 
 ---
 

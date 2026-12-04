@@ -348,6 +348,20 @@ public:
   // kOfxStatErrBadHandle); kOfxStatReplyDefault is a handled notification.
   bool pressParam(const std::string& name);
 
+  // Keys a numeric parameter on the current instance: `times` and `values` are
+  // an animation curve, and paramGetValueAtTime answers piecewise-linearly
+  // between the keys and holds the first/last value outside them. Until row 116
+  // the suite's paramGetValueAtTime took the time and dropped it, so every frame
+  // of a sequence read the same value and a flicker or a moving animation could
+  // not be expressed, let alone detected. Only a double parameter can be keyed;
+  // empty, mismatched or unsorted input is refused rather than sorted quietly.
+  bool setParamKeyframes(const std::string& name, const std::vector<double>& times,
+                         const std::vector<double>& values);
+  // What the parameter suite answers at `time` - the same call a plug-in makes
+  // through OFX::DoubleParam::getValueAtTime, so a check on this is a check on
+  // the host rather than on a field the harness wrote.
+  bool paramValueAtTime(const std::string& name, double time, double* value) const;
+
   // A parameter's current value as text, for a test that has to see what the
   // plug-in wrote: doubles as %g, ints/booleans/choices as the index, strings
   // verbatim, colours as r,g,b[,a]. Empty when the name is unknown or the type

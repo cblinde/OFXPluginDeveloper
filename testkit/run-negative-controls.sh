@@ -3,14 +3,16 @@
 #
 # Proves that contract_test detects faults instead of merely passing.
 #
-# Sixteen controls are fed to the same harness the templates use. Two are
+# Eighteen controls are fed to the same harness the templates use. Three are
 # separate broken plug-ins (stub_bad_status.c answers describe with ReplyDefault,
-# stub_bad_type.c declares the wrong parameter type). The rest are one stub built
-# several ways: plain or internally tiled with the declared context read or
-# ignored, a global effect that declares no context at all, a label that is never
-# written and one that is, a mark in the four pointer layouts, a clip property
-# that is re-read or cached, and one row written past the render window, which
-# only the destination's canary bytes can see.
+# stub_bad_type.c declares the wrong parameter type, and stub_sequence.c built
+# with -DTIME_BLIND reads its gain at the current settings instead of at the
+# frame's time). The rest are one stub built several ways: plain or internally
+# tiled with the declared context read or ignored, a global effect that declares
+# no context at all, a label that is never written and one that is, a mark in
+# the four pointer layouts, a clip property that is re-read or cached, and one
+# row written past the render window, which only the destination's canary bytes
+# can see.
 #
 # The script succeeds only if every broken build exits non-zero *and* names the
 # assertion, and every context-reading build passes. Those pairs are what make
@@ -20,7 +22,7 @@
 # variant without needing the ONNX template's model or bundle.
 #
 # ../run-tests.sh runs this after the template suites, and its Windows
-# counterpart - run-negative-controls.bat, the same fifteen controls built with
+# counterpart - run-negative-controls.bat, the same eighteen controls built with
 # MSVC - after them on that platform. Both exit 0 when every fault is caught, so
 # neither turns a green run red; run-tests.sh skips this stage by name when no C
 # compiler is installed rather than pretending it ran. Run it directly to read
@@ -43,6 +45,13 @@ cc -shared -fPIC -std=c99 -I "${INC}" \
    -o "${TMP}/bad_status.ofx" "${HERE}/negative-controls/stub_bad_status.c"
 cc -shared -fPIC -std=c99 -I "${INC}" \
    -o "${TMP}/bad_type.ofx" "${HERE}/negative-controls/stub_bad_type.c"
+# The temporal pair: the same multiply, one decision apart. The default build
+# reads gain at the frame's time; -DTIME_BLIND reads the current value, which is
+# what a still-only harness cannot tell apart from the aware build.
+cc -shared -fPIC -std=c99 -I "${INC}" \
+   -o "${TMP}/sequence_ok.ofx" "${HERE}/negative-controls/stub_sequence.c"
+cc -shared -fPIC -std=c99 -I "${INC}" \
+   -o "${TMP}/sequence_blind.ofx" -DTIME_BLIND "${HERE}/negative-controls/stub_sequence.c"
 # Same source, one decision apart: clamp the filter taps to the published
 # source bounds (the context the plug-in asked for) or to the window it was
 # told to render.
@@ -185,6 +194,16 @@ run_pass_mentioning()
 
 run_control "describe returns kOfxStatReplyDefault" "FAIL kOfxActionDescribe: kOfxStatReplyDefault" \
   "${TMP}/bad_status.ofx" --id com.testkit.negative.badstatus --param gain:double
+
+SEQ_ARGS=(--param gain:double --clip Source --clip Output --concurrency-threads 0
+          --size 64x48 --sequence gain)
+
+run_control "time-blind plug-in reads the current value, not the frame's" \
+  "the two frames are bit-identical, so the time was not read" \
+  "${TMP}/sequence_blind.ofx" --id com.testkit.negative.timeblind "${SEQ_ARGS[@]}"
+
+run_pass "gain read at the frame's time follows the animation" \
+  "${TMP}/sequence_ok.ofx" --id com.testkit.control.sequence "${SEQ_ARGS[@]}"
 
 run_control "parameter declared with the wrong type" "FAIL param 'gain' type: OfxParamTypeInteger (expected OfxParamTypeDouble)" \
   "${TMP}/bad_type.ofx" --id com.testkit.negative.badtype --param gain:double

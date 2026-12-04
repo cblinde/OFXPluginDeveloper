@@ -9,7 +9,7 @@ catches a runtime-owned static: its destructor runs at unload and calls into a
 module that is already half gone, so the run hangs or dies *after* the last check
 passed (the rule is [`SKILL.md`](../SKILL.md) §1, rule 11, and `[stage] unload`
 on stderr says where it happened). Every phase prints such a line on **stderr** —
-`render`, `mark`, `compare golden`, `compare parameter`, `concurrency`,
+`render`, `mark`, `compare golden`, `compare parameter`, `sequence`, `concurrency`,
 `byte destination`, `roi region`, `roi context`, `unload` — so a run that stops
 answering names the phase it never finished, and stdout stays the check stream a
 script compares. It also holds two instances
@@ -29,8 +29,8 @@ here links the plug-in: the binary under test is whatever `build.sh` produced.
 | `build-contract-test.sh` | compiles the two files into one binary, finding the OFX headers from the template's CMake cache |
 | `build-contract-test.bat` | the same build under MSVC; the loader path in `contract_main.cpp` is `LoadLibraryExW` there |
 | `check-ofx-artifact.bat` | Windows counterpart of the `nm`/`readelf` checks: `dumpbin /exports` must show exactly the two entry points, `cuobjdump -lelf` the cubins. It finds both tools itself (PATH, `VCToolsInstallDir`, vswhere, `CUDA_PATH`); every `build.bat` calls it with `--strict`, so a tool it cannot find fails the build instead of skipping. It counts lines with `set /a` and matches export rows on the eight-digit RVA column, never with the legacy `find` or a loose `[0-9A-Fa-f]*`, which Git-for-Windows' GNU `find` and dumpbin's `00000000 characteristics` header respectively turn into a hung build and a miscount ([`../references/cmake-and-linking.md`](../references/cmake-and-linking.md) §5) |
-| `negative-controls/` | two deliberately broken plug-ins plus one ROI stub built ten ways (plain or internally tiled with the context read or ignored, two for the label check — one that never writes the label, one that does — one that draws a mark at a fixed position, and two that echo the source clip's `mediaID` label, one re-reading it per render and one caching the first answer, and one that declares no context region at all), so the harness is shown to fail when it should and to pass a plug-in that follows the pattern |
-| `run-negative-controls.sh` | builds those fifteen controls, asserts each fault is rejected with the right message, and that the context-reading, label-writing and clip-re-reading builds pass while the mark build passes only in both bottom-up layouts and the clip-caching build fails on the second media id |
+| `negative-controls/` | three deliberately broken plug-ins (describe answers `ReplyDefault`, `gain` declared as an integer, and a gain read at the current settings instead of the frame's time) plus one ROI stub built eleven ways (plain or internally tiled with the context read or ignored, two for the label check — one that never writes the label, one that does — one that draws a mark at a fixed position, two that echo the source clip's `mediaID` label, one re-reading it per render and one caching the first answer, and one that declares no context region at all), so the harness is shown to fail when it should and to pass a plug-in that follows the pattern |
+| `run-negative-controls.sh` | builds those eighteen controls, asserts each fault is rejected with the right message, and that the context-reading, label-writing, clip-re-reading and time-aware builds pass while the mark build passes only in both bottom-up layouts, the clip-caching build fails on the second media id and the time-blind build's second frame is bit-identical to its first |
 | `selftest-compare.sh` / `.bat` | the comparator's own test: `contract_test --selftest-compare` runs the truth table of the golden comparison (identical, sub-LSB, over the bound, size mismatch, NaN, infinity, a reference corrupt at one pixel) plus the reference lookup (platform variant, `.fuzz` sidecar, CLI override). A comparison that cannot fail is not a test, so this one is shown failing on each defect it exists to catch |
 
 ### Host profiles, references and thread counts
@@ -141,7 +141,11 @@ times the gain quantised to it — for a plug-in that declares the depth; use
 position; asserted in frame coordinates, so a mirrored one fails with the row it
 landed on; full frame only, since an inset destination moves the row origin),
 `--src`/`--golden`/`--size WxH` for a golden-image render comparison,
-`--set-status-only` when the parameter is not a gain, and `--label-param
+`--set-status-only` when the parameter is not a gain, `--sequence NAME` to key a
+gain-like parameter at 0/1/2 seconds with 1/2/3 and render each frame on the
+same instance (the second frame must differ from the first, and the frame at
+0.5 must be the source times 1.5, not a snap to the next key), and
+`--label-param
 NAME[=VALUE]` for a string the plug-in sets itself (a read-only label): read
 after the first render, the value must be **written by the plug-in** and
 non-empty, and the check's name carries it — `label parameter 'provider' =

@@ -297,6 +297,12 @@ struct Spec {
   int concurrencyThreads = 4;
   int concurrencyIterations = 3;
   std::string scaleParam;
+  // --sequence NAME: key a gain-like numeric parameter at times 0, 1 and 2 with
+  // 1, 2 and 3 and render each frame on the same instance. The check a still
+  // cannot make: a plug-in (or host) that reads the parameter's current value
+  // instead of its value at kOfxPropTime produces the same frame at every time,
+  // which is what the fake host itself did until row 116.
+  std::string sequenceParam;
 };
 
 std::string canonicalType(const std::string& t) {
@@ -1292,6 +1298,88 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     }
   }
 
+  if (!spec.sequenceParam.empty()) {
+    stage("sequence");
+    // The same instance, three times: a host renders different frames of one
+    // animation, so the parameter is keyed here and the render loop steps the
+    // time. The comparison assumes a gain-like parameter, exactly as the --set
+    // check above does, and is only reached when a run asks for --sequence.
+    const std::vector<double> times{0.0, 1.0, 2.0};
+    const std::vector<double> values{1.0, 2.0, 3.0};
+    // The value the animation starts from, set the way a host sets it, so the
+    // comparison below has a defined answer whether or not the time is read:
+    // every frame is the source times 1 for a host that drops it.
+    if (!check("sequence: '" + spec.sequenceParam + "' starts at 1",
+               host.setParam(spec.sequenceParam, "1"))) {
+      return failCycle(host);
+    }
+    if (!check("sequence: the host keys '" + spec.sequenceParam + "' at 0, 1 and 2",
+               host.setParamKeyframes(spec.sequenceParam, times, values))) {
+      return failCycle(host);
+    }
+    std::vector<float> previous;
+    for (size_t frame = 0; frame < times.size(); ++frame) {
+      const std::string at = " at time " + std::to_string(times[frame]);
+      const OfxStatus status = host.render(times[frame], window);
+      if (!check("sequence: render" + at, status == kOfxStatOK, statusName(status))) {
+        return failCycle(host);
+      }
+      const std::vector<float> pixels = host.destination();
+      if (frame > 0) {
+        // The check the row is named for: the second frame is not the first.
+        const bool same = pixels.size() == previous.size() &&
+                          std::equal(pixels.begin(), pixels.end(), previous.begin());
+        if (!check("sequence: the frame" + at + " differs from the frame at time " +
+                       std::to_string(times[frame - 1]),
+                   !same,
+                   same ? "the two frames are bit-identical, so the time was not read"
+                        : std::string())) {
+          return failCycle(host);
+        }
+      }
+      std::string where;
+      const double worst =
+          pixels.size() == srcRGBA.size()
+              ? deviationFromScaledSource(pixels, srcRGBA, values[frame], &where)
+              : std::numeric_limits<double>::infinity();
+      if (!check("sequence: the frame" + at + " is the source times the gain read at "
+                 "that time",
+                 worst == 0.0,
+                 "max deviation " + std::to_string(worst) +
+                     (where.empty() ? std::string() : " at " + where))) {
+        return failCycle(host);
+      }
+      previous = pixels;
+    }
+    // One read through the parameter suite, before the half-step render: a key
+    // at 0.5 must be the interpolation, 1.5, and not a step to the next key.
+    double midway = 0.0;
+    if (!check("sequence: '" + spec.sequenceParam + "' reads 1.5 at time 0.5",
+               host.paramValueAtTime(spec.sequenceParam, 0.5, &midway) && midway == 1.5,
+               "read " + std::to_string(midway))) {
+      return failCycle(host);
+    }
+    // Between two keys, so the host is interpolating rather than snapping to the
+    // nearest one: at 0.5 the gain is 1.5, and a frame that is the source times
+    // 1 would pass a "the frames differ" check and fail this one.
+    const OfxStatus halfStatus = host.render(0.5, window);
+    if (!check("sequence: render at time 0.5", halfStatus == kOfxStatOK,
+               statusName(halfStatus))) {
+      return failCycle(host);
+    }
+    const std::vector<float> between = host.destination();
+    std::string betweenWhere;
+    const double betweenWorst = between.size() == srcRGBA.size()
+                                    ? deviationFromScaledSource(between, srcRGBA, 1.5, &betweenWhere)
+                                    : std::numeric_limits<double>::infinity();
+    if (!check("sequence: the frame at time 0.5 is the source times 1.5",
+               betweenWorst == 0.0,
+               "max deviation " + std::to_string(betweenWorst) +
+                   (betweenWhere.empty() ? std::string() : " at " + betweenWhere))) {
+      return failCycle(host);
+    }
+  }
+
   if (!spec.labelParam.empty()) {
     // Read it after the render: the value is written when the plug-in creates
     // its session, which is the first render. The name carries it verbatim so
@@ -1853,6 +1941,7 @@ int main(int argc, char** argv) {
                  "       [--label-contains NAME=TEXT] (repeatable: that parameter has to\n"
                  "        contain TEXT, for a label whose text is evidence)\n"
                  "       [--clip-prop NAME=VALUE] [--clip-prop-change NAME=VALUE]\n"
+                 "       [--sequence NAME] (key a gain-like parameter at 0/1/2 and render each time)\n"
                  "         (string properties on the source clip; the change is written\n"
                  "          after the first render and rendered again, so a plug-in\n"
                  "          that caches on the clip handle has to re-read)\n"
@@ -2043,6 +2132,8 @@ int main(int argc, char** argv) {
       spec.concurrencyIterations = std::atoi(next("--concurrency-iterations").c_str());
     } else if (a == "--concurrency-param") {
       spec.scaleParam = next("--concurrency-param");
+    } else if (a == "--sequence") {
+      spec.sequenceParam = next("--sequence");
     } else {
       std::fprintf(stderr, "error: unknown argument '%s'\n", a.c_str());
       return 2;

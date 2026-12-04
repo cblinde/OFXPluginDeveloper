@@ -119,6 +119,11 @@ struct ParamObj {
   int i = 0;
   std::string s;
   double color[4] = {0.0, 0.0, 0.0, 0.0};
+  // An animation curve for a double parameter, kept in time order: the value at
+  // a time is linear between two keys and held outside them. Empty means the
+  // parameter is not animated and every read is its current value, which is
+  // what every suite before row 116 relied on.
+  std::vector<std::pair<double, double>> keys;
 };
 
 struct ImageObj {
@@ -823,6 +828,26 @@ double paramDouble(ParamObj* p) {
   const Value* def = slotConst(&p->props, kOfxParamPropDefault, 0);
   return (def && def->kind == kDouble) ? def->d : 0.0;
 }
+
+// The value a parameter has at `time`. An unanimated parameter is its current
+// value at every time (the behaviour the whole suite was written against); an
+// animated one is linear between its keys and held at the ends. This is the
+// expression paramGetValueAtTimeFn answers with, so a plug-in that reads at a
+// time gets the same number the key suite reports.
+double paramDoubleAt(ParamObj* p, double time) {
+  if (p->keys.empty()) return paramDouble(p);
+  const std::vector<std::pair<double, double>>& keys = p->keys;
+  if (time <= keys.front().first) return keys.front().second;
+  if (time >= keys.back().first) return keys.back().second;
+  for (size_t i = 1; i < keys.size(); ++i) {
+    if (time > keys[i].first) continue;
+    const double span = keys[i].first - keys[i - 1].first;
+    if (!(span > 0.0)) return keys[i].second;
+    const double u = (time - keys[i - 1].first) / span;
+    return keys[i - 1].second + u * (keys[i].second - keys[i - 1].second);
+  }
+  return keys.back().second;
+}
 int paramInt(ParamObj* p) {
   if (p->isSet) return p->i;
   const Value* def = slotConst(&p->props, kOfxParamPropDefault, 0);
@@ -940,12 +965,13 @@ OfxStatus paramGetValueFn(OfxParamHandle param, ...) {
 OfxStatus paramGetValueAtTimeFn(OfxParamHandle param, OfxTime time, ...) {
   ParamObj* p = paramOf(param);
   if (!p) return kOfxStatErrBadHandle;
-  (void)time;
   va_list ap;
   va_start(ap, time);
   OfxStatus st = kOfxStatErrUnsupported;
   if (isType(p, kOfxParamTypeDouble)) {
-    *va_arg(ap, double*) = paramDouble(p);
+    // The one line row 116 was about: the time decides the answer for a keyed
+    // parameter, and an unanimated one still reads as itself at every frame.
+    *va_arg(ap, double*) = paramDoubleAt(p, time);
     st = kOfxStatOK;
   } else if (isType(p, kOfxParamTypeInteger) || isType(p, kOfxParamTypeBoolean) ||
              isType(p, kOfxParamTypeChoice)) {
@@ -1079,12 +1105,40 @@ OfxStatus paramSetValueAtTimeFn(OfxParamHandle param, OfxTime time, ...) {
   return st;
 }
 
-OfxStatus paramGetNumKeysFn(OfxParamHandle, unsigned int* n) {
-  if (n) *n = 0;
+OfxStatus paramGetNumKeysFn(OfxParamHandle param, unsigned int* n) {
+  ParamObj* p = paramOf(param);
+  if (!p || !n) return kOfxStatErrBadHandle;
+  *n = static_cast<unsigned int>(p->keys.size());
   return kOfxStatOK;
 }
-OfxStatus paramGetKeyTimeFn(OfxParamHandle, unsigned int, OfxTime*) { return kOfxStatErrUnsupported; }
-OfxStatus paramGetKeyIndexFn(OfxParamHandle, OfxTime, int, int*) { return kOfxStatErrUnsupported; }
+OfxStatus paramGetKeyTimeFn(OfxParamHandle param, unsigned int nth, OfxTime* time) {
+  ParamObj* p = paramOf(param);
+  if (!p || !time) return kOfxStatErrBadHandle;
+  if (nth >= p->keys.size()) return kOfxStatErrBadIndex;
+  *time = p->keys[nth].first;
+  return kOfxStatOK;
+}
+// direction 0 asks for the key exactly at `time`, negative for the last key
+// before it and positive for the first one after it, as ofxParam.h defines.
+OfxStatus paramGetKeyIndexFn(OfxParamHandle param, OfxTime time, int direction, int* index) {
+  ParamObj* p = paramOf(param);
+  if (!p || !index) return kOfxStatErrBadHandle;
+  int found = -1;
+  for (size_t i = 0; i < p->keys.size(); ++i) {
+    if (direction == 0 && p->keys[i].first == time) {
+      *index = static_cast<int>(i);
+      return kOfxStatOK;
+    }
+    if (direction < 0 && p->keys[i].first < time) found = static_cast<int>(i);
+    if (direction > 0 && p->keys[i].first > time) {
+      found = static_cast<int>(i);
+      break;
+    }
+  }
+  if (found < 0) return kOfxStatErrBadIndex;
+  *index = found;
+  return kOfxStatOK;
+}
 OfxStatus paramDeleteKeyFn(OfxParamHandle, OfxTime) { return kOfxStatOK; }
 OfxStatus paramDeleteAllKeysFn(OfxParamHandle) { return kOfxStatOK; }
 OfxStatus paramCopyFn(OfxParamHandle, OfxParamHandle, OfxTime, const OfxRangeD*) { return kOfxStatOK; }
@@ -2673,6 +2727,36 @@ bool FakeHost::setParam(const std::string& name, const std::string& value) {
                 : paramSetValueAtTimeFn(handle, 0.0, c[0], c[1], c[2]) == kOfxStatOK;
   }
   return false;
+}
+
+bool FakeHost::setParamKeyframes(const std::string& name, const std::vector<double>& times,
+                                 const std::vector<double>& values) {
+  ParamObj* p = ensureParam(impl_->current, name);
+  if (!p || p->type != kOfxParamTypeDouble) return false;
+  if (times.empty() || times.size() != values.size()) return false;
+  for (size_t i = 1; i < times.size(); ++i) {
+    if (!(times[i] > times[i - 1])) return false;
+  }
+  p->keys.clear();
+  for (size_t i = 0; i < times.size(); ++i) p->keys.emplace_back(times[i], values[i]);
+  return true;
+}
+
+bool FakeHost::paramValueAtTime(const std::string& name, double time, double* value) const {
+  const ParamObj* p = nullptr;
+  if (impl_->current) {
+    auto it = impl_->current->params.find(name);
+    if (it != impl_->current->params.end()) p = it->second;
+  }
+  if (!p) {
+    auto tmpl = impl_->pluginDesc.params.find(name);
+    if (tmpl != impl_->pluginDesc.params.end()) p = tmpl->second;
+  }
+  if (!p || !value) return false;
+  // Through the suite, not through the field: this is the call a plug-in makes.
+  OfxParamHandle handle =
+      reinterpret_cast<OfxParamHandle>(&const_cast<ParamObj*>(p)->props);
+  return paramGetValueAtTimeFn(handle, time, value) == kOfxStatOK;
 }
 
 bool FakeHost::pressParam(const std::string& name) {

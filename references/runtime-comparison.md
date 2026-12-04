@@ -25,8 +25,8 @@ below is the checks, not the compiler.
 | `minimal-opencl-ofx`: build, path policy, artifact, contract ×3 + the forced-CPU pass, `opencl_suite` | 27.6 s | 372 + 100 + 29 + 38 | `OK: the OpenCL template passed on this machine` |
 | `minimal-vulkan-ofx`: build, path policy, artifact, contract ×7 + device label, `vulkan_suite` | 51.1 s | 496 + 300 + 96 + 29 + 28 | `all Windows checks passed` |
 | `onnx-inference-ofx`: `build.bat`, then `test/test.bat` | 20.6 s | 706 | `all checks passed` |
-| negative controls: `testkit/run-negative-controls.bat` | 12.9 s | 16 controls, 9 of them broken; 769 checks from the 15 `contract_test` runs, 18 skipped | every fault detected, the pattern still passes |
-| **total** | **203.8 s** (one stopwatch; the rows add up to 192.9 s) | **3,534 assertions + 2 skipped, and 769 + 18 across the sixteen control runs** | - |
+| negative controls: `testkit/run-negative-controls.bat` | 12.9 s | 18 controls, 10 of them must fail; 900 checks from the 17 `contract_test` runs, 20 skipped (counts from the 2026-12-04 run below; the clock is this pass's) | every fault detected, the pattern still passes |
+| **total** | **203.8 s** (one stopwatch; the rows add up to 192.9 s) | **3,534 assertions + 2 skipped, and 900 + 20 across the eighteen-control run** | - |
 
 **Two numbers, and which one is which.** The eight rows are eight stages of one
 pass, each stopped on its own: they add up to **192.9 s**. One stopwatch around
@@ -118,7 +118,12 @@ in the fifteen-control pass of 2026-11-28 and 769 in the one of 2026-11-30, wher
 eighteen skips are printed on their own lines instead of being counted as
 assertions. It is not a number to compare with 3,392: the canary added on
 2026-11-30 prints no summary line, so it changed the number of controls and not
-the assertion count.
+the assertion count. The set has eighteen controls since 2026-12-04, when the
+temporal pair joined - a gain read at the frame's time and the same stub with
+`-DTIME_BLIND` - and that run prints 900 checks from seventeen `contract_test`
+runs with 20 skipped, the time-blind build caught on
+`the two frames are bit-identical, so the time was not read`
+([`negative-controls.log`](../evidence/2026-12-04-temporal/negative-controls.log)).
 
 ## 3. The same 1080p gain pass, through each runtime
 

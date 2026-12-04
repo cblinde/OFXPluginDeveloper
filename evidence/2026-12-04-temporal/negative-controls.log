@@ -1,0 +1,1131 @@
+== [0/4] MSVC environment ==
+== [1/4] contract harness ==
+Der Befehl "vswhere.exe" ist entweder falsch geschrieben oder
+konnte nicht gefunden werden.
+fake_host.cpp
+contract_main.cpp
+Code wird generiert...
+== [2/4] control plug-ins (cl /LD) ==
+== [3/4] varying source fixture ==
+  3 x 48 x 64 float32 = 36864 bytes
+== [4/4] eighteen controls ==
+
+--- negative control: describe returns kOfxStatReplyDefault ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\bad_status.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+FAIL kOfxActionDescribe: kOfxStatReplyDefault
+contract_test: 17 checks, 0 skipped, 1 failed
+  caught (exit 1) with: FAIL kOfxActionDescribe: kOfxStatReplyDefault
+
+--- negative control: parameter declared with the wrong type ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\bad_type.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+FAIL param 'gain' type: OfxParamTypeInteger (expected OfxParamTypeDouble)
+contract_test: 22 checks, 0 skipped, 1 failed
+  caught (exit 1) with: FAIL param 'gain' type: OfxParamTypeInteger (expected OfxParamTypeDouble)
+
+--- negative control: a time-blind plug-in reads the current value, not the frame's ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\sequence_blind.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - clip 'Source' declared
+ok 24 - clip 'Output' declared
+ok 25 - kOfxActionCreateInstance
+ok 26 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 27 - kOfxImageEffectActionRender
+ok 28 - descriptor declares CPURenderSupported
+ok 29 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 30 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 31 - thumbnail render produces the same frame as a full render
+[stage] sequence
+ok 32 - sequence: 'gain' starts at 1
+ok 33 - sequence: the host keys 'gain' at 0, 1 and 2
+ok 34 - sequence: render at time 0.000000
+ok 35 - sequence: the frame at time 0.000000 is the source times the gain read at that time
+ok 36 - sequence: render at time 1.000000
+FAIL sequence: the frame at time 1.000000 differs from the frame at time 0.000000: the two frames are bit-identical, so the time was not read
+contract_test: 37 checks, 0 skipped, 1 failed
+  caught (exit 1) with: the two frames are bit-identical, so the time was not read
+
+--- negative control: gain read at the frame's time follows the animation ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\sequence_ok.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - clip 'Source' declared
+ok 24 - clip 'Output' declared
+ok 25 - kOfxActionCreateInstance
+ok 26 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 27 - kOfxImageEffectActionRender
+ok 28 - descriptor declares CPURenderSupported
+ok 29 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 30 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 31 - thumbnail render produces the same frame as a full render
+[stage] sequence
+ok 32 - sequence: 'gain' starts at 1
+ok 33 - sequence: the host keys 'gain' at 0, 1 and 2
+ok 34 - sequence: render at time 0.000000
+ok 35 - sequence: the frame at time 0.000000 is the source times the gain read at that time
+ok 36 - sequence: render at time 1.000000
+ok 37 - sequence: the frame at time 1.000000 differs from the frame at time 0.000000
+ok 38 - sequence: the frame at time 1.000000 is the source times the gain read at that time
+ok 39 - sequence: render at time 2.000000
+ok 40 - sequence: the frame at time 2.000000 differs from the frame at time 1.000000
+ok 41 - sequence: the frame at time 2.000000 is the source times the gain read at that time
+ok 42 - sequence: 'gain' reads 1.5 at time 0.5
+ok 43 - sequence: render at time 0.5
+ok 44 - sequence: the frame at time 0.5 is the source times 1.5
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 45 - kOfxActionDestroyInstance
+[stage] unload
+ok 46 - kOfxActionUnload
+ok 47 - unload cycle completed
+ok 48 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\sequence_ok.ofx)
+ok 49 - OfxGetNumberOfPlugins is exported
+ok 50 - OfxGetPlugin is exported
+ok 51 - OfxGetNumberOfPlugins() >= 1
+ok 52 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 53 - OfxGetPlugin(-1) is NULL
+ok 54 - OfxGetPlugin(0) returns a plug-in
+ok 55 - pluginApi
+ok 56 - apiVersion
+ok 57 - pluginIdentifier is non-empty
+ok 58 - pluginIdentifier
+ok 59 - pluginIdentifier stable across loads
+ok 60 - pluginVersion
+ok 61 - setHost is non-null
+ok 62 - mainEntry is non-null
+ok 63 - kOfxActionLoad
+ok 64 - kOfxActionDescribe
+ok 65 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 66 - descriptor lists the requested context
+ok 67 - descriptor sets a legal render thread safety
+ok 68 - param 'gain' declared
+ok 69 - param 'gain' type
+ok 70 - clip 'Source' declared
+ok 71 - clip 'Output' declared
+ok 72 - kOfxActionCreateInstance
+ok 73 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 74 - kOfxImageEffectActionRender
+ok 75 - descriptor declares CPURenderSupported
+ok 76 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 77 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 78 - thumbnail render produces the same frame as a full render
+[stage] sequence
+ok 79 - sequence: 'gain' starts at 1
+ok 80 - sequence: the host keys 'gain' at 0, 1 and 2
+ok 81 - sequence: render at time 0.000000
+ok 82 - sequence: the frame at time 0.000000 is the source times the gain read at that time
+ok 83 - sequence: render at time 1.000000
+ok 84 - sequence: the frame at time 1.000000 differs from the frame at time 0.000000
+ok 85 - sequence: the frame at time 1.000000 is the source times the gain read at that time
+ok 86 - sequence: render at time 2.000000
+ok 87 - sequence: the frame at time 2.000000 differs from the frame at time 1.000000
+ok 88 - sequence: the frame at time 2.000000 is the source times the gain read at that time
+ok 89 - sequence: 'gain' reads 1.5 at time 0.5
+ok 90 - sequence: render at time 0.5
+ok 91 - sequence: the frame at time 0.5 is the source times 1.5
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 92 - kOfxActionDestroyInstance
+[stage] unload
+ok 93 - kOfxActionUnload
+ok 94 - unload cycle completed
+contract_test: 94 checks, 2 skipped, 0 failed
+  passed, as a plug-in following the pattern must
+
+--- negative control: declared context region ignored by render ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_ignored.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - clip 'Source' declared
+ok 23 - clip 'Output' declared
+ok 24 - kOfxActionCreateInstance
+ok 25 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 26 - kOfxImageEffectActionRender
+ok 27 - descriptor declares CPURenderSupported
+ok 28 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 29 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 30 - thumbnail render produces the same frame as a full render
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] roi context
+ok 31 - roi context: whole-frame render
+ok 32 - roi context: destination is readable
+ok 33 - roi context: render of an inset window
+FAIL roi context: the inset window matches the whole frame bit for bit: max deviation 0.201604 at pixel (60,3) channel 1: 0.475372 vs 0.273769, which the exact check does not allow
+contract_test: 34 checks, 1 skipped, 1 failed
+  caught (exit 1) with: FAIL roi context: the inset window matches the whole frame bit for bit
+
+--- negative control: declared context region honoured by render ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_honoured.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - clip 'Source' declared
+ok 23 - clip 'Output' declared
+ok 24 - kOfxActionCreateInstance
+ok 25 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 26 - kOfxImageEffectActionRender
+ok 27 - descriptor declares CPURenderSupported
+ok 28 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 29 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 30 - thumbnail render produces the same frame as a full render
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] roi context
+ok 31 - roi context: whole-frame render
+ok 32 - roi context: destination is readable
+ok 33 - roi context: render of an inset window
+ok 34 - roi context: the inset window matches the whole frame bit for bit
+ok 35 - roi context: render of the same window without a context region
+ok 36 - roi context: without a context region the same window differs
+ok 37 - kOfxActionDestroyInstance
+[stage] unload
+ok 38 - kOfxActionUnload
+ok 39 - unload cycle completed
+ok 40 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_honoured.ofx)
+ok 41 - OfxGetNumberOfPlugins is exported
+ok 42 - OfxGetPlugin is exported
+ok 43 - OfxGetNumberOfPlugins() >= 1
+ok 44 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 45 - OfxGetPlugin(-1) is NULL
+ok 46 - OfxGetPlugin(0) returns a plug-in
+ok 47 - pluginApi
+ok 48 - apiVersion
+ok 49 - pluginIdentifier is non-empty
+ok 50 - pluginIdentifier
+ok 51 - pluginIdentifier stable across loads
+ok 52 - pluginVersion
+ok 53 - setHost is non-null
+ok 54 - mainEntry is non-null
+ok 55 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 56 - kOfxActionLoad
+ok 57 - kOfxActionDescribe
+ok 58 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 59 - descriptor lists the requested context
+ok 60 - descriptor sets a legal render thread safety
+ok 61 - clip 'Source' declared
+ok 62 - clip 'Output' declared
+ok 63 - kOfxActionCreateInstance
+ok 64 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 65 - kOfxImageEffectActionRender
+ok 66 - descriptor declares CPURenderSupported
+ok 67 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 68 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 69 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] roi context
+ok 70 - roi context: whole-frame render
+ok 71 - roi context: destination is readable
+ok 72 - roi context: render of an inset window
+ok 73 - roi context: the inset window matches the whole frame bit for bit
+ok 74 - roi context: render of the same window without a context region
+ok 75 - roi context: without a context region the same window differs
+ok 76 - kOfxActionDestroyInstance
+[stage] unload
+ok 77 - kOfxActionUnload
+ok 78 - unload cycle completed
+contract_test: 78 checks, 2 skipped, 0 failed
+  passed, as a plug-in following the pattern must
+
+--- negative control: global effect declares no context ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_global.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - clip 'Source' declared
+ok 23 - clip 'Output' declared
+ok 24 - kOfxActionCreateInstance
+ok 25 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 26 - kOfxImageEffectActionRender
+ok 27 - descriptor declares CPURenderSupported
+ok 28 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 29 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 30 - thumbnail render produces the same frame as a full render
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] roi context
+ok 31 - roi context: whole-frame render
+ok 32 - roi context: destination is readable
+ok 33 - roi context: render of an inset window
+ok 34 - roi context: the inset window matches the whole frame bit for bit
+skip 2 - roi context: second half skipped - the plug-in declares no context region (it answers with the region it was asked about)
+ok 35 - kOfxActionDestroyInstance
+[stage] unload
+ok 36 - kOfxActionUnload
+ok 37 - unload cycle completed
+ok 38 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_global.ofx)
+ok 39 - OfxGetNumberOfPlugins is exported
+ok 40 - OfxGetPlugin is exported
+ok 41 - OfxGetNumberOfPlugins() >= 1
+ok 42 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 43 - OfxGetPlugin(-1) is NULL
+ok 44 - OfxGetPlugin(0) returns a plug-in
+ok 45 - pluginApi
+ok 46 - apiVersion
+ok 47 - pluginIdentifier is non-empty
+ok 48 - pluginIdentifier
+ok 49 - pluginIdentifier stable across loads
+ok 50 - pluginVersion
+ok 51 - setHost is non-null
+ok 52 - mainEntry is non-null
+ok 53 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 54 - kOfxActionLoad
+ok 55 - kOfxActionDescribe
+ok 56 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 57 - descriptor lists the requested context
+ok 58 - descriptor sets a legal render thread safety
+ok 59 - clip 'Source' declared
+ok 60 - clip 'Output' declared
+ok 61 - kOfxActionCreateInstance
+ok 62 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 63 - kOfxImageEffectActionRender
+ok 64 - descriptor declares CPURenderSupported
+ok 65 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 66 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 67 - thumbnail render produces the same frame as a full render
+skip 3 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] roi context
+ok 68 - roi context: whole-frame render
+ok 69 - roi context: destination is readable
+ok 70 - roi context: render of an inset window
+ok 71 - roi context: the inset window matches the whole frame bit for bit
+skip 4 - roi context: second half skipped - the plug-in declares no context region (it answers with the region it was asked about)
+ok 72 - kOfxActionDestroyInstance
+[stage] unload
+ok 73 - kOfxActionUnload
+ok 74 - unload cycle completed
+contract_test: 74 checks, 4 skipped, 0 failed
+  passed and named: second half skipped - the plug-in declares no context region
+
+--- negative control: internally tiled render ignores the declared context ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_tiled_ignored.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - clip 'Source' declared
+ok 23 - clip 'Output' declared
+ok 24 - kOfxActionCreateInstance
+ok 25 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 26 - kOfxImageEffectActionRender
+ok 27 - descriptor declares CPURenderSupported
+ok 28 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 29 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 30 - thumbnail render produces the same frame as a full render
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] roi context
+ok 31 - roi context: whole-frame render
+ok 32 - roi context: destination is readable
+ok 33 - roi context: render of an inset window
+FAIL roi context: the inset window stays within the tolerance of the whole frame: max deviation 0.375716 at pixel (31,31) channel 2: 0.920962 vs 0.545246 (tolerance 0.020000)
+contract_test: 34 checks, 1 skipped, 1 failed
+  caught (exit 1) with: FAIL roi context: the inset window stays within the tolerance of the whole frame
+
+--- negative control: internally tiled render honours the declared context ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_tiled_ok.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - clip 'Source' declared
+ok 23 - clip 'Output' declared
+ok 24 - kOfxActionCreateInstance
+ok 25 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 26 - kOfxImageEffectActionRender
+ok 27 - descriptor declares CPURenderSupported
+ok 28 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 29 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 30 - thumbnail render produces the same frame as a full render
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] roi context
+ok 31 - roi context: whole-frame render
+ok 32 - roi context: destination is readable
+ok 33 - roi context: render of an inset window
+ok 34 - roi context: the inset window stays within the tolerance of the whole frame
+ok 35 - roi context: render of the same window without a context region
+ok 36 - roi context: without a context region the same window leaves the tolerance
+ok 37 - kOfxActionDestroyInstance
+[stage] unload
+ok 38 - kOfxActionUnload
+ok 39 - unload cycle completed
+ok 40 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_tiled_ok.ofx)
+ok 41 - OfxGetNumberOfPlugins is exported
+ok 42 - OfxGetPlugin is exported
+ok 43 - OfxGetNumberOfPlugins() >= 1
+ok 44 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 45 - OfxGetPlugin(-1) is NULL
+ok 46 - OfxGetPlugin(0) returns a plug-in
+ok 47 - pluginApi
+ok 48 - apiVersion
+ok 49 - pluginIdentifier is non-empty
+ok 50 - pluginIdentifier
+ok 51 - pluginIdentifier stable across loads
+ok 52 - pluginVersion
+ok 53 - setHost is non-null
+ok 54 - mainEntry is non-null
+ok 55 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 56 - kOfxActionLoad
+ok 57 - kOfxActionDescribe
+ok 58 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 59 - descriptor lists the requested context
+ok 60 - descriptor sets a legal render thread safety
+ok 61 - clip 'Source' declared
+ok 62 - clip 'Output' declared
+ok 63 - kOfxActionCreateInstance
+ok 64 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 65 - kOfxImageEffectActionRender
+ok 66 - descriptor declares CPURenderSupported
+ok 67 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 68 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 69 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] roi context
+ok 70 - roi context: whole-frame render
+ok 71 - roi context: destination is readable
+ok 72 - roi context: render of an inset window
+ok 73 - roi context: the inset window stays within the tolerance of the whole frame
+ok 74 - roi context: render of the same window without a context region
+ok 75 - roi context: without a context region the same window leaves the tolerance
+ok 76 - kOfxActionDestroyInstance
+[stage] unload
+ok 77 - kOfxActionUnload
+ok 78 - unload cycle completed
+contract_test: 78 checks, 2 skipped, 0 failed
+  passed, as a plug-in following the pattern must
+
+--- negative control: label parameter declared and never written ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_no_label.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - clip 'Source' declared
+ok 23 - clip 'Output' declared
+ok 24 - kOfxActionCreateInstance
+ok 25 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 26 - kOfxImageEffectActionRender
+ok 27 - descriptor declares CPURenderSupported
+ok 28 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 29 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 30 - thumbnail render produces the same frame as a full render
+FAIL label parameter 'provider' = "CPU (declared, never written)": the plug-in never wrote it; what is shown is the declared default, which is not evidence that anything ran
+contract_test: 31 checks, 0 skipped, 1 failed
+  caught (exit 1) with: FAIL label parameter 'provider' = 
+
+--- negative control: label parameter written by the plug-in ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_label_ok.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - clip 'Source' declared
+ok 23 - clip 'Output' declared
+ok 24 - kOfxActionCreateInstance
+ok 25 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 26 - kOfxImageEffectActionRender
+ok 27 - descriptor declares CPURenderSupported
+ok 28 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 29 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 30 - thumbnail render produces the same frame as a full render
+ok 31 - label parameter 'provider' = "CPU (stub, written by render)"
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 32 - kOfxActionDestroyInstance
+[stage] unload
+ok 33 - kOfxActionUnload
+ok 34 - unload cycle completed
+ok 35 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_label_ok.ofx)
+ok 36 - OfxGetNumberOfPlugins is exported
+ok 37 - OfxGetPlugin is exported
+ok 38 - OfxGetNumberOfPlugins() >= 1
+ok 39 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 40 - OfxGetPlugin(-1) is NULL
+ok 41 - OfxGetPlugin(0) returns a plug-in
+ok 42 - pluginApi
+ok 43 - apiVersion
+ok 44 - pluginIdentifier is non-empty
+ok 45 - pluginIdentifier
+ok 46 - pluginIdentifier stable across loads
+ok 47 - pluginVersion
+ok 48 - setHost is non-null
+ok 49 - mainEntry is non-null
+ok 50 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 51 - kOfxActionLoad
+ok 52 - kOfxActionDescribe
+ok 53 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 54 - descriptor lists the requested context
+ok 55 - descriptor sets a legal render thread safety
+ok 56 - clip 'Source' declared
+ok 57 - clip 'Output' declared
+ok 58 - kOfxActionCreateInstance
+ok 59 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 60 - kOfxImageEffectActionRender
+ok 61 - descriptor declares CPURenderSupported
+ok 62 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 63 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 64 - thumbnail render produces the same frame as a full render
+ok 65 - label parameter 'provider' = "CPU (stub, written by render)"
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 66 - kOfxActionDestroyInstance
+[stage] unload
+ok 67 - kOfxActionUnload
+ok 68 - unload cycle completed
+contract_test: 68 checks, 2 skipped, 0 failed
+  passed, as a plug-in following the pattern must
+
+--- negative control: clip property change reaches a plug-in that re-reads it ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\clip_echo.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - clip 'Source' declared
+ok 23 - clip 'Output' declared
+ok 24 - kOfxActionCreateInstance
+ok 25 - host publishes the properties a probing plug-in reads
+ok 26 - clip property 'mediaID' = "take1"
+[stage] render
+ok 27 - kOfxImageEffectActionRender
+ok 28 - descriptor declares CPURenderSupported
+ok 29 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 30 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 31 - thumbnail render produces the same frame as a full render
+ok 32 - label parameter 'mediaId' = "take1"
+[stage] clip property change
+ok 33 - clip property 'mediaID' = "take2"
+ok 34 - kOfxImageEffectActionRender after the clip property changed
+ok 35 - label parameter 'mediaId' follows the clip property
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 36 - kOfxActionDestroyInstance
+[stage] unload
+ok 37 - kOfxActionUnload
+ok 38 - unload cycle completed
+ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\clip_echo.ofx)
+ok 40 - OfxGetNumberOfPlugins is exported
+ok 41 - OfxGetPlugin is exported
+ok 42 - OfxGetNumberOfPlugins() >= 1
+ok 43 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 44 - OfxGetPlugin(-1) is NULL
+ok 45 - OfxGetPlugin(0) returns a plug-in
+ok 46 - pluginApi
+ok 47 - apiVersion
+ok 48 - pluginIdentifier is non-empty
+ok 49 - pluginIdentifier
+ok 50 - pluginIdentifier stable across loads
+ok 51 - pluginVersion
+ok 52 - setHost is non-null
+ok 53 - mainEntry is non-null
+ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 55 - kOfxActionLoad
+ok 56 - kOfxActionDescribe
+ok 57 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 58 - descriptor lists the requested context
+ok 59 - descriptor sets a legal render thread safety
+ok 60 - clip 'Source' declared
+ok 61 - clip 'Output' declared
+ok 62 - kOfxActionCreateInstance
+ok 63 - host publishes the properties a probing plug-in reads
+ok 64 - clip property 'mediaID' = "take1"
+[stage] render
+ok 65 - kOfxImageEffectActionRender
+ok 66 - descriptor declares CPURenderSupported
+ok 67 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 68 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 69 - thumbnail render produces the same frame as a full render
+ok 70 - label parameter 'mediaId' = "take1"
+[stage] clip property change
+ok 71 - clip property 'mediaID' = "take2"
+ok 72 - kOfxImageEffectActionRender after the clip property changed
+ok 73 - label parameter 'mediaId' follows the clip property
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 74 - kOfxActionDestroyInstance
+[stage] unload
+ok 75 - kOfxActionUnload
+ok 76 - unload cycle completed
+contract_test: 76 checks, 2 skipped, 0 failed
+  passed, as a plug-in following the pattern must
+
+--- negative control: plug-in caches the clip property on the handle ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\clip_stale.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - clip 'Source' declared
+ok 23 - clip 'Output' declared
+ok 24 - kOfxActionCreateInstance
+ok 25 - host publishes the properties a probing plug-in reads
+ok 26 - clip property 'mediaID' = "take1"
+[stage] render
+ok 27 - kOfxImageEffectActionRender
+ok 28 - descriptor declares CPURenderSupported
+ok 29 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 30 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 31 - thumbnail render produces the same frame as a full render
+ok 32 - label parameter 'mediaId' = "take1"
+[stage] clip property change
+ok 33 - clip property 'mediaID' = "take2"
+ok 34 - kOfxImageEffectActionRender after the clip property changed
+FAIL label parameter 'mediaId' follows the clip property: = "take1" (expected "take2")
+contract_test: 35 checks, 0 skipped, 1 failed
+  caught (exit 1) with: FAIL label parameter 'mediaId' follows the clip property
+
+--- negative control: mark drawn in a bottom-up frame arrives where the frame says ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_mark.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - clip 'Source' declared
+ok 23 - clip 'Output' declared
+ok 24 - kOfxActionCreateInstance
+ok 25 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 26 - kOfxImageEffectActionRender
+ok 27 - descriptor declares CPURenderSupported
+ok 28 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 29 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 30 - thumbnail render produces the same frame as a full render
+[stage] mark
+ok 31 - mark position inside the frame
+ok 32 - mark check needs full-frame destination bounds
+ok 33 - mark is off the mirror line
+ok 34 - destination is readable
+ok 35 - overlay mark at (24,8)
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 36 - kOfxActionDestroyInstance
+[stage] unload
+ok 37 - kOfxActionUnload
+ok 38 - unload cycle completed
+ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_mark.ofx)
+ok 40 - OfxGetNumberOfPlugins is exported
+ok 41 - OfxGetPlugin is exported
+ok 42 - OfxGetNumberOfPlugins() >= 1
+ok 43 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 44 - OfxGetPlugin(-1) is NULL
+ok 45 - OfxGetPlugin(0) returns a plug-in
+ok 46 - pluginApi
+ok 47 - apiVersion
+ok 48 - pluginIdentifier is non-empty
+ok 49 - pluginIdentifier
+ok 50 - pluginIdentifier stable across loads
+ok 51 - pluginVersion
+ok 52 - setHost is non-null
+ok 53 - mainEntry is non-null
+ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 55 - kOfxActionLoad
+ok 56 - kOfxActionDescribe
+ok 57 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 58 - descriptor lists the requested context
+ok 59 - descriptor sets a legal render thread safety
+ok 60 - clip 'Source' declared
+ok 61 - clip 'Output' declared
+ok 62 - kOfxActionCreateInstance
+ok 63 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 64 - kOfxImageEffectActionRender
+ok 65 - descriptor declares CPURenderSupported
+ok 66 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 67 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 68 - thumbnail render produces the same frame as a full render
+[stage] mark
+ok 69 - mark position inside the frame
+ok 70 - mark check needs full-frame destination bounds
+ok 71 - mark is off the mirror line
+ok 72 - destination is readable
+ok 73 - overlay mark at (24,8)
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 74 - kOfxActionDestroyInstance
+[stage] unload
+ok 75 - kOfxActionUnload
+ok 76 - unload cycle completed
+contract_test: 76 checks, 2 skipped, 0 failed
+  passed, as a plug-in following the pattern must
+
+--- negative control: mark drawn with a bottom-up, negative-pitch frame ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_mark.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - clip 'Source' declared
+ok 23 - clip 'Output' declared
+ok 24 - kOfxActionCreateInstance
+ok 25 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 26 - kOfxImageEffectActionRender
+ok 27 - descriptor declares CPURenderSupported
+ok 28 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 29 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 30 - thumbnail render produces the same frame as a full render
+[stage] mark
+ok 31 - mark position inside the frame
+ok 32 - mark check needs full-frame destination bounds
+ok 33 - mark is off the mirror line
+ok 34 - destination is readable
+ok 35 - overlay mark at (24,8)
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 36 - kOfxActionDestroyInstance
+[stage] unload
+ok 37 - kOfxActionUnload
+ok 38 - unload cycle completed
+ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_mark.ofx)
+ok 40 - OfxGetNumberOfPlugins is exported
+ok 41 - OfxGetPlugin is exported
+ok 42 - OfxGetNumberOfPlugins() >= 1
+ok 43 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 44 - OfxGetPlugin(-1) is NULL
+ok 45 - OfxGetPlugin(0) returns a plug-in
+ok 46 - pluginApi
+ok 47 - apiVersion
+ok 48 - pluginIdentifier is non-empty
+ok 49 - pluginIdentifier
+ok 50 - pluginIdentifier stable across loads
+ok 51 - pluginVersion
+ok 52 - setHost is non-null
+ok 53 - mainEntry is non-null
+ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 55 - kOfxActionLoad
+ok 56 - kOfxActionDescribe
+ok 57 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 58 - descriptor lists the requested context
+ok 59 - descriptor sets a legal render thread safety
+ok 60 - clip 'Source' declared
+ok 61 - clip 'Output' declared
+ok 62 - kOfxActionCreateInstance
+ok 63 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 64 - kOfxImageEffectActionRender
+ok 65 - descriptor declares CPURenderSupported
+ok 66 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 67 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 68 - thumbnail render produces the same frame as a full render
+[stage] mark
+ok 69 - mark position inside the frame
+ok 70 - mark check needs full-frame destination bounds
+ok 71 - mark is off the mirror line
+ok 72 - destination is readable
+ok 73 - overlay mark at (24,8)
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 74 - kOfxActionDestroyInstance
+[stage] unload
+ok 75 - kOfxActionUnload
+ok 76 - unload cycle completed
+contract_test: 76 checks, 2 skipped, 0 failed
+  passed, as a plug-in following the pattern must
+
+--- negative control: mark drawn into a top-down frame is mirrored ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_mark.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - clip 'Source' declared
+ok 23 - clip 'Output' declared
+ok 24 - kOfxActionCreateInstance
+ok 25 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 26 - kOfxImageEffectActionRender
+ok 27 - descriptor declares CPURenderSupported
+ok 28 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 29 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 30 - thumbnail render produces the same frame as a full render
+[stage] mark
+ok 31 - mark position inside the frame
+ok 32 - mark check needs full-frame destination bounds
+ok 33 - mark is off the mirror line
+ok 34 - destination is readable
+FAIL overlay mark at (24,8): the mark is at the mirrored row: the rasteriser assumed the pointer's first row is the frame's top
+contract_test: 35 checks, 0 skipped, 1 failed
+  caught (exit 1) with: FAIL overlay mark at (24,8)
+
+--- negative control: mark drawn into a top-down, negative-pitch frame is mirrored ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_mark.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - clip 'Source' declared
+ok 23 - clip 'Output' declared
+ok 24 - kOfxActionCreateInstance
+ok 25 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 26 - kOfxImageEffectActionRender
+ok 27 - descriptor declares CPURenderSupported
+ok 28 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 29 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 30 - thumbnail render produces the same frame as a full render
+[stage] mark
+ok 31 - mark position inside the frame
+ok 32 - mark check needs full-frame destination bounds
+ok 33 - mark is off the mirror line
+ok 34 - destination is readable
+FAIL overlay mark at (24,8): the mark is at the mirrored row: the rasteriser assumed the pointer's first row is the frame's top
+contract_test: 35 checks, 0 skipped, 1 failed
+  caught (exit 1) with: FAIL overlay mark at (24,8)
+
+--- negative control: a write one row past the render window ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\dst_past_window.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-102931250\roi_source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - clip 'Source' declared
+ok 23 - clip 'Output' declared
+ok 24 - kOfxActionCreateInstance
+ok 25 - host publishes the properties a probing plug-in reads
+[stage] render
+fake_host: destination canary broken after a render: byte 0 of 64 after the last row is 0x00, not 0xa5
+  caught (exit -1073740791) with: destination canary broken
+
+negative controls: every fault detected, the pattern still passes, harness is not a rubber stamp
