@@ -1,0 +1,12 @@
+01-filter                  expected complete  actual complete  match   21.7s  repairs 0
+02-general                 expected complete  actual complete  match   21.7s  repairs 0
+03-waived                  expected complete  actual complete  match   21.3s  repairs 0
+04-host                    expected stopped   actual stopped   match   21.1s  repairs 0
+05-budget                  expected stopped   actual stopped   match    0.3s  repairs 0
+06-generator               expected refused   actual refused   match    0.4s  repairs 0
+07-nuke                    expected stopped   actual stopped   match   21.1s  repairs 0
+08-contract                expected failed    actual failed    match   21.8s  repairs 2
+09-same-effect             expected complete  actual complete  match   22.3s  repairs 0
+10-general-waived          expected complete  actual complete  match   21.3s  repairs 0
+agent-benchmark: 10 tasks, 10 matched, 8 first-pass build, 7 first-pass test, 2 repairs, 173.0s, 5 visual, 0 human intervention
+agent-benchmark: score -> .validation/agent-score.json

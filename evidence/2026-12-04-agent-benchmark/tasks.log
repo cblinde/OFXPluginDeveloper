@@ -1,0 +1,10 @@
+01-filter                  complete  Reference gain, Filter context
+02-general                 complete  Reference gain, General context
+03-waived                  complete  Reference gain with the host waived in writing
+04-host                    stopped   Reference gain on a host that has no evidence
+05-budget                  stopped   Reference gain with a blank performance budget
+06-generator               refused   Reference gain in a context this tree does not build
+07-nuke                    stopped   Reference gain on a second host that has no evidence
+08-contract                failed    Reference gain whose contract names a clip that is not there
+09-same-effect             complete  Reference gain over the same frame twice
+10-general-waived          complete  Reference gain, General context, host waived

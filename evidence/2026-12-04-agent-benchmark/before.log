@@ -1,0 +1,5 @@
+$ git ls-tree -r --name-only 6b8fda4 tools | grep -E 'agent|tasks'
+exit=1
+
+$ git show 6b8fda4:references/improvement-backlog.md  (row 123, close-with cell)
+open: no task set exists. Close with: ten specifications whose answers are not in `evidence/` or in any committed log, each run through row 122 once it exists, a score file per model with the same environment recorded, and at least one task that a model must refuse (a context this tree does not build) - a benchmark where every task is passable is a benchmark of the harness, not of the agent

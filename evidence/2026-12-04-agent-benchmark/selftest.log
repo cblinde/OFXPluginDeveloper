@@ -1,0 +1,11 @@
+  ok   a first pass built on its first attempt
+  ok   a first pass tested on its first attempt
+  ok   a second build attempt is not a first pass
+  ok   repairs count the attempts after the first
+  ok   a refusal matches a task that must be refused
+  ok   a complete run does not match a refusal task
+  ok   a run without a report does not match
+  ok   totals add the runtimes
+  ok   totals count the matches
+  ok   the task-set hash is recorded
+agent-benchmark: selftest 10 checks, 0 failed
