@@ -1,0 +1,33 @@
+# the bench job's fixture matrix (run 47363196788, job 145145931148, on b0328ad)
+
+[36;1mcd templates/minimal-ofx[0m
+[36;1minc="$(sed -n 's/^OFX_SOURCE_DIR:PATH=//p' build/CMakeCache.txt | head -1)"[0m
+[36;1m../../testkit/build-contract-test.sh "$PWD/build/contract_test" "${inc}"[0m
+shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+##[endgroup]
+##[group]Run set -o pipefail
+[36;1mset -o pipefail[0m
+[36;1mbundle="$(find templates/minimal-ofx/build/bundle -name ReferenceGain.ofx | head -1)"[0m
+[36;1mpython3 tools/check-fixtures.py \[0m
+[36;1m  --harness templates/minimal-ofx/build/contract_test \[0m
+[36;1m  --bundle "${bundle}" \[0m
+[36;1m  --json fixtures.json 2>&1 | tee fixtures.log[0m
+shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+##[endgroup]
+  gradient     gradient    psnr      inf dB  ssim 1.000000   pass
+  edge         edge        psnr      inf dB  ssim 1.000000   pass
+  texture      texture     psnr      inf dB  ssim 1.000000   pass
+  noise        noise       psnr      inf dB  ssim 1.000000   pass
+  transparent  transparent psnr      inf dB  ssim 1.000000   pass
+  premultiplied premultiplied psnr      inf dB  ssim 1.000000   pass
+  hdr          hdr-highlight psnr      inf dB  ssim 1.000000   pass
+  widegamut    wide-gamut  psnr      inf dB  ssim 1.000000   pass
+  extreme      extreme-value psnr      inf dB  ssim 1.000000   pass
+  odd          odd-dimension psnr      inf dB  ssim 1.000000   pass
+check-fixtures: 10 fixture(s) within their recorded floors
+##[group]Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+with:
+  name: linux-bench-log
+  path: bench.log
+fixtures.log
+fixtures.json

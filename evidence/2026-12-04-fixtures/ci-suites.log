@@ -1,0 +1,17 @@
+# the suites job's tool self-test (run 47363196788, job 145145930679, on b0328ad)
+
+== fixture thresholds self-test: a value under its floor must be named ==
+ok - self-test: value 1.0 against floor 1.0 is True
+ok - self-test: value 0.99 against floor 1.0 is False
+ok - self-test: value inf against floor 30.0 is True
+ok - self-test: value nan against floor 0.0 is False
+ok - self-test: an infinite PSNR is read as infinity, not as a missing number
+ok - self-test: a report that holds no metrics is still readable
+ok - self-test: a file that is not a report is refused by name
+ok - self-test: malformed JSON is refused, not parsed as zero
+ok - self-test: a missing report is refused by name
+self-test: 9 case(s), 0 failed
+
+== resolve pixel checks: a uniform, black or wrong-sized frame must fail ==
+case 1: a gradient passes ... ok (0 problem(s))
+case 2: a uniform frame is caught ... ok (1 problem(s))
