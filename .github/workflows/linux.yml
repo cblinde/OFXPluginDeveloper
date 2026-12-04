@@ -567,9 +567,15 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
+      - name: ffmpeg
+        # ubuntu-26.04 does not ship ffmpeg (2026-12-05: "ffmpeg:
+        # command not found", exit 127); the test decodes both EXRs with it.
+        # Installing it is a harness fix, not a host refusal.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+
       - name: The host and its toolchain
-        # A missing ffmpeg is a harness failure, not a host refusal: the
-        # job says which before it builds anything.
         run: |
           set -euo pipefail
           ffmpeg -version
