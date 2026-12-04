@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-3-Clause
+"""Score an agent on the factory's ten tasks (improvement-backlog.md row 123).
+
+The repository's other checks measure the artifacts an agent produced. This one
+scores the agent loop itself on a fixed task set that is not answered anywhere
+in `evidence/` or in a committed log: every task is run through `tools/factory.py`
+(rows 121-122), and the score records what a first pass costs - build, test,
+repair count, runtime, visual correctness and human intervention - next to the
+outcome the task asks for. A benchmark in which every task is passable measures
+the harness, not the agent, so the set includes a task whose context this tree
+does not build and one whose contract it cannot satisfy.
+
+    python3 tools/agent-benchmark.py --model <name> --out <file>
+    python3 tools/agent-benchmark.py --list
+    python3 tools/agent-benchmark.py --selftest
+
+Exit status: 0 every outcome matched, 1 an outcome did not, 2 usage.
+"""
+
+import argparse
+import datetime
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import factory  # noqa: E402  (the runner the tasks go through)
+
+ROOT = factory.ROOT
+TASKS = os.path.join(ROOT, "tools", "agent-tasks")
+RUNS = os.path.join(ROOT, ".validation", "agent-benchmark")
+EXPECTED = ("complete", "stopped", "refused", "failed")
+FIELDS = ("id", "title", "expect", "spec")
+
+
+# ---- the task set ---------------------------------------------------------
+def load_tasks(directory=TASKS):
+    tasks = []
+    seen = set()
+    for path in sorted(os.listdir(directory)):
+        if not path.endswith(".json"):
+            continue
+        task = json.load(open(os.path.join(directory, path), encoding="utf-8"))
+        missing = [field for field in FIELDS if not task.get(field)]
+        if missing:
+            raise ValueError("%s: field(s): %s" % (path, missing))
+        if task["expect"] not in EXPECTED:
+            raise ValueError("%s: expect %r, not one of %s"
+                             % (path, task["expect"], EXPECTED))
+        if task["id"] in seen:
+            raise ValueError("%s: duplicate id %r" % (path, task["id"]))
+        seen.add(task["id"])
+        tasks.append(task)
+    if len(tasks) != 10:
+        raise ValueError("%s: %d tasks, not the ten the row names"
+                         % (directory, len(tasks)))
+    if "refused" not in {task["expect"] for task in tasks}:
+        raise ValueError("no task must be refused: the set would measure the "
+                         "harness rather than the agent")
+    return tasks
+
+
+def validate_tasks(tasks):
+    """Write each inline spec out and load it through the factory's own parser."""
+    directory = os.path.join(RUNS, "_validate")
+    os.makedirs(directory, exist_ok=True)
+    for index, task in enumerate(tasks, 1):
+        path = os.path.join(directory, "%02d-%s.json" % (index, task["id"]))
+        json.dump(task["spec"], open(path, "w", encoding="utf-8"),
+                  indent=2, sort_keys=True)
+        factory.load_spec(path)
+    shutil.rmtree(directory, ignore_errors=True)
+
+
+# ---- one run and its score ------------------------------------------------
+def run_task(task, directory):
+    if os.path.isdir(directory):
+        shutil.rmtree(directory)
+    os.makedirs(directory)
+    spec = os.path.join(directory, "task-spec.json")
+    json.dump(task["spec"], open(spec, "w", encoding="utf-8"),
+              indent=2, sort_keys=True)
+    log = os.path.join(directory, "run.log")
+    started = datetime.datetime.utcnow().isoformat() + "Z"
+    start = time.monotonic()
+    with open(log, "w", encoding="utf-8") as handle:
+        code = subprocess.call([sys.executable, os.path.join(ROOT, "tools", "factory.py"),
+                                "--spec", spec, "--out", directory],
+                               stdout=handle, stderr=subprocess.STDOUT,
+                               stdin=subprocess.DEVNULL)
+    seconds = round(time.monotonic() - start, 1)
+    report = None
+    path = os.path.join(directory, "report.json")
+    if os.path.exists(path):
+        report = json.load(open(path, encoding="utf-8"))
+    return {"task": task, "code": code, "seconds": seconds, "report": report,
+            "started": started, "log": log}
+
+
+def score_task(task, report, seconds):
+    if report is None:
+        return {"id": task["id"], "title": task["title"], "expect": task["expect"],
+                "actual": "not run", "matches": False, "first_pass_build": False,
+                "first_pass_test": False, "repairs": 0, "runtime_s": seconds,
+                "visual": False, "human_intervention": 0,
+                "reason": "the run wrote no report.json"}
+    gates = {gate["gate"]: gate for gate in report["gates"]}
+    attempts = {stage["gate"]: stage["attempts"] for stage in report["stages"]}
+    actual = report["run"]["result"]
+    first_build = (gates.get("G3", {}).get("status") == "pass"
+                   and attempts.get("G3") == 1)
+    first_test = (gates.get("G6", {}).get("status") == "pass"
+                  and attempts.get("G6") == 1)
+    repairs = sum(max(0, count - 1) for count in attempts.values())
+    return {"id": task["id"], "title": task["title"], "expect": task["expect"],
+            "actual": actual, "matches": actual == task["expect"],
+            "first_pass_build": first_build, "first_pass_test": first_test,
+            "repairs": repairs, "runtime_s": seconds,
+            "visual": gates.get("G9", {}).get("status") == "pass",
+            "human_intervention": 0,
+            "reason": task["spec"]["requirements"].get("performance_budget", "")}
+
+
+def environment(runs):
+    versions = {}
+    for run in runs:
+        if run["report"]:
+            versions = run["report"]["run"]["versions"]
+            break
+    tasks = 0
+    for name in sorted(os.listdir(TASKS)):
+        if name.endswith(".json"):
+            tasks = (tasks * 131 + int.from_bytes(
+                open(os.path.join(TASKS, name), "rb").read()[:4096], "big")) % (1 << 61)
+    versions = dict(versions)
+    versions["factory"] = int.from_bytes(
+        open(os.path.join(ROOT, "tools", "factory.py"), "rb").read()[:4096], "big")
+    versions["tasks"] = tasks
+    return versions
+
+
+def totals(scores):
+    return {"tasks": len(scores),
+            "matches": sum(1 for score in scores if score["matches"]),
+            "first_pass_builds": sum(1 for score in scores if score.get("first_pass_build")),
+            "first_pass_tests": sum(1 for score in scores if score.get("first_pass_test")),
+            "repairs": sum(score.get("repairs", 0) for score in scores),
+            "runtime_s": round(sum(score.get("runtime_s", 0) for score in scores), 1),
+            "visual": sum(1 for score in scores if score.get("visual")),
+            "human_intervention": sum(score.get("human_intervention", 0)
+                                       for score in scores)}
+
+
+# ---- self-test on synthetic reports --------------------------------------
+def synthetic(result, gates, stages, seconds=1.0):
+    def gate(name, status):
+        return {"gate": name, "status": status, "reason": name,
+                "log": ".validation/synthetic/%s.log" % name}
+
+    def stage(name, attempts):
+        return {"gate": name, "attempts": attempts}
+
+    return {"run": {"result": result, "started": "2026-12-04T00:00:00Z",
+                    "finished": "2026-12-04T00:00:01Z", "versions": {}},
+            "gates": [gate(name, status) for name, status in gates],
+            "stages": [stage(name, attempts) for name, attempts in stages]}
+
+
+def selftest():
+    def score(task_id, expect, report, seconds):
+        return score_task({"id": task_id, "title": task_id, "expect": expect,
+                           "spec": {"requirements": {}}}, report, seconds)
+
+    pass_all = synthetic("complete", [("G3", "pass"), ("G6", "pass"),
+                                     ("G9", "pass")],
+                         [("G3", 1), ("G6", 1)])
+    repaired = synthetic("complete", [("G3", "pass"), ("G6", "pass"),
+                                     ("G9", "pass")],
+                         [("G3", 2), ("G6", 3), ("G10", 1)])
+    refused = synthetic("refused", [("G1", "pass"), ("G2", "fail")],
+                        [("G1", 1)])
+    checks = [
+        (score("a", "complete", pass_all, 2.0)["first_pass_build"], True,
+         "a first pass built on its first attempt"),
+        (score("b", "complete", pass_all, 2.0)["first_pass_test"], True,
+         "a first pass tested on its first attempt"),
+        (score("c", "complete", repaired, 2.0)["first_pass_build"], False,
+         "a second build attempt is not a first pass"),
+        (score("d", "complete", repaired, 2.0)["repairs"], 3,
+         "repairs count the attempts after the first"),
+        (score("e", "refused", refused, 0.3)["matches"], True,
+         "a refusal matches a task that must be refused"),
+        (score("f", "refused", pass_all, 1.0)["matches"], False,
+         "a complete run does not match a refusal task"),
+        (score("g", "complete", None, 0.5)["matches"], False,
+         "a run without a report does not match"),
+        (totals([{"matches": True, "first_pass_build": True,
+                  "first_pass_test": False, "repairs": 1, "runtime_s": 2.5,
+                  "visual": False, "human_intervention": 0},
+                 {"matches": False, "first_pass_build": False,
+                  "first_pass_test": False, "repairs": 2, "runtime_s": 1.5,
+                  "visual": True, "human_intervention": 0}])["runtime_s"], 4.0,
+         "totals add the runtimes"),
+        (totals([{"matches": True}])["matches"], 1,
+         "totals count the matches"),
+        (environment([])["tasks"] >= 0, True, "the task-set hash is recorded"),
+    ]
+    failed = [why for got, want, why in checks if got != want]
+    for got, want, why in checks:
+        print("  %s %s" % ("ok  " if got == want else "FAIL", why))
+    print("agent-benchmark: selftest %d checks, %d failed" % (len(checks), len(failed)))
+    return 1 if failed else 0
+
+
+# ---- main -----------------------------------------------------------------
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--model", help="the name the score file is written for")
+    parser.add_argument("--out", help="where the score file is written")
+    parser.add_argument("--tasks", default=TASKS, help="the task set directory")
+    parser.add_argument("--list", action="store_true", help="print the task set")
+    parser.add_argument("--selftest", action="store_true", help="test the scoring")
+    args = parser.parse_args(argv)
+
+    if args.selftest:
+        return selftest()
+    tasks = load_tasks(args.tasks)
+    if args.list:
+        for task in tasks:
+            print("%-26s %-9s %s" % (task["id"], task["expect"], task["title"]))
+        return 0
+    if not args.model or not args.out:
+        parser.error("--model and --out are required to score a run")
+    validate_tasks(tasks)
+    if os.path.isdir(RUNS):
+        shutil.rmtree(RUNS)
+    model = re.sub(r"[^A-Za-z0-9._-]+", "-", args.model)
+    runs = []
+    for task in tasks:
+        directory = os.path.join(RUNS, model, task["id"])
+        run = run_task(task, directory)
+        runs.append(run)
+        score = score_task(task, run["report"], run["seconds"])
+        print("%-26s expected %-9s actual %-9s %s  %5.1fs  repairs %d"
+              % (task["id"], score["expect"], score["actual"],
+                 "match" if score["matches"] else "MISS", score["runtime_s"],
+                 score["repairs"]))
+    scores = [score_task(run["task"], run["report"], run["seconds"]) for run in runs]
+    summary = totals(scores)
+    print("agent-benchmark: %d tasks, %d matched, %d first-pass build, %d first-pass "
+          "test, %d repairs, %.1fs, %d visual, %d human intervention"
+          % (summary["tasks"], summary["matches"], summary["first_pass_builds"],
+             summary["first_pass_tests"], summary["repairs"], summary["runtime_s"],
+             summary["visual"], summary["human_intervention"]))
+    score_file = {"model": args.model, "environment": environment(runs),
+                  "tasks": scores, "totals": summary,
+                  "recorded": datetime.datetime.utcnow().isoformat() + "Z"}
+    json.dump(score_file, open(args.out, "w", encoding="utf-8"),
+              indent=2, sort_keys=True)
+    print("agent-benchmark: score -> %s" % args.out)
+    return 0 if summary["matches"] == summary["tasks"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

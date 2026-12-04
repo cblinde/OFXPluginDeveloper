@@ -1,0 +1,41 @@
+{
+  "expect": "stopped",
+  "id": "07-nuke",
+  "spec": {
+    "config": "Release",
+    "contract": {
+      "clips": [
+        "Source",
+        "Output"
+      ],
+      "id": "com.ofxplugindeveloper.referencegain",
+      "params": [
+        "gain:double"
+      ],
+      "version": "1.0"
+    },
+    "decision": {
+      "architecture": "cpu",
+      "rejected": {
+        "cuda": "the SDK files are not in this tree (row 9)",
+        "gpu": "there is no GPU in this environment (row 10)"
+      }
+    },
+    "host": {
+      "name": "Nuke 13.2"
+    },
+    "id": "07-nuke",
+    "requirements": {
+      "context": "Filter (eContextFilter)",
+      "cpu_or_gpu": "cpu",
+      "function": "a reference gain",
+      "host": "none",
+      "performance_budget": "an 8-bit RGBA 1920x1080 frame through five gains within one UI frame",
+      "spatial": "no",
+      "thread_safety": "any thread"
+    },
+    "template": "minimal-ofx",
+    "title": "Reference gain on a second host that has no evidence"
+  },
+  "title": "Reference gain on a second host that has no evidence"
+}

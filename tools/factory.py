@@ -45,6 +45,12 @@ REQUIRED_REQUIREMENTS = ("context", "pixel_formats", "spatial", "temporal",
                          "host", "performance_budget")
 BLANK_VALUES = {"", "-", "n/a", "na", "tbd", "to be decided", "as needed",
                 "as-needed", "whatever", "tba"}
+# The contexts this tree builds: every template registers the Filter context,
+# and three of them pass eContextGeneral too. The SDK's Generator, Transition,
+# Retimer and Paint sequences are described in competitive-analysis.md section
+# 4.2 and built nowhere here, which is `ai-plugin-factory.md` section 8's "stage
+# 3 blocked" - a specification that needs one is refused at G2, not attempted.
+BUILT_CONTEXTS = ("filter", "general")
 MAX_ATTEMPTS = 3
 
 
@@ -88,6 +94,16 @@ def missing_requirements(spec):
         elif not is_answered(requirements[key]):
             problems.append((key, str(requirements[key]) or "<blank>"))
     return problems
+
+
+def context_refusal(spec):
+    context = str((spec.get("requirements") or {}).get("context", "")).strip().lower()
+    if any(word in context for word in BUILT_CONTEXTS):
+        return None
+    return ("refused: context '%s' is not built in this tree - the SDK's "
+            "Generator, Transition, Retimer and Paint sequences have no template "
+            "here (ai-plugin-factory.md section 8), so there is nothing to build"
+            % context)
 
 
 def decision_problems(spec):
@@ -209,6 +225,11 @@ class Run:
         return True
 
     def gate_decision(self):
+        refusal = context_refusal(self.spec)
+        if refusal:
+            log = self.write("G2-decision", refusal)
+            self.record("G2", "architecture", "fail", refusal, log)
+            return False
         problems = decision_problems(self.spec)
         decision = self.spec["decision"]
         lines = ["# Decision", "",
@@ -567,6 +588,8 @@ def execute(spec, spec_path, out_dir):
     if not run.gate_requirements():
         return run.finish("stopped", "G1: a blank requirement stops the run before any work")
     if not run.gate_decision():
+        if run.gates and run.gates[-1]["reason"].startswith("refused:"):
+            return run.finish("refused", run.gates[-1]["reason"])
         return run.finish("stopped", "G2: the architecture decision is not answered")
     if not run.gate_build():
         return run.finish("failed", "G3: the build did not pass from a clean tree")
@@ -627,6 +650,10 @@ def selftest():
           "a rejected alternative without a sentence fails G2")
     check(decision_problems({"decision": {"architecture": "metal", "rejected": {}}}),
           "an architecture outside the tree fails G2")
+    check(context_refusal({"requirements": {"context": "Generator (eContextGenerator)"}}),
+          "a Generator specification is refused before the implementer")
+    check(not context_refusal({"requirements": {"context": "Filter and General"}}),
+          "the contexts this tree builds are not refused")
 
     tries = {"count": 0}
 

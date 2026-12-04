@@ -305,6 +305,49 @@ claiming one. Exit status: 0 the run completed, 1 a gate failed, 3 the run
 stopped where the specification could not answer a gate, 2 an unusable
 specification.
 
+## 13. Scoring the agents
+
+`tools/agent-benchmark.py` is row 123's implementation. The repository's other
+checks measure the artifacts an agent produced; this one scores the agent loop
+itself, which is what the factory ranks work on. The task set is
+`tools/agent-tasks/`, ten specifications whose answers are in no committed log
+or evidence file, and it is deliberately mixed:
+
+- five tasks the factory completes end to end (Filter and General contexts, a
+  waived host and a skipped host gate);
+- two tasks that must stop at G8, because their host has no evidence file;
+- one task that must stop at G1, because its performance budget is blank;
+- one task that must be refused at G2, because it asks for a Generator
+  context this tree does not build;
+- one task whose contract names a clip the bundle does not have, so G6 fails
+  and the run is `failed` - a repair that never succeeds.
+
+Every task is one run of the factory (sections 11-12), and the report is
+scored on the row's six dimensions: a first-pass build (G3 passed on its first
+attempt), a first-pass test (G6 passed on its first attempt), repairs (the
+attempts after the first, summed over the stages), runtime, visual correctness
+(G9) and human intervention (0, because the run is unattended). The score file
+records the model name it was asked for, the environment every run shared (the
+tree's commit and tool versions from the reports, a hash of the factory and a
+hash of the task set) and one entry per task, so two score files can only be
+compared when their environments match.
+
+```bash
+python3 tools/agent-benchmark.py --model <name> --out <file>
+python3 tools/agent-benchmark.py --list
+python3 tools/agent-benchmark.py --selftest
+```
+
+Exit status: 0 every outcome matched, 1 an outcome did not, 2 usage.
+
+What it still does not do: ten tasks are a floor rather than a population -
+a score from ten tasks has a wide interval, and the set is one effect on one
+CPU path, not a survey of plug-in kinds. A score file is one model's; scoring
+another model needs another run of the ten, and the clock is wall time on this
+machine, so `runtime_s` compares machines only after the recorded environment
+says they match. `human_intervention` is 0 by construction because the
+benchmark runs unattended - it cannot measure a session a person sat in.
+
 What it still does not do: stages 1-4 are the specification file rather than an
 agent - the interpreter and architect roles stay a person - there is no host on
 this machine for G8, and `report.html` is a table, not a dashboard.

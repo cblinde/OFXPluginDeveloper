@@ -1,0 +1,41 @@
+{
+  "expect": "complete",
+  "id": "03-waived",
+  "spec": {
+    "config": "Release",
+    "contract": {
+      "clips": [
+        "Source",
+        "Output"
+      ],
+      "id": "com.ofxplugindeveloper.referencegain",
+      "params": [
+        "gain:double"
+      ],
+      "version": "1.0"
+    },
+    "decision": {
+      "architecture": "cpu",
+      "rejected": {
+        "cuda": "the SDK files are not in this tree (row 9)",
+        "gpu": "there is no GPU in this environment (row 10)"
+      }
+    },
+    "host": {
+      "name": "none"
+    },
+    "id": "03-waived",
+    "requirements": {
+      "context": "Filter (eContextFilter)",
+      "cpu_or_gpu": "cpu",
+      "function": "a reference gain",
+      "host": "none (waived in writing: no host is claimed)",
+      "performance_budget": "an 8-bit RGBA 1920x1080 frame through five gains within one UI frame",
+      "spatial": "no",
+      "thread_safety": "any thread"
+    },
+    "template": "minimal-ofx",
+    "title": "Reference gain with the host waived in writing"
+  },
+  "title": "Reference gain with the host waived in writing"
+}
