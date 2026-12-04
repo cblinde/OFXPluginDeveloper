@@ -36,7 +36,7 @@ gates, the host record - is here and green ([`testing-layers.md`](testing-layers
 | Quick win, no new hardware and no new dependency | 118 (the three failure cases), 120 (the release manifest) |
 | Architectural change | 121 (the generator), 122 (the orchestrator), which is the sum of 114, 115, 120 and 121 |
 | Research, payoff uncertain | 123 (an agent benchmark), and the LPIPS question left open by the now-done 115 |
-| Needs a toolchain or hardware this machine lacks | 114 (a Rust toolchain for the runner), 119 (a GPU runner for the GPU rows), 10, 45, 46, 73 |
+| Needs a toolchain or hardware this machine lacks | 119 (a GPU runner for the GPU rows), 10, 45, 46, 73 |
 | Needs a commercial host installation - a user decision | 117 (Nuke, SCRATCH) |
 
 ## 2. How each one was checked
@@ -48,7 +48,7 @@ gates, the host record - is here and green ([`testing-layers.md`](testing-layers
   - <https://emlcpfx.github.io/ae-sdk-docs/guides/plugin-development-methodology/>
 - Repository pages, READMEs, `LICENSE` files and file listings were read on
   2026-12-03 through the public GitHub pages and the API. No clone, no build, no
-  run: the runner needs a Rust toolchain this machine does not have (§5.3), and
+  run: the pinned runner needed host patches before it would load a bundle (§5.3), and
   the SDK is already vendored here.
 - `boilerplate_openfx`: `gh api repos/ssoj13/boilerplate_openfx` and the web page
   both answer 404, and the `LICENSE` path answers 404 too. The author's index at
@@ -153,7 +153,7 @@ OFX variadic calls; optional `metal` and `cuda` features **[B]**.
 | Does the plug-in survive the action sequence? | yes, with assertions per action | yes, as a side effect of rendering |
 | Does a **third-party** host load and render it? | no - ours, written to our expectations | yes, for the Filter context and float RGBA/Alpha |
 | Does the host hand over a GPU queue or stream? | yes, modelled, and it is the only place they are modelled | no documented GPU handover; the `cuda`/`metal` features are build options, not a test of our stream contract |
-| Image correctness against a golden? | yes, bit-exact and thresholded, whole frame and tiled | only as far as EXR round-trip and a human looking at the file |
+| Image correctness against a golden? | yes, bit-exact and thresholded, whole frame and tiled | yes, decoded float RGBA against a committed source-times-two golden, `mae 0`, `max 0`, `alpha max 0` at 64x64 (2026-12-05) |
 | What it cannot do | - | Filter context only (the other five contexts are advertised but the README says Filter "works"); **float depth only**, RGBA/Alpha; the plugin-facing multithread suite is unimplemented (`panic!` in `suite_impls.rs`); conformance checking is explicitly not a goal **[B]** |
 
 So it is **not** a replacement for Resolve or Natron - it is a second,
@@ -175,12 +175,19 @@ acceptance criteria rather than as fine print.
 The order is the ladder's: each layer is cheap enough to run on every change, and
 the expensive ones only answer the questions the cheap ones cannot.
 
-### 5.3 The prerequisite is a toolchain this machine does not have
+### 5.3 It was built and run here, and the patch is the finding
 
-`cargo --version` and `rustc --version` both answer `command not found` **[V]**,
-so the row's first step is installing Rust (or building the runner in CI, where
-a setup action exists), not an afternoon of harness work. It also needs a C
-compiler for `variadic_functions.c`, which every template build already has.
+`cargo --version` answered `command not found` and `rustc --version` the same
+(exit 127), so the row's first step was installing Rust **[V]**. The pinned
+commit `d245541` then did not compile: `openfx-rs`/`openfx-sys` are not
+crates.io packages, `time 0.3.26` fails `E0282` on rustc 1.100.1, and
+`OfxStatus` has no `ErrMemory` on Windows. Those are the host's own bugs,
+worked around in `tests/openfx-runner/host.patch` and committed beside the
+test, not to a floating checkout: the patch also answers an optional OFX 1.4
+MessageSuite v2 with null instead of asserting, reports dimension 0 for a
+missing property instead of `ErrUnknown`, replaces the panicking memory and
+multi-thread stubs, and gives every image a unique identifier. The host is
+still Filter-context, float RGBA/Alpha, single-thread and still-image only.
 
 ## 6. The AE methodology page: the process, not the API
 
@@ -266,7 +273,7 @@ carry.
 |---|---|---|---|
 | `boilerplate_openfx` | <https://github.com/ssoj13/boilerplate_openfx> | the 404 from the API, the web page and the `LICENSE` path; the author's index entry at <https://joss13.net/category/projects> | everything else - there is no tree to read |
 | OpenFX SDK | <https://github.com/AcademySoftwareFoundation/openfx> | `LICENSE.md`, `Support/README`, the `Support/include` and `Support/Library` listings, the `Support/Plugins` and `Examples` listings, `install.md`, the 1.5.1 release notes | the programming guide in full; no source was built here (the tag is already vendored by the templates) |
-| `openfx-runner` | <https://github.com/nweston/openfx-runner> | `README`, `LICENSE`, `Cargo.toml`, `build.rs`, the `src/` listing (`lib.rs`, `commands.rs`, `suite_impls.rs`, `variadic_functions.c`), the `test/` listing, the commit page | the source in full, and any run: no Rust toolchain here (§5.3) |
+| `openfx-runner` | <https://github.com/nweston/openfx-runner> | `README`, `LICENSE`, `Cargo.toml`, `build.rs`, the `src/` listing (`lib.rs`, `commands.rs`, `suite_impls.rs`, `variadic_functions.c`), the `test/` listing, the commit page | the source in full, a build at the pinned commit, and one Filter render compared to a golden (§5.3); not its other contexts, depths or threading |
 | AE methodology | <https://emlcpfx.github.io/ae-sdk-docs/guides/plugin-development-methodology/> | the page's headings and its workflow sections, including the "For OFX Plugins" subsection | its AE-specific API sections, which were read only to say what does not transfer |
 
 ## 11. What this analysis does not establish
@@ -274,8 +281,10 @@ carry.
 - It does not establish that `boilerplate_openfx` has nothing to teach: it
   establishes that nothing about it can be read today. If it returns, §7's table
   is the comparison to redo.
-- It does not run `openfx-runner`, so every statement about it is its own
-  documentation **[B]**, and row 114 is the experiment that would replace that
-  with **[V]**.
+- It ran `openfx-runner` once at a pinned commit, so that one Filter render
+  is **[V]**; its other contexts, depths and threading remain its own
+  documentation **[B]**. The host needed seven patches to load a
+  support-library bundle, and those are named rather than treated as
+  another host's behaviour.
 - It is not a licence review. It reports the licence files; whether a BSD-3
   tree may copy a given file is a question for whoever ships it.

@@ -30,7 +30,7 @@ OpenFX `OFX_Release_1.5.1`):
 - Every `kOfx*` constant cited in `ofx-api-constants.md` exists in the pinned headers, including the
   three 1.5.1 additions and `ofxColour.h`.
 
-**Currency check, 2026-11-24** (external evidence, re-read before relying on it):
+**Currency check, 2026-12-05** (external evidence, re-read before relying on it):
 
 | Fact | Source | Label |
 | --- | --- | --- |
@@ -74,6 +74,17 @@ OpenFX `OFX_Release_1.5.1`):
 - **No colour-managed test.** The colour-management paragraph in `ofx-api-constants.md` is read from
   `ofxColour.h` and Blackmagic's release note; no host and no config were
   exercised **[I]** for the plug-in side.
+- **A third-party host rendered it (2026-12-05).** `openfx-runner` at pinned
+  commit `d245541` loaded `ReferenceGain.ofx.bundle` built at gain 2.0,
+  created a Filter instance, set the parameter, rendered one 64x64 EXR, and
+  exited 0. Decoded with ffmpeg, the frame is `mae 0.0`, `max 0.0` and
+  `alpha max 0.0` against `tests/openfx-runner/fixtures/golden.exr`
+  ([`report.json`](../evidence/2026-12-05-windows/openfx-runner/report.json)).
+  The host is Filter-context, float RGBA/Alpha, single-thread and
+  still-image only: those are its README's limits, and the seven host bugs
+  that had to be patched to load a support-library bundle are committed in
+  `tests/openfx-runner/host.patch`, not claimed as another host's
+  behaviour.
 
 **Executed elsewhere, not here [B]** (2026-11-22 field test: Windows 11, RTX 3060
 sm_86, CUDA 13.0 toolkit on a 13.5 driver, MSVC 19.44/19.50; logs and limits in
@@ -111,6 +122,7 @@ not the console transcript.
 
 | Host | Template | Path | Date | Evidence |
 |---|---|---|---|---|
+| `openfx-runner 0.1 (d2455412 + tests/openfx-runner/host.patch)` | reference | CPU | 2026-12-05 | [`report.json`](../evidence/2026-12-05-windows/openfx-runner/report.json) |
 | `Resolve Studio 21.2.0.5` | reference | CPU | 2026-11-25 | [`resolve-poc-report.json`](../evidence/2026-11-25-windows/resolve-poc-report.json) |
 | `Resolve Studio 21.2.0.5` | reference | CPU | 2026-11-25 | [`resolve-poc-gain-report.json`](../evidence/2026-11-25-windows/resolve-poc-gain-report.json) |
 | `Resolve Studio 21.2.0.5` | CUDA gain | GPU | 2026-11-26 | [`resolve-poc-cuda-gain-report.json`](../evidence/2026-11-26-windows/resolve-poc-cuda-gain-report.json) |
@@ -308,7 +320,7 @@ Every line below came out of that run; the logs are in
 
 | What | Command | Result |
 | --- | --- | --- |
-| Documentation | `python3 tools/check-docs.py` | 35 documents, 0 problems; includes the ONNX Runtime pin **[V]** |
+| Documentation | `python3 tools/check-docs.py` | 36 documents, 0 problems; includes the ONNX Runtime pin **[V]** |
 | Reference plug-in | `templates/minimal-ofx/test/run-tests.sh` | build, artifact and contract: 118 checks × 3 profiles plus 90 on the tiled pass, 0 failed **[V]** |
 | CUDA template, CPU path | `CPU_ONLY=1 templates/minimal-cuda-ofx/test/run-tests.sh` | 144 checks × 3 profiles, 0 failed; memcheck skipped, no valgrind **[V]** |
 | Inference template | `ONNXRUNTIME_ROOT=… ./build.sh`, then `test/run-tests.sh` | 168 checks per host profile plus 90 on the tiled pass, 0 failed **[V]** |

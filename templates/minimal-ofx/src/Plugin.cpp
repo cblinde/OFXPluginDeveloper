@@ -199,6 +199,20 @@ public:
         return false;
     }
 
+    // A host without tiling can take the source's region, but the action is
+    // still part of the contract: openfx-runner asks for it before a render
+    // and stops with "Property OfxImageEffectPropRegionOfDefinition not found"
+    // when the answer is empty (2026-12-05, evidence row 114).
+    bool getRegionOfDefinition(const OFX::RegionOfDefinitionArguments& args,
+                               OfxRectD& rod) override
+    {
+        if (!_srcClip->isConnected()) {
+            return false;
+        }
+        rod = _srcClip->getRegionOfDefinition(args.time);
+        return true;
+    }
+
 private:
     OFX::Clip* _dstClip;
     OFX::Clip* _srcClip;

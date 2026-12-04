@@ -944,6 +944,21 @@ It is the only layer that tests the product.
 Add host-specific rows from [`host-resolve.md`](host-resolve.md)
 for the hosts you actually support.
 
+A third-party host is a different row, not another acceptance session.
+`openfx-runner` (row 114, now closed) is a scriptable Rust host that loads a
+bundle, creates a Filter instance, renders an EXR and exits - and nothing in
+this repository wrote it, so it can disagree with our assumptions. Its job is
+`openfx-runner` in [`.github/workflows/linux.yml`](../.github/workflows/linux.yml):
+the reference bundle at gain 2.0 is rendered at 64x64, the frame is decoded with
+ffmpeg and compared to `tests/openfx-runner/fixtures/golden.exr` (source times
+two, clipped like the host's own frame). Measured `mae 0, max 0, alpha max 0`; the
+bound is written as `1e-6` in `tests/openfx-runner/thresholds.json`. What the
+run does **not** say is in that test's README: Filter context only, float RGBA/
+Alpha only, a single thread, one still image, no conformance checking - and the
+host needed seven patches of its own before it loaded a support-library bundle;
+those are committed in `tests/openfx-runner/host.patch`, not claimed as Resolve
+or Natron behaviour.
+
 ---
 
 ## 11. L9: failure injection
@@ -1120,6 +1135,12 @@ cd templates/onnx-inference-ofx && ONNXRUNTIME_ROOT=/path/to/ort \
 # Both exit 0 when every fault is caught.
 testkit/run-negative-controls.sh
 cmd //c testkit/run-negative-controls.bat      # the same controls, Windows
+
+# The third-party host, not ours and not a Resolve seat (row 114). The first
+# command builds a pinned checkout at build/openfx-runner; the second proves the
+# comparator without a host or a decoder.
+tests/openfx-runner/build-runner.sh
+python3 tests/openfx-runner/run.py --selftest
 ```
 
 The Python side has one pinned home, and the entry points prefer it over whatever

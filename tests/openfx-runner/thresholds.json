@@ -1,0 +1,11 @@
+{
+  "max_abs": 1e-6,
+  "alpha_max_abs": 1e-6,
+  "measured": {
+    "mae": 0.0,
+    "max": 0.0,
+    "alpha_mae": 0.0,
+    "alpha_max": 0.0
+  },
+  "note": "The golden is ffmpeg's colorchannelmixer source x 2, clipped to [0, 1] like the host's own frame. Measured exact on 2026-12-05 at 64x64; the bound is written so a later float difference fails by name rather than passing quietly."
+}

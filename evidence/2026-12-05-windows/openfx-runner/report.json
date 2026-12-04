@@ -1,0 +1,76 @@
+{
+  "host": "openfx-runner",
+  "bundle": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-test\\final\\bundle\\ReferenceGain.ofx.bundle",
+  "source": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\source.exr",
+  "golden": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\golden.exr",
+  "threshold": 1e-06,
+  "started": "2026-12-05T00:29:03",
+  "commands": [
+    {
+      "type": "CreatePlugin",
+      "bundle_name": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-test\\final\\bundle\\ReferenceGain",
+      "plugin_name": "com.ofxplugindeveloper.referencegain"
+    },
+    {
+      "type": "CreateInstance",
+      "plugin_name": "com.ofxplugindeveloper.referencegain",
+      "instance_name": "gain",
+      "context": "Filter"
+    },
+    {
+      "type": "SetParams",
+      "instance_name": "gain",
+      "values": [
+        [
+          "gain",
+          {
+            "type": "Double",
+            "v": 2.0
+          }
+        ]
+      ],
+      "call_instance_changed": false
+    },
+    {
+      "type": "Render",
+      "instance_name": "gain",
+      "inputs": {
+        "Source": {
+          "filename": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\source.exr"
+        }
+      },
+      "output_directory": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-test\\final",
+      "layout": {
+        "project_dims": [
+          64.0,
+          64.0
+        ]
+      },
+      "frame_range": [
+        0,
+        1
+      ],
+      "processing": {
+        "MultiThread": 1
+      }
+    },
+    {
+      "type": "DestroyInstance",
+      "instance_name": "gain"
+    },
+    {
+      "type": "UnloadPlugin",
+      "plugin_name": "com.ofxplugindeveloper.referencegain"
+    }
+  ],
+  "exit_code": 0,
+  "stdout": "",
+  "stderr": "",
+  "file": "build\\openfx-runner-test\\final\\0.exr",
+  "values": 16384,
+  "mae": 0.0,
+  "max": 0.0,
+  "alpha_mae": 0.0,
+  "alpha_max": 0.0,
+  "result": "PASS"
+}

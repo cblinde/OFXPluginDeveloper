@@ -1,0 +1,5 @@
+case 1: identical frames pass ... ok (0.0)
+case 2: a doubled frame fails ... ok (1.0)
+case 3: alpha is compared too ... ok (0.5)
+case 4: a size mismatch raises ... ok (raised RuntimeError: 4 values rendered, 8 expected)
+self-test: 0 case(s) failed

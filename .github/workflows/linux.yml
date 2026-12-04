@@ -551,3 +551,53 @@ jobs:
         shell: bash
         run: |
           echo "not built here: templates/minimal-vulkan-ofx/ - this job installs neither Vulkan headers nor glslang; the vulkan job builds it against lavapipe, windows.yml builds its CPU-only shell."
+
+  openfx-runner:
+    # Row 114: a third-party host, not ours and not a Resolve seat.
+    # `openfx-runner` at a pinned commit loads a support-library bundle,
+    # creates a Filter instance, sets gain, renders one EXR, and the test
+    # decodes that frame and the committed golden to float and compares
+    # them. The host is built from `tests/openfx-runner/host.patch`
+    # because its pinned commit does not load a bundle built on the C++
+    # support library; see that test's README for every hunk and for the
+    # Filter-only, float-only, single-thread, still-image limits that the
+    # job notice repeats.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+
+      - name: The host and its toolchain
+        # A missing ffmpeg is a harness failure, not a host refusal: the
+        # job says which before it builds anything.
+        run: |
+          set -euo pipefail
+          ffmpeg -version
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain stable
+          . "$HOME/.cargo/env"
+          tests/openfx-runner/build-runner.sh
+
+      - name: The reference bundle, gain 2.0
+        # gain 1.0 is a passthrough, and a host is allowed to skip render()
+        # in that case; 2.0 makes the frame a claim about render().
+        env:
+          REFERENCE_GAIN_DEFAULT: "2.0"
+        run: templates/minimal-ofx/build.sh
+
+      - name: Reference gain through the host
+        run: |
+          set -euo pipefail
+          python3 tests/openfx-runner/run.py --selftest
+          runner="$(tests/openfx-runner/build-runner.sh)"
+          python3 tests/openfx-runner/run.py \
+            --runner "$runner" \
+            --bundle templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle \
+            --json openfx-runner-report.json
+          python3 - <<'EOF'
+          import json
+          report = json.load(open("openfx-runner-report.json", encoding="utf-8"))
+          print("openfx-runner:", report["result"], "mae", report["mae"],
+          "max", report["max"], "alpha max", report["alpha_max"])
+          raise SystemExit(0 if report["result"] == "PASS" else 1)
+          EOF
