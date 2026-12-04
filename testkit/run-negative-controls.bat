@@ -4,15 +4,24 @@ rem
 rem Windows counterpart of run-negative-controls.sh: proves that contract_test
 rem detects faults instead of merely passing.
 rem
-rem Sixteen controls are fed to the same harness the templates use. Two are
+rem Twenty-three controls are fed to the same harness the templates use. Three are
 rem separate broken plug-ins (stub_bad_status.c answers describe with
-rem ReplyDefault, stub_bad_type.c declares the wrong parameter type). The rest
+rem ReplyDefault, stub_bad_type.c declares the wrong parameter type, and stub_sequence.c
+rem built with /DTIME_BLIND reads its gain at the current settings instead of at the
+rem frame's time). The rest
 rem are one stub built several ways: plain or internally tiled with the declared
 rem context read or ignored, a global effect that declares no context at all, a
 rem label that is never written and one that is, a mark in the four pointer
 rem layouts, a clip property that is re-read or cached, and one row written past
 rem the render window - the one fault only the destination's 0xa5 canary bytes
 rem can see, which is why this platform needs them most.
+rem Five more are the three failure-injection cases of row 118: a module registering two
+rem plug-ins (the same two exports either way, so the host has to ask by index), a
+rem device allocation that fails (the answer is kOfxStatGPUOutOfMemory plus a line
+rem saying so, and the fault is silence with the wrong status), and a shipped library
+rem that is present but unloadable (the module loads while it is intact and is refused
+rem once it is not). stub_cuda_alloc.c simulates the allocation - no CUDA runtime is
+rem linked - so these run with no device; a real failing cudaMalloc stays with the CUDA rows.
 rem
 rem The script succeeds only if every broken build exits non-zero *and* names the
 rem assertion, and every context-reading build passes. Those pairs are what make
@@ -111,6 +120,16 @@ call :stub roi_mark "/DDRAW_MARK" stub_roi_context.c || goto :bad_stub
 rem The canary control: one whole row past the render window. Nothing inside the
 rem buffer changes, so the guard bytes are the only check that can fail here.
 call :stub dst_past_window "/DPAST_WINDOW" stub_roi_context.c || goto :bad_stub
+rem The failure-injection stubs (backlog row 118).
+call :stub two_factories "/DTWO_FACTORIES" stub_sequence.c || goto :bad_stub
+call :stub cuda_alloc "" stub_cuda_alloc.c || goto :bad_stub
+call :stub cuda_silent "/DSILENT" stub_cuda_alloc.c || goto :bad_stub
+rem The shipped library: a real DLL beside the module, so the module loads
+rem while it does, and then a file that is not one.
+rem The module imports the DLL by the name it was built with, so the control
+rem corrupts that file: helper.ofx, which is a DLL here whatever it is called.
+call :stub helper "" library_helper.c || goto :bad_stub
+cl /nologo /LD /TC /std:c11 /W3 /D_CRT_SECURE_NO_WARNINGS /I "%INC%" "%HERE%negative-controls\stub_bad_deps.c" /Fe:"%TMPDIR%\bad_deps.ofx" /Fo:"%TMPDIR%\bad_deps.obj" /link "%TMPDIR%\helper.lib" /EXPORT:OfxGetNumberOfPlugins /EXPORT:OfxGetPlugin /IMPLIB:"%TMPDIR%\bad_deps.lib" >nul || goto :bad_stub
 
 echo == [3/4] varying source fixture ==
 >  "%TMPDIR%\fixture.ps1" echo $w = New-Object IO.BinaryWriter([IO.File]::Create('%TMPDIR%\roi_source.bin'))
@@ -122,7 +141,7 @@ for %%I in ("%TMPDIR%\roi_source.bin") do set "FIXSIZE=%%~zI"
 if not "%FIXSIZE%"=="36864" goto :bad_fixture
 echo   3 x 48 x 64 float32 = %FIXSIZE% bytes
 
-echo == [4/4] eighteen controls ==
+echo == [4/4] twenty-three controls ==
 set "SRC=%TMPDIR%\roi_source.bin"
 set "ROI=--clip Source --clip Output --concurrency-threads 0 --roi-context --size 64x48 --src ""%SRC%"""
 set "TILED=--clip Source --clip Output --concurrency-threads 0 --roi-context-tolerance 0.02 --size 64x48 --src ""%SRC%"""
@@ -188,6 +207,29 @@ call :control fail "mark drawn into a top-down, negative-pitch frame is mirrored
 set PAST="%TMPDIR%\dst_past_window.ofx" --id com.testkit.negative.pastwindow --clip Source --clip Output --concurrency-threads 0 --size 64x48 --src "%TMPDIR%\roi_source.bin"
 set ARGV=%PAST%
 call :control fail "a write one row past the render window" "destination canary broken"
+
+rem ---- the three failure-injection cases (backlog row 118) ------------------
+set "FARGS=--param gain:double --clip Source --clip Output --concurrency-threads 0 --size 64x48"
+
+set ARGV="%TMPDIR%\two_factories.ofx" --plugin-index 1 --id com.testkit.control.second %FARGS%
+call :control mention "a module registering two plug-ins reports both identifiers" "com.testkit.control.second"
+
+set ARGV="%TMPDIR%\two_factories.ofx" --plugin-index 0 --id com.testkit.control.second %FARGS%
+call :control fail "index 0 does not answer for the second identifier" "FAIL pluginIdentifier:"
+
+set ARGV="%TMPDIR%\cuda_alloc.ofx" --id com.testkit.control.cudaalloc --render-status GPUOutOfMemory %FARGS%
+call :control mention "a failed device allocation is answered with kOfxStatGPUOutOfMemory" "cuda alloc failed: cudaErrorMemoryAllocation"
+
+set ARGV="%TMPDIR%\cuda_silent.ofx" --id com.testkit.negative.cudaallocsilent --render-status GPUOutOfMemory %FARGS%
+call :control fail "a silent allocation failure is named, not accepted" "FAIL render status: kOfxStatErrUnknown (expected kOfxStatGPUOutOfMemory)"
+
+set ARGV="%TMPDIR%\bad_deps.ofx" --id com.testkit.negative.baddeps %FARGS%
+call :control pass "the module loads while its shipped library is intact" ""
+> "%TMPDIR%\helper.bin" echo this file is not a shared object
+copy /y "%TMPDIR%\helper.bin" "%TMPDIR%\helper.ofx" >nul || goto :bad_stub
+rem Windows names the module it refused and the loader error, not the dependency
+rem that made it refuse; the intact pass above is what makes the refusal the library.
+call :control fail "the shipped library is present but unloadable" "FAIL dlopen("
 
 echo.
 rmdir /s /q "%TMPDIR%" >nul 2>&1

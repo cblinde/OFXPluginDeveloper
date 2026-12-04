@@ -1,0 +1,21 @@
+# before: row 118's three cases are absent at HEAD (1d122dc)
+
+## the HEAD runner has eighteen controls and none of the three cases
+125:echo == [4/4] eighteen controls ==
+
+grep for the three subjects in the HEAD runner and the HEAD harness:
+  two_factories  0 hit(s)
+  plugin-index   0 hit(s)
+  cuda_alloc     0 hit(s)
+  render-status  0 hit(s)
+  bad_deps       0 hit(s)
+  library_helper 0 hit(s)
+
+## the HEAD harness cannot be told what status to expect
+usage: contract_test <plugin.ofx> --id <identifier> [--param name:type]...
+       [--clip name]... [--set name=value]... [--context <context>]
+
+error: unknown argument '--render-status'
+exit=2
+error: unknown argument '--plugin-index'
+exit=2

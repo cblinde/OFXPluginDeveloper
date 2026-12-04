@@ -189,9 +189,29 @@ static OfxPlugin plugin = {
   kOfxImageEffectPluginApi, 1, PLUGIN_ID, 1, 0, setHost, mainEntry
 };
 
+#if defined(TWO_FACTORIES)
+/* A second registered plug-in in the same module, with its own identifier. The
+ * export table is still the same two entry points, so a check that counts
+ * exports cannot tell this module from a one-plug-in one: only a host that walks
+ * the indexes and reads pluginIdentifier sees the difference. The harness asks by
+ * index (--plugin-index) and names what the module registers. */
+static OfxPlugin second = {
+  kOfxImageEffectPluginApi, 1, "com.testkit.control.second", 1, 0, setHost, mainEntry
+};
+
+int OfxGetNumberOfPlugins(void) { return 2; }
+
+OfxPlugin* OfxGetPlugin(int nth)
+{
+  if (nth == 0) return &plugin;
+  if (nth == 1) return &second;
+  return 0;
+}
+#else
 int OfxGetNumberOfPlugins(void) { return 1; }
 
 OfxPlugin* OfxGetPlugin(int nth)
 {
   return nth == 0 ? &plugin : 0;
 }
+#endif

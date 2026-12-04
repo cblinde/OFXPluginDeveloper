@@ -3,7 +3,7 @@
 #
 # Proves that contract_test detects faults instead of merely passing.
 #
-# Eighteen controls are fed to the same harness the templates use. Three are
+# Twenty-three controls are fed to the same harness the templates use. Three are
 # separate broken plug-ins (stub_bad_status.c answers describe with ReplyDefault,
 # stub_bad_type.c declares the wrong parameter type, and stub_sequence.c built
 # with -DTIME_BLIND reads its gain at the current settings instead of at the
@@ -13,6 +13,13 @@
 # the four pointer layouts, a clip property that is re-read or cached, and one
 # row written past the render window, which only the destination's canary bytes
 # can see.
+# Five more are the three failure-injection cases of row 118: a module registering two
+# plug-ins (the same two exports either way, so the host has to ask by index), a
+# device allocation that fails (the answer is kOfxStatGPUOutOfMemory plus a line
+# saying so, and the fault is silence with the wrong status), and a shipped library
+# that is present but unloadable (the module loads while it is intact and is refused
+# once it is not). stub_cuda_alloc.c simulates the allocation - no CUDA runtime is
+# linked - so these run with no device; a real failing cudaMalloc stays with the CUDA rows.
 #
 # The script succeeds only if every broken build exits non-zero *and* names the
 # assertion, and every context-reading build passes. Those pairs are what make
@@ -22,7 +29,7 @@
 # variant without needing the ONNX template's model or bundle.
 #
 # ../run-tests.sh runs this after the template suites, and its Windows
-# counterpart - run-negative-controls.bat, the same eighteen controls built with
+# counterpart - run-negative-controls.bat, the same twenty-three controls built with
 # MSVC - after them on that platform. Both exit 0 when every fault is caught, so
 # neither turns a green run red; run-tests.sh skips this stage by name when no C
 # compiler is installed rather than pretending it ran. Run it directly to read
@@ -99,6 +106,20 @@ cc -shared -fPIC -std=c99 -I "${INC}" \
 # way to check.
 cc -shared -fPIC -std=c99 -I "${INC}" \
    -o "${TMP}/dst_past_window.ofx" -DPAST_WINDOW "${HERE}/negative-controls/stub_roi_context.c"
+# The failure-injection stubs (row 118). The two-factory build is stub_sequence.c
+# with a second registration; the allocation pair is one source one decision
+# apart; the shipped library is a real shared object beside the module that is
+# replaced with a file that is not one.
+cc -shared -fPIC -std=c99 -I "${INC}" -o "${TMP}/two_factories.ofx" \
+   -DTWO_FACTORIES "${HERE}/negative-controls/stub_sequence.c"
+cc -shared -fPIC -std=c99 -I "${INC}" -o "${TMP}/cuda_alloc.ofx" \
+   "${HERE}/negative-controls/stub_cuda_alloc.c"
+cc -shared -fPIC -std=c99 -I "${INC}" -o "${TMP}/cuda_silent.ofx" -DSILENT \
+   "${HERE}/negative-controls/stub_cuda_alloc.c"
+cc -shared -fPIC -o "${TMP}/libhelper.so.1" "${HERE}/negative-controls/library_helper.c"
+cc -shared -fPIC -std=c99 -I "${INC}" -o "${TMP}/bad_deps.ofx" \
+   -L "${TMP}" -l:libhelper.so.1 -Wl,-rpath,'$ORIGIN' \
+   "${HERE}/negative-controls/stub_bad_deps.c"
 
 # The harness's default source is one constant colour, and a box filter over a
 # constant image has no seam to find: every window would agree no matter what
@@ -166,6 +187,34 @@ run_pass()
     return
   fi
   echo "  passed, as a plug-in following the pattern must"
+}
+
+# A pass that has to say something: the two-factory and allocation controls are not
+# proven by exit 0 alone. A host that answered the first registered plug-in while it
+# was asked for the second would pass run_pass, and an allocation failure that
+# produced the right status without a line would too, so the output must name it.
+run_pass_mentioning()
+{
+  local title="$1" expected="$2"; shift 2
+  local output status
+  output="$("${BIN}" "$@" 2>&1)"
+  status=$?
+  printf '
+--- negative control: %s ---
+' "${title}"
+  printf '%s
+' "${output}" | sed 's/^/  /'
+  if [[ ${status} -ne 0 ]]; then
+    echo "  CONTROL FAILED: the harness rejected the passing half of the pair" >&2
+    fail=1
+    return
+  fi
+  if [[ "${output}" != *"${expected}"* ]]; then
+    echo "  CONTROL FAILED: the run passed but never said '${expected}'" >&2
+    fail=1
+    return
+  fi
+  echo "  passed and named: ${expected}"
 }
 
 # A pass that also has to name a line: without that, a check could pass because it
@@ -281,6 +330,39 @@ PAST_ARGS=(--clip Source --clip Output --concurrency-threads 0
 run_control "a write one row past the render window" \
   "destination canary broken" \
   "${TMP}/dst_past_window.ofx" --id com.testkit.negative.pastwindow "${PAST_ARGS[@]}"
+
+# ---- the three failure-injection cases (backlog row 118) ---------------------
+FAILURE_ARGS=(--param gain:double --clip Source --clip Output --concurrency-threads 0
+              --size 64x48)
+
+run_pass_mentioning "a module registering two plug-ins reports both identifiers" \
+  "com.testkit.control.second" \
+  "${TMP}/two_factories.ofx" --plugin-index 1 --id com.testkit.control.second \
+  "${FAILURE_ARGS[@]}"
+
+run_control "index 0 does not answer for the second identifier" \
+  '(expected "com.testkit.control.second")' \
+  "${TMP}/two_factories.ofx" --plugin-index 0 --id com.testkit.control.second \
+  "${FAILURE_ARGS[@]}"
+
+run_pass_mentioning "a failed device allocation is answered with kOfxStatGPUOutOfMemory" \
+  "cuda alloc failed: cudaErrorMemoryAllocation" \
+  "${TMP}/cuda_alloc.ofx" --id com.testkit.control.cudaalloc \
+  --render-status GPUOutOfMemory "${FAILURE_ARGS[@]}"
+
+run_control "a silent allocation failure is named, not accepted" \
+  "FAIL render status: kOfxStatErrUnknown (expected kOfxStatGPUOutOfMemory)" \
+  "${TMP}/cuda_silent.ofx" --id com.testkit.negative.cudaallocsilent \
+  --render-status GPUOutOfMemory "${FAILURE_ARGS[@]}"
+
+# The module loads while its shipped library does, so the refusal below is the
+# corruption and not a loader path that never worked: that is the pair.
+run_pass "the module loads while its shipped library is intact" \
+  "${TMP}/bad_deps.ofx" --id com.testkit.negative.baddeps "${FAILURE_ARGS[@]}"
+printf 'this file is not a shared object\n' > "${TMP}/libhelper.so.1"
+run_control "the shipped library is present but unloadable" \
+  "libhelper.so.1" \
+  "${TMP}/bad_deps.ofx" --id com.testkit.negative.baddeps "${FAILURE_ARGS[@]}"
 
 echo
 if [[ ${fail} -ne 0 ]]; then

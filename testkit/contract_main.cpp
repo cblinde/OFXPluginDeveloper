@@ -99,6 +99,8 @@ std::string statusName(OfxStatus s) {
     case kOfxStatErrBadHandle: return "kOfxStatErrBadHandle";
     case kOfxStatErrBadIndex: return "kOfxStatErrBadIndex";
     case kOfxStatErrValue: return "kOfxStatErrValue";
+    case kOfxStatGPUOutOfMemory: return "kOfxStatGPUOutOfMemory";
+    case kOfxStatGPURenderFailed: return "kOfxStatGPURenderFailed";
     case kOfxStatReplyYes: return "kOfxStatReplyYes";
     case kOfxStatReplyNo: return "kOfxStatReplyNo";
     case kOfxStatReplyDefault: return "kOfxStatReplyDefault";
@@ -231,6 +233,16 @@ struct Spec {
   bool expectNonIdentity = false;
   bool expectNotIdentityAfterSet = false;
   bool byteDstRejected = false;
+  // --plugin-index N: which registered plug-in the host asks for. A module's
+  // export table always holds the same two entry points; how many plug-ins it
+  // registers is an answer those functions give, so only a host that walks the
+  // indexes sees the difference.
+  int pluginIndex = 0;
+  // --render-status NAME: the render is expected to fail with this status. The
+  // identity and non-identity flags expect success, and a failing render has no
+  // frame to compare against the golden or the parameter change.
+  bool renderStatusGiven = false;
+  OfxStatus renderStatus = kOfxStatOK;
   // --depth half|byte: hand the plug-in source and destination images of that
   // depth and require the frame it produces. Repeatable, so one run covers every
   // depth a plug-in declares. The expectation is the source as the image stores
@@ -1247,8 +1259,21 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     return failCycle(host);
   }
 
-  OfxPlugin* p = module.plugin(0);
-  if (!check("OfxGetPlugin(0) returns a plug-in", p != nullptr)) return failCycle(host);
+  // What a host sees, not what the export table holds: the number of plug-ins
+  // and their identifiers are named before the index is used, so a module that
+  // registers two is reported as two rather than looking like one.
+  std::string registered;
+  for (int index = 0; index < count; ++index) {
+    const OfxPlugin* each = module.plugin(index);
+    if (!each || !each->pluginIdentifier) continue;
+    registered += (registered.empty() ? "" : ", ") + std::string(each->pluginIdentifier);
+  }
+  std::printf("module registers %d plug-in(s): %s\n", count, registered.c_str());
+  OfxPlugin* p = module.plugin(spec.pluginIndex);
+  if (!check("OfxGetPlugin(" + std::to_string(spec.pluginIndex) + ") returns a plug-in",
+             p != nullptr)) {
+    return failCycle(host);
+  }
 
   const char* api = p->pluginApi ? p->pluginApi : "";
   const char* id = p->pluginIdentifier ? p->pluginIdentifier : "";
@@ -1483,6 +1508,18 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
   // phase it never finished.
   stage("render");
   const OfxStatus renderStatus = host.render(0.0, window);
+  if (spec.renderStatusGiven) {
+    // A render whose first device allocation failed has no frame, so the status
+    // is the whole answer and the checks behind it have nothing to compare. The
+    // cycle ends here on purpose: destroyInstance and unload are the checks of a
+    // cycle that rendered, and a control for a failed render would otherwise
+    // count them as passed.
+    if (!check("render status", renderStatus == spec.renderStatus,
+               statusName(renderStatus) + " (expected " + statusName(spec.renderStatus) + ")")) {
+      return failCycle(host);
+    }
+    return true;
+  }
   if (!check("kOfxImageEffectActionRender", renderStatus == kOfxStatOK, statusName(renderStatus))) {
     return failCycle(host);
   }
@@ -2191,7 +2228,9 @@ int main(int argc, char** argv) {
                  "usage: contract_test <plugin.ofx> --id <identifier> [--param name:type]...\n"
                  "       [--clip name]... [--set name=value]... [--context <context>]\n"
                  "       [--identity] [--non-identity] [--not-identity-after-set]\n"
-                 "       [--byte-dst-rejected]\n"
+                 "       [--byte-dst-rejected] [--plugin-index N]\n"
+                 "       [--render-status ok|GPUOutOfMemory|GPURenderFailed|ErrUnsupported|\n"
+                 "                      ErrUnknown|ReplyDefault]\n"
                  "       [--depth float|half|byte]...\n"
                  "       [--negative-pitch] [--image-origin top|bottom] [--mark X,Y] [--set-status-only]\n"
                  "       [--src file --golden file --size WxH] [--src-bounds-inset N]\n"
@@ -2344,6 +2383,27 @@ int main(int argc, char** argv) {
       spec.depths.push_back(depth);
     } else if (a == "--byte-dst-rejected") {
       spec.byteDstRejected = true;
+    } else if (a == "--plugin-index") {
+      spec.pluginIndex = std::atoi(next("--plugin-index").c_str());
+      if (spec.pluginIndex < 0) {
+        std::fprintf(stderr, "error: --plugin-index wants 0 or more\n");
+        return 2;
+      }
+    } else if (a == "--render-status") {
+      const std::string name = next("--render-status");
+      spec.renderStatusGiven = true;
+      if (name == "ok") spec.renderStatus = kOfxStatOK;
+      else if (name == "GPUOutOfMemory") spec.renderStatus = kOfxStatGPUOutOfMemory;
+      else if (name == "GPURenderFailed") spec.renderStatus = kOfxStatGPURenderFailed;
+      else if (name == "ErrUnsupported") spec.renderStatus = kOfxStatErrUnsupported;
+      else if (name == "ErrUnknown") spec.renderStatus = kOfxStatErrUnknown;
+      else if (name == "ReplyDefault") spec.renderStatus = kOfxStatReplyDefault;
+      else {
+        std::fprintf(stderr, "error: --render-status %s is not one of ok, GPUOutOfMemory, "
+                             "GPURenderFailed, ErrUnsupported, ErrUnknown, ReplyDefault\n",
+                     name.c_str());
+        return 2;
+      }
     } else if (a == "--src-bounds-inset") {
       spec.srcBoundsInset = std::atoi(next("--src-bounds-inset").c_str());
     } else if (a == "--dst-bounds-inset") {

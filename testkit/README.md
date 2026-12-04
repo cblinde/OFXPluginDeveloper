@@ -29,8 +29,8 @@ here links the plug-in: the binary under test is whatever `build.sh` produced.
 | `build-contract-test.sh` | compiles the two files into one binary, finding the OFX headers from the template's CMake cache |
 | `build-contract-test.bat` | the same build under MSVC; the loader path in `contract_main.cpp` is `LoadLibraryExW` there |
 | `check-ofx-artifact.bat` | Windows counterpart of the `nm`/`readelf` checks: `dumpbin /exports` must show exactly the two entry points, `cuobjdump -lelf` the cubins. It finds both tools itself (PATH, `VCToolsInstallDir`, vswhere, `CUDA_PATH`); every `build.bat` calls it with `--strict`, so a tool it cannot find fails the build instead of skipping. It counts lines with `set /a` and matches export rows on the eight-digit RVA column, never with the legacy `find` or a loose `[0-9A-Fa-f]*`, which Git-for-Windows' GNU `find` and dumpbin's `00000000 characteristics` header respectively turn into a hung build and a miscount ([`../references/cmake-and-linking.md`](../references/cmake-and-linking.md) §5) |
-| `negative-controls/` | three deliberately broken plug-ins (describe answers `ReplyDefault`, `gain` declared as an integer, and a gain read at the current settings instead of the frame's time) plus one ROI stub built eleven ways (plain or internally tiled with the context read or ignored, two for the label check — one that never writes the label, one that does — one that draws a mark at a fixed position, two that echo the source clip's `mediaID` label, one re-reading it per render and one caching the first answer, and one that declares no context region at all), so the harness is shown to fail when it should and to pass a plug-in that follows the pattern |
-| `run-negative-controls.sh` | builds those eighteen controls, asserts each fault is rejected with the right message, and that the context-reading, label-writing, clip-re-reading and time-aware builds pass while the mark build passes only in both bottom-up layouts, the clip-caching build fails on the second media id and the time-blind build's second frame is bit-identical to its first |
+| `negative-controls/` | three deliberately broken plug-ins (describe answers `ReplyDefault`, `gain` declared as an integer, and a gain read at the current settings instead of the frame's time) plus one ROI stub built eleven ways (plain or internally tiled with the context read or ignored, two for the label check — one that never writes the label, one that does — one that draws a mark at a fixed position, two that echo the source clip's `mediaID` label, one re-reading it per render and one caching the first answer, one that declares no context region at all, one that fails its first device allocation with `kOfxStatGPUOutOfMemory` and a `-DSILENT` twin that fails it silently, and one that registers two plug-ins), plus `library_helper.c`, the shared object the unloadable-library control corrupts to make its module unloadable, so the harness is shown to fail when it should and to pass a plug-in that follows the pattern |
+| `run-negative-controls.sh` | builds those twenty-three controls, asserts each fault is rejected with the right message, and that the context-reading, label-writing, clip-re-reading and time-aware builds pass while the mark build passes only in both bottom-up layouts, the clip-caching build fails on the second media id and the time-blind build's second frame is bit-identical to its first |
 | `selftest-compare.sh` / `.bat` | the comparator's own test: `contract_test --selftest-compare` runs the truth table of the golden comparison (identical, sub-LSB, over the bound, size mismatch, NaN, infinity, a reference corrupt at one pixel) plus the reference lookup (platform variant, `.fuzz` sidecar, CLI override). A comparison that cannot fail is not a test, so this one is shown failing on each defect it exists to catch |
 
 ### Host profiles, references and thread counts
@@ -145,6 +145,7 @@ landed on; full frame only, since an inset destination moves the row origin),
 gain-like parameter at 0/1/2 seconds with 1/2/3 and render each frame on the
 same instance (the second frame must differ from the first, and the frame at
 0.5 must be the source times 1.5, not a snap to the next key),
+`--plugin-index N` to ask for the N-th registered plug-in when a module registers more than one (the run prints every identifier the module registers), `--render-status NAME` to require a render to end with `GPUOutOfMemory`, `GPURenderFailed`, `ErrUnsupported`, `ErrUnknown` or `ReplyDefault` instead of succeeding (a status run returns as soon as the status matches, since there is no frame to compare),
 `--metrics-only` to replace the byte bound with the metric bounds below (a lossy
 path is supposed to differ), `--psnr-min D` / `--ssim-min D` to require the
 golden comparison to score at least those values - a failing one is named with
@@ -372,7 +373,7 @@ and device-code claims are checked on the platform too - and a missing `dumpbin`
 fails the build rather than turning the check into a skip.
 
 `testkit/run-negative-controls.sh` proves the harness is not a rubber stamp, and
-`testkit/run-negative-controls.bat` is the same eighteen controls on Windows. The
+`testkit/run-negative-controls.bat` is the same twenty-three controls on Windows. The
 `.bat` runs there. `./run-tests.sh` runs both, each on its own platform, as the
 last stage before the summary, and skips the stage by name when there is no C
 compiler. Both exit 0 only when every fault is caught, so neither turns a green

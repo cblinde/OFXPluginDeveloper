@@ -442,9 +442,9 @@ and the templates share it rather than each carrying a copy.
 | `testkit/fake_host.cpp` | ~2,400 | the five suites + message suite, the object model (descriptor, instance, clips, parameters, images) |
 | `testkit/contract_main.cpp` | ~2,000 | the checks, the `dlopen`, and the command line |
 | `testkit/build-contract-test.sh` | ~50 | compiles both into one binary; finds headers from the template's `CMakeCache.txt` |
-| `testkit/negative-controls/` | 3 stubs + 1 eleven-way | deliberately broken plug-ins that prove the harness fails, plus one ROI stub built plain or internally tiled with the context read or ignored, twice more for the label check (`-DNO_LABEL` never writes it, `-DWITH_LABEL` does), once that draws a mark (`-DDRAW_MARK`), and once that answers `GetRegionsOfInterest` with the request itself (`-DROI_SELF`, a global effect). The third stub is the temporal pair: `stub_sequence.c` reads gain at the frame's time, and `-DTIME_BLIND` reads the current value instead |
-| `testkit/run-negative-controls.bat` | ~295 | the same eighteen controls on Windows: `cl /LD /TC` DLLs with `/link /EXPORT` for the two entry points (a PE image exports nothing by default), the harness from `build-contract-test.bat`, and the varying source fixture written by PowerShell and size-checked; `./run-tests.sh` runs it there |
-| `testkit/run-negative-controls.sh` | ~271 | builds the eighteen controls, asserts each fault is rejected with the right message **and** that the context-reading, label-writing, clip-re-reading and time-aware builds pass while the mark build passes only in the bottom-up layouts, the clip-caching build fails on the second media id and the time-blind build's frame is bit-identical to the previous one |
+| `testkit/negative-controls/` | 6 stubs + 1 eleven-way | deliberately broken plug-ins that prove the harness fails, plus one ROI stub built plain or internally tiled with the context read or ignored, twice more for the label check (`-DNO_LABEL` never writes it, `-DWITH_LABEL` does), once that draws a mark (`-DDRAW_MARK`), and once that answers `GetRegionsOfInterest` with the request itself (`-DROI_SELF`, a global effect). The third stub is the temporal pair: `stub_sequence.c` reads gain at the frame's time, and `-DTIME_BLIND` reads the current value instead. The next two are row 118's failure injections: `stub_cuda_alloc.c` fails the first device allocation the way `cudaMalloc` does and answers `kOfxStatGPUOutOfMemory` with a line (`-DSILENT` returns the wrong status and says nothing), the allocation itself simulated because no CUDA runtime is linked; `stub_bad_deps.c` imports `ofx_testkit_helper` from `library_helper.c` built beside it, so the module loads while that library does and is refused once the file is replaced with something that is not a shared object |
+| `testkit/run-negative-controls.bat` | ~295 | the same twenty-three controls on Windows: `cl /LD /TC` DLLs with `/link /EXPORT` for the two entry points (a PE image exports nothing by default), the harness from `build-contract-test.bat`, and the varying source fixture written by PowerShell and size-checked; `./run-tests.sh` runs it there |
+| `testkit/run-negative-controls.sh` | ~271 | builds the twenty-three controls, asserts each fault is rejected with the right message **and** that the context-reading, label-writing, clip-re-reading and time-aware builds pass while the mark build passes only in the bottom-up layouts, the clip-caching build fails on the second media id and the time-blind build's frame is bit-identical to the previous one |
 
 Coverage, precisely: all **18** `OfxPropertySuiteV1` functions (including the `*N`
 and `propGetDimension` variants), all **13** `OfxImageEffectSuiteV1` functions,
@@ -986,6 +986,29 @@ two plugs apart - the aware build passes, the `-DTIME_BLIND` build fails with
 the *aware* build failed the same line and the blind one passed, which is what
 the before run records ([`before.log`](../evidence/2026-12-04-temporal/before.log),
 [`after.log`](../evidence/2026-12-04-temporal/after.log)).
+Three of the rows above are now exercised rather than described, by controls in
+`testkit/negative-controls/` that the negative-control runners build and run on
+every push. **Device out of memory**: `stub_cuda_alloc.c` makes its first device
+allocation fail and answers `kOfxStatGPUOutOfMemory` with a line saying so;
+`--render-status GPUOutOfMemory` makes the harness assert that answer, and the
+`-DSILENT` twin returns `kOfxStatErrUnknown` silently and is reported as a
+failure (`FAIL render status: kOfxStatErrUnknown (expected
+kOfxStatGPUOutOfMemory)`). The allocation is simulated - no CUDA runtime is
+linked - because the row needs the plug-in's answer, not a driver; a real failing
+`cudaMalloc` stays with the CUDA rows. **Two registered plug-ins**: the same
+`stub_sequence.c` built with `-DTWO_FACTORIES` registers a second identifier, and
+`--plugin-index N` makes the host ask by index, so a pass has to print
+`module registers 2 plug-in(s): <first>, <second>` and answer for the second id;
+index 0 answers with the first id and is the control. **An unloadable shipped
+library**: `stub_bad_deps.c` imports a symbol from `library_helper.c` built beside
+it and loads while that file is a shared object; the file is then replaced with
+text, and the loader's refusal is asserted (`libhelper.so.1` on Linux, the
+module and the loader error on Windows, where the loader names the module it
+refused). Both runners execute all five and exit 0 only when every expected
+failure was named and every passing half passed ([Windows after
+run](../evidence/2026-12-04-failure-controls/after.log), [the state before
+them](../evidence/2026-12-04-failure-controls/before.log)).
+
 
 ---
 
