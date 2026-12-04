@@ -427,6 +427,14 @@ run_tool_self_tests() {
   echo "== environment probe: a missing capability must block its suite =="
   "${documentation_python}" "${ROOT}/tools/probe-env.py" --self-test
 
+  # A metric floor is a gate only if it can fail, so the comparison and the
+  # report parser are shown on their truth table before the matrix is credited.
+  # No bundle and no host: the fixtures are compared by the harness the CI job
+  # builds, and this checks the arithmetic around it.
+  echo
+  echo "== fixture thresholds self-test: a value under its floor must be named =="
+  "${documentation_python}" "${ROOT}/tools/check-fixtures.py" --selftest
+
   # The Resolve suite needs a host; its two host-free halves do not.
   echo
   echo "== resolve pixel checks: a uniform, black or wrong-sized frame must fail =="
@@ -456,6 +464,7 @@ summary_tool_tests() {
   echo "  environment probe self-test     (tools/probe-env.py --self-test)"
   echo "  runtime inspection self-test    (tools/check-runtime.py --self-test)"
   echo "  frame benchmark self-test       (tools/bench-frames.py --selftest)"
+  echo "  fixture thresholds self-test    (tools/check-fixtures.py --selftest)"
   echo "  resolve pixel checks            (tests/resolve/checks.py)"
   echo "  resolve stale-file test         (tests/resolve/test_stale_file.py)"
   if [[ "${fixtures}" == "ran" ]]; then

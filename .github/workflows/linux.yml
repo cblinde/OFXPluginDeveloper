@@ -183,12 +183,38 @@ jobs:
           set -o pipefail
           python3 tools/bench-frames.py             --templates minimal-ofx             --sizes 1920x1080,3840x2160,96x54             --frames 30 --warmup 5             --baseline tests/bench/cpu-baseline.json             --json bench.json 2>&1 | tee bench.log
 
-      - name: Upload the log
+      - name: The contract harness, for the fixture matrix
+        # The include directory is the one the template's own build recorded, so
+        # this step cannot disagree with the bundle it just compiled.
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd templates/minimal-ofx
+          inc="$(sed -n 's/^OFX_SOURCE_DIR:PATH=//p' build/CMakeCache.txt | head -1)"
+          ../../testkit/build-contract-test.sh "$PWD/build/contract_test" "${inc}"
+
+      - name: The visual-regression fixture matrix
+        # Ten committed fixtures against their measured PSNR/SSIM floors: the
+        # numbers live in tests/fixtures/thresholds.json, and the harness fails
+        # the run when a fixture scores under one.
+        shell: bash
+        run: |
+          set -o pipefail
+          bundle="$(find templates/minimal-ofx/build/bundle -name ReferenceGain.ofx | head -1)"
+          python3 tools/check-fixtures.py \
+            --harness templates/minimal-ofx/build/contract_test \
+            --bundle "${bundle}" \
+            --json fixtures.json 2>&1 | tee fixtures.log
+
+      - name: Upload the logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: linux-bench-log
-          path: bench.log
+          path: |
+            bench.log
+            fixtures.log
+            fixtures.json
           if-no-files-found: warn
 
   vulkan:

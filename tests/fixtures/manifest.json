@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "generator": "tools/make-fixtures.py",
+  "format": "planar RGB, float32 little-endian, width*height*3 floats",
+  "fixtures": [
+    {
+      "name": "gradient",
+      "class": "gradient",
+      "width": 64,
+      "height": 48,
+      "file": "gradient.rgb",
+      "bytes": 36864,
+      "sha256": "5eeffdcbc26f7a5eccdbc80cf69d93e1a9ff6ef23b1c7e46adf5bc2bc9960232",
+      "description": "a linear ramp in x and y: what an 8-bit round trip costs least"
+    },
+    {
+      "name": "edge",
+      "class": "edge",
+      "width": 64,
+      "height": 48,
+      "file": "edge.rgb",
+      "bytes": 36864,
+      "sha256": "be866b8be77aa8831fcce60dcee7fdf251c88a6b677d8f030fe1cb331e8ed730",
+      "description": "a hard 0/1 edge with one half-value column: a blur moves it most"
+    },
+    {
+      "name": "texture",
+      "class": "texture",
+      "width": 64,
+      "height": 48,
+      "file": "texture.rgb",
+      "bytes": 36864,
+      "sha256": "be23e2bb746bb6376046423e38ee15a049857e1fbb870a31021fd272cfc05db8",
+      "description": "a 2-pixel checker: high frequency, so the blur averages it away"
+    },
+    {
+      "name": "noise",
+      "class": "noise",
+      "width": 64,
+      "height": 48,
+      "file": "noise.rgb",
+      "bytes": 36864,
+      "sha256": "9120625314b752b575570a4e0716dbdf41fcd087d89245196ab3721463264593",
+      "description": "a fixed integer hash per pixel: no structure for either degradation"
+    },
+    {
+      "name": "transparent",
+      "class": "transparent",
+      "width": 64,
+      "height": 48,
+      "file": "transparent.rgb",
+      "bytes": 36864,
+      "sha256": "a6a7775c01b199d689bce082379fc6605e3445f0f77e52ccfa8533e7b44d3d9b",
+      "description": "a soft disc of premultiplied colour on black - alpha is carried as the colour a compositor hands over, because the reference is RGB"
+    },
+    {
+      "name": "premultiplied",
+      "class": "premultiplied",
+      "width": 64,
+      "height": 48,
+      "file": "premultiplied.rgb",
+      "bytes": 36864,
+      "sha256": "94f72195d8edddb75e5a166623a790be3d6aefb934487b94a672884f17544aed",
+      "description": "a colour ramp multiplied by a horizontal alpha ramp"
+    },
+    {
+      "name": "hdr",
+      "class": "hdr-highlight",
+      "width": 64,
+      "height": 48,
+      "file": "hdr.rgb",
+      "bytes": 36864,
+      "sha256": "55081442f6da869b18829e8d261aff8142f27af66b4ce7eeffc7bb0625d90177",
+      "description": "an 8.0 highlight on a 0.5 gradient: peak is 8, not 1, so PSNR names it"
+    },
+    {
+      "name": "widegamut",
+      "class": "wide-gamut",
+      "width": 64,
+      "height": 48,
+      "file": "widegamut.rgb",
+      "bytes": 36864,
+      "sha256": "927af5663a02f96fdc698ccc62525cb922f0417d68a3673bd7dcbf233f08540b",
+      "description": "saturated primaries and secondaries in 8-column blocks"
+    },
+    {
+      "name": "extreme",
+      "class": "extreme-value",
+      "width": 37,
+      "height": 23,
+      "file": "extreme.rgb",
+      "bytes": 10212,
+      "sha256": "6bedb47bd8ef408574353730cbe30a29e49f3ffe5b32e059398e56be8a999986",
+      "description": "0, 1, 65504 (the largest finite half), 6e-8 and -1 by position"
+    },
+    {
+      "name": "odd",
+      "class": "odd-dimension",
+      "width": 37,
+      "height": 23,
+      "file": "odd.rgb",
+      "bytes": 10212,
+      "sha256": "8287d16bdf1e9e3f58e1ba76e8f53080758f468b39f8a7161afc241ed5246860",
+      "description": "37x23, so a block size or a tiling that assumes 64x48 or an even width shows up here"
+    }
+  ]
+}

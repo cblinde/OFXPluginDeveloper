@@ -144,7 +144,18 @@ landed on; full frame only, since an inset destination moves the row origin),
 `--set-status-only` when the parameter is not a gain, `--sequence NAME` to key a
 gain-like parameter at 0/1/2 seconds with 1/2/3 and render each frame on the
 same instance (the second frame must differ from the first, and the frame at
-0.5 must be the source times 1.5, not a snap to the next key), and
+0.5 must be the source times 1.5, not a snap to the next key),
+`--metrics-only` to replace the byte bound with the metric bounds below (a lossy
+path is supposed to differ), `--psnr-min D` / `--ssim-min D` to require the
+golden comparison to score at least those values - a failing one is named with
+its measured number, `golden psnr 60.172 >= 60 dB` - and `--json FILE` to write
+`{"checks","skipped","failed","metrics":[{"golden","psnr_db",
+"psnr_infinite","ssim","mse","peak","valid"}]}` (`null` PSNR with
+`psnr_infinite: true` for an identical pair), which is what
+`tools/check-fixtures.py` reads and `tests/fixtures/thresholds.json` was
+measured with. PSNR uses the larger magnitude of either frame as its peak, so
+a highlight above 1.0 is reported at its own scale; SSIM is single-scale on
+luma, not MS-SSIM and not LPIPS. And
 `--label-param
 NAME[=VALUE]` for a string the plug-in sets itself (a read-only label): read
 after the first render, the value must be **written by the plug-in** and

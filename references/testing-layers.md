@@ -714,6 +714,52 @@ that number ever drops to zero, the halo is no longer doing anything and the
 positive test has stopped proving anything. Add this control to any test whose
 pass condition is "A equals B".
 
+**Metrics beyond a maximum deviation.** A pixel bound says *some* pixel moved;
+it does not say how much of the image changed. The contract harness now reports
+both: `--psnr-min D`, `--ssim-min D` and `--json FILE` in
+`testkit/contract_main.cpp`, over exactly the two frames the byte comparison
+already read, so a number and the run that produced it are the same check. PSNR
+is `10·log10(peak²/MSE)` over RGB with `peak` the **larger magnitude in either
+frame** (written into the report), because a highlight above 1.0 otherwise scores
+against a scale the image does not use; SSIM is single-scale on luma
+(0.299/0.587/0.114) with an 8×8 box window stepped 4 pixels and
+`C1=(0.01L)²`, `C2=(0.03L)²` - it is not MS-SSIM and not LPIPS, and the tree has
+no learned metric. `--metrics-only` relaxes the byte bound for a lossy path; the
+metric bounds still apply, and a failure names its number (`golden psnr 60.172 >=
+99 dB`). Three self-test cases in `--selftest-compare` keep the arithmetic
+honest: an inverted frame must score a negative SSIM rather than a near-perfect
+one, the same inversion still needs a finite PSNR, and a one-pixel shift must
+lose SSIM without becoming a different number.
+
+**Ten fixtures and thresholds measured, not chosen.** `tests/fixtures/` holds a
+gradient, a hard edge, a 2-pixel checker, a fixed-hash noise field, a soft disc
+written as premultiplied colour, a premultiplied ramp, an 8.0 highlight, six
+wide-gamut blocks, a 37×23 image of `0/1/65504/6e-8/-1`, and a 37×23 ramp with
+one zero column - planar RGB floats, the same format `--src`/`--golden` read, with
+`manifest.json` and a SHA-256 per file and `tools/make-fixtures.py` (`--check`
+re-derives and compares) as their provenance, the way the ONNX golden beside its
+generator works. `tools/check-fixtures.py` runs the matrix against
+`tests/fixtures/thresholds.json`: each floor is the **tighter of two measured
+losses** for that fixture - an 8-bit round trip and a twice-applied 3×3 box -
+truncated to whole decibels (SSIM added only where that path actually lost SSIM),
+and the file records both measurements, a `witness` flag and a sentence saying
+why. Measured 2026-12-04: gradient 58 dB against a 54.47 blur, edge 78 against
+24.49, texture 60 against 8.60, noise 58 against 13.93, transparent 61 against
+52.03, premultiplied 59 against 56.42, HDR 33 against a 26.83 8-bit round trip,
+wide gamut 18 (the 8-bit path is lossless there), extreme 9 against 7.78, odd 59
+against 25.17 - nine of the ten floors have a degradation that scores below them,
+which is what makes each a check rather than a number. The matrix passes 10/10
+on an identity render, fails `hdr` and `extreme` when the measured 8-bit path is
+the reference, and `--psnr-min 99` fails with its measured 60.172: before the
+change all three flags were `unknown argument` and the same comparison printed
+a pixel index and nothing else ([`before.log`](../evidence/2026-12-04-fixtures/before.log),
+[`after.log`](../evidence/2026-12-04-fixtures/after.log)). What it does not
+prove: the reference is RGB, so transparency is carried as the colour a
+compositor hands over rather than as a fourth channel; the fixtures are a CPU
+identity render, so no GPU-versus-CPU or model-output path is bounded yet; and a
+universal threshold stays rejected (`competitive-analysis.md` §9) - the floors
+differ by more than 60 dB between classes.
+
 Additional cases worth covering:
 
 | Case | Assertion |
@@ -726,7 +772,10 @@ Additional cases worth covering:
 | Tolerance | bit-exact where the code path is identical; a written threshold + ULP budget where it is not (GPU vs CPU) |
 
 The tolerance policy must be **written down next to the test**. "Within 1e-5" is
-a decision; a bare `EXPECT_NEAR` is not.
+a decision; a bare `EXPECT_NEAR` is not. Two forms are in the tree now:
+`tests/bench/cpu-baseline.json` carries its tolerance in the file, and
+`tests/fixtures/thresholds.json` carries each floor beside the two measurements
+it came from, so a reader can see the distribution rather than a preference.
 
 ---
 
@@ -1139,6 +1188,8 @@ worth reaching for while debugging rather than through the suite:
 | `tools/measure-halo.cpp` | the same measurement without a shell, walking the plug-in's own `RunWhole`/`RunTiled` so the number is the one the plug-in will need (Windows, MSVC or clang) |
 | `tools/sweep-vram.sh model.onnx` | largest tile before ORT runs out of VRAM (needs a GPU) |
 | `python3 tools/bench-frames.py [--frames N] [--warmup N] [--sizes WxH,...] [--opencl] [--out FILE] [--json FILE]` | the standardised frame benchmark: one protocol over every built gain bundle - 3 warm-up renders then 20 timed `render()` calls, min/median/p90/p99/max, frames per second, GB/s read+written and the plug-in's own device label - so the CPU, OpenCL and Vulkan rows are comparable, which the per-suite throughput blocks are not (they each picked a size and a sample). Writes a Markdown table and, with `--json`, the raw rows. The nine-axis coverage it does and does not fill is `runtime-comparison.md` §3; the 2026-11-30 run is [`frame-benchmark.log`](../evidence/2026-11-30-windows/frame-benchmark.log) |
+| `python3 tools/make-fixtures.py [--check] [--degraded DIR]` | writes the ten visual-regression fixtures as planar RGB float32 plus `manifest.json` with a SHA-256 per file; `--check` re-derives every byte and the manifest and compares them with what is committed, so a fixture cannot drift from its generator; `--degraded DIR` writes the two lossy references the thresholds are measured on (an 8-bit round trip, and a 3x3 box applied twice) and nothing else |
+| `python3 tools/check-fixtures.py [--harness B --bundle F] [--measure --out FILE] [--reference q8|blur3] [--json FILE] [--selftest]` | runs the fixture matrix: per fixture, the contract harness as its own reference with the floors from `tests/fixtures/thresholds.json` (`--psnr-min`/`--ssim-min`, so the harness enforces them), the report read back and compared with the exit status rather than trusted instead of it. `--measure` runs the two degradations and writes the thresholds - the tighter measured loss truncated to whole dB, plus the other measurement, a `witness` flag and the reason; `--reference q8` or `blur3` substitutes a degraded reference, which is how a floor is shown rejecting a real run; `--selftest` is nine cases of the comparison and the report parser |
 | `testkit/measure-readback.cu` | the readback measurement behind `cuda-streams-and-memory.md` §4.2 and §4.4: the plug-in's real gain kernel (it includes `templates/minimal-cuda-ofx/src/Kernel.cu`) with the same frame copied back two ways - `cudaStreamSynchronize` then blocking `cudaMemcpy` (the serial form the harness took before 2026-12-01), and `cudaMemcpyAsync` on a second stream reading the previous frame beside the kernel, joined by events - both timed with CUDA events, both on pinned host buffers, interleaved frame by frame in one loop so a busy minute hits both, 20 warm-up frames discarded, p50/p95/mean printed, and the two host buffers compared at the end (exit 1 if they differ). `nvcc -DOFXPLUGIN_WITH_CUDA=1 -arch=sm_86 -O2 -std=c++17 testkit/measure-readback.cu -o measure-readback.exe`, then `--size WxH --frames N --warmup N`. About 270 lines, and the run behind the table is [`async-analysis-copy.log`](../evidence/2026-12-01-windows/async-analysis-copy.log) |
 | `testkit/bench_main.cpp` | the driver behind that runner, built by `testkit/build-contract-test.bat <out> <include> bench_main.cpp [cuda]` (the third argument selects the main source, the optional fourth compiles the fake host with CUDA): loads the bundle, describes it, creates an instance, times the render loop, and reads the `device` label back through the property suite before destroying the instance - after `destroyInstance` the value is gone, and unloading the module before the host made the image destructors call into an unmapped DLL. `--cuda` hands the plug-in device pointers and `--cuda-stream` a stream (backlog rows 91/107), which is what makes one protocol time `CPU_ONLY`, `CUDA_ONLY` and `CPU_CUDA_HYBRID` on the same frame; `--digest` prints an FNV-1a hash of the destination frame, so two runs can be compared to each other rather than to an expectation - the equality check behind [`hybrid-execution.log`](../evidence/2026-12-01-windows/hybrid-execution.log) |
 | `tools/host_cuda_probe.cpp` | which CUDA loader wins inside a host process, reproduced without the host: the module list and the file a name resolves to (Windows) |

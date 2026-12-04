@@ -1,0 +1,19 @@
+# before the change: d523f70's harness, run with this row's flags
+
+$ contract_before.exe ... --golden gradient.q8.rgb --metrics-only
+error: unknown argument '--metrics-only'
+exit=2
+
+$ contract_before.exe ... --psnr-min 30
+error: unknown argument '--psnr-min'
+exit=2
+
+$ contract_before.exe ... --json /tmp/x.json
+error: unknown argument '--json'
+exit=2
+
+$ contract_before.exe ... --golden gradient.q8.rgb (exact comparison only)
+ok 34 - destination is readable
+FAIL render matches the golden: max deviation 0.001961 at pixel 63,0 channel 2: 0.500000 vs 0.501961
+contract_test: 35 checks, 0 skipped, 1 failed
+exit=1

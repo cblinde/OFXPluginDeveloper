@@ -35,7 +35,7 @@ gates, the host record - is here and green ([`testing-layers.md`](testing-layers
 |---|---|
 | Quick win, no new hardware and no new dependency | 118 (the three failure cases), 120 (the release manifest) |
 | Architectural change | 121 (the generator), 122 (the orchestrator), which is the sum of 114, 115, 120 and 121 |
-| Research, payoff uncertain | 116 (temporal - the harness must model time first), 123 (an agent benchmark), and the LPIPS question inside 115 |
+| Research, payoff uncertain | 123 (an agent benchmark), and the LPIPS question left open by the now-done 115 |
 | Needs a toolchain or hardware this machine lacks | 114 (a Rust toolchain for the runner), 119 (a GPU runner for the GPU rows), 10, 45, 46, 73 |
 | Needs a commercial host installation - a user decision | 117 (Nuke, SCRATCH) |
 
@@ -213,7 +213,7 @@ carry.
 |---|---|---|---|
 | Scaffolding a new plug-in | copy a template and edit; no generator (`grep` for a scaffold tool finds none) **[V]** | the boilerplate's premise (unverifiable) | **adopt as row 121**: a generator that emits a template and proves it on the ladder |
 | Headless host for rendering | fake host (ours), `testkit/official-host` (the SDK's own `cacheDemo`, load/describe only), Resolve/Natron by hand | `openfx-runner`: scripted render + EXR | **adopt as row 114**, with its limits named |
-| Image metrics | MAE and max-pixel against a golden (`tests/resolve/checks.py`), byte-exact contract harness, per-instance IoU (`tools/compare-instances.py`) | - (the prompt's metric list is broader than any of the four sources) | **adopt as row 115** for PSNR/SSIM and a fixture matrix; not because a source has it |
+| Image metrics | MAE and max-pixel against a golden (`tests/resolve/checks.py`), byte-exact contract harness, per-instance IoU (`tools/compare-instances.py`), and since 2026-12-04 PSNR/SSIM with ten committed fixtures and measured floors (`tools/check-fixtures.py`) | - (the prompt's metric list is broader than any of the four sources) | adopted as row 115 and done 2026-12-04; not because a source has it |
 | Temporal behaviour | one sequence, in the fake host: a keyed parameter is read at `kOfxPropTime`, the second frame must differ from the first, and a time-blind control must fail (`--sequence`) **[V]**; no host application has rendered more than one frame | - | **row 116, done**: the harness models time; a host-side sequence waits on row 24's matrix |
 | Contexts beyond Filter | none exercised (§4.2) | SDK examples | **no row**: a second context is a template's decision, taken when someone needs it |
 | Host coverage | Resolve 21.2.0.5 and NatronRenderer rows in [`verification-matrix.tsv`](verification-matrix.tsv); no Nuke, no SCRATCH | the prompt's list | **row 117**, which needs commercial installs - a user decision |
@@ -231,7 +231,7 @@ carry.
 | Fake host with actions, GPU queues, streams | `testkit/fake_host.cpp` | the runner is a second host, not a better one |
 | The SDK's own host demo built unmodified | `testkit/official-host` | "a third-party host loads it" is half-answered already - it loads and describes |
 | Contract harness with tiled/whole, bounds insets, depths | `testkit/contract_main.cpp` | metrics attach to an existing comparison, not a new runner |
-| Golden fixtures and their generator | `templates/onnx-inference-ofx/models/`, `tools/make-testmodels.py` | the fixture matrix (row 115) extends this pattern |
+| Golden fixtures and their generator | `templates/onnx-inference-ofx/models/`, `tools/make-testmodels.py` | the fixture matrix (row 115, done 2026-12-04: `tests/fixtures/` + `tools/make-fixtures.py`) extends this pattern |
 | Negative controls | `testkit/negative-controls/` | the "test that can fail" rule is already enforced |
 | Sanitizers, memcheck, TSan, cppcheck, shellcheck in CI | `linux.yml`, `testkit/tsan.supp` | an agent's "tests pass" cannot mean "compiled" |
 | Resolve automation + host record | `tests/resolve/`, [`resolve-automation.md`](resolve-automation.md), `verification-matrix.tsv` | host evidence has one authority; rows 117 feed it |

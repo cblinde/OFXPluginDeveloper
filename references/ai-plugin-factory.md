@@ -45,7 +45,7 @@ templates, the fake host, the contract harness, the test ladder, the sanitizers,
 | 11 | Deploy to an isolated location | install log | `.validation/` convention, `tools/stage-bundle.ps1` | - |
 | 12 | Execute host tests | host log | `tests/resolve/`, `testkit/official-host`, Natron | headless rendering host: **row 114**; Nuke/SCRATCH: **row 117** |
 | 13 | Render test sequences | frames | Resolve automation | temporal model: **row 116** |
-| 14 | Analyse the results | `metrics.json` | MAE/max-pixel, byte-exact comparisons, IoU | **row 115** adds PSNR/SSIM and the fixture matrix |
+| 14 | Analyse the results | `metrics.json` | MAE/max-pixel, byte-exact comparisons, IoU, and the harness's PSNR/SSIM with ten committed fixtures and measured floors (row 115, done 2026-12-04) | - |
 | 15 | Repair | diff + a re-run of the failing stage, never a re-run of the whole ladder | - | the loop below |
 | 16 | Repeat verification | the same stage, fresh evidence | - | - |
 | 17 | Package and report | bundle + `report.html` + manifest | `package.yml` uploads bundles | **row 120** adds the manifest, checksums and SBOM |

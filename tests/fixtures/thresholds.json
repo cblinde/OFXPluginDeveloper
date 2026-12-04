@@ -1,0 +1,232 @@
+{
+  "version": 1,
+  "generator": "tools/check-fixtures.py --measure",
+  "instrument": "the contract harness's psnr/ssim (--json), the same bytes --src/--golden compare",
+  "rule": "psnr_min is the measured 8-bit round-trip PSNR truncated to whole decibels and ssim_min the measured SSIM truncated to two decimals, recorded only where the round trip lost SSIM; a path that loses more than the 8-bit path fails, and the blur's score is recorded as whether it is below that floor (a witness) or not",
+  "degradations": [
+    "quantise8",
+    "blur3"
+  ],
+  "fixtures": {
+    "gradient": {
+      "class": "gradient",
+      "size": "64x48",
+      "measured": {
+        "quantise8": {
+          "psnr_db": 58.985501,
+          "psnr_infinite": false,
+          "ssim": 0.999839425
+        },
+        "blur3": {
+          "psnr_db": 54.466314,
+          "psnr_infinite": false,
+          "ssim": 0.99958726
+        }
+      },
+      "gate": {
+        "psnr_min": 58.0,
+        "ssim_min": 0.999
+      },
+      "witness": true,
+      "why": "the tighter measured loss is quantise8 at 58.986 dB (quantise8 58.986, blur3 54.466), so a path that loses more fails; ssim on that path is 0.999839, bounded the same way; the other path (54.466 dB) is the run this floor rejects"
+    },
+    "edge": {
+      "class": "edge",
+      "size": "64x48",
+      "measured": {
+        "quantise8": {
+          "psnr_db": 78.233672,
+          "psnr_infinite": false,
+          "ssim": 0.999999498
+        },
+        "blur3": {
+          "psnr_db": 24.486692,
+          "psnr_infinite": false,
+          "ssim": 0.892667731
+        }
+      },
+      "gate": {
+        "psnr_min": 78.0,
+        "ssim_min": 0.999
+      },
+      "witness": true,
+      "why": "the tighter measured loss is quantise8 at 78.234 dB (quantise8 78.234, blur3 24.487), so a path that loses more fails; ssim on that path is 0.999999, bounded the same way; the other path (24.487 dB) is the run this floor rejects"
+    },
+    "texture": {
+      "class": "texture",
+      "size": "64x48",
+      "measured": {
+        "quantise8": {
+          "psnr_db": 60.172017,
+          "psnr_infinite": false,
+          "ssim": 0.999997602
+        },
+        "blur3": {
+          "psnr_db": 8.603116,
+          "psnr_infinite": false,
+          "ssim": 0.038928856
+        }
+      },
+      "gate": {
+        "psnr_min": 60.0,
+        "ssim_min": 0.999
+      },
+      "witness": true,
+      "why": "the tighter measured loss is quantise8 at 60.172 dB (quantise8 60.172, blur3 8.603), so a path that loses more fails; ssim on that path is 0.999998, bounded the same way; the other path (8.603 dB) is the run this floor rejects"
+    },
+    "noise": {
+      "class": "noise",
+      "size": "64x48",
+      "measured": {
+        "quantise8": {
+          "psnr_db": 58.914184,
+          "psnr_infinite": false,
+          "ssim": 0.999992682
+        },
+        "blur3": {
+          "psnr_db": 13.928479,
+          "psnr_infinite": false,
+          "ssim": 0.276294366
+        }
+      },
+      "gate": {
+        "psnr_min": 58.0,
+        "ssim_min": 0.999
+      },
+      "witness": true,
+      "why": "the tighter measured loss is quantise8 at 58.914 dB (quantise8 58.914, blur3 13.928), so a path that loses more fails; ssim on that path is 0.999993, bounded the same way; the other path (13.928 dB) is the run this floor rejects"
+    },
+    "transparent": {
+      "class": "transparent",
+      "size": "64x48",
+      "measured": {
+        "quantise8": {
+          "psnr_db": 61.35997,
+          "psnr_infinite": false,
+          "ssim": 0.999942209
+        },
+        "blur3": {
+          "psnr_db": 52.026263,
+          "psnr_infinite": false,
+          "ssim": 0.997076282
+        }
+      },
+      "gate": {
+        "psnr_min": 61.0,
+        "ssim_min": 0.999
+      },
+      "witness": true,
+      "why": "the tighter measured loss is quantise8 at 61.360 dB (quantise8 61.360, blur3 52.026), so a path that loses more fails; ssim on that path is 0.999942, bounded the same way; the other path (52.026 dB) is the run this floor rejects"
+    },
+    "premultiplied": {
+      "class": "premultiplied",
+      "size": "64x48",
+      "measured": {
+        "quantise8": {
+          "psnr_db": 59.444843,
+          "psnr_infinite": false,
+          "ssim": 0.999723786
+        },
+        "blur3": {
+          "psnr_db": 56.41909,
+          "psnr_infinite": false,
+          "ssim": 0.999673421
+        }
+      },
+      "gate": {
+        "psnr_min": 59.0,
+        "ssim_min": 0.999
+      },
+      "witness": true,
+      "why": "the tighter measured loss is quantise8 at 59.445 dB (quantise8 59.445, blur3 56.419), so a path that loses more fails; ssim on that path is 0.999724, bounded the same way; the other path (56.419 dB) is the run this floor rejects"
+    },
+    "hdr": {
+      "class": "hdr-highlight",
+      "size": "64x48",
+      "measured": {
+        "quantise8": {
+          "psnr_db": 26.825824,
+          "psnr_infinite": false,
+          "ssim": 0.954041433
+        },
+        "blur3": {
+          "psnr_db": 33.358917,
+          "psnr_infinite": false,
+          "ssim": 0.989837837
+        }
+      },
+      "gate": {
+        "psnr_min": 33.0,
+        "ssim_min": 0.989
+      },
+      "witness": true,
+      "why": "the tighter measured loss is blur3 at 33.359 dB (quantise8 26.826, blur3 33.359), so a path that loses more fails; ssim on that path is 0.989838, bounded the same way; the other path (26.826 dB) is the run this floor rejects"
+    },
+    "widegamut": {
+      "class": "wide-gamut",
+      "size": "64x48",
+      "measured": {
+        "quantise8": {
+          "psnr_db": null,
+          "psnr_infinite": true,
+          "ssim": 1.0
+        },
+        "blur3": {
+          "psnr_db": 18.11575,
+          "psnr_infinite": false,
+          "ssim": 0.568038905
+        }
+      },
+      "gate": {
+        "psnr_min": 18.0,
+        "ssim_min": 0.568
+      },
+      "witness": false,
+      "why": "the tighter measured loss is blur3 at 18.116 dB (quantise8 inf, blur3 18.116), so a path that loses more fails; ssim on that path is 0.568039, bounded the same way; the other path (inf dB) is not worse, so it is not a witness for this floor"
+    },
+    "extreme": {
+      "class": "extreme-value",
+      "size": "37x23",
+      "measured": {
+        "quantise8": {
+          "psnr_db": 7.776545,
+          "psnr_infinite": false,
+          "ssim": 7.049e-05
+        },
+        "blur3": {
+          "psnr_db": 9.319274,
+          "psnr_infinite": false,
+          "ssim": 0.321867652
+        }
+      },
+      "gate": {
+        "psnr_min": 9.0,
+        "ssim_min": 0.321
+      },
+      "witness": true,
+      "why": "the tighter measured loss is blur3 at 9.319 dB (quantise8 7.777, blur3 9.319), so a path that loses more fails; ssim on that path is 0.321868, bounded the same way; the other path (7.777 dB) is the run this floor rejects"
+    },
+    "odd": {
+      "class": "odd-dimension",
+      "size": "37x23",
+      "measured": {
+        "quantise8": {
+          "psnr_db": 59.003617,
+          "psnr_infinite": false,
+          "ssim": 0.99985199
+        },
+        "blur3": {
+          "psnr_db": 25.172712,
+          "psnr_infinite": false,
+          "ssim": 0.882749572
+        }
+      },
+      "gate": {
+        "psnr_min": 59.0,
+        "ssim_min": 0.999
+      },
+      "witness": true,
+      "why": "the tighter measured loss is quantise8 at 59.004 dB (quantise8 59.004, blur3 25.173), so a path that loses more fails; ssim on that path is 0.999852, bounded the same way; the other path (25.173 dB) is the run this floor rejects"
+    }
+  }
+}

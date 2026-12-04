@@ -60,6 +60,7 @@
 - `tools/bench_ep.py`
 - `tools/bundle-manifest.py`
 - `tools/check-docs.py`
+- `tools/check-fixtures.py`
 - `tools/check-glibc.sh`
 - `tools/check-model-canary.py`
 - `tools/check-provenance.py`
@@ -68,6 +69,7 @@
 - `tools/check-workflows.py`
 - `tools/compare-instances.py`
 - `tools/coverage-check.py`
+- `tools/make-fixtures.py`
 - `tools/make-testmodels.py`
 - `tools/measure-halo.sh`
 - `tools/model_probe.py`

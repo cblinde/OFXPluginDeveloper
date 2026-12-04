@@ -1,0 +1,65 @@
+# after the change: the same fixture, measured instead of compared exactly
+
+$ contract_test.exe --selftest-compare
+ok 12 - self-test: the same inverted frame still has a finite psnr
+ok 13 - self-test: a one-pixel shift loses ssim without losing the mean
+ok 14 - self-test: a larger error scores a lower psnr
+self-test: 0 case(s) failed
+exit=0
+
+$ check-fixtures.py --selftest (the comparison and parser truth table)
+ok - self-test: value 1.0 against floor 1.0 is True
+ok - self-test: value 0.99 against floor 1.0 is False
+ok - self-test: value inf against floor 30.0 is True
+ok - self-test: value nan against floor 0.0 is False
+ok - self-test: an infinite PSNR is read as infinity, not as a missing number
+ok - self-test: a report that holds no metrics is still readable
+ok - self-test: a file that is not a report is refused by name
+ok - self-test: malformed JSON is refused, not parsed as zero
+ok - self-test: a missing report is refused by name
+self-test: 9 case(s), 0 failed
+exit=0
+
+$ check-fixtures.py --harness ... --bundle ... (10 fixtures, recorded floors)
+  gradient     gradient    psnr      inf dB  ssim 1.000000   pass
+  edge         edge        psnr      inf dB  ssim 1.000000   pass
+  texture      texture     psnr      inf dB  ssim 1.000000   pass
+  noise        noise       psnr      inf dB  ssim 1.000000   pass
+  transparent  transparent psnr      inf dB  ssim 1.000000   pass
+  premultiplied premultiplied psnr      inf dB  ssim 1.000000   pass
+  hdr          hdr-highlight psnr      inf dB  ssim 1.000000   pass
+  widegamut    wide-gamut  psnr      inf dB  ssim 1.000000   pass
+  extreme      extreme-value psnr      inf dB  ssim 1.000000   pass
+  odd          odd-dimension psnr      inf dB  ssim 1.000000   pass
+check-fixtures: 10 fixture(s) within their recorded floors
+exit=0
+
+$ check-fixtures.py ... --reference q8 (the measured 8-bit path the floors reject)
+exit=1
+  hdr          hdr-highlight psnr    26.83 dB  ssim 0.954041   FAIL
+  widegamut    wide-gamut  psnr      inf dB  ssim 1.000000   pass
+  extreme      extreme-value psnr     7.78 dB  ssim 0.000070   FAIL
+  odd          odd-dimension psnr    59.00 dB  ssim 0.999852   pass
+
+$ contract_test.exe ... --golden texture --psnr-min 99 (a floor the run cannot meet)
+ok 34 - destination is readable
+FAIL golden psnr 60.172 >= 99 dB: psnr 60.172017 dB, ssim 0.999998
+contract_test: 35 checks, 0 skipped, 1 failed
+exit=1
+
+$ contract_test.exe ... --golden texture --psnr-min 60 --ssim-min 0.999 (the recorded floor)
+ok 77 - kOfxActionUnload
+ok 78 - unload cycle completed
+contract_test: 78 checks, 2 skipped, 0 failed
+exit=0
+
+$ cat .validation/fx/under.json
+{
+  "checks": 78,
+  "skipped": 2,
+  "failed": 0,
+  "metrics": [
+    {"golden": ".validation/fx/degraded/texture.q8.rgb", "psnr_db": 60.172017, "psnr_infinite": false, "ssim": 0.999997602, "mse": 0.000000961166, "peak": 1.000000, "valid": true},
+    {"golden": ".validation/fx/degraded/texture.q8.rgb", "psnr_db": 60.172017, "psnr_infinite": false, "ssim": 0.999997602, "mse": 0.000000961166, "peak": 1.000000, "valid": true}
+  ]
+}

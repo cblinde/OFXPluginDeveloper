@@ -205,6 +205,20 @@ struct Spec {
   // so a suite does not choose one tolerance for every platform and provider.
   double goldenTolerance = 0.0;
   bool goldenToleranceSet = false;
+  // --metrics-only: compare the golden with the metric bounds but not with a
+  // pixel bound. It is how the fixture matrix calibrates a threshold: the
+  // degraded reference is *supposed* to differ, and the number is the point.
+  bool metricsOnly = false;
+  // --psnr-min D / --ssim-min D: a written bound per fixture, checked in the
+  // same golden comparison the pixel bound uses, so a lossy path has a
+  // perceptual number and not only a max-pixel one.
+  double psnrMin = 0.0;
+  bool psnrMinSet = false;
+  double ssimMin = 0.0;
+  bool ssimMinSet = false;
+  // --json FILE: the run's machine-readable result, metrics included. A matrix
+  // runner parses this instead of scraping the TAP stream.
+  std::string jsonFile;
   // --fuzz NAME: read the bound from the reference's `<name>.<NAME>.fuzz` file.
   // A missing sidecar is a warning and an exact comparison, not a silent bound.
   std::string fuzzName;
@@ -760,17 +774,141 @@ Deviation maxRectDifference(const std::vector<float>& a, const std::vector<float
 //                                    otherwise make the comparison say "small")
 //   a reference of the wrong size -> a categorical failure, not a deviation
 //   a reference corrupted by one pixel -> fail
+// ------------------------------------------------------------- image metrics
+//
+// The comparator answers "did it change"; these answer "how much, in units that
+// outlive one image". Both are computed from the two buffers compareGolden
+// walks, never from a re-read of the files, so a metric cannot describe
+// different bytes than the pass/fail decision did.
+//
+// PSNR: 10 log10(peak^2 / MSE), MSE over the RGB channels, peak = max(1, the
+// largest magnitude in either image). A fixed peak of 1 would let an HDR
+// fixture score without bound as its values grow; taking the larger extreme
+// keeps the number comparable between fixtures, and the peak is written into
+// the JSON so a reader knows which scale produced it.
+//
+// SSIM: the luminance form (0.299R + 0.587G + 0.114B) on an 8x8 box window
+// stepped by 4 pixels (one window over the whole image when it is smaller),
+// C1 = (0.01 L)^2 and C2 = (0.03 L)^2 with L the same peak. Box windows, not
+// Gaussian: a fixed kernel a self-test can predict, and a 37-pixel-wide fixture
+// still has enough windows. What it is not: multi-scale SSIM, and not LPIPS,
+// which needs a network this tree does not carry.
+struct Metrics {
+  bool valid = false;
+  double psnr = 0.0; // +inf for an identical frame, -inf when not comparable
+  double ssim = 0.0; // 1.0 for an identical frame, -inf when not comparable
+  double mse = 0.0;
+  double peak = 1.0;
+
+  std::string text() const {
+    if (!valid) return "metrics: not comparable (a non-finite value)";
+    std::string value = std::isinf(psnr) ? std::string("psnr inf dB")
+                                         : "psnr " + std::to_string(psnr) + " dB";
+    return value + ", ssim " + std::to_string(ssim);
+  }
+};
+
+// One entry per golden comparison, for --json. Kept out of the cycle so a
+// two-cycle run reports both attempts and a matrix runner can take the worst
+// rather than the last.
+struct MetricRecord {
+  std::string golden;
+  Metrics metrics;
+};
+std::vector<MetricRecord> g_metrics;
+
+Metrics imageMetrics(const std::vector<float>& dst, const std::vector<float>& golden, int width,
+                     int height) {
+  Metrics m;
+  const size_t pixels = static_cast<size_t>(width) * static_cast<size_t>(height);
+  if (width <= 0 || height <= 0 || dst.size() != pixels * 4 || golden.size() != pixels * 3) {
+    return m;
+  }
+  std::vector<double> got(pixels);
+  std::vector<double> want(pixels);
+  double peak = 1.0;
+  double squared = 0.0;
+  for (size_t i = 0; i < pixels; ++i) {
+    double lumaGot = 0.0;
+    double lumaWant = 0.0;
+    static const double weights[3] = {0.299, 0.587, 0.114};
+    for (int c = 0; c < 3; ++c) {
+      const double a = dst[i * 4 + static_cast<size_t>(c)];
+      const double b = golden[i + static_cast<size_t>(c) * pixels];
+      if (!std::isfinite(a) || !std::isfinite(b)) return m; // valid stays false
+      lumaGot += weights[c] * a;
+      lumaWant += weights[c] * b;
+      peak = std::max(peak, std::max(std::abs(a), std::abs(b)));
+      squared += (a - b) * (a - b);
+    }
+    got[i] = lumaGot;
+    want[i] = lumaWant;
+  }
+  m.mse = squared / (static_cast<double>(pixels) * 3.0);
+  m.peak = peak;
+  m.psnr = m.mse == 0.0 ? std::numeric_limits<double>::infinity()
+                        : 10.0 * std::log10(peak * peak / m.mse);
+  const double c1 = (0.01 * peak) * (0.01 * peak);
+  const double c2 = (0.03 * peak) * (0.03 * peak);
+  const int window = std::min(8, std::min(width, height));
+  const int step = std::max(1, window / 2);
+  double sum = 0.0;
+  int windows = 0;
+  for (int y = 0; y + window <= height; y += step) {
+    for (int x = 0; x + window <= width; x += step) {
+      double meanGot = 0.0;
+      double meanWant = 0.0;
+      for (int dy = 0; dy < window; ++dy) {
+        for (int dx = 0; dx < window; ++dx) {
+          const size_t index = static_cast<size_t>(y + dy) * static_cast<size_t>(width) +
+                               static_cast<size_t>(x + dx);
+          meanGot += got[index];
+          meanWant += want[index];
+        }
+      }
+      const double n = static_cast<double>(window) * window;
+      meanGot /= n;
+      meanWant /= n;
+      double varGot = 0.0;
+      double varWant = 0.0;
+      double cov = 0.0;
+      for (int dy = 0; dy < window; ++dy) {
+        for (int dx = 0; dx < window; ++dx) {
+          const size_t index = static_cast<size_t>(y + dy) * static_cast<size_t>(width) +
+                               static_cast<size_t>(x + dx);
+          const double a = got[index] - meanGot;
+          const double b = want[index] - meanWant;
+          varGot += a * a;
+          varWant += b * b;
+          cov += a * b;
+        }
+      }
+      varGot /= n;
+      varWant /= n;
+      cov /= n;
+      sum += ((2.0 * meanGot * meanWant + c1) * (2.0 * cov + c2)) /
+             ((meanGot * meanGot + meanWant * meanWant + c1) * (varGot + varWant + c2));
+      ++windows;
+    }
+  }
+  if (windows == 0) return m;
+  m.ssim = sum / windows;
+  m.valid = true;
+  return m;
+}
+
 struct GoldenVerdict {
   bool pass = false;
   bool identical = true;
   double worst = 0.0;
   std::string where;
   std::string problem; // set when no comparison could be made
+  Metrics metrics;
 
   std::string text() const {
     if (!problem.empty()) return problem;
-    if (identical) return "identical";
-    return "max deviation " + std::to_string(worst) + " at " + where;
+    if (identical) return "identical, " + metrics.text();
+    return "max deviation " + std::to_string(worst) + " at " + where + "; " + metrics.text();
   }
 };
 
@@ -816,8 +954,62 @@ GoldenVerdict compareGolden(const std::vector<float>& dst, const std::vector<flo
       }
     }
   }
+  verdict.metrics = imageMetrics(dst, golden, width, height);
   verdict.pass = verdict.identical || verdict.worst <= tolerance;
   return verdict;
+}
+
+// ---------------------------------------------------------- the JSON report
+//
+// One object per run: the check counters and every golden comparison's metrics.
+// A value that is not finite is written as `null`, and an identical frame also
+// carries `"psnr_infinite": true`, so a reader cannot mistake it for a
+// measurement that is missing.
+std::string jsonEscape(const std::string& text) {
+  std::string out;
+  for (char c : text) {
+    if (c == '\\' || c == '"') {
+      out.push_back('\\');
+      out.push_back(c);
+    } else if (c == '\n') {
+      out += "\\n";
+    } else {
+      out.push_back(c);
+    }
+  }
+  return out;
+}
+
+std::string metricNumber(double value) {
+  char buffer[64];
+  std::snprintf(buffer, sizeof buffer, "%g", value);
+  return buffer;
+}
+
+std::string jsonNumber(double value, int decimals) {
+  if (!std::isfinite(value)) return "null";
+  char buffer[64];
+  std::snprintf(buffer, sizeof buffer, "%.*f", decimals, value);
+  return buffer;
+}
+
+void writeJsonReport(const std::string& path) {
+  std::ofstream out(path);
+  if (!out) return;
+  out << "{\n  \"checks\": " << g_checks << ",\n  \"skipped\": " << g_skips
+      << ",\n  \"failed\": " << g_failed << ",\n  \"metrics\": [";
+  for (size_t i = 0; i < g_metrics.size(); ++i) {
+    const MetricRecord& record = g_metrics[i];
+    out << (i == 0 ? "\n" : ",\n") << "    {\"golden\": \"" << jsonEscape(record.golden)
+        << "\", \"psnr_db\": " << jsonNumber(record.metrics.psnr, 6)
+        << ", \"psnr_infinite\": "
+        << (std::isinf(record.metrics.psnr) && record.metrics.psnr > 0 ? "true" : "false")
+        << ", \"ssim\": " << jsonNumber(record.metrics.ssim, 9)
+        << ", \"mse\": " << jsonNumber(record.metrics.mse, 12)
+        << ", \"peak\": " << jsonNumber(record.metrics.peak, 6)
+        << ", \"valid\": " << (record.metrics.valid ? "true" : "false") << "}";
+  }
+  out << (g_metrics.empty() ? "]" : "\n  ]") << "\n}\n";
 }
 
 // A comparator is not trusted until it has been seen failing on the defects it
@@ -893,6 +1085,61 @@ int runCompareSelftest(const std::string& directory) {
     corrupted[10] += 0.01f; // the reference itself is wrong by one pixel
     const GoldenVerdict v = compareGolden(frameOf(base), corrupted, width, height, 1e-5);
     expect("a reference corrupted at one pixel must fail", !v.pass, v.text());
+  }
+
+  {
+    // A metric is only worth a threshold once it has been seen moving with the
+    // damage. A gradient and its inverse differ in every pixel yet share the
+    // same mean; a half-pixel shift keeps every value. SSIM has to separate
+    // those from an identical frame, and PSNR has to fall as the error grows.
+    std::vector<float> frame(pixels * 4);
+    std::vector<float> inverse(pixels * 3);
+    for (size_t i = 0; i < pixels; ++i) {
+      const float v = static_cast<float>(static_cast<double>(i) /
+                                         static_cast<double>(pixels - 1));
+      for (int c = 0; c < 3; ++c) {
+        frame[i * 4 + static_cast<size_t>(c)] = v;
+        inverse[i + static_cast<size_t>(c) * pixels] = 1.0f - v;
+      }
+      frame[i * 4 + 3] = 1.0f;
+    }
+    const GoldenVerdict flipped = compareGolden(frame, inverse, width, height, 0.0);
+    expect("an inverted frame scores a negative ssim, not a near-perfect one",
+           flipped.metrics.valid && flipped.metrics.ssim < 0.0, flipped.metrics.text());
+    expect("the same inverted frame still has a finite psnr",
+           flipped.metrics.valid && std::isfinite(flipped.metrics.psnr),
+           flipped.metrics.text());
+    // The same gradient, shifted by one pixel: the values and their mean are
+    // the same, only their positions differ.
+    std::vector<float> shifted(pixels * 3);
+    for (int y = 0; y < height; ++y) {
+      for (int x = 0; x < width; ++x) {
+        const int sourceX = (x + 1) % width;
+        const size_t here =
+            static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x);
+        const size_t there =
+            static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(sourceX);
+        for (int c = 0; c < 3; ++c) {
+          shifted[here + static_cast<size_t>(c) * pixels] =
+              frame[there * 4 + static_cast<size_t>(c)];
+        }
+      }
+    }
+    const GoldenVerdict moved = compareGolden(frame, shifted, width, height, 0.0);
+    expect("a one-pixel shift loses ssim without losing the mean",
+           moved.metrics.valid && moved.metrics.ssim < 1.0 && moved.metrics.ssim > 0.0,
+           moved.metrics.text());
+  }
+  {
+    std::vector<float> smaller = frameOf(base);
+    std::vector<float> larger = frameOf(base);
+    for (size_t i = 0; i < pixels * 4; ++i) smaller[i] += 0.25f;
+    for (size_t i = 0; i < pixels * 4; ++i) larger[i] += 0.5f;
+    const GoldenVerdict a = compareGolden(smaller, goldenOf(base), width, height, 1.0);
+    const GoldenVerdict b = compareGolden(larger, goldenOf(base), width, height, 1.0);
+    expect("a larger error scores a lower psnr",
+           a.metrics.valid && b.metrics.valid && b.metrics.psnr < a.metrics.psnr,
+           a.metrics.text() + " vs " + b.metrics.text());
   }
 
   if (!directory.empty()) {
@@ -1527,12 +1774,34 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     }
     const GoldenVerdict verdict =
         compareGolden(dst, golden, spec.width, spec.height, reference.tolerance);
-    const std::string what =
-        reference.tolerance == 0.0
-            ? std::string("render matches the golden")
-            : "render matches the golden within " + std::to_string(reference.tolerance);
-    if (!check(what, verdict.pass, verdict.text())) {
-      return failCycle(host);
+    g_metrics.push_back({reference.path, verdict.metrics});
+    if (!spec.metricsOnly) {
+      const std::string what =
+          reference.tolerance == 0.0
+              ? std::string("render matches the golden")
+              : "render matches the golden within " + std::to_string(reference.tolerance);
+      if (!check(what, verdict.pass, verdict.text())) {
+        return failCycle(host);
+      }
+    }
+    // The metric bounds: a written threshold per fixture, checked on the same
+    // bytes the pixel bound just compared. An invalid measurement fails rather
+    // than passing by silence.
+    if (spec.psnrMinSet) {
+      const bool ok = verdict.metrics.valid && verdict.metrics.psnr >= spec.psnrMin;
+      if (!check("golden psnr " + metricNumber(verdict.metrics.psnr) + " >= " +
+                     metricNumber(spec.psnrMin) + " dB",
+                 ok, verdict.metrics.text())) {
+        return failCycle(host);
+      }
+    }
+    if (spec.ssimMinSet) {
+      const bool ok = verdict.metrics.valid && verdict.metrics.ssim >= spec.ssimMin;
+      if (!check("golden ssim " + metricNumber(verdict.metrics.ssim) + " >= " +
+                     metricNumber(spec.ssimMin),
+                 ok, verdict.metrics.text())) {
+        return failCycle(host);
+      }
     }
   }
 
@@ -1930,6 +2199,9 @@ int main(int argc, char** argv) {
                  "       [--roi-context-tolerance T] (tiled render: bound, not bit-equality)\n"
                  "       [--golden-tolerance T] (a bound instead of bit-equality, for a\n"
                  "        golden rendered by another provider; overrides --fuzz)\n"
+                 "       [--metrics-only] [--psnr-min D] [--ssim-min D] (a written\n"
+                 "        metric bound per fixture, on the same bytes the pixel bound\n"
+                 "        compares) [--json FILE] (the machine-readable result)\n"
                  "       [--fuzz NAME] (the bound comes from <name>.<NAME>.fuzz beside\n"
                  "        the reference; the reference itself resolves to\n"
                  "        <name>-<platform>.<ext> first, then <name>.<ext>)\n"
@@ -2032,6 +2304,16 @@ int main(int argc, char** argv) {
     } else if (a == "--golden-tolerance") {
       spec.goldenTolerance = std::atof(next("--golden-tolerance").c_str());
       spec.goldenToleranceSet = true;
+    } else if (a == "--metrics-only") {
+      spec.metricsOnly = true;
+    } else if (a == "--psnr-min") {
+      spec.psnrMin = std::atof(next("--psnr-min").c_str());
+      spec.psnrMinSet = true;
+    } else if (a == "--ssim-min") {
+      spec.ssimMin = std::atof(next("--ssim-min").c_str());
+      spec.ssimMinSet = true;
+    } else if (a == "--json") {
+      spec.jsonFile = next("--json");
     } else if (a == "--fuzz") {
       spec.fuzzName = next("--fuzz");
     } else if (a == "--size") {
@@ -2168,6 +2450,7 @@ int main(int argc, char** argv) {
   if (!runCycle(spec, std::string())) {
     std::printf("contract_test: %d checks, %d skipped, %d failed\n", g_checks, g_skips,
                 g_failed);
+    if (!spec.jsonFile.empty()) writeJsonReport(spec.jsonFile);
     return 1;
   }
 
@@ -2180,9 +2463,11 @@ int main(int argc, char** argv) {
   if (!runCycle(spec, spec.id)) {
     std::printf("contract_test: %d checks, %d skipped, %d failed\n", g_checks, g_skips,
                 g_failed);
+    if (!spec.jsonFile.empty()) writeJsonReport(spec.jsonFile);
     return 1;
   }
 
   std::printf("contract_test: %d checks, %d skipped, %d failed\n", g_checks, g_skips, g_failed);
+  if (!spec.jsonFile.empty()) writeJsonReport(spec.jsonFile);
   return g_failed == 0 ? 0 : 1;
 }
