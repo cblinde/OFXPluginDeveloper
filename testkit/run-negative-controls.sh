@@ -117,9 +117,13 @@ cc -shared -fPIC -std=c99 -I "${INC}" -o "${TMP}/cuda_alloc.ofx" \
 cc -shared -fPIC -std=c99 -I "${INC}" -o "${TMP}/cuda_silent.ofx" -DSILENT \
    "${HERE}/negative-controls/stub_cuda_alloc.c"
 cc -shared -fPIC -o "${TMP}/libhelper.so.1" "${HERE}/negative-controls/library_helper.c"
+# The library comes after the object that needs it: Ubuntu's ld defaults to
+# --as-needed and drops a library it has not yet seen a use for, which left the
+# module with an undefined symbol and no NEEDED entry instead of a dependency.
 cc -shared -fPIC -std=c99 -I "${INC}" -o "${TMP}/bad_deps.ofx" \
-   -L "${TMP}" -l:libhelper.so.1 -Wl,-rpath,'$ORIGIN' \
-   "${HERE}/negative-controls/stub_bad_deps.c"
+   "${HERE}/negative-controls/stub_bad_deps.c" \
+   -L "${TMP}" -l:libhelper.so.1 -Wl,-rpath,'$ORIGIN' -Wl,--no-as-needed
+
 
 # The harness's default source is one constant colour, and a box filter over a
 # constant image has no seam to find: every window would agree no matter what
