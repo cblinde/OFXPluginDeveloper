@@ -1,0 +1,5 @@
+$ git ls-tree -r --name-only 1001751 tools | grep factory
+exit=1
+
+$ git show 1001751:references/improvement-backlog.md  (row 122, status cell)
+open: the document is the plan; the runner is the row. Close with: one specification carried end to end to a report in which every gate is pass, fail or skipped with a log path, a run that stops at G1 when a requirement is blank, a run that stops at G8 with `host: NOT RUN` instead of claiming a host, and the three-attempt retry rule enforced by the tool rather than by prose

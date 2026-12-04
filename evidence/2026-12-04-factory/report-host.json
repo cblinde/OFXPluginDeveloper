@@ -1,0 +1,121 @@
+{
+  "run": {
+    "id": "reference-gain-host",
+    "title": "Reference gain, with a host required",
+    "spec": "tools/factory-specs/reference-gain-host.json",
+    "started": "2026-12-04T17:47:57Z",
+    "finished": "2026-12-04T17:48:16Z",
+    "result": "stopped",
+    "reason": "G8: host: NOT RUN",
+    "versions": {
+      "commit": "2ac2442960be1430922cf92cc55f179eb488edd2",
+      "tree": "clean",
+      "python": "3.10.6",
+      "tools": {
+        "cmake": "C:\\Users\\cblinde\\AppData\\Local\\Microsoft\\WinGet\\Links\\cmake.EXE",
+        "git": "C:\\Users\\cblinde\\AppData\\Local\\Programs\\@codebufffreebuff-desktop\\resources\\git\\ucrt64\\bin\\git.EXE",
+        "cppcheck": "not on PATH",
+        "shellcheck": "not on PATH",
+        "valgrind": "not on PATH"
+      }
+    }
+  },
+  "gates": [
+    {
+      "gate": "G1",
+      "name": "requirements",
+      "status": "pass",
+      "reason": "7 field(s) answered",
+      "log": ".validation/factory/reference-gain-host/logs/G1-requirements.log"
+    },
+    {
+      "gate": "G2",
+      "name": "architecture",
+      "status": "pass",
+      "reason": "chosen cpu, 4 alternative(s) refused in writing",
+      "log": ".validation/factory/reference-gain-host/logs/G2-decision.log"
+    },
+    {
+      "gate": "G3",
+      "name": "build",
+      "status": "pass",
+      "reason": "built templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle/Contents/Win64/ReferenceGain.ofx",
+      "log": ".validation/factory/reference-gain-host/logs/G3-build-attempt1.log"
+    },
+    {
+      "gate": "G4",
+      "name": "analysis",
+      "status": "skipped",
+      "reason": "skipped: cppcheck not on PATH (Debian/Ubuntu: apt install cppcheck)",
+      "log": ".validation/factory/reference-gain-host/logs/G4-analysis-attempt1.log"
+    },
+    {
+      "gate": "G5",
+      "name": "artifact",
+      "status": "pass",
+      "reason": "artifact check exited 0",
+      "log": ".validation/factory/reference-gain-host/logs/G5-artifact-attempt1.log"
+    },
+    {
+      "gate": "G6",
+      "name": "correctness",
+      "status": "pass",
+      "reason": "96 checks, 0 failed; the negative control failed as it must",
+      "log": ".validation/factory/reference-gain-host/logs/G6-contract-attempt1.log"
+    },
+    {
+      "gate": "G7",
+      "name": "sanitizers",
+      "status": "skipped",
+      "reason": "valgrind is not on PATH on this platform; linux.yml's thread-sanitizer and address-undefined jobs are this tree's G7 evidence, and this run cannot claim them",
+      "log": ".validation/factory/reference-gain-host/logs/G7-sanitizers.log"
+    },
+    {
+      "gate": "G8",
+      "name": "host",
+      "status": "stopped",
+      "reason": "host: NOT RUN - the specification requires DaVinci Resolve Studio 21.2.0.5 but names no evidence file, so the run stops here instead of claiming a host",
+      "log": ".validation/factory/reference-gain-host/logs/G8-host.log"
+    },
+    {
+      "gate": "G9",
+      "name": "visual",
+      "status": "not run",
+      "reason": "G8: host: NOT RUN",
+      "log": null
+    },
+    {
+      "gate": "G10",
+      "name": "package",
+      "status": "not run",
+      "reason": "G8: host: NOT RUN",
+      "log": null
+    }
+  ],
+  "stages": [
+    {
+      "gate": "G3",
+      "attempts": 1,
+      "log": ".validation/factory/reference-gain-host/logs/G3-build-attempt1.log",
+      "status": "pass"
+    },
+    {
+      "gate": "G4",
+      "attempts": 1,
+      "log": ".validation/factory/reference-gain-host/logs/G4-analysis-attempt1.log",
+      "status": "skipped"
+    },
+    {
+      "gate": "G5",
+      "attempts": 1,
+      "log": ".validation/factory/reference-gain-host/logs/G5-artifact-attempt1.log",
+      "status": "pass"
+    },
+    {
+      "gate": "G6",
+      "attempts": 1,
+      "log": ".validation/factory/reference-gain-host/logs/G6-contract-attempt1.log",
+      "status": "pass"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+factory: G1  requirements  fail     blank field(s): performance_budget
+factory: G2  architecture  not run  G1: a blank requirement stops the run before any work
+factory: G3  build         not run  G1: a blank requirement stops the run before any work
+factory: G4  analysis      not run  G1: a blank requirement stops the run before any work
+factory: G5  artifact      not run  G1: a blank requirement stops the run before any work
+factory: G6  correctness   not run  G1: a blank requirement stops the run before any work
+factory: G7  sanitizers    not run  G1: a blank requirement stops the run before any work
+factory: G8  host          not run  G1: a blank requirement stops the run before any work
+factory: G9  visual        not run  G1: a blank requirement stops the run before any work
+factory: G10 package       not run  G1: a blank requirement stops the run before any work
+factory: stopped - G1: a blank requirement stops the run before any work
+factory: report .validation/factory/blank-requirement/report.json

@@ -1,0 +1,12 @@
+factory: G1  requirements  pass     7 field(s) answered
+factory: G2  architecture  pass     chosen cpu, 4 alternative(s) refused in writing
+factory: G3  build         pass     built templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle/Contents/Win64/ReferenceGain.ofx
+factory: G4  analysis      skipped  skipped: cppcheck not on PATH (Debian/Ubuntu: apt install cppcheck)
+factory: G5  artifact      pass     artifact check exited 0
+factory: G6  correctness   pass     96 checks, 0 failed; the negative control failed as it must
+factory: G7  sanitizers    skipped  valgrind is not on PATH on this platform; linux.yml's thread-sanitizer and address-undefined jobs are this tree's G7 evidence, and this run cannot claim them
+factory: G8  host          skipped  host: NOT RUN - the specification waives the host gate in writing; no host claim is made
+factory: G9  visual        pass     check-fixtures: 10 fixture(s) within their recorded floors
+factory: G10 package       pass     the installed bundle matches its manifest
+factory: complete - every gate passed or was skipped with a reason
+factory: report .validation/factory/reference-gain/report.json

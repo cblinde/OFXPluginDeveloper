@@ -1,0 +1,12 @@
+factory: G1  requirements  pass     7 field(s) answered
+factory: G2  architecture  pass     chosen cpu, 4 alternative(s) refused in writing
+factory: G3  build         pass     built templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle/Contents/Win64/ReferenceGain.ofx
+factory: G4  analysis      skipped  skipped: cppcheck not on PATH (Debian/Ubuntu: apt install cppcheck)
+factory: G5  artifact      pass     artifact check exited 0
+factory: G6  correctness   pass     96 checks, 0 failed; the negative control failed as it must
+factory: G7  sanitizers    skipped  valgrind is not on PATH on this platform; linux.yml's thread-sanitizer and address-undefined jobs are this tree's G7 evidence, and this run cannot claim them
+factory: G8  host          stopped  host: NOT RUN - the specification requires DaVinci Resolve Studio 21.2.0.5 but names no evidence file, so the run stops here instead of claiming a host
+factory: G9  visual        not run  G8: host: NOT RUN
+factory: G10 package       not run  G8: host: NOT RUN
+factory: stopped - G8: host: NOT RUN
+factory: report .validation/factory/reference-gain-host/report.json

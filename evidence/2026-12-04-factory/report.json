@@ -1,0 +1,133 @@
+{
+  "run": {
+    "id": "reference-gain",
+    "title": "Reference gain, CPU-only",
+    "spec": "tools/factory-specs/reference-gain.json",
+    "started": "2026-12-04T17:47:30Z",
+    "finished": "2026-12-04T17:47:52Z",
+    "result": "complete",
+    "reason": "every gate passed or was skipped with a reason",
+    "versions": {
+      "commit": "2ac2442960be1430922cf92cc55f179eb488edd2",
+      "tree": "clean",
+      "python": "3.10.6",
+      "tools": {
+        "cmake": "C:\\Users\\cblinde\\AppData\\Local\\Microsoft\\WinGet\\Links\\cmake.EXE",
+        "git": "C:\\Users\\cblinde\\AppData\\Local\\Programs\\@codebufffreebuff-desktop\\resources\\git\\ucrt64\\bin\\git.EXE",
+        "cppcheck": "not on PATH",
+        "shellcheck": "not on PATH",
+        "valgrind": "not on PATH"
+      }
+    }
+  },
+  "gates": [
+    {
+      "gate": "G1",
+      "name": "requirements",
+      "status": "pass",
+      "reason": "7 field(s) answered",
+      "log": ".validation/factory/reference-gain/logs/G1-requirements.log"
+    },
+    {
+      "gate": "G2",
+      "name": "architecture",
+      "status": "pass",
+      "reason": "chosen cpu, 4 alternative(s) refused in writing",
+      "log": ".validation/factory/reference-gain/logs/G2-decision.log"
+    },
+    {
+      "gate": "G3",
+      "name": "build",
+      "status": "pass",
+      "reason": "built templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle/Contents/Win64/ReferenceGain.ofx",
+      "log": ".validation/factory/reference-gain/logs/G3-build-attempt1.log"
+    },
+    {
+      "gate": "G4",
+      "name": "analysis",
+      "status": "skipped",
+      "reason": "skipped: cppcheck not on PATH (Debian/Ubuntu: apt install cppcheck)",
+      "log": ".validation/factory/reference-gain/logs/G4-analysis-attempt1.log"
+    },
+    {
+      "gate": "G5",
+      "name": "artifact",
+      "status": "pass",
+      "reason": "artifact check exited 0",
+      "log": ".validation/factory/reference-gain/logs/G5-artifact-attempt1.log"
+    },
+    {
+      "gate": "G6",
+      "name": "correctness",
+      "status": "pass",
+      "reason": "96 checks, 0 failed; the negative control failed as it must",
+      "log": ".validation/factory/reference-gain/logs/G6-contract-attempt1.log"
+    },
+    {
+      "gate": "G7",
+      "name": "sanitizers",
+      "status": "skipped",
+      "reason": "valgrind is not on PATH on this platform; linux.yml's thread-sanitizer and address-undefined jobs are this tree's G7 evidence, and this run cannot claim them",
+      "log": ".validation/factory/reference-gain/logs/G7-sanitizers.log"
+    },
+    {
+      "gate": "G8",
+      "name": "host",
+      "status": "skipped",
+      "reason": "host: NOT RUN - the specification waives the host gate in writing; no host claim is made",
+      "log": ".validation/factory/reference-gain/logs/G8-host.log"
+    },
+    {
+      "gate": "G9",
+      "name": "visual",
+      "status": "pass",
+      "reason": "check-fixtures: 10 fixture(s) within their recorded floors",
+      "log": ".validation/factory/reference-gain/logs/G9-visual-attempt1.log"
+    },
+    {
+      "gate": "G10",
+      "name": "package",
+      "status": "pass",
+      "reason": "the installed bundle matches its manifest",
+      "log": ".validation/factory/reference-gain/logs/G10-manifest-verify-attempt1.log"
+    }
+  ],
+  "stages": [
+    {
+      "gate": "G3",
+      "attempts": 1,
+      "log": ".validation/factory/reference-gain/logs/G3-build-attempt1.log",
+      "status": "pass"
+    },
+    {
+      "gate": "G4",
+      "attempts": 1,
+      "log": ".validation/factory/reference-gain/logs/G4-analysis-attempt1.log",
+      "status": "skipped"
+    },
+    {
+      "gate": "G5",
+      "attempts": 1,
+      "log": ".validation/factory/reference-gain/logs/G5-artifact-attempt1.log",
+      "status": "pass"
+    },
+    {
+      "gate": "G6",
+      "attempts": 1,
+      "log": ".validation/factory/reference-gain/logs/G6-contract-attempt1.log",
+      "status": "pass"
+    },
+    {
+      "gate": "G9",
+      "attempts": 1,
+      "log": ".validation/factory/reference-gain/logs/G9-visual-attempt1.log",
+      "status": "pass"
+    },
+    {
+      "gate": "G10",
+      "attempts": 1,
+      "log": ".validation/factory/reference-gain/logs/G10-manifest-verify-attempt1.log",
+      "status": "pass"
+    }
+  ]
+}
