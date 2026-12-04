@@ -46,6 +46,52 @@ fails when the checks stop catching a uniform frame, a black frame, a wrong size
 a wrong channel count, a reference that differs by one pixel, or a frame that
 skipped the render at a non-default gain.
 
+## The host dump probe
+
+`host-dump/` is the throwaway plug-in of
+[`improvement-backlog.md` row 56](../../references/improvement-backlog.md): a
+Filter-context effect written in C against the C API (no C++ Support copy, no
+generated entry points) that logs what the host offers and hands over, and renders
+the source through unchanged. It is built the way a template is - a MODULE named
+`HostDump.ofx` in `HostDump.ofx.bundle/Contents/Win64/`, written by the same
+install rule:
+
+```bash
+cmake -S tests/resolve/host-dump -B tests/resolve/host-dump/build \
+      -G "Visual Studio 18 2026" -A x64 \
+      -DOFX_SOURCE_DIR="$PWD/.ofx-ref"
+cmake --build tests/resolve/host-dump/build --config Release
+```
+
+The dump goes where `$OFX_HOST_DUMP` points and is one tab-separated record per
+line: `#` session header; `host` the `OfxHost` struct; `suite-on-host` and
+`suite-on-descriptor` every suite name this SDK names, with the pointer the host
+returned; `host-prop` every host property this SDK names, with its type and value;
+`descriptor` each write this probe makes, with its status; `descriptor-readback`
+and `instance-prop` what reads back; `clip` and `clip-prop` the two clips;
+`render` one line per `render()` call.
+
+Run through the host exactly as above:
+
+```bash
+OFX_HOST_DUMP="$PWD/evidence/2026-12-04-windows/host-dump-resolve.log" \
+python tests/resolve/poc.py \
+    --bundle tests/resolve/host-dump/build/bundle/HostDump.ofx.bundle \
+    --build-project --effect "Host Dump" --source build/resolve/source.png \
+    --resolve "E:/Program Files/Blackmagic Design/DaVinci Resolve/Resolve.exe" \
+    --ofx-dir "C:/Program Files/Common Files/OFX/Plugins" \
+    --out build/resolve/frames-hostdump --expect 1920x1080 --timeout 420
+```
+
+The provider bundle was moved out of `C:/Program Files/Common Files/OFX/Plugins`
+for those sessions and restored after them (row 13's symptom: with it installed the
+script server refused its client). Six sessions ran; on 21.2.1.7 the bundle loads,
+`describe` and `describeInContext` run and the dump above is written, and
+`AddEffect` then refused the effect on a timeline item. The sessions are
+[`evidence/2026-12-04-windows/resolve-host-dump.log`](../../evidence/2026-12-04-windows/resolve-host-dump.log);
+the dump is
+[`host-dump-resolve.log`](../../evidence/2026-12-04-windows/host-dump-resolve.log).
+
 `test_stale_file.py` covers the rule `output_files.py` owns: a render is credited
 with the file that appeared after the directory was snapshotted **or changed
 since**, so a second run in the same directory that writes nothing is a failure

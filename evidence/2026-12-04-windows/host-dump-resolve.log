@@ -1,0 +1,624 @@
+#	session	2026-12-04T18:38:12Z
+#	pid	25700
+#	dump-file	Z:/Tools-DEV/OFXPluginDeveloper_Local/evidence/2026-12-04-windows/host-dump-resolve.log
+#	plugin	com.ofxplugindeveloper.hostdump
+#	product	Host Dump
+#	types	each key is read as the type the SDK gives it
+#	action	load
+#	action	describe
+host	host	set
+host	fetchSuite	set
+host	struct	host + fetchSuite only (OFX 1.5 OfxHost)
+host	propertySuite	set
+host	imageEffectSuite	set
+suite-on-host	OfxPropertySuite	offered:00007FF63F638330
+suite-on-host	OfxImageEffectSuite	offered:00007FF63F6382B0
+suite-on-host	OfxParameterSuite	offered:00007FF63F638420
+suite-on-host	OfxMemorySuite	offered:00007FF63F638290
+suite-on-host	OfxMultiThreadSuite	offered:00007FF63F6383C0
+suite-on-host	OfxMessageSuite	offered:00007FF63F6382A0
+suite-on-host	OfxProgressSuite	offered:00007FF63F638408
+suite-on-host	OfxTimeLineSuite	offered:00007FF63F6384B0
+suite-on-host	OfxInteractSuite	offered:00007FF63F638318
+suite-on-host	OfxDrawSuite	offered:00007FF63F6384D0
+suite-on-host	OfxParametricParameterSuite	null:0000000000000000
+suite-on-host	OfxOpenGLRenderSuite	null:0000000000000000
+suite-on-descriptor	OfxPropertySuite	offered:00007FF63F638330
+suite-on-descriptor	OfxImageEffectSuite	offered:00007FF63F6382B0
+suite-on-descriptor	OfxParameterSuite	offered:00007FF63F638420
+suite-on-descriptor	OfxMemorySuite	offered:00007FF63F638290
+suite-on-descriptor	OfxMultiThreadSuite	offered:00007FF63F6383C0
+suite-on-descriptor	OfxMessageSuite	offered:00007FF63F6382A0
+suite-on-descriptor	OfxProgressSuite	offered:00007FF63F638408
+suite-on-descriptor	OfxTimeLineSuite	offered:00007FF63F6384B0
+suite-on-descriptor	OfxInteractSuite	offered:00007FF63F638318
+suite-on-descriptor	OfxDrawSuite	offered:00007FF63F6384D0
+suite-on-descriptor	OfxParametricParameterSuite	null:0000000000000000
+suite-on-descriptor	OfxOpenGLRenderSuite	null:0000000000000000
+host-prop	OfxPropName[0]	string:DaVinciResolve
+host-prop	OfxPropLabel[0]	string:DaVinci Resolve
+host-prop	OfxPropShortLabel	<missing>
+host-prop	OfxPropLongLabel	<missing>
+host-prop	OfxPropVersion[0]	int:21
+host-prop	OfxPropVersion[1]	int:2
+host-prop	OfxPropVersion[2]	int:1
+host-prop	OfxPropVersion[3]	int:7
+host-prop	OfxPropVersionLabel[0]	string:21.2.1
+host-prop	OfxPropAPIVersion[0]	int:1
+host-prop	OfxPropAPIVersion[1]	int:4
+host-prop	OfxPropHostOSHandle	<missing>
+host-prop	OfxPropIsInteractive	<missing>
+host-prop	OfxImageEffectHostPropIsBackground[0]	int:0
+host-prop	OfxImageEffectPropSupportsTiles[0]	int:0
+host-prop	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+descriptor	OfxPropLabel	write-status\t9
+descriptor	OfxPropShortLabel	write-status\t9
+descriptor	OfxPropLongLabel	write-status\t9
+descriptor	OfxPropPluginDescription	write-status\t9
+descriptor	OfxImageEffectPropSupportedContexts	write-status\t9
+descriptor	OfxImageEffectPropSupportsTiles	write-status\t9
+descriptor	OfxImageEffectPropSupportsMultiResolution	write-status\t9
+descriptor	OfxImageEffectPropTemporalClipAccess	write-status\t9
+descriptor	OfxImageEffectPluginRenderThreadSafety	write-status\t9
+descriptor	OfxImageEffectPropNoSpatialAwareness	write-status\t9
+descriptor	OfxImageEffectPropOpenCLRenderSupported	write-status\t9
+descriptor-readback	OfxPropLabel	<missing>
+descriptor-readback	OfxPropShortLabel	<missing>
+descriptor-readback	OfxPropLongLabel	<missing>
+descriptor-readback	OfxImageEffectPropSupportedContexts	<missing>
+descriptor-readback	OfxImageEffectPropSupportsTiles	<missing>
+descriptor-readback	OfxImageEffectPropSupportsMultiResolution	<missing>
+descriptor-readback	OfxImageEffectPropTemporalClipAccess	<missing>
+descriptor-readback	OfxImageEffectPluginRenderThreadSafety	<missing>
+descriptor-readback	OfxImageEffectPropOpenCLRenderSupported	<missing>
+descriptor-readback	OfxImageEffectPropCudaRenderSupported	<missing>
+descriptor-readback	OfxImageEffectPropMetalRenderSupported	<missing>
+descriptor-readback	OfxImageEffectPropNoSpatialAwareness	<missing>
+#	session	2026-12-04T18:40:11Z
+#	pid	28196
+#	dump-file	Z:/Tools-DEV/OFXPluginDeveloper_Local/evidence/2026-12-04-windows/host-dump-resolve.log
+#	plugin	com.ofxplugindeveloper.hostdump
+#	product	Host Dump
+#	types	each key is read as the type the SDK gives it
+#	action	load
+#	action	describe
+host	host	set
+host	fetchSuite	set
+host	struct	host + fetchSuite only (OFX 1.5 OfxHost)
+host	propertySuite	set
+host	imageEffectSuite	set
+suite-on-host	OfxPropertySuite	offered:00007FF63F638330
+suite-on-host	OfxImageEffectSuite	offered:00007FF63F6382B0
+suite-on-host	OfxParameterSuite	offered:00007FF63F638420
+suite-on-host	OfxMemorySuite	offered:00007FF63F638290
+suite-on-host	OfxMultiThreadSuite	offered:00007FF63F6383C0
+suite-on-host	OfxMessageSuite	offered:00007FF63F6382A0
+suite-on-host	OfxProgressSuite	offered:00007FF63F638408
+suite-on-host	OfxTimeLineSuite	offered:00007FF63F6384B0
+suite-on-host	OfxInteractSuite	offered:00007FF63F638318
+suite-on-host	OfxDrawSuite	offered:00007FF63F6384D0
+suite-on-host	OfxParametricParameterSuite	null:0000000000000000
+suite-on-host	OfxOpenGLRenderSuite	null:0000000000000000
+suite-on-descriptor	OfxPropertySuite	offered:00007FF63F638330
+suite-on-descriptor	OfxImageEffectSuite	offered:00007FF63F6382B0
+suite-on-descriptor	OfxParameterSuite	offered:00007FF63F638420
+suite-on-descriptor	OfxMemorySuite	offered:00007FF63F638290
+suite-on-descriptor	OfxMultiThreadSuite	offered:00007FF63F6383C0
+suite-on-descriptor	OfxMessageSuite	offered:00007FF63F6382A0
+suite-on-descriptor	OfxProgressSuite	offered:00007FF63F638408
+suite-on-descriptor	OfxTimeLineSuite	offered:00007FF63F6384B0
+suite-on-descriptor	OfxInteractSuite	offered:00007FF63F638318
+suite-on-descriptor	OfxDrawSuite	offered:00007FF63F6384D0
+suite-on-descriptor	OfxParametricParameterSuite	null:0000000000000000
+suite-on-descriptor	OfxOpenGLRenderSuite	null:0000000000000000
+host-prop	OfxPropName[0]	string:DaVinciResolve
+host-prop	OfxPropLabel[0]	string:DaVinci Resolve
+host-prop	OfxPropShortLabel	<missing>
+host-prop	OfxPropLongLabel	<missing>
+host-prop	OfxPropVersion[0]	int:21
+host-prop	OfxPropVersion[1]	int:2
+host-prop	OfxPropVersion[2]	int:1
+host-prop	OfxPropVersion[3]	int:7
+host-prop	OfxPropVersionLabel[0]	string:21.2.1
+host-prop	OfxPropAPIVersion[0]	int:1
+host-prop	OfxPropAPIVersion[1]	int:4
+host-prop	OfxPropHostOSHandle	<missing>
+host-prop	OfxPropIsInteractive	<missing>
+host-prop	OfxImageEffectHostPropIsBackground[0]	int:0
+host-prop	OfxImageEffectPropSupportsTiles[0]	int:0
+host-prop	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+descriptor	OfxPropLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropShortLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropLongLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropPluginDescription	write-status:3 kOfxStatErrUnknown
+descriptor	OfxImageEffectPropSupportedContexts	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportsTiles	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportsMultiResolution	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropTemporalClipAccess	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPluginRenderThreadSafety	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropNoSpatialAwareness	write-status:3 kOfxStatErrUnknown
+descriptor	OfxImageEffectPropOpenCLRenderSupported	write-status:3 kOfxStatErrUnknown
+descriptor-readback	OfxPropLabel[0]	string:Host Dump
+descriptor-readback	OfxPropShortLabel[0]	string:Host Dump
+descriptor-readback	OfxPropLongLabel[0]	string:Host Dump
+descriptor-readback	OfxImageEffectPropSupportedContexts[0]	string:OfxImageEffectContextFilter
+descriptor-readback	OfxImageEffectPropSupportsTiles[0]	int:0
+descriptor-readback	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+descriptor-readback	OfxImageEffectPropTemporalClipAccess[0]	int:0
+descriptor-readback	OfxImageEffectPluginRenderThreadSafety[0]	string:OfxImageEffectRenderInstanceSafe
+descriptor-readback	OfxImageEffectPropOpenCLRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropCudaRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropMetalRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropNoSpatialAwareness[0]	<not an int>
+#	session	2026-12-04T18:40:29Z
+#	pid	28196
+#	dump-file	Z:/Tools-DEV/OFXPluginDeveloper_Local/evidence/2026-12-04-windows/host-dump-resolve.log
+#	plugin	com.ofxplugindeveloper.hostdump
+#	product	Host Dump
+#	types	each key is read as the type the SDK gives it
+#	action	load
+#	action	describe
+host	host	set
+host	fetchSuite	set
+host	struct	host + fetchSuite only (OFX 1.5 OfxHost)
+host	propertySuite	set
+host	imageEffectSuite	set
+suite-on-host	OfxPropertySuite	offered:00007FF63F638330
+suite-on-host	OfxImageEffectSuite	offered:00007FF63F6382B0
+suite-on-host	OfxParameterSuite	offered:00007FF63F638420
+suite-on-host	OfxMemorySuite	offered:00007FF63F638290
+suite-on-host	OfxMultiThreadSuite	offered:00007FF63F6383C0
+suite-on-host	OfxMessageSuite	offered:00007FF63F6382A0
+suite-on-host	OfxProgressSuite	offered:00007FF63F638408
+suite-on-host	OfxTimeLineSuite	offered:00007FF63F6384B0
+suite-on-host	OfxInteractSuite	offered:00007FF63F638318
+suite-on-host	OfxDrawSuite	offered:00007FF63F6384D0
+suite-on-host	OfxParametricParameterSuite	null:0000000000000000
+suite-on-host	OfxOpenGLRenderSuite	null:0000000000000000
+suite-on-descriptor	OfxPropertySuite	offered:00007FF63F638330
+suite-on-descriptor	OfxImageEffectSuite	offered:00007FF63F6382B0
+suite-on-descriptor	OfxParameterSuite	offered:00007FF63F638420
+suite-on-descriptor	OfxMemorySuite	offered:00007FF63F638290
+suite-on-descriptor	OfxMultiThreadSuite	offered:00007FF63F6383C0
+suite-on-descriptor	OfxMessageSuite	offered:00007FF63F6382A0
+suite-on-descriptor	OfxProgressSuite	offered:00007FF63F638408
+suite-on-descriptor	OfxTimeLineSuite	offered:00007FF63F6384B0
+suite-on-descriptor	OfxInteractSuite	offered:00007FF63F638318
+suite-on-descriptor	OfxDrawSuite	offered:00007FF63F6384D0
+suite-on-descriptor	OfxParametricParameterSuite	null:0000000000000000
+suite-on-descriptor	OfxOpenGLRenderSuite	null:0000000000000000
+host-prop	OfxPropName[0]	string:DaVinciResolve
+host-prop	OfxPropLabel[0]	string:DaVinci Resolve
+host-prop	OfxPropShortLabel	<missing>
+host-prop	OfxPropLongLabel	<missing>
+host-prop	OfxPropVersion[0]	int:21
+host-prop	OfxPropVersion[1]	int:2
+host-prop	OfxPropVersion[2]	int:1
+host-prop	OfxPropVersion[3]	int:7
+host-prop	OfxPropVersionLabel[0]	string:21.2.1
+host-prop	OfxPropAPIVersion[0]	int:1
+host-prop	OfxPropAPIVersion[1]	int:4
+host-prop	OfxPropHostOSHandle	<missing>
+host-prop	OfxPropIsInteractive	<missing>
+host-prop	OfxImageEffectHostPropIsBackground[0]	int:0
+host-prop	OfxImageEffectPropSupportsTiles[0]	int:0
+host-prop	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+descriptor	OfxPropLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropShortLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropLongLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropPluginDescription	write-status:3 kOfxStatErrUnknown
+descriptor	OfxImageEffectPropSupportedContexts	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportsTiles	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportsMultiResolution	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropTemporalClipAccess	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPluginRenderThreadSafety	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropNoSpatialAwareness	write-status:3 kOfxStatErrUnknown
+descriptor	OfxImageEffectPropOpenCLRenderSupported	write-status:3 kOfxStatErrUnknown
+descriptor-readback	OfxPropLabel[0]	string:Host Dump
+descriptor-readback	OfxPropShortLabel[0]	string:Host Dump
+descriptor-readback	OfxPropLongLabel[0]	string:Host Dump
+descriptor-readback	OfxImageEffectPropSupportedContexts[0]	string:OfxImageEffectContextFilter
+descriptor-readback	OfxImageEffectPropSupportsTiles[0]	int:0
+descriptor-readback	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+descriptor-readback	OfxImageEffectPropTemporalClipAccess[0]	int:0
+descriptor-readback	OfxImageEffectPluginRenderThreadSafety[0]	string:OfxImageEffectRenderInstanceSafe
+descriptor-readback	OfxImageEffectPropOpenCLRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropCudaRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropMetalRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropNoSpatialAwareness[0]	<not an int>
+#	action	describeInContext
+context-arg	OfxImageEffectPropContext[0]	string:OfxImageEffectContextFilter
+instance-prop	OfxPropName	<missing>
+instance-prop	OfxPropLabel[0]	string:Host Dump
+instance-prop	OfxPropInstanceData	<missing>
+instance-prop	OfxImageEffectPropContext	<missing>
+instance-prop	OfxImageEffectPropProjectSize	<missing>
+instance-prop	OfxImageEffectPropProjectOffset	<missing>
+instance-prop	OfxImageEffectPropProjectExtent	<missing>
+instance-prop	OfxImageEffectPropPixelAspectRatio	<missing>
+instance-prop	OfxImageEffectPropFrameRate	<missing>
+instance-prop	OfxImageEffectPropFrameRange	<missing>
+instance-prop	OfxImageEffectPropFrameStep	<missing>
+instance-prop	OfxImageEffectPropFieldToRender	<missing>
+instance-prop	OfxImageEffectPropPreMultiplication	<missing>
+instance-prop	OfxImageEffectPropPixelDepth	<missing>
+instance-prop	OfxImageEffectPropComponents	<missing>
+instance-prop	OfxImageEffectPropSupportsTiles[0]	int:0
+instance-prop	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+instance-prop	OfxImageEffectPropTemporalClipAccess[0]	int:0
+instance-prop	OfxImageEffectPropColourManagementStyle[0]	<not an int>
+clip	Source	write-status:0 kOfxStatOK
+clip-prop	OfxImageEffectPropSupportedComponents[0]	string:OfxImageComponentRGBA
+clip-prop	OfxImageEffectPropSupportedPixelDepths[0]	string:OfxBitDepthFloat
+clip-prop	OfxImageClipPropOptional[0]	int:0
+clip	Output	write-status:0 kOfxStatOK
+#	session	2026-12-04T18:42:16Z
+#	pid	10064
+#	dump-file	Z:/Tools-DEV/OFXPluginDeveloper_Local/evidence/2026-12-04-windows/host-dump-resolve.log
+#	plugin	com.ofxplugindeveloper.hostdump
+#	product	Host Dump
+#	types	each key is read as the type the SDK gives it
+#	action	load
+#	action	describe
+host	host	set
+host	fetchSuite	set
+host	struct	host + fetchSuite only (OFX 1.5 OfxHost)
+host	propertySuite	set
+host	imageEffectSuite	set
+suite-on-host	OfxPropertySuite	offered:00007FF63F638330
+suite-on-host	OfxImageEffectSuite	offered:00007FF63F6382B0
+suite-on-host	OfxParameterSuite	offered:00007FF63F638420
+suite-on-host	OfxMemorySuite	offered:00007FF63F638290
+suite-on-host	OfxMultiThreadSuite	offered:00007FF63F6383C0
+suite-on-host	OfxMessageSuite	offered:00007FF63F6382A0
+suite-on-host	OfxProgressSuite	offered:00007FF63F638408
+suite-on-host	OfxTimeLineSuite	offered:00007FF63F6384B0
+suite-on-host	OfxInteractSuite	offered:00007FF63F638318
+suite-on-host	OfxDrawSuite	offered:00007FF63F6384D0
+suite-on-host	OfxParametricParameterSuite	null:0000000000000000
+suite-on-host	OfxOpenGLRenderSuite	null:0000000000000000
+suite-on-descriptor	OfxPropertySuite	offered:00007FF63F638330
+suite-on-descriptor	OfxImageEffectSuite	offered:00007FF63F6382B0
+suite-on-descriptor	OfxParameterSuite	offered:00007FF63F638420
+suite-on-descriptor	OfxMemorySuite	offered:00007FF63F638290
+suite-on-descriptor	OfxMultiThreadSuite	offered:00007FF63F6383C0
+suite-on-descriptor	OfxMessageSuite	offered:00007FF63F6382A0
+suite-on-descriptor	OfxProgressSuite	offered:00007FF63F638408
+suite-on-descriptor	OfxTimeLineSuite	offered:00007FF63F6384B0
+suite-on-descriptor	OfxInteractSuite	offered:00007FF63F638318
+suite-on-descriptor	OfxDrawSuite	offered:00007FF63F6384D0
+suite-on-descriptor	OfxParametricParameterSuite	null:0000000000000000
+suite-on-descriptor	OfxOpenGLRenderSuite	null:0000000000000000
+host-prop	OfxPropName[0]	string:DaVinciResolve
+host-prop	OfxPropLabel[0]	string:DaVinci Resolve
+host-prop	OfxPropShortLabel	<missing>
+host-prop	OfxPropLongLabel	<missing>
+host-prop	OfxPropVersion[0]	int:21
+host-prop	OfxPropVersion[1]	int:2
+host-prop	OfxPropVersion[2]	int:1
+host-prop	OfxPropVersion[3]	int:7
+host-prop	OfxPropVersionLabel[0]	string:21.2.1
+host-prop	OfxPropAPIVersion[0]	int:1
+host-prop	OfxPropAPIVersion[1]	int:4
+host-prop	OfxPropHostOSHandle	<missing>
+host-prop	OfxPropIsInteractive	<missing>
+host-prop	OfxImageEffectHostPropIsBackground[0]	int:0
+host-prop	OfxImageEffectPropSupportsTiles[0]	int:0
+host-prop	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+descriptor	OfxPropLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropShortLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropLongLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropPluginDescription	write-status:3 kOfxStatErrUnknown
+descriptor	OfxImageEffectPropSupportedContexts	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportsTiles	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportsMultiResolution	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropTemporalClipAccess	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPluginRenderThreadSafety	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropNoSpatialAwareness	write-status:3 kOfxStatErrUnknown
+descriptor	OfxImageEffectPropOpenCLRenderSupported	write-status:3 kOfxStatErrUnknown
+descriptor-readback	OfxPropLabel[0]	string:Host Dump
+descriptor-readback	OfxPropShortLabel[0]	string:Host Dump
+descriptor-readback	OfxPropLongLabel[0]	string:Host Dump
+descriptor-readback	OfxImageEffectPropSupportedContexts[0]	string:OfxImageEffectContextFilter
+descriptor-readback	OfxImageEffectPropSupportsTiles[0]	int:0
+descriptor-readback	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+descriptor-readback	OfxImageEffectPropTemporalClipAccess[0]	int:0
+descriptor-readback	OfxImageEffectPluginRenderThreadSafety[0]	string:OfxImageEffectRenderInstanceSafe
+descriptor-readback	OfxImageEffectPropOpenCLRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropCudaRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropMetalRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropNoSpatialAwareness[0]	<not an int>
+#	session	2026-12-04T18:42:35Z
+#	pid	10064
+#	dump-file	Z:/Tools-DEV/OFXPluginDeveloper_Local/evidence/2026-12-04-windows/host-dump-resolve.log
+#	plugin	com.ofxplugindeveloper.hostdump
+#	product	Host Dump
+#	types	each key is read as the type the SDK gives it
+#	action	load
+#	action	describe
+host	host	set
+host	fetchSuite	set
+host	struct	host + fetchSuite only (OFX 1.5 OfxHost)
+host	propertySuite	set
+host	imageEffectSuite	set
+suite-on-host	OfxPropertySuite	offered:00007FF63F638330
+suite-on-host	OfxImageEffectSuite	offered:00007FF63F6382B0
+suite-on-host	OfxParameterSuite	offered:00007FF63F638420
+suite-on-host	OfxMemorySuite	offered:00007FF63F638290
+suite-on-host	OfxMultiThreadSuite	offered:00007FF63F6383C0
+suite-on-host	OfxMessageSuite	offered:00007FF63F6382A0
+suite-on-host	OfxProgressSuite	offered:00007FF63F638408
+suite-on-host	OfxTimeLineSuite	offered:00007FF63F6384B0
+suite-on-host	OfxInteractSuite	offered:00007FF63F638318
+suite-on-host	OfxDrawSuite	offered:00007FF63F6384D0
+suite-on-host	OfxParametricParameterSuite	null:0000000000000000
+suite-on-host	OfxOpenGLRenderSuite	null:0000000000000000
+suite-on-descriptor	OfxPropertySuite	offered:00007FF63F638330
+suite-on-descriptor	OfxImageEffectSuite	offered:00007FF63F6382B0
+suite-on-descriptor	OfxParameterSuite	offered:00007FF63F638420
+suite-on-descriptor	OfxMemorySuite	offered:00007FF63F638290
+suite-on-descriptor	OfxMultiThreadSuite	offered:00007FF63F6383C0
+suite-on-descriptor	OfxMessageSuite	offered:00007FF63F6382A0
+suite-on-descriptor	OfxProgressSuite	offered:00007FF63F638408
+suite-on-descriptor	OfxTimeLineSuite	offered:00007FF63F6384B0
+suite-on-descriptor	OfxInteractSuite	offered:00007FF63F638318
+suite-on-descriptor	OfxDrawSuite	offered:00007FF63F6384D0
+suite-on-descriptor	OfxParametricParameterSuite	null:0000000000000000
+suite-on-descriptor	OfxOpenGLRenderSuite	null:0000000000000000
+host-prop	OfxPropName[0]	string:DaVinciResolve
+host-prop	OfxPropLabel[0]	string:DaVinci Resolve
+host-prop	OfxPropShortLabel	<missing>
+host-prop	OfxPropLongLabel	<missing>
+host-prop	OfxPropVersion[0]	int:21
+host-prop	OfxPropVersion[1]	int:2
+host-prop	OfxPropVersion[2]	int:1
+host-prop	OfxPropVersion[3]	int:7
+host-prop	OfxPropVersionLabel[0]	string:21.2.1
+host-prop	OfxPropAPIVersion[0]	int:1
+host-prop	OfxPropAPIVersion[1]	int:4
+host-prop	OfxPropHostOSHandle	<missing>
+host-prop	OfxPropIsInteractive	<missing>
+host-prop	OfxImageEffectHostPropIsBackground[0]	int:0
+host-prop	OfxImageEffectPropSupportsTiles[0]	int:0
+host-prop	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+descriptor	OfxPropLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropShortLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropLongLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropPluginDescription	write-status:3 kOfxStatErrUnknown
+descriptor	OfxImageEffectPropSupportedContexts	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportsTiles	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportsMultiResolution	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropTemporalClipAccess	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPluginRenderThreadSafety	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropNoSpatialAwareness	write-status:3 kOfxStatErrUnknown
+descriptor	OfxImageEffectPropOpenCLRenderSupported	write-status:3 kOfxStatErrUnknown
+descriptor-readback	OfxPropLabel[0]	string:Host Dump
+descriptor-readback	OfxPropShortLabel[0]	string:Host Dump
+descriptor-readback	OfxPropLongLabel[0]	string:Host Dump
+descriptor-readback	OfxImageEffectPropSupportedContexts[0]	string:OfxImageEffectContextFilter
+descriptor-readback	OfxImageEffectPropSupportsTiles[0]	int:0
+descriptor-readback	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+descriptor-readback	OfxImageEffectPropTemporalClipAccess[0]	int:0
+descriptor-readback	OfxImageEffectPluginRenderThreadSafety[0]	string:OfxImageEffectRenderInstanceSafe
+descriptor-readback	OfxImageEffectPropOpenCLRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropCudaRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropMetalRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropNoSpatialAwareness[0]	<not an int>
+#	action	describeInContext
+context-arg	OfxImageEffectPropContext[0]	string:OfxImageEffectContextFilter
+instance-prop	OfxPropName	<missing>
+instance-prop	OfxPropLabel[0]	string:Host Dump
+instance-prop	OfxPropInstanceData	<missing>
+instance-prop	OfxImageEffectPropContext	<missing>
+instance-prop	OfxImageEffectPropProjectSize	<missing>
+instance-prop	OfxImageEffectPropProjectOffset	<missing>
+instance-prop	OfxImageEffectPropProjectExtent	<missing>
+instance-prop	OfxImageEffectPropPixelAspectRatio	<missing>
+instance-prop	OfxImageEffectPropFrameRate	<missing>
+instance-prop	OfxImageEffectPropFrameRange	<missing>
+instance-prop	OfxImageEffectPropFrameStep	<missing>
+instance-prop	OfxImageEffectPropFieldToRender	<missing>
+instance-prop	OfxImageEffectPropPreMultiplication	<missing>
+instance-prop	OfxImageEffectPropPixelDepth	<missing>
+instance-prop	OfxImageEffectPropComponents	<missing>
+instance-prop	OfxImageEffectPropSupportsTiles[0]	int:0
+instance-prop	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+instance-prop	OfxImageEffectPropTemporalClipAccess[0]	int:0
+instance-prop	OfxImageEffectPropColourManagementStyle[0]	<not an int>
+clip	Source	write-status:0 kOfxStatOK
+clip-prop	OfxImageEffectPropSupportedComponents[0]	string:OfxImageComponentRGBA
+clip-prop	OfxImageEffectPropSupportedPixelDepths[0]	string:OfxBitDepthByte
+clip-prop	OfxImageEffectPropSupportedPixelDepths[1]	string:OfxBitDepthFloat
+clip-prop	OfxImageClipPropOptional[0]	int:0
+clip	Output	write-status:0 kOfxStatOK
+#	session	2026-12-04T18:45:36Z
+#	pid	5492
+#	dump-file	Z:/Tools-DEV/OFXPluginDeveloper_Local/evidence/2026-12-04-windows/host-dump-resolve.log
+#	plugin	com.ofxplugindeveloper.hostdump
+#	product	Host Dump
+#	types	each key is read as the type the SDK gives it
+#	action	load
+#	action	describe
+host	host	set
+host	fetchSuite	set
+host	struct	host + fetchSuite only (OFX 1.5 OfxHost)
+host	propertySuite	set
+host	imageEffectSuite	set
+suite-on-host	OfxPropertySuite	offered:00007FF63F638330
+suite-on-host	OfxImageEffectSuite	offered:00007FF63F6382B0
+suite-on-host	OfxParameterSuite	offered:00007FF63F638420
+suite-on-host	OfxMemorySuite	offered:00007FF63F638290
+suite-on-host	OfxMultiThreadSuite	offered:00007FF63F6383C0
+suite-on-host	OfxMessageSuite	offered:00007FF63F6382A0
+suite-on-host	OfxProgressSuite	offered:00007FF63F638408
+suite-on-host	OfxTimeLineSuite	offered:00007FF63F6384B0
+suite-on-host	OfxInteractSuite	offered:00007FF63F638318
+suite-on-host	OfxDrawSuite	offered:00007FF63F6384D0
+suite-on-host	OfxParametricParameterSuite	null:0000000000000000
+suite-on-host	OfxOpenGLRenderSuite	null:0000000000000000
+suite-on-descriptor	OfxPropertySuite	offered:00007FF63F638330
+suite-on-descriptor	OfxImageEffectSuite	offered:00007FF63F6382B0
+suite-on-descriptor	OfxParameterSuite	offered:00007FF63F638420
+suite-on-descriptor	OfxMemorySuite	offered:00007FF63F638290
+suite-on-descriptor	OfxMultiThreadSuite	offered:00007FF63F6383C0
+suite-on-descriptor	OfxMessageSuite	offered:00007FF63F6382A0
+suite-on-descriptor	OfxProgressSuite	offered:00007FF63F638408
+suite-on-descriptor	OfxTimeLineSuite	offered:00007FF63F6384B0
+suite-on-descriptor	OfxInteractSuite	offered:00007FF63F638318
+suite-on-descriptor	OfxDrawSuite	offered:00007FF63F6384D0
+suite-on-descriptor	OfxParametricParameterSuite	null:0000000000000000
+suite-on-descriptor	OfxOpenGLRenderSuite	null:0000000000000000
+host-prop	OfxPropName[0]	string:DaVinciResolve
+host-prop	OfxPropLabel[0]	string:DaVinci Resolve
+host-prop	OfxPropShortLabel	<missing>
+host-prop	OfxPropLongLabel	<missing>
+host-prop	OfxPropVersion[0]	int:21
+host-prop	OfxPropVersion[1]	int:2
+host-prop	OfxPropVersion[2]	int:1
+host-prop	OfxPropVersion[3]	int:7
+host-prop	OfxPropVersionLabel[0]	string:21.2.1
+host-prop	OfxPropAPIVersion[0]	int:1
+host-prop	OfxPropAPIVersion[1]	int:4
+host-prop	OfxPropHostOSHandle	<missing>
+host-prop	OfxPropIsInteractive	<missing>
+host-prop	OfxImageEffectHostPropIsBackground[0]	int:0
+host-prop	OfxImageEffectPropSupportsTiles[0]	int:0
+host-prop	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+descriptor	OfxPropLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropShortLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropLongLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropPluginDescription	write-status:3 kOfxStatErrUnknown
+descriptor	OfxImageEffectPropSupportedContexts	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPluginPropSingleInstance	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPluginPropHostFrameThreading	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPluginRenderThreadSafety	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportsMultipleClipPARs	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropMultipleClipDepths	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportedContexts	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportsTiles	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportsMultiResolution	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropTemporalClipAccess	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPluginRenderThreadSafety	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropNoSpatialAwareness	write-status:3 kOfxStatErrUnknown
+descriptor	OfxImageEffectPropOpenCLRenderSupported	write-status:3 kOfxStatErrUnknown
+descriptor-readback	OfxPropLabel[0]	string:Host Dump
+descriptor-readback	OfxPropShortLabel[0]	string:Host Dump
+descriptor-readback	OfxPropLongLabel[0]	string:Host Dump
+descriptor-readback	OfxImageEffectPropSupportedContexts[0]	string:OfxImageEffectContextFilter
+descriptor-readback	OfxImageEffectPropSupportsTiles[0]	int:0
+descriptor-readback	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+descriptor-readback	OfxImageEffectPropTemporalClipAccess[0]	int:0
+descriptor-readback	OfxImageEffectPluginRenderThreadSafety[0]	string:OfxImageEffectRenderInstanceSafe
+descriptor-readback	OfxImageEffectPropOpenCLRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropCudaRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropMetalRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropNoSpatialAwareness[0]	<not an int>
+#	session	2026-12-04T18:45:55Z
+#	pid	5492
+#	dump-file	Z:/Tools-DEV/OFXPluginDeveloper_Local/evidence/2026-12-04-windows/host-dump-resolve.log
+#	plugin	com.ofxplugindeveloper.hostdump
+#	product	Host Dump
+#	types	each key is read as the type the SDK gives it
+#	action	load
+#	action	describe
+host	host	set
+host	fetchSuite	set
+host	struct	host + fetchSuite only (OFX 1.5 OfxHost)
+host	propertySuite	set
+host	imageEffectSuite	set
+suite-on-host	OfxPropertySuite	offered:00007FF63F638330
+suite-on-host	OfxImageEffectSuite	offered:00007FF63F6382B0
+suite-on-host	OfxParameterSuite	offered:00007FF63F638420
+suite-on-host	OfxMemorySuite	offered:00007FF63F638290
+suite-on-host	OfxMultiThreadSuite	offered:00007FF63F6383C0
+suite-on-host	OfxMessageSuite	offered:00007FF63F6382A0
+suite-on-host	OfxProgressSuite	offered:00007FF63F638408
+suite-on-host	OfxTimeLineSuite	offered:00007FF63F6384B0
+suite-on-host	OfxInteractSuite	offered:00007FF63F638318
+suite-on-host	OfxDrawSuite	offered:00007FF63F6384D0
+suite-on-host	OfxParametricParameterSuite	null:0000000000000000
+suite-on-host	OfxOpenGLRenderSuite	null:0000000000000000
+suite-on-descriptor	OfxPropertySuite	offered:00007FF63F638330
+suite-on-descriptor	OfxImageEffectSuite	offered:00007FF63F6382B0
+suite-on-descriptor	OfxParameterSuite	offered:00007FF63F638420
+suite-on-descriptor	OfxMemorySuite	offered:00007FF63F638290
+suite-on-descriptor	OfxMultiThreadSuite	offered:00007FF63F6383C0
+suite-on-descriptor	OfxMessageSuite	offered:00007FF63F6382A0
+suite-on-descriptor	OfxProgressSuite	offered:00007FF63F638408
+suite-on-descriptor	OfxTimeLineSuite	offered:00007FF63F6384B0
+suite-on-descriptor	OfxInteractSuite	offered:00007FF63F638318
+suite-on-descriptor	OfxDrawSuite	offered:00007FF63F6384D0
+suite-on-descriptor	OfxParametricParameterSuite	null:0000000000000000
+suite-on-descriptor	OfxOpenGLRenderSuite	null:0000000000000000
+host-prop	OfxPropName[0]	string:DaVinciResolve
+host-prop	OfxPropLabel[0]	string:DaVinci Resolve
+host-prop	OfxPropShortLabel	<missing>
+host-prop	OfxPropLongLabel	<missing>
+host-prop	OfxPropVersion[0]	int:21
+host-prop	OfxPropVersion[1]	int:2
+host-prop	OfxPropVersion[2]	int:1
+host-prop	OfxPropVersion[3]	int:7
+host-prop	OfxPropVersionLabel[0]	string:21.2.1
+host-prop	OfxPropAPIVersion[0]	int:1
+host-prop	OfxPropAPIVersion[1]	int:4
+host-prop	OfxPropHostOSHandle	<missing>
+host-prop	OfxPropIsInteractive	<missing>
+host-prop	OfxImageEffectHostPropIsBackground[0]	int:0
+host-prop	OfxImageEffectPropSupportsTiles[0]	int:0
+host-prop	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+descriptor	OfxPropLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropShortLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropLongLabel	write-status:0 kOfxStatOK
+descriptor	OfxPropPluginDescription	write-status:3 kOfxStatErrUnknown
+descriptor	OfxImageEffectPropSupportedContexts	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPluginPropSingleInstance	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPluginPropHostFrameThreading	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPluginRenderThreadSafety	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportsMultipleClipPARs	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropMultipleClipDepths	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportedContexts	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportsTiles	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropSupportsMultiResolution	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropTemporalClipAccess	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPluginRenderThreadSafety	write-status:0 kOfxStatOK
+descriptor	OfxImageEffectPropNoSpatialAwareness	write-status:3 kOfxStatErrUnknown
+descriptor	OfxImageEffectPropOpenCLRenderSupported	write-status:3 kOfxStatErrUnknown
+descriptor-readback	OfxPropLabel[0]	string:Host Dump
+descriptor-readback	OfxPropShortLabel[0]	string:Host Dump
+descriptor-readback	OfxPropLongLabel[0]	string:Host Dump
+descriptor-readback	OfxImageEffectPropSupportedContexts[0]	string:OfxImageEffectContextFilter
+descriptor-readback	OfxImageEffectPropSupportsTiles[0]	int:0
+descriptor-readback	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+descriptor-readback	OfxImageEffectPropTemporalClipAccess[0]	int:0
+descriptor-readback	OfxImageEffectPluginRenderThreadSafety[0]	string:OfxImageEffectRenderInstanceSafe
+descriptor-readback	OfxImageEffectPropOpenCLRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropCudaRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropMetalRenderSupported[0]	<not an int>
+descriptor-readback	OfxImageEffectPropNoSpatialAwareness[0]	<not an int>
+#	action	describeInContext
+context-arg	OfxImageEffectPropContext[0]	string:OfxImageEffectContextFilter
+instance-prop	OfxPropName	<missing>
+instance-prop	OfxPropLabel[0]	string:Host Dump
+instance-prop	OfxPropInstanceData	<missing>
+instance-prop	OfxImageEffectPropContext	<missing>
+instance-prop	OfxImageEffectPropProjectSize	<missing>
+instance-prop	OfxImageEffectPropProjectOffset	<missing>
+instance-prop	OfxImageEffectPropProjectExtent	<missing>
+instance-prop	OfxImageEffectPropPixelAspectRatio	<missing>
+instance-prop	OfxImageEffectPropFrameRate	<missing>
+instance-prop	OfxImageEffectPropFrameRange	<missing>
+instance-prop	OfxImageEffectPropFrameStep	<missing>
+instance-prop	OfxImageEffectPropFieldToRender	<missing>
+instance-prop	OfxImageEffectPropPreMultiplication	<missing>
+instance-prop	OfxImageEffectPropPixelDepth	<missing>
+instance-prop	OfxImageEffectPropComponents	<missing>
+instance-prop	OfxImageEffectPropSupportsTiles[0]	int:0
+instance-prop	OfxImageEffectPropSupportsMultiResolution[0]	int:0
+instance-prop	OfxImageEffectPropTemporalClipAccess[0]	int:0
+instance-prop	OfxImageEffectPropColourManagementStyle[0]	<not an int>
+clip	Source	write-status:0 kOfxStatOK
+clip-prop	OfxImageEffectPropSupportedComponents[0]	string:OfxImageComponentRGBA
+clip-prop	OfxImageEffectPropSupportedPixelDepths[0]	string:OfxBitDepthByte
+clip-prop	OfxImageEffectPropSupportedPixelDepths[1]	string:OfxBitDepthFloat
+clip-prop	OfxImageClipPropOptional[0]	int:0
+clip	Output	write-status:0 kOfxStatOK

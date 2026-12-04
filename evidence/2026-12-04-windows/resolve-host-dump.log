@@ -1,0 +1,70 @@
+# host-dump probe session, 2026-12-04
+configuration: ONNXLoader.ofx.bundle (the provider bundle) moved out of C:/Program Files/Common Files/OFX/Plugins for this session, restored after it - row 13 records the script server refusing its client with that bundle installed
+command: python tests/resolve/poc.py --bundle tests/resolve/host-dump/build/bundle/HostDump.ofx.bundle --build-project --effect "Host Dump" --source build/resolve/source.png --resolve E:/.../Resolve.exe --ofx-dir C:/Program Files/Common Files/OFX/Plugins --out build/resolve/frames-hostdump --expect 1920x1080 --timeout 420
+env: OFX_HOST_DUMP=Z:/Tools-DEV/OFXPluginDeveloper_Local/evidence/2026-12-04-windows/host-dump-resolve.log
+
+resolve proof of concept (run)
+  validate  pass     1 .ofx, decoders ['ffmpeg']
+  install   pass     C:\Program Files\Common Files\OFX\Plugins\HostDump.ofx.bundle
+  launch    pass     pid 25700
+  connect   pass     DaVinci Resolve Studio 21.2.1.7
+  gpu       pass     2026-12-04 19:38:05,068 | Compute API set to automatic, defaulting to CUDA.; 2026-12-04 19:38:05,068 | Selected compute API: CUDA
+  error     fail     RuntimeError: no OFX effect named 'Host Dump' among 236 effects; is the bundle installed, and did the host scan it at startup?
+  quit      pass     API quit, then the recorded PID
+report: Z:\Tools-DEV\OFXPluginDeveloper_Local\tests\resolve\reports\poc-2026-12-04T18-38-04+00-00.json
+
+# attempt 2, after getPropertySet replaced the cast of describe's handle
+command: python tests/resolve/poc.py --bundle tests/resolve/host-dump/build/bundle/HostDump.ofx.bundle --build-project --effect "Host Dump" --source build/resolve/source.png --resolve E:/.../Resolve.exe --ofx-dir C:/Program Files/Common Files/OFX/Plugins --out build/resolve/frames-hostdump --expect 1920x1080 --timeout 420
+env: OFX_HOST_DUMP=Z:/Tools-DEV/OFXPluginDeveloper_Local/evidence/2026-12-04-windows/host-dump-resolve.log
+
+resolve proof of concept (run)
+  validate  pass     1 .ofx, decoders ['ffmpeg']
+  install   pass     C:\Program Files\Common Files\OFX\Plugins\HostDump.ofx.bundle
+  launch    pass     pid 28196
+  connect   pass     DaVinci Resolve Studio 21.2.1.7
+  gpu       pass     2026-12-04 19:40:05,895 | Compute API set to automatic, defaulting to CUDA.; 2026-12-04 19:40:05,895 | Selected compute API: CUDA
+  error     fail     RuntimeError: AddEffect refused Open FX/Host Dump
+  quit      pass     API quit, then the recorded PID
+report: Z:\Tools-DEV\OFXPluginDeveloper_Local\tests\resolve\reports\poc-2026-12-04T18-40-05+00-00.json
+
+# attempt 3, clips declare byte and float depths
+resolve proof of concept (run)
+  validate  pass     1 .ofx, decoders ['ffmpeg']
+  install   pass     C:\Program Files\Common Files\OFX\Plugins\HostDump.ofx.bundle
+  launch    pass     pid 10064
+  connect   pass     DaVinci Resolve Studio 21.2.1.7
+  gpu       pass     2026-12-04 19:42:08,515 | Compute API set to automatic, defaulting to CUDA.; 2026-12-04 19:42:08,515 | Selected compute API: CUDA
+  error     fail     RuntimeError: AddEffect refused Open FX/Host Dump
+  quit      pass     API quit, then the recorded PID
+report: Z:\Tools-DEV\OFXPluginDeveloper_Local\tests\resolve\reports\poc-2026-12-04T18-42-07+00-00.json
+
+# attempt 4, descriptor declares Filter and General contexts
+resolve proof of concept (run)
+  validate  pass     1 .ofx, decoders ['ffmpeg']
+  install   pass     C:\Program Files\Common Files\OFX\Plugins\HostDump.ofx.bundle
+  launch    pass     pid 25380
+  error     fail     RuntimeError: the host exited (code 0) and nothing answered the scripting API; last error: None
+  quit      pass     API quit, then the recorded PID
+report: Z:\Tools-DEV\OFXPluginDeveloper_Local\tests\resolve\reports\poc-2026-12-04T18-44-09+00-00.json
+
+# attempt 5, descriptor declares the General context only
+resolve proof of concept (run)
+  validate  pass     1 .ofx, decoders ['ffmpeg']
+  install   pass     C:\Program Files\Common Files\OFX\Plugins\HostDump.ofx.bundle
+  launch    pass     pid 17676
+  connect   pass     DaVinci Resolve Studio 21.2.1.7
+  gpu       unknown  the host logged no compute API line
+  error     fail     RuntimeError: no OFX effect named 'Host Dump' among 235 effects; is the bundle installed, and did the host scan it at startup?
+  quit      pass     API quit, then the recorded PID
+report: Z:\Tools-DEV\OFXPluginDeveloper_Local\tests\resolve\reports\poc-2026-12-04T18-44-48+00-00.json
+
+# attempt 6, Filter context plus the plugin-level properties the reference bundle sets
+resolve proof of concept (run)
+  validate  pass     1 .ofx, decoders ['ffmpeg']
+  install   pass     C:\Program Files\Common Files\OFX\Plugins\HostDump.ofx.bundle
+  launch    pass     pid 5492
+  connect   pass     DaVinci Resolve Studio 21.2.1.7
+  gpu       pass     2026-12-04 19:45:31,526 | Compute API set to automatic, defaulting to CUDA.; 2026-12-04 19:45:31,526 | Selected compute API: CUDA
+  error     fail     RuntimeError: AddEffect refused Open FX/Host Dump
+  quit      pass     API quit, then the recorded PID
+report: Z:\Tools-DEV\OFXPluginDeveloper_Local\tests\resolve\reports\poc-2026-12-04T18-45-30+00-00.json

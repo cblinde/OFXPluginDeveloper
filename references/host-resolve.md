@@ -233,6 +233,34 @@ the two in both directions. The host *facts* below still stay **(B)** (they come
 from a Resolve Lite 16 profile dump) and what they imply for this build stays
 **(I)**.
 
+**What 21.2.1.7 itself answered on 2026-12-04 ([V]).** A throwaway plug-in
+(`tests/resolve/host-dump/`) logged the host from inside it; the dump is
+[`evidence/2026-12-04-windows/host-dump-resolve.log`](../evidence/2026-12-04-windows/host-dump-resolve.log)
+and the sessions are
+[`resolve-host-dump.log`](../evidence/2026-12-04-windows/resolve-host-dump.log).
+It changes four things below:
+
+- the host calls itself `DaVinciResolve` / `DaVinci Resolve`, version `21.2.1.7`
+  with `OfxPropAPIVersion` 1.4, foreground (`IsBackground` 0), and it sets no
+  `OfxPropShortLabel`, `OfxPropLongLabel`, `OfxPropHostOSHandle` or
+  `OfxPropIsInteractive` at all;
+- of the twelve suite names in this SDK, ten answer with a pointer (property,
+  image effect, parameter, memory, multithread, message, progress, timeline,
+  interact, draw) and two are `NULL` (parametric parameter, OpenGL render);
+- `describeInContext` arrives with `OfxImageEffectContextFilter` and sets
+  `OfxPropLabel` on the instance, but leaves `projectSize`, `projectOffset`,
+  `projectExtent`, `pixelAspectRatio`, `frameRate`, `frameRange`, `frameStep`,
+  `fieldToRender`, `preMultiplication`, `pixelDepth`, `components` and
+  `colourManagementStyle` unset, with `supportsTiles` and
+  `supportsMultiResolution` reading 0;
+- `AddEffect` refused `Open FX/Host Dump` on a timeline item, so this host is
+  measured at describe, not at a render of that probe.
+
+The profile below keeps Resolve Lite 16's shape **(B)** where the dump agrees with
+it (`supportsTiles=0`, `supportsMultiResolution=0`, API 1.4) and stays the smaller
+table because it is the one every suite runs; the dump above is the larger,
+measured record - and the reason no row of it claims a host render.
+
 - **The Resolve-like host shape is now a profile, not a gap.**
   `contract_test --host-profile resolve` presents `supportsTiles=0` and
   `supportsMultiResolution=0`, the shape dumped from Resolve Lite 16 in
