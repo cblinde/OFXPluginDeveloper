@@ -1,0 +1,4 @@
+Error running command: CreatePlugin
+
+Caused by:
+    OfxActionLoad failed: OfxStatus(ErrMissingHostFeature)

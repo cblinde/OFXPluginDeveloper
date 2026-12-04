@@ -76,6 +76,12 @@ report:
 - images did not carry `kOfxImagePropUniqueIdentifier`, which the support
   library reads unconditionally when it wraps an image.
 
+The first refusal is kept in
+[`host-before-errors.log`](../../evidence/2026-12-05-windows/openfx-runner/host-before-errors.log):
+`Error running command: CreatePlugin` then
+`OfxActionLoad failed: OfxStatus(ErrMissingHostFeature)`. That is the state
+`host.patch` answers; it is not a failure of the plug-in.
+
 The patch is not a change to the plug-in: it is the difference between the
 host as published and a host that can load a support-library bundle. The
 plug-in side needed one fix of its own, now in the reference template:
