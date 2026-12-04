@@ -256,6 +256,20 @@ It changes four things below:
 - `AddEffect` refused `Open FX/Host Dump` on a timeline item, so this host is
   measured at describe, not at a render of that probe.
 
+**No instance and no render were obtainable ([V]), and the row's 21.2 provenance
+rests on this session dump, not on a render.** In eight sessions on 21.2.1.7 with
+the provider bundle moved out and restored each time, no configuration got the
+effect onto a timeline item: General alone was not listed at all, Filter and
+General together made the host exit before its scripting API answered (twice), and
+Filter alone (with and without plugin-level properties, then with descriptor
+depths and a gain parameter) was listed as `Open FX/Host Dump` and refused by
+`AddEffect`. The session log quotes each answer
+([`resolve-host-dump.log`](../evidence/2026-12-04-windows/resolve-host-dump.log)).
+The dump therefore holds `load`, `describe` and `describeInContext` from the
+Filter-only configuration, which is the one that keeps the host up, and no
+`createInstance` or `render` action: that is this host's answer, not a rendering
+claim.
+
 The profile below keeps Resolve Lite 16's shape **(B)** where the dump agrees with
 it (`supportsTiles=0`, `supportsMultiResolution=0`, API 1.4) and stays the smaller
 table because it is the one every suite runs; the dump above is the larger,

@@ -68,3 +68,47 @@ resolve proof of concept (run)
   error     fail     RuntimeError: AddEffect refused Open FX/Host Dump
   quit      pass     API quit, then the recorded PID
 report: Z:\Tools-DEV\OFXPluginDeveloper_Local\tests\resolve\reports\poc-2026-12-04T18-45-30+00-00.json
+
+# attempt 7, Filter+General contexts, descriptor depths, one gain param
+resolve proof of concept (run)
+  validate  pass     1 .ofx, decoders ['ffmpeg']
+  install   pass     C:\Program Files\Common Files\OFX\Plugins\HostDump.ofx.bundle
+  launch    pass     pid 9508
+
+# attempt 8, Filter only, descriptor depths and one gain param
+resolve proof of concept (run)
+  validate  pass     1 .ofx, decoders ['ffmpeg']
+  install   pass     C:\Program Files\Common Files\OFX\Plugins\HostDump.ofx.bundle
+  launch    pass     pid 24756
+  connect   pass     DaVinci Resolve Studio 21.2.1.7
+  gpu       unknown  the host logged no compute API line
+  error     fail     RuntimeError: AddEffect refused Open FX/Host Dump
+  quit      pass     API quit, then the recorded PID
+report: Z:\Tools-DEV\OFXPluginDeveloper_Local\tests\resolve\reports\poc-2026-12-04T19-05-30+00-00.json
+poc exit=1
+provider restored=0
+
+
+# outcome, 2026-12-04, Resolve Studio 21.2.1.7
+#
+# The provider bundle was moved out of C:/Program Files/Common Files/OFX/Plugins
+# for every session below and restored after it ("provider restored" above).
+# Nothing here rendered: AddEffect never put the effect on an item, so the host
+# never called createInstance or render through HostDump.
+#
+#   #  descriptor                                   listed  result
+#   1  Filter only, describe handle cast            no      no effect among 236; every write kOfxStatErrBadHandle (9)
+#   2  Filter only, getPropertySet                  yes     AddEffect refused
+#   3  Filter only, clip depths Byte and Float       yes     AddEffect refused (describeInContext reached)
+#   4  Filter and General                           -       host exited before its scripting API answered
+#   5  General only                                 no      no effect among 235
+#   6  Filter only, plugin-level properties         yes     AddEffect refused
+#   7  Filter and General                           -       host exited before its scripting API answered
+#   8  Filter only, descriptor depths, one param     yes     AddEffect refused (describeInContext reached)
+#
+# Session 2026-12-04T19:05:53Z is the last describeInContext dump: descriptor
+# contexts Filter (write-status 0), descriptor depths Byte and Float, clip Source
+# with RGBA, Byte and Float, the gain parameter accepted, and the instance
+# properties as describeInContext can see them (label set, project size and the
+# rest unset). No createInstance action exists in this dump, because AddEffect
+# refused the effect in every configuration above.

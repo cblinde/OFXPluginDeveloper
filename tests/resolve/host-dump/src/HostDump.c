@@ -37,6 +37,7 @@
 
 #include <ofxCore.h>
 #include <ofxImageEffect.h>
+#include <ofxParam.h>
 #include <ofxProperty.h>
 #include <ofxGPURender.h>
 #include <ofxColour.h>
@@ -68,6 +69,7 @@
 static OfxHost *gHost = NULL;
 static OfxPropertySuiteV1 *gProp = NULL;
 static OfxImageEffectSuiteV1 *gEffect = NULL;
+static OfxParameterSuiteV1 *gParamSuite = NULL;
 static OfxImageClipHandle gSrcClip = NULL;
 static OfxImageClipHandle gDstClip = NULL;
 static FILE *gDump = NULL;
@@ -362,6 +364,7 @@ static void describe(OfxImageEffectHandle descriptor)
 
     gProp = (OfxPropertySuiteV1 *)gHost->fetchSuite(gHost->host, kOfxPropertySuite, 1);
     gEffect = (OfxImageEffectSuiteV1 *)gHost->fetchSuite(gHost->host, kOfxImageEffectSuite, 1);
+    gParamSuite = (OfxParameterSuiteV1 *)gHost->fetchSuite(gHost->host, kOfxParameterSuite, 1);
     dumpLine("host", "propertySuite", gProp != NULL ? "set" : "NULL");
     dumpLine("host", "imageEffectSuite", gEffect != NULL ? "set" : "NULL");
     if (gProp == NULL || gEffect == NULL) {
@@ -401,6 +404,18 @@ static void describe(OfxImageEffectHandle descriptor)
     status = gProp->propSetString(descriptorProps, kOfxImageEffectPropSupportedContexts, 0,
                                   kOfxImageEffectContextFilter);
     dumpStatus("descriptor", kOfxImageEffectPropSupportedContexts, status);
+    /* Filter only: the two sessions that declared Filter and General beside each
+     * other died before describeInContext reached this host, so the dump below
+     * is the configuration that keeps the host up. Filter is the context the
+     * host lists this effect under. */
+    /* The descriptor-level depth the reference bundle declares; this probe had
+     * only the clips' depth, which the host does not read for AddEffect. */
+    status = gProp->propSetString(descriptorProps, kOfxImageEffectPropSupportedPixelDepths, 0,
+                                  kOfxBitDepthByte);
+    dumpStatus("descriptor", kOfxImageEffectPropSupportedPixelDepths, status);
+    status = gProp->propSetString(descriptorProps, kOfxImageEffectPropSupportedPixelDepths, 1,
+                                  kOfxBitDepthFloat);
+    dumpStatus("descriptor", kOfxImageEffectPropSupportedPixelDepths, status);
     /* Plugin-level properties the reference bundle sets and this probe did not:
      * AddEffect refused the descriptor with only the instance ones. */
     status = gProp->propSetInt(descriptorProps, kOfxImageEffectPluginPropSingleInstance, 0, 0);
@@ -488,6 +503,28 @@ static void describeInContext(OfxImageEffectHandle instance, OfxPropertySetHandl
         gProp->propSetString(clipProps, kOfxImageEffectPropSupportedPixelDepths, 1,
                              kOfxBitDepthFloat);
         gProp->propSetInt(clipProps, kOfxImageClipPropOptional, 0, 0);
+    }
+
+    /* One parameter, like the reference bundle: its lane is what a timeline
+     * item offers, and an effect without parameters is the other thing AddEffect
+     * refused here. */
+    {
+        OfxParamSetHandle paramSet = NULL;
+        OfxPropertySetHandle gainProps = NULL;
+        if (gParamSuite != NULL &&
+            gEffect->getParamSet(instance, &paramSet) == kOfxStatOK && paramSet != NULL) {
+            status = gParamSuite->paramDefine(paramSet, kOfxParamDoubleTypeScale,
+                                              "gain", &gainProps);
+            dumpStatus("param", "define", status);
+            if (gainProps != NULL) {
+                gProp->propSetString(gainProps, kOfxPropLabel, 0, "Gain");
+                gProp->propSetDouble(gainProps, kOfxParamPropDefault, 0, 1.0);
+                gProp->propSetString(gainProps, kOfxParamPropScriptName, 0, "gain");
+                dumpLine("param", "gain", "Gain, default 1.0, script name gain");
+            }
+        } else {
+            dumpLine("param", "gain", "no parameter set or no parameter suite");
+        }
     }
 
     gSrcClip = NULL;
@@ -616,7 +653,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
 }
 
 static OfxStatus mainEntry(const char *action, const void *handle,
-                           OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs)
+                           OfxPropertySetHandle inArgs,
+                           OfxPropertySetHandle outArgs)
 {
     (void)outArgs;
 
@@ -644,8 +682,20 @@ static OfxStatus mainEntry(const char *action, const void *handle,
         return kOfxStatOK;
     }
     if (strcmp(action, kOfxActionCreateInstance) == 0) {
+        OfxPropertySetHandle instanceProps = NULL;
         openDump();
         dumpLine("#", "action", "createInstance");
+        /* The instance-time values the host sends, which describeInContext ran
+         * too early to show: this is the loaded-instance record the row asks
+         * for (a render later adds the render thread to it). */
+        if (gEffect != NULL &&
+            gEffect->getPropertySet((OfxImageEffectHandle)handle, &instanceProps) == kOfxStatOK &&
+            instanceProps != NULL) {
+            dumpProperties("create-instance-prop", instanceProps, kInstanceKeys,
+                           (int)(sizeof kInstanceKeys / sizeof kInstanceKeys[0]));
+        } else {
+            dumpLine("error", "create-instance-property-set", "getPropertySet returned no property set");
+        }
         return kOfxStatOK;
     }
     if (strcmp(action, kOfxImageEffectActionRender) == 0) {
