@@ -1,0 +1,23 @@
+# CI, commit 59e6ffb: run 47373940899 job 145183924084 (linux suites, run-negative-controls.sh)
+# and run 47373940985 job 145183924881 (windows suites, run-negative-controls.bat)
+
+== linux
+[4/4] negative controls: wrong blending, negative halo, bad rect
+== negative controls: broken plug-ins must fail, the pattern must pass ==
+  passed and named: second half skipped - the plug-in declares no context region
+  passed and named: com.testkit.control.second
+  caught (exit 1) with: (expected "com.testkit.control.second")
+  passed and named: cuda alloc failed: cudaErrorMemoryAllocation
+  caught (exit 1) with: FAIL render status: kOfxStatErrUnknown (expected kOfxStatGPUOutOfMemory)
+  caught (exit 1) with: libhelper.so.1
+negative controls: every fault detected, the pattern still passes, harness is not a rubber stamp
+
+== windows
+[4/4] negative controls: wrong blending, negative halo, bad rect
+  passed and named: second half skipped - the plug-in declares no context region
+  passed and named: com.testkit.control.second
+  caught (exit 1) with: FAIL pluginIdentifier:
+  passed and named: cuda alloc failed: cudaErrorMemoryAllocation
+  caught (exit 1) with: FAIL render status: kOfxStatErrUnknown (expected kOfxStatGPUOutOfMemory)
+  caught (exit 1) with: FAIL dlopen(
+negative controls: every fault detected, the pattern still passes, harness is not a rubber stamp
