@@ -1139,8 +1139,27 @@ OfxStatus paramGetKeyIndexFn(OfxParamHandle param, OfxTime time, int direction, 
   *index = found;
   return kOfxStatOK;
 }
-OfxStatus paramDeleteKeyFn(OfxParamHandle, OfxTime) { return kOfxStatOK; }
-OfxStatus paramDeleteAllKeysFn(OfxParamHandle) { return kOfxStatOK; }
+// Deletion answers for the curve paramGetNumKeys now reports: a host that said
+// OK before removing anything would make "no keys left" a claim a plug-in could
+// not check, which is the same lie the read-at-time call had before row 116.
+OfxStatus paramDeleteKeyFn(OfxParamHandle param, OfxTime time) {
+  ParamObj* p = paramOf(param);
+  if (!p) return kOfxStatErrBadHandle;
+  for (std::vector<std::pair<double, double>>::iterator it = p->keys.begin();
+       it != p->keys.end(); ++it) {
+    if (it->first == time) {
+      p->keys.erase(it);
+      return kOfxStatOK;
+    }
+  }
+  return kOfxStatErrBadIndex;
+}
+OfxStatus paramDeleteAllKeysFn(OfxParamHandle param) {
+  ParamObj* p = paramOf(param);
+  if (!p) return kOfxStatErrBadHandle;
+  p->keys.clear();
+  return kOfxStatOK;
+}
 OfxStatus paramCopyFn(OfxParamHandle, OfxParamHandle, OfxTime, const OfxRangeD*) { return kOfxStatOK; }
 OfxStatus paramEditBeginFn(OfxParamSetHandle, const char*) { return kOfxStatOK; }
 OfxStatus paramEditEndFn(OfxParamSetHandle) { return kOfxStatOK; }
