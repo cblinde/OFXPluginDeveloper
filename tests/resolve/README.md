@@ -88,8 +88,9 @@ for those sessions and restored after them (row 13's symptom: with it installed 
 script server refused its client). Eight sessions ran and none rendered: General
 alone was not listed at all, Filter and General together made the host exit before
 its scripting API answered (twice), and Filter alone - with and without
-plugin-level properties, then with descriptor depths and a gain parameter - was
-listed as `Open FX/Host Dump` and refused by `AddEffect`. The Filter-only
+plugin-level properties, then with descriptor depths and a gain parameter, whose
+define the host answered `kOfxStatErrUnsupported` - was listed as
+`Open FX/Host Dump` and refused by `AddEffect`. The Filter-only
 configuration keeps the host up, so the dump holds its `load`, `describe` and
 `describeInContext`, and no `createInstance` or `render`, which only `AddEffect`
 reaching an item would add. The sessions and the per-configuration outcome are

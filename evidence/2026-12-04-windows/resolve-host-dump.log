@@ -108,7 +108,8 @@ provider restored=0
 #
 # Session 2026-12-04T19:05:53Z is the last describeInContext dump: descriptor
 # contexts Filter (write-status 0), descriptor depths Byte and Float, clip Source
-# with RGBA, Byte and Float, the gain parameter accepted, and the instance
+# with RGBA, Byte and Float, and the gain parameter's define answered
+# kOfxStatErrUnsupported (5), while the instance
 # properties as describeInContext can see them (label set, project size and the
 # rest unset). No createInstance action exists in this dump, because AddEffect
 # refused the effect in every configuration above.

@@ -262,7 +262,8 @@ the provider bundle moved out and restored each time, no configuration got the
 effect onto a timeline item: General alone was not listed at all, Filter and
 General together made the host exit before its scripting API answered (twice), and
 Filter alone (with and without plugin-level properties, then with descriptor
-depths and a gain parameter) was listed as `Open FX/Host Dump` and refused by
+depths and a gain parameter, whose define the host answered
+`kOfxStatErrUnsupported`) was listed as `Open FX/Host Dump` and refused by
 `AddEffect`. The session log quotes each answer
 ([`resolve-host-dump.log`](../evidence/2026-12-04-windows/resolve-host-dump.log)).
 The dump therefore holds `load`, `describe` and `describeInContext` from the
