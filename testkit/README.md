@@ -361,7 +361,7 @@ and device-code claims are checked on the platform too - and a missing `dumpbin`
 fails the build rather than turning the check into a skip.
 
 `testkit/run-negative-controls.sh` proves the harness is not a rubber stamp, and
-`testkit/run-negative-controls.bat` is the same fifteen controls on Windows. The
+`testkit/run-negative-controls.bat` is the same eighteen controls on Windows. The
 `.bat` runs there. `./run-tests.sh` runs both, each on its own platform, as the
 last stage before the summary, and skips the stage by name when there is no C
 compiler. Both exit 0 only when every fault is caught, so neither turns a green

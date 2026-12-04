@@ -100,8 +100,9 @@ promised, test skipped by name`, which asserts what the plug-in promised rather
 than measuring anything. The row that asked for the separation named the ROI and
 concurrency sites and left that one as an assertion, so the count keeps it.
 
-**769 across the fifteen `contract_test` runs of the sixteen controls** is the
-negative-control suite, which is not a count of passes: nine of the controls drive
+**769 across the fifteen `contract_test` runs of the sixteen controls** was the
+negative-control suite before 2026-12-04, when the temporal pair took it to
+eighteen; it is not a count of passes: nine of the controls drive
 a deliberately broken plug-in and assert that the harness prints a `FAIL` or a
 canary line and exits non-zero, and the other seven drive the pattern the checks
 exist to accept. The 769 are the assertions those fifteen runs reach, one
@@ -118,10 +119,10 @@ in the fifteen-control pass of 2026-11-28 and 769 in the one of 2026-11-30, wher
 eighteen skips are printed on their own lines instead of being counted as
 assertions. It is not a number to compare with 3,392: the canary added on
 2026-11-30 prints no summary line, so it changed the number of controls and not
-the assertion count. The set has eighteen controls since 2026-12-04, when the
-temporal pair joined - a gain read at the frame's time and the same stub with
-`-DTIME_BLIND` - and that run prints 900 checks from seventeen `contract_test`
-runs with 20 skipped, the time-blind build caught on
+the assertion count. Since 2026-12-04 the set is eighteen, and that run - a gain
+read at the frame's time and the same stub with `-DTIME_BLIND` - prints 900
+checks from seventeen `contract_test` runs with 20 skipped, the time-blind build
+caught on
 `the two frames are bit-identical, so the time was not read`
 ([`negative-controls.log`](../evidence/2026-12-04-temporal/negative-controls.log)).
 
