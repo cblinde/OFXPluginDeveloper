@@ -85,21 +85,27 @@ def run_task(task, directory):
     spec = os.path.join(directory, "task-spec.json")
     json.dump(task["spec"], open(spec, "w", encoding="utf-8"),
               indent=2, sort_keys=True)
+    out = os.path.join(directory, "run")
     log = os.path.join(directory, "run.log")
     started = datetime.datetime.utcnow().isoformat() + "Z"
     start = time.monotonic()
-    with open(log, "w", encoding="utf-8") as handle:
-        code = subprocess.call([sys.executable, os.path.join(ROOT, "tools", "factory.py"),
-                                "--spec", spec, "--out", directory],
-                               stdout=handle, stderr=subprocess.STDOUT,
-                               stdin=subprocess.DEVNULL)
+    # The factory clears and fills its own run directory, so the log is written
+    # after it exits rather than held open across the run - a named pipe the
+    # child empties would otherwise stop the clear on Windows.
+    proc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "factory.py"),
+                           "--spec", spec, "--out", out],
+                          capture_output=True, text=True, errors="replace",
+                          stdin=subprocess.DEVNULL)
     seconds = round(time.monotonic() - start, 1)
+    with open(log, "w", encoding="utf-8") as handle:
+        handle.write(proc.stdout)
+        handle.write(proc.stderr)
     report = None
-    path = os.path.join(directory, "report.json")
+    path = os.path.join(out, "report.json")
     if os.path.exists(path):
         report = json.load(open(path, encoding="utf-8"))
-    return {"task": task, "code": code, "seconds": seconds, "report": report,
-            "started": started, "log": log}
+    return {"task": task, "code": proc.returncode, "seconds": seconds,
+            "report": report, "started": started, "log": log}
 
 
 def score_task(task, report, seconds):
