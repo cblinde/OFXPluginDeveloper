@@ -248,6 +248,10 @@ Copy this into the pull request. "N/A" needs the reason next to it.
 - [ ] `Kernel.cuh` compiles without CUDA headers.
 - [ ] CPU fallback implemented and reachable, or
       `kOfxImageEffectPropCPURenderSupported` set `"false"` on purpose.
+- [ ] The template was emitted by `python3 tools/new-template.py --spec <file>`
+      and `--verify` passed: the CPU-only artifact's dynamic imports name no
+      CUDA, OpenCL or Vulkan library, which is the artifact-level half of the
+      CPU-only rule.
 - [ ] Spatial/thumbnail/colour-management declarations from Phase 0 are written
       down ([`colour-and-alpha.md`](colour-and-alpha.md),
       [`roi-tiling-and-render-hints.md`](roi-tiling-and-render-hints.md)).

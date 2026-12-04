@@ -73,6 +73,7 @@
 - `tools/make-testmodels.py`
 - `tools/measure-halo.sh`
 - `tools/model_probe.py`
+- `tools/new-template.py`
 - `tools/opencl-spike.sh`
 - `tools/probe-env.py`
 - `tools/sweep-vram.sh`

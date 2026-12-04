@@ -1,0 +1,12 @@
+$ git ls-tree -r --name-only HEAD tools | grep -E "new-template|template-specs"
+exit=1
+
+$ git show HEAD:SKILL.md | sed -n "/When generating a new plugin/,+7p"
+When generating a new plugin, copy a template's structure instead of re-deriving
+it. `templates/minimal-cuda-ofx/` is the reference for the CUDA layer split and
+the stream/pitch/device code; `templates/onnx-inference-ofx/` is the reference for
+everything a model adds.
+
+Copy to `plugins/<youreffect>/`, then rename `PLUGIN_TARGET` and `PLUGIN_BUNDLE`
+in `CMakeLists.txt`, and `kPluginIdentifier`, `kPluginName` and the parameter
+names in `Plugin.cpp`.

@@ -179,14 +179,26 @@ probe is choosing between.
 The same choice, with what each template is *not* for and what it costs, is in
 README's "What each template is for"; this table is the short form.
 
-When generating a new plugin, copy a template's structure instead of re-deriving
-it. `templates/minimal-cuda-ofx/` is the reference for the CUDA layer split and
-the stream/pitch/device code; `templates/onnx-inference-ofx/` is the reference for
-everything a model adds.
+When generating a new plugin, emit it from a spec instead of copying a template
+and renaming it by hand:
 
-Copy to `plugins/<youreffect>/`, then rename `PLUGIN_TARGET` and `PLUGIN_BUNDLE`
-in `CMakeLists.txt`, and `kPluginIdentifier`, `kPluginName` and the parameter
-names in `Plugin.cpp`.
+```bash
+python3 tools/new-template.py --spec tools/template-specs/saturate-ofx.json --out plugins/<youreffect>
+python3 tools/new-template.py --verify tools/template-specs/saturate-ofx.json
+```
+
+The generator substitutes the bundle name, the plug-in identifier, the label and
+the `describe()` text into the parent's committed bytes, and refuses to emit any
+file that still names the parent. Copy `tools/template-specs/saturate-ofx.json`,
+change `slug`, `target`, `display_name`, `identifier` and `description`, and point
+`parent` at the template whose structure you want - `templates/minimal-cuda-ofx/`
+for the CUDA layer split and the stream, pitch and device code,
+`templates/onnx-inference-ofx/` for everything a model adds. `--check-spec`
+regenerates the reference template and compares it with the committed bytes;
+`--verify` builds the emitted template, runs its parent's ladder, and fails when
+the artifact's dynamic imports name a CUDA, OpenCL or Vulkan library - so a
+CPU-only template refuses a GPU dependency instead of asking for one in a
+sentence. Then write the pixel work in `Plugin.cpp`.
 
 ### Phase 2 — Describe
 

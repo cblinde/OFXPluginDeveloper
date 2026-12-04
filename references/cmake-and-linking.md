@@ -375,12 +375,18 @@ pattern is `$ORIGIN` — and `readelf -d` must not contain the build machine's p
 
 ## 4. Reusing the scaffold
 
-1. Copy `templates/minimal-ofx/` (about 570 lines including build, test and the
-export list).
-2. Rename in `CMakeLists.txt`: `PLUGIN_TARGET` (the file name the host sees) and
-   keep `SUFFIX ".ofx"` / `PREFIX ""`.
-3. Change `kPluginIdentifier` in `src/Plugin.cpp` to your own reverse-domain
-   string, and the labels in `describe()`.
+1. Emit it from a spec: `python3 tools/new-template.py --spec tools/template-specs/saturate-ofx.json --out plugins/<youreffect>` writes the reference template's
+   ~570 lines (build, test and the export list) with your identity in place of
+   its own.
+2. The spec sets `PLUGIN_TARGET` (the file name the host sees) and
+   `kPluginIdentifier` in `src/Plugin.cpp`, plus the labels in `describe()`; the
+   `SUFFIX ".ofx"` / `PREFIX ""` lines need no edit. `--verify <spec>` rebuilds
+   the emitted template, runs this template's ladder, and fails when the
+   artifact's dynamic imports name a CUDA, OpenCL or Vulkan library, so a CPU-only
+   plug-in cannot acquire a GPU dependency quietly.
+3. Check the substituted identifier and labels against your own reverse-domain
+   string before the first build: the generator refuses a file that still names
+   the parent, not a spec that names the wrong company.
 4. Keep the two `#include`s: `ofxsImageEffect.h` for the effect, and
    `ofxsProcessing.h` for `OFX::ImageProcessor` (§3.2).
 5. Implement the pixel work in `multiThreadProcessImages`; add parameters in

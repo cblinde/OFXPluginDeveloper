@@ -1,0 +1,8 @@
+{
+  "parent": null,
+  "slug": "minimal-ofx",
+  "target": "ReferenceGain",
+  "display_name": "Reference Gain",
+  "identifier": "com.ofxplugindeveloper.referencegain",
+  "description": "Multiplies RGBA by a constant. The reference plug-in for this repository's build playbook."
+}

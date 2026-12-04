@@ -1,0 +1,22 @@
+$ python3 tools/new-template.py --check-spec tools/template-specs/minimal-ofx.json
+new-template: reproduces templates/minimal-ofx file-for-file: 8 file(s)
+exit=0
+
+$ python3 tools/new-template.py --selftest
+new-template: reproduces templates/minimal-ofx file-for-file: 8 file(s)
+new-template: selftest 7 checks, 0 failed
+exit=0
+
+$ python3 tools/new-template.py --verify tools/template-specs/saturate-ofx.json
+(full output: verify.log)
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 124 checks, 0 skipped, 0 failed
+contract_test: 96 checks, 0 skipped, 0 failed
+all Windows checks passed
+new-template: cmd c build.bat Release
+new-template: cmd c run-tests.bat Release nobuild
+new-template: dynamic imports of SaturateGain.ofx: MSVCP140.dll, VCRUNTIME140.dll, VCRUNTIME140_1.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, KERNEL32.dll
+new-template: no CUDA, OpenCL or Vulkan library among them
+exit=0

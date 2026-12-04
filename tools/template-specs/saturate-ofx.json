@@ -1,0 +1,8 @@
+{
+  "parent": "minimal-ofx",
+  "slug": "saturate-ofx",
+  "target": "SaturateGain",
+  "display_name": "Saturate Gain",
+  "identifier": "com.example.saturategain",
+  "description": "Multiplies RGBA by a constant. A template emitted by tools/new-template.py, not copied by hand."
+}
