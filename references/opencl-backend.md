@@ -81,7 +81,7 @@ The read back is one render-window row at a time (`Device::readBufferRange`, at
 never seeded with the host image: a blocking read of the whole allocation would
 replace every pixel outside the window with uninitialised device memory, and the
 other two paths (the CPU loop and the host's queue) leave those pixels alone.
-That is row 126's first defect; the second is the pitch and origin above.
+That is the first defect the 2026-12-05 review found; the second is the pitch and origin above.
 The suite's `[5b/9]` and `[5c/9]` cases render exactly those two handovers.
 
 A failure inside the device path (a refused context, a driver error, a read back
@@ -134,7 +134,7 @@ kept and loaded on the next session:
 with MSVC 14.50 and the driver's own loader, on platform `NVIDIA CUDA` and device
 `NVIDIA GeForce RTX 3060 (OpenCL 3.0 CUDA)`:
 
-- `opencl_suite`: **54 checks, 0 failed** after row 126's fix. Case `[3/9]`,
+- `opencl_suite`: **54 checks, 0 failed** after the window read-back fix. Case `[3/9]`,
   "the plug-in's own device, with the host offering no queue", renders with
   `opencl=0` and no `pOpenCLCmdQ`, answers `kOfxStatOK`, and the frame is the
   source times two bit for bit while the `cl_mem` the host had ready stays

@@ -306,7 +306,7 @@ int main(int argc, char** argv)
     // memory, so the plug-in allocates its own buffers and copies both images
     // in. Only the window may change - reading the whole allocation back would
     // replace every pixel outside it with whatever the device buffer held,
-    // which is how row 126's defect looked.
+    // which is how the window read-back defect the 2026-12-05 review found looked.
     std::printf("[5b/9] the plug-in's own device, with a render window\n");
     host.setOpenCL(false);
     check(host.setParam("gain", "2.0"), "the host set gain to 2.0 for the own-device window");

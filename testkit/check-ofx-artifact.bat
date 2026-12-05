@@ -246,57 +246,10 @@ echo   dumpbin: %DUMPBIN%
 rem ---- exports ---------------------------------------------------------------
 set "TMPEXP=%TEMP%\ofx-exports-%RANDOM%%RANDOM%.txt"
 "%DUMPBIN%" /nologo /exports "%OFX%" > "%TMPEXP%" 2>nul
-findstr /c:"OfxGetNumberOfPlugins" "%TMPEXP%" >nul
-if errorlevel 1 (
-  echo FAIL: OfxGetNumberOfPlugins is not exported
-  del "%TMPEXP%" >nul 2>&1
-  exit /b 1
-)
-findstr /c:"OfxGetPlugin" "%TMPEXP%" >nul
-if errorlevel 1 (
-  echo FAIL: OfxGetPlugin is not exported
-  del "%TMPEXP%" >nul 2>&1
-  exit /b 1
-)
-
-rem The export table rows are "ordinal hint RVA name"; count the names so a
-rem stray export (for example a leaked Support-library symbol) fails the build.
-rem
-rem The RVA is spelled out as eight hex digits instead of `[0-9A-Fa-f]*` on
-rem purpose. A loose pattern also matches dumpbin's file-header line
-rem     00000000 characteristics
-rem ('c' is a hex digit, so the name group starts at the 'c' of
-rem "characteristics"), which counted 3 names for a 2-export DLL and failed every
-rem correct build. Measured on the CUDA template's bundle.
-rem
-rem Count the matching rows, one `set /a` per line (see TOOL SHADOWING above).
-set "NAMES=0"
-for /f "delims=" %%C in ('findstr /r /c:"^ *[0-9][0-9]* *[0-9][0-9]* *[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f] *[A-Za-z_?]" "%TMPEXP%"') do set /a NAMES+=1
-if not "%NAMES%"=="2" if not "%NAMES%"=="3" (
-  echo FAIL: dumpbin reports %NAMES% exported names, expected 2 or 3
-  findstr /r /c:"^ *[0-9][0-9]* *[0-9][0-9]* *[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f] *[A-Za-z_?]" "%TMPEXP%"
-  del "%TMPEXP%" >nul 2>&1
-  exit /b 1
-)
-rem OfxSetHost is declared in ofxCore.h:577 and a plug-in may define it; a
-rem host that dlsyms it before falling back to plugin->setHost finds it. It is
-rem the only third export this gate accepts, and a set of three that is not
-rem those names is still a FAIL - a leaked symbol must not hide behind it
-rem (cmake-and-linking.md section 3.6).
-if "%NAMES%"=="3" (
-  findstr /c:"OfxSetHost" "%TMPEXP%" >nul
-  if errorlevel 1 (
-    echo FAIL: the third export is not OfxSetHost, the only optional name accepted
-    del "%TMPEXP%" >nul 2>&1
-    exit /b 1
-  )
-)
+call :exports_check "%TMPEXP%"
+set "EXP_STATUS=%ERRORLEVEL%"
 del "%TMPEXP%" >nul 2>&1
-if "%NAMES%"=="3" (
-  echo   exports: 3 ^(OfxGetNumberOfPlugins, OfxGetPlugin, OfxSetHost^)
-) else (
-  echo   exports: 2 ^(OfxGetNumberOfPlugins, OfxGetPlugin^)
-)
+if not "%EXP_STATUS%"=="0" exit /b 1
 
 rem Every library dumpbin lists is a load-time dependency, and each one is
 rem checked against the allowlist set at the top: the system C/C++ runtime, the
@@ -382,6 +335,52 @@ for /f "tokens=1 delims= " %%L in ('findstr /i /r /c:"[A-Za-z0-9_-]*\.dll$" "%~1
 if defined BAD_DEP exit /b 1
 exit /b 0
 
+rem ---- the export set, shared by the check and --selftest --------------------
+:exports_check
+rem %1: dumpbin's /exports output. Two required names are the contract;
+rem OfxSetHost (declared in ofxCore.h:577) is the only optional third, and
+rem any other third name is a leaked symbol, not a compliant export. A missing
+rem required name or a count other than 2 or 3 is a failure.
+rem
+rem The RVA is spelled out as eight hex digits instead of `[0-9A-Fa-f]*` on
+rem purpose. A loose pattern also matches dumpbin's file-header line
+rem     00000000 characteristics
+rem ('c' is a hex digit, so the name group starts at the 'c' of
+rem "characteristics"), which counted 3 names for a 2-export DLL and failed every
+rem correct build. Measured on the CUDA template's bundle.
+rem
+rem Count the matching rows, one `set /a` per line (see TOOL SHADOWING above).
+set "NAMES=0"
+for /f "delims=" %%C in ('findstr /r /c:"^ *[0-9][0-9]* *[0-9][0-9]* *[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f] *[A-Za-z_?]" "%~1"') do set /a NAMES+=1
+if not "%NAMES%"=="2" if not "%NAMES%"=="3" (
+  echo FAIL: dumpbin reports %NAMES% exported names, expected 2 or 3
+  findstr /r /c:"^ *[0-9][0-9]* *[0-9][0-9]* *[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f] *[A-Za-z_?]" "%~1"
+  exit /b 1
+)
+findstr /c:"OfxGetNumberOfPlugins" "%~1" >nul
+if errorlevel 1 (
+  echo FAIL: OfxGetNumberOfPlugins is not exported
+  exit /b 1
+)
+findstr /c:"OfxGetPlugin" "%~1" >nul
+if errorlevel 1 (
+  echo FAIL: OfxGetPlugin is not exported
+  exit /b 1
+)
+if "%NAMES%"=="3" (
+  findstr /c:"OfxSetHost" "%~1" >nul
+  if errorlevel 1 (
+    echo FAIL: the third export is not OfxSetHost, the only optional name accepted
+    exit /b 1
+  )
+)
+if "%NAMES%"=="3" (
+  echo   exports: 3 ^(OfxGetNumberOfPlugins, OfxGetPlugin, OfxSetHost^)
+) else (
+  echo   exports: 2 ^(OfxGetNumberOfPlugins, OfxGetPlugin^)
+)
+exit /b 0
+
 :selftest_mode
 set "ST=0"
 set "TMPST=%TEMP%\ofx-dep-selftest-%RANDOM%%RANDOM%.txt"
@@ -405,5 +404,46 @@ if not errorlevel 1 (
   set "ST=1"
 )
 del "%TMPST%" >nul 2>&1
-if "%ST%"=="0" echo selftest: pass ^(the allowlisted set accepted, an unexpected dependency refused^)
+
+rem ---- export shapes, the same rule the check uses ----------------------------
+set "TMPEXP2=%TEMP%\ofx-exp-selftest-%RANDOM%%RANDOM%.txt"
+> "%TMPEXP2%" echo Export Table
+>> "%TMPEXP2%" echo.
+>> "%TMPEXP2%" echo     ordinal hint RVA      name
+>> "%TMPEXP2%" echo           1    0 00001000 OfxGetNumberOfPlugins
+>> "%TMPEXP2%" echo           2    1 00001010 OfxGetPlugin
+call :exports_check "%TMPEXP2%" >nul 2>&1
+if errorlevel 1 (
+  echo selftest: FAIL - a two-export set was rejected
+  set "ST=1"
+)
+>> "%TMPEXP2%" echo           3    2 00001020 OfxSetHost
+call :exports_check "%TMPEXP2%" >nul 2>&1
+if errorlevel 1 (
+  echo selftest: FAIL - the optional OfxSetHost export was rejected
+  set "ST=1"
+)
+> "%TMPEXP2%" echo Export Table
+>> "%TMPEXP2%" echo.
+>> "%TMPEXP2%" echo     ordinal hint RVA      name
+>> "%TMPEXP2%" echo           1    0 00001000 OfxGetNumberOfPlugins
+>> "%TMPEXP2%" echo           2    1 00001010 OfxGetPlugin
+>> "%TMPEXP2%" echo           3    2 00001020 LeakedSymbol
+call :exports_check "%TMPEXP2%" >nul 2>&1
+if not errorlevel 1 (
+  echo selftest: FAIL - a leaked third export was accepted
+  set "ST=1"
+)
+> "%TMPEXP2%" echo Export Table
+>> "%TMPEXP2%" echo.
+>> "%TMPEXP2%" echo     ordinal hint RVA      name
+>> "%TMPEXP2%" echo           1    0 00001000 OfxGetNumberOfPlugins
+>> "%TMPEXP2%" echo           2    1 00001010 OfxSetHost
+call :exports_check "%TMPEXP2%" >nul 2>&1
+if not errorlevel 1 (
+  echo selftest: FAIL - a set without OfxGetPlugin was accepted
+  set "ST=1"
+)
+del "%TMPEXP2%" >nul 2>&1
+if "%ST%"=="0" echo selftest: pass ^(two exports and the optional OfxSetHost accepted, a missing entry point and a leaked third refused, an unexpected dependency refused^)
 exit /b %ST%

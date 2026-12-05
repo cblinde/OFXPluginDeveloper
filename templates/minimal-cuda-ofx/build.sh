@@ -274,7 +274,7 @@ if [[ -n "$ofx_file" ]]; then
     echo "  symbol probes: not applicable on PE (exports and device code above are the checks)"
   else
   exported="$(nm -D --defined-only "$ofx_file" 2>/dev/null | grep -c ' T ' || true)"
-  echo "  exported dynamic symbols: ${exported} (expected 2)"
+  echo "  exported dynamic symbols: ${exported} (2, or 3 with OfxSetHost)"
   # One probe per launcher, not a count on one name. The descriptor declares three
   # depths, so a module that lost the 16F or 8-bit launcher is broken even though
   # LaunchGainRGBA32F is still there - the count this replaced said "present" in

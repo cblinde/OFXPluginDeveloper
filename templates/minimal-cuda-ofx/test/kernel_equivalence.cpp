@@ -397,7 +397,7 @@ struct HalfShape {
 
 /// Runs one shape and returns its mismatch count. `g` is the float gain, which
 /// is what the launcher and the CPU loop multiply by: rounding it to half first
-/// is the difference row 124 fixed.
+/// is the difference the 2026-12-05 review fixed.
 int runHalfShape(const HalfShape& shape, const float g[4])
 {
     const int boundsW = shape.w + 2;

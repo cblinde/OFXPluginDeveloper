@@ -103,10 +103,17 @@ if [[ -z "${OFX_BIN}" ]]; then
 fi
 
 command -v nm >/dev/null 2>&1 || die "nm is not installed, and this step proves the artifact with it; on Windows run build.bat (dumpbin) or test/test.bat"
-EXPORTS="$(nm -D --defined-only "${OFX_BIN}" | grep -c ' T ' || true)"
-if [[ "${EXPORTS}" != "2" ]]; then
-  echo "error: the module exports ${EXPORTS} dynamic symbols, expected exactly 2" >&2
-  nm -D --defined-only "${OFX_BIN}" | grep ' T ' >&2 || true
+EXPORTED="$(nm -D --defined-only "${OFX_BIN}" | awk '$2 == "T" {print $3}' | sort)"
+EXPECTED=$'OfxGetNumberOfPlugins\nOfxGetPlugin'
+WITH_SET_HOST=$'OfxGetNumberOfPlugins\nOfxGetPlugin\nOfxSetHost'
+if [[ "${EXPORTED}" == "${EXPECTED}" ]]; then
+  EXPORT_SET=2
+elif [[ "${EXPORTED}" == "${WITH_SET_HOST}" ]]; then
+  EXPORT_SET=3
+else
+  echo "error: wrong set of exported entry points" >&2
+  printf '    %s\n' "${EXPORTED:-<none>}" >&2
+  echo "  expected: ${EXPECTED//$'\n'/ and }, or those plus OfxSetHost" >&2
   exit 1
 fi
 
@@ -153,7 +160,7 @@ fi
 echo
 echo "Bundle: ${BUNDLE}"
 echo "  ${OFX_BIN}"
-echo "  exported dynamic symbols: ${EXPORTS} (expected 2)"
+echo "  exported dynamic symbols: ${EXPORT_SET} (2, or 3 with OfxSetHost)"
 echo "  ONNX Runtime beside the .ofx: $(find "$(dirname "${OFX_BIN}")" -name 'libonnxruntime.*' | wc -l) file(s)"
 
 if [[ "${DO_INSTALL}" == "1" ]]; then

@@ -89,7 +89,7 @@ __global__ void GainKernelRGBA32FScalar(const float* __restrict__ src,
 /// The gain stays a float: rounding it to half first is a different number for a
 /// gain a half cannot represent (1.1, for example), and the CPU loop multiplies
 /// by the float gain the launcher receives. The single conversion rounds once,
-/// so a float reference can compare without a tolerance (row 124).
+/// so a float reference can compare without a tolerance (the 16F gain, 2026-12-05).
 __device__ __forceinline__ __half2 ScaleHalf2(const __half2 v, const float2 gain)
 {
     const float2 f = __half22float2(v);
@@ -125,7 +125,7 @@ __global__ void GainKernelRGBA16FHalf4(const __half* __restrict__ src,
 
     // Pixel x occupies half2 slots 2x (R,G) and 2x+1 (B,A). The gain is a
     // float4, so a gain a half cannot represent is not rounded before the
-    // multiply (row 124).
+    // multiply (the 16F gain, 2026-12-05).
     d[2 * x] = ScaleHalf2(s[2 * x], make_float2(gain.x, gain.y));
     d[2 * x + 1] = ScaleHalf2(s[2 * x + 1], make_float2(gain.z, gain.w));
 }
@@ -354,7 +354,7 @@ extern "C" int LaunchGainRGBA16F(void* hostStream,
     // The gain goes over as floats. Rounding it to half here changes the
     // product by up to one half ULP for a gain a half cannot represent, while
     // the CPU loop multiplies by the float gain the parameter holds; the kernel
-    // rounds once, when it writes the half (row 124).
+    // rounds once, when it writes the half (the 16F gain, 2026-12-05).
     const float4 g = make_float4(gain[0], gain[1], gain[2], gain[3]);
     GainKernelRGBA16FHalf4<<<grid, block, 0, stream>>>(
         static_cast<const __half*>(src),
@@ -452,7 +452,7 @@ namespace {
 thread_local void* g_analysisHost = nullptr;
 thread_local std::int64_t g_analysisBytes = 0;
 thread_local cudaStream_t g_analysisStream = nullptr;
-// The event that orders the copy against the host's stream (row 127). Like the
+// The event that orders the copy against the host's stream (2026-12-05). Like the
 // stream above it is per thread, created once and never freed: it lives until
 // the process ends, because a static with a destructor would run at
 // DLL_PROCESS_DETACH and break the next load.
@@ -520,7 +520,7 @@ extern "C" int BeginAnalysisFetch(const void* src,
     // side stream wait there before the copy is enqueued. renderStream may be
     // nullptr (the legacy default stream), which is what the caller passes when
     // the host supplied no stream. The kernel is enqueued after this function
-    // returns, so the copy and the kernel still overlap (row 127).
+    // returns, so the copy and the kernel still overlap (2026-12-05).
     cudaError_t ordered =
         cudaEventRecord(g_orderingEvent, reinterpret_cast<cudaStream_t>(renderStream));
     if (ordered == cudaSuccess) {

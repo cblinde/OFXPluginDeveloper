@@ -189,8 +189,8 @@ if [ ! -f "$OFX" ]; then
 fi
 
 # ---- resolve a binutils tool -------------------------------------------------
-# Order: $CROSS_COMPILE prefix (a cross build's nm is not the host nm), PATH,
-# then the usual toolkit locations.
+# Order: $CROSS_COMPILE prefix (a cross build's nm is not the host nm), then
+# PATH; a tool that is in neither is reported as missing, not guessed.
 find_tool() {
     name="$1"
     if [ -n "${CROSS_COMPILE:-}" ] && command -v "${CROSS_COMPILE}${name}" >/dev/null 2>&1; then
@@ -227,7 +227,7 @@ fi
 # They are what `-fvisibility=hidden` alone leaves behind, the templates without
 # a version script ship five or six of them, and counting them as exports made
 # this check reject two correct bundles (2026-11-26) while the build's own count,
-# which greps ' T ', said `2 (expected 2)`. The version script in
+# which greps ' T ', printed the same set. The version script in
 # templates/minimal-ofx/exports.map is what removes them.
 if [ -n "$NM" ]; then
     if ! "$NM" -D --defined-only "$OFX" 2>/dev/null |

@@ -609,7 +609,7 @@ void runDirectKernelCases()
     // 1.05 set): the kernel has to multiply the half pixel converted to float
     // by the float gain and round once, exactly as the CPU loop does. While the
     // launcher rounded the gain to half first, this case failed by one half ULP
-    // (row 124): 0.1 * 1.1 is 0x2f09 instead of 0x2f0a.
+    // (the 16F gain, 2026-12-05): 0.1 * 1.1 is 0x2f09 instead of 0x2f0a.
     {
         const int hw = 63;
         const int hh = 2;

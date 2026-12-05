@@ -92,26 +92,31 @@ file "${ofx_file}"
 if command -v nm >/dev/null 2>&1 && command -v readelf >/dev/null 2>&1; then
 exports="$(nm -D --defined-only "${ofx_file}" | awk '$2 == "T" {print $3}' | sort)"
 expected=$'OfxGetNumberOfPlugins\nOfxGetPlugin'
-if [[ "${exports}" != "${expected}" ]]; then
+with_set_host=$'OfxGetNumberOfPlugins\nOfxGetPlugin\nOfxSetHost'
+# Two exports are the contract; OfxSetHost is the optional third that
+# ofxCore.h:577 declares and a plug-in may define itself. A gate that insisted
+# on two would fail the more compliant binary, so three are accepted when the
+# third is OfxSetHost, and the line below says which set was found.
+if [[ "${exports}" == "${expected}" ]]; then
+  export_set=2
+elif [[ "${exports}" == "${with_set_host}" ]]; then
+  export_set=3
+else
   echo "  exported text symbols:" >&2
   printf '    %s\n' "${exports:-<none>}" >&2
-  echo "  expected exactly: ${expected//$'\n'/ and }" >&2
+  echo "  expected: ${expected//$'\n'/ and }, or those plus OfxSetHost" >&2
   die "wrong set of exported entry points"
 fi
-echo "  exports        : $(echo "${exports}" | tr '\n' ' ')"
+echo "  exports        : ${export_set} ($(echo "${exports}" | tr '\n' ' '))"
 
 # Strong T symbols are what the loader resolves; weak W symbols are also visible
 # in the dynamic table, so count every defined dynamic symbol. The version script
-# (exports.map) is what keeps this at 2: -fvisibility=hidden alone leaves five
-# weak std::vector<OFX::...> helpers exported.
+# (exports.map) is what keeps this at the set above: -fvisibility=hidden alone
+# leaves five weak std::vector<OFX::...> helpers exported, and a template that
+# defines OfxSetHost pins three.
 defined_total="$(nm -D --defined-only "${ofx_file}" | wc -l)"
 echo "  dynamic symbols: ${defined_total} defined in total"
-[[ "${defined_total}" == "2" ]] || die "the dynamic symbol table has ${defined_total} defined symbols, expected exactly 2"
-
-# OfxSetHost is declared in ofxCore.h:577 but the Support library does not
-# define it; the host hands itself over through OfxPlugin::setHost instead.
-set_host_syms="$(nm -D --defined-only "${ofx_file}" | grep -c 'OfxSetHost' || true)"
-[[ "${set_host_syms}" == "0" ]] || die "OfxSetHost is exported; its absence is what the playbook documents"
+[[ "${defined_total}" == "${export_set}" ]] || die "the dynamic symbol table has ${defined_total} defined symbols, expected exactly ${export_set}"
 
 undef_ofx="$(nm -D -u "${ofx_file}" | awk '{print $NF}' | grep -E '^(Ofx|OFX)' || true)"
 [[ -z "${undef_ofx}" ]] || die "undefined OFX symbols in the module: ${undef_ofx}"

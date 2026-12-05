@@ -1,3 +1,1 @@
-$ testkit/check-ofx-artifact.bat --selftest
-selftest: pass (the allowlisted set accepted, an unexpected dependency refused)
-exit=0
+selftest: pass (two exports and the optional OfxSetHost accepted, a missing entry point and a leaked third refused, an unexpected dependency refused)

@@ -258,18 +258,20 @@ This repository's templates do not, and that is a policy for these templates,
 chosen so a leaked Support symbol cannot hide behind a legitimate one, not a
 reading of the spec. The gate follows the spec rather than the policy: since
 2026-11-30 `testkit/check-ofx-artifact.bat` and `templates/minimal-ofx/build.sh`,
-and since 2026-12-05 `scripts/check-artifact.sh`, accept two exports, or three
-when the third is `OfxSetHost`, and print which set they found - three names
-that are not that set still fail, at the name and not only at the count. The
+and since 2026-12-05 `scripts/check-artifact.sh` and every template's
+`build.sh`, accept two exports, or three when the third is `OfxSetHost`, and
+print which set they found - three names that are not that set still fail, at
+the name and not only at the count. The
 POSIX branch was exercised with a stub `nm` on a machine without binutils
 (**[V]** for the decision,
 [`../evidence/2026-12-05-review/artifact/posix-stub.log`](../evidence/2026-12-05-review/artifact/posix-stub.log));
 no real ELF bundle has run it here, because every bundle this machine builds is
 PE (**[U]**). The POSIX check's `--selftest` exercises the export shapes and
 the allowlist with neither tool (**[V]**, [`../evidence/2026-12-05-review/artifact/posix-selftest.log`](../evidence/2026-12-05-review/artifact/posix-selftest.log)),
-and the Windows check's exercises the allowlist with no tool
-(**[V]**, [`../evidence/2026-12-05-review/artifact/windows-selftest.log`](../evidence/2026-12-05-review/artifact/windows-selftest.log)).
-`exports.map` is untouched and the templates still pin two
+and the Windows check's exercises the allowlist and the export shapes with no
+tool (**[V]**, [`../evidence/2026-12-05-review/artifact/windows-selftest.log`](../evidence/2026-12-05-review/artifact/windows-selftest.log)).
+`exports.map` is untouched, and the templates that do not define `OfxSetHost`
+build exactly two
 (**[V]** for the Windows gate, on a two-export DLL, a three-export DLL and a DLL
 whose third name is a helper, [`third-export-gate.log`](../evidence/2026-11-30-windows/third-export-gate.log);
 the ELF branch of `build.sh` is unrun here, because this machine has no `nm`, **[U]**).
