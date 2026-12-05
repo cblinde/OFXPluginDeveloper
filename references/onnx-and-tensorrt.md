@@ -1333,6 +1333,41 @@ The attempt of 2026-11-25 had the second on the runtime it was tested against an
 still aborted with `0xC0000409` where the built-in append reports `all nodes on
 CUDA`.
 
+### The TensorRT provider in a runtime, measured
+
+`tools/check-runtime.py` describes the TensorRT provider the way it describes the
+CUDA one, and that description is what a session needs at run time: in 1.23.2's
+Windows package `onnxruntime_providers_tensorrt.dll` is a built-in provider with
+one export, importing cuBLAS 12, the CUDA 12 runtime and cuDNN 9, and **not**
+`nvinfer_10` - the TensorRT libraries are loaded by name when the provider starts,
+so a `PATH` without them answers `Please install TensorRT libraries as mentioned
+in the GPU requirements page, make sure they're in the PATH or LD_LIBRARY_PATH,
+and that your GPU is supported.` before any model is read (**[V]**,
+[`../evidence/2026-12-05-windows/trt-ep/trt-ep-attempts.log`](../evidence/2026-12-05-windows/trt-ep/trt-ep-attempts.log)).
+The provider's runtime is a package a user installs, not a toolkit a builder
+links.
+
+What it asks of its options, and what it writes:
+
+| Option | What the runtime accepts | What it does |
+| --- | --- | --- |
+| `trt_engine_cache_enable` | `True` or `False`, not `1`/`0` - `1` is refused with `The value for the key 'trt_engine_cache_enable' should be 'True' or 'False'` | builds the engine at session creation, and deserialises it from the cache on the next session |
+| `trt_engine_cache_path` | a writable directory | writes `TensorrtExecutionProvider_TRTKernel_graph_<model>_<hash>_0_0_sm<cc>.engine`, its `.profile` and, with the timing cache on, `TensorrtExecutionProvider_cache_sm<cc>.timing` |
+| `trt_timing_cache_enable` | `True` or `False` | keeps the builder's timing cache across engines in that directory |
+| `trt_fp16_enable`, `trt_int8_enable`, `trt_bf16_enable` | ignored with a warning from TensorRT 11.3 (strongly typed networks) | a recipe that only sets fp16 measures fp32 |
+
+The cache directory belongs beside the shipped model, not in the user's `TEMP`:
+the engine's name carries the compute capability and the model's graph hash, and
+a directory shared by two models or two driver versions is where a stale engine
+gets reused. `templates/onnx-inference-ofx/src/ModelRunner.cpp`'s
+`$OFXPLUGIN_TRT_EP` block does exactly that - `TrtCacheDirectory` answers
+`<model folder>/.trt-cache`, `$OFXPLUGIN_TRT_CACHE` overrides it - and
+`tools/bench_ep.py --provider-option KEY=VALUE` spells the same options on a
+command line. Measured 2026-12-05 on the RTX 3060 (**[V]**,
+`verification-status.md` section 8): 1.457 s cold, 0.0252 s warm at 1080p, and a
+maximum difference of `1.192e-07` against the CUDA EP on the same frame - where
+the CUDA EP was the faster of the two (6.747 ms against 12.994 ms, 20 runs each).
+
 **The API itself is not what aborted.** `tools/ep_register_probe.cpp` runs the
 same five calls in a console process with nothing else loaded, against the same
 1.32.0 provider, and every step succeeds: registration, `GetEpDevices` returning

@@ -1,0 +1,11 @@
+{"available_providers": ["TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider"], "nvidia_smi": "NVIDIA GeForce RTX 3060, 621.40, 12288 MiB", "onnxruntime": "1.23.2", "platform": "Windows-10-10.0.26300-SP0", "python": "3.10.6", "step": "runtime"}
+{"entries": [], "step": "cache_before"}
+{"providers": ["TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider"], "step": "trt_session"}
+[0;93m2026-12-05 19:28:03.3556795 [W:onnxruntime:Default, tensorrt_execution_provider.cc:230 `anonymous-namespace'::loadTimingCacheFile] [TensorRT EP] Could not read timing cache from: evidence/2026-12-05-windows/trt-ep/cache\TensorrtExecutionProvider_cache_sm86.timing. A new timing cache will be generated and written.[m
+{"seconds": 1.457, "step": "cold_run"}
+{"entries": ["TensorrtExecutionProvider_TRTKernel_graph_test_conv_5406501850722342211_0_0_sm86.engine", "TensorrtExecutionProvider_TRTKernel_graph_test_conv_5406501850722342211_0_0_sm86.profile", "TensorrtExecutionProvider_cache_sm86.timing"], "sizes": {"TensorrtExecutionProvider_TRTKernel_graph_test_conv_5406501850722342211_0_0_sm86.engine": 106948, "TensorrtExecutionProvider_TRTKernel_graph_test_conv_5406501850722342211_0_0_sm86.profile": 34, "TensorrtExecutionProvider_cache_sm86.timing": 1550}, "step": "cache_after_cold"}
+{"seconds": 0.0252, "step": "warm_run"}
+{"providers": ["CUDAExecutionProvider", "CPUExecutionProvider"], "step": "cuda_session"}
+{"seconds": 0.2259, "step": "cuda_run"}
+{"cold_seconds": 1.457, "cuda_seconds": 0.2259, "parity_cold": 1.1920928955078125e-07, "parity_warm": 1.1920928955078125e-07, "step": "parity", "warm_seconds": 0.0252}
+{"cache": "evidence/2026-12-05-windows/trt-ep/cache", "cold_seconds": 1.457, "cuda_seconds": 0.2259, "model": "templates/onnx-inference-ofx/models/test_conv.onnx", "parity_cold": 1.1920928955078125e-07, "parity_warm": 1.1920928955078125e-07, "size": [1920, 1080], "step": "summary", "warm_seconds": 0.0252}

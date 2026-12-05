@@ -1,0 +1,17 @@
+row 62 - the two attempts that came before the run, captured 2026-12-05
+
+# Attempt 1: TensorRT 10.9 in .venv, tensorrt_libs and the CUDA 12 runtime on PATH,
+#            no cuDNN 9 and no cuBLAS 12
+
+*************** EP Error ***************
+EP Error E:\_work\1\s\onnxruntime\python\onnxruntime_pybind_state.cc:560 onnxruntime::python::RegisterTensorRTPluginsAsCustomOps Please install TensorRT libraries as mentioned in the GPU requirements page, make sure they're in the PATH or LD_LIBRARY_PATH, and that your GPU is supported.
+when using [('TensorrtExecutionProvider', {'trt_engine_cache_enable': 'True', 'trt_engine_cache_path': 'build/trt-cache-attempt', 'trt_timing_cache_enable': 'True', 'trt_max_workspace_size': '1073741824', 'device_id': '0'}), ('CUDAExecutionProvider', {'use_tf32': '0'}), ('CPUExecutionProvider', {})]
+Falling back to ['CPUExecutionProvider'] and retrying.
+
+# Attempt 2: the full DLL set, but the option values spelled 1/0
+
+*************** EP Error ***************
+EP Error E:\_work\s\onnxruntime\python\onnxruntime_pybind_state.cc:728 onnxruntime::python::CreateExecutionProviderFactoryInstance [ERROR] [TensorRT] The value for the key 'trt_engine_cache_enable' should be 'True' or 'False'. Default value is 'False'.
+
+ when using [('TensorrtExecutionProvider', {'trt_engine_cache_enable': '1', 'trt_engine_cache_path': 'build/trt-cache-attempt'})]
+Falling back to ['CPUExecutionProvider'] and retrying.

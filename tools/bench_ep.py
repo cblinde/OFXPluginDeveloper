@@ -4,6 +4,7 @@
 
     python3 tools/bench_ep.py model.onnx
     python3 tools/bench_ep.py model.onnx --provider CUDAExecutionProvider --iterations 50
+    python3 tools/bench_ep.py model.onnx --provider TensorrtExecutionProvider         --provider-option trt_engine_cache_enable=True         --provider-option trt_engine_cache_path=build/trt-cache
 
 One row per provider: the median and p90 of the run, frames per second, and the
 providers the session actually ended up with — the last column is the honest one,
@@ -41,12 +42,17 @@ def percentile(sorted_values, fraction):
     return sorted_values[index]
 
 
-def bench(path, provider, size, channels, iterations, warmup):
+def bench(path, provider, size, channels, iterations, warmup, options=None):
     """Return a result row. A provider that cannot run the model is an error row."""
     row = {"provider": provider, "error": None}
     try:
+        # The named provider with its options, or the bare name when none were
+        # given: a key/value pair the provider does not know is refused by the
+        # runtime at session creation, which is the row's error to show rather
+        # than a silently dropped option.
+        entry = (provider, options) if options else provider
         session = ort.InferenceSession(
-            str(path), sess_options=session_options(), providers=[provider]
+            str(path), sess_options=session_options(), providers=[entry]
         )
     except Exception as exc:  # noqa: BLE001 - the message is the result
         row["error"] = first_line(exc)
@@ -112,6 +118,14 @@ def main():
         default=None,
         help="restrict to this provider (repeatable); default: every available one",
     )
+    parser.add_argument(
+        "--provider-option",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="provider option for the one named provider (repeatable); a "
+        "boolean is the runtime's own True or False, not 1 or 0",
+    )
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     args = parser.parse_args()
 
@@ -129,6 +143,26 @@ def main():
         sys.stderr.write("error: --channels wants a positive number\n")
         return 2
 
+    # Options belong to one provider by name: two providers cannot share a key
+    # list, and the pair with a provider that is not named would be a silent
+    # drop.
+    options = None
+    if args.provider_option:
+        if len(args.provider) != 1:
+            sys.stderr.write(
+                "error: --provider-option needs exactly one --provider\n"
+            )
+            return 2
+        options = {}
+        for pair in args.provider_option:
+            key, separator, value = pair.partition("=")
+            if not separator or not key:
+                sys.stderr.write(
+                    "error: --provider-option wants KEY=VALUE, got {!r}\n".format(pair)
+                )
+                return 2
+            options[key] = value
+
     size = parse_size(args.size)
     available = ort.get_available_providers()
     # Azure answers every run by falling back to the CPU unless it was
@@ -142,7 +176,9 @@ def main():
             rows.append({"provider": provider, "error": "not installed"})
             continue
         rows.append(
-            bench(path, provider, size, args.channels, args.iterations, args.warmup)
+            bench(
+                path, provider, size, args.channels, args.iterations, args.warmup, options
+            )
         )
 
     summary = {

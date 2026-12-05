@@ -1,0 +1,40 @@
+row 62 - ONNX Runtime's TensorRT execution provider, measured 2026-12-05
+        on Windows with the repository's own model
+
+host          Windows-10-10.0.26300-SP0, Git Bash (MINGW64_NT-10.0-26300)
+GPU           NVIDIA GeForce RTX 3060, driver 621.40, 12288 MiB
+              (nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader)
+python        3.10.6, the repository's .venv
+onnxruntime   1.23.2 (onnxruntime + onnxruntime-gpu)
+providers     TensorrtExecutionProvider, CUDAExecutionProvider, CPUExecutionProvider
+model         templates/onnx-inference-ofx/models/test_conv.onnx, 1x3x1080x1920 f32
+
+what the provider needed, and where it came from:
+  TensorRT 10.9 runtime
+    tensorrt_cu12_libs-10.9.0.34-py2.py3-none-win_amd64.whl
+    https://pypi.nvidia.com/tensorrt-cu12-libs/tensorrt_cu12_libs-10.9.0.34-py2.py3-none-win_amd64.whl
+    1627286840 bytes, sha256 e43d38cc380d615bf8afab637c265f01a9452dc23deb9b9dd47b7662edf24531
+    installed with pip --no-deps into .venv (site-packages/tensorrt_libs: nvinfer_10,
+    nvinfer_builder_resource_10, nvinfer_plugin_10, nvonnxparser_10)
+  cuDNN 9
+    nvidia_cudnn_cu12-9.28.1.4-py3-none-win_amd64.whl (696.3 MB), the wheel the
+    repository already had in .validation/cudnn; the installed DLL set used here is
+    .validation/build-gpu-selfcontained/bundle/OnnxInference.ofx.bundle/Contents/Win64
+    (cudnn64_9 and its sub-libraries, cublas64_12, cublasLt64_12, cufft64_11, cudart64_12)
+  cudart 12
+    nvidia_cuda_runtime_cu12-12.9.79-py3-none-win_amd64.whl, installed into .venv
+
+PATH prefix for the run (three DLL sets, in this order):
+  .validation/build-gpu-selfcontained/bundle/OnnxInference.ofx.bundle/Contents/Win64
+  .venv/Lib/site-packages/tensorrt_libs
+  .venv/Lib/site-packages/nvidia/cuda_runtime/bin
+
+what the runtime says without them (first attempt, TensorRT alone on PATH):
+  EP Error ... Please install TensorRT libraries as mentioned in the GPU requirements
+  page, make sure they're in the PATH or LD_LIBRARY_PATH, and that your GPU is supported.
+  (the runtime loads nvinfer_10 by name at session creation: tools/check-runtime.py
+  finds it in no import table, and cuDNN 9 and cuBLAS 12 in the provider's)
+
+trtexec    still not installed (where.exe trtexec finds no file); the provider's own
+           builder is the one that built the sm86 engine, so the toolkit executable
+           is not what the row needed

@@ -1,0 +1,12 @@
+test_conv.onnx  1920x1080  3 channel(s)  20 runs after 3 warm-up
+
+provider                    median ms     p90 ms       fps  session used
+TensorrtExecutionProvider      12.994     15.918     76.96  TensorrtExecutionProvider, CPUExecutionProvider  (requested TensorrtExecutionProvider, fell back)
+
+One frame of this size on the provider above; nothing here measures image quality. A GPU row is only meaningful on the machine that has the GPU.
+test_conv.onnx  1920x1080  3 channel(s)  20 runs after 3 warm-up
+
+provider                    median ms     p90 ms       fps  session used
+CUDAExecutionProvider           6.747      7.858    148.21  CUDAExecutionProvider, CPUExecutionProvider  (requested CUDAExecutionProvider, fell back)
+
+One frame of this size on the provider above; nothing here measures image quality. A GPU row is only meaningful on the machine that has the GPU.

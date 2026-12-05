@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -512,6 +513,85 @@ private:
     OrtCUDAProviderOptionsV2* options_ = nullptr;
 };
 
+/// The directory one model's TensorRT engines belong in: beside the model.
+///
+/// An engine is built for one model, one TensorRT/ORT/CUDA combination and one
+/// compute capability, so a directory in the user's TEMP would let a second
+/// model, or a rebuilt driver, reuse an engine built for something else. The
+/// model's own directory is where both halves live, and
+/// `$OFXPLUGIN_TRT_CACHE` overrides it for a machine that wants one cache
+/// shared between bundles.
+std::string TrtCacheDirectory(const std::string& modelPath)
+{
+    const std::string chosen = aiofx::env::Value("OFXPLUGIN_TRT_CACHE");
+    if (!chosen.empty()) {
+        return chosen;
+    }
+    const std::string::size_type slash = modelPath.find_last_of("/\\");
+    const std::string folder =
+        slash == std::string::npos ? std::string(".") : modelPath.substr(0, slash);
+    return folder + "/.trt-cache";
+}
+
+/// Requests the TensorRT provider with an engine cache beside the model.
+///
+/// Off unless `$OFXPLUGIN_TRT_EP` is set, for the reason
+/// `$OFXPLUGIN_CUDA_EP_V2` exists: a machine whose runtime carries no
+/// TensorRT must not lose the CUDA path to an option nobody set. A refusal is
+/// returned rather than thrown, so the caller falls through to the CUDA append
+/// and its label says which provider said no.
+///
+/// The options are the ones that change what a session *reads back* rather than
+/// how much memory it reserves: the engine cache (with the timing cache that
+/// goes with it), and no `trt_fp16_enable` - from TensorRT 11.3, strongly
+/// typed networks ignore it with a warning instead of honouring it
+/// (references/onnx-and-tensorrt.md section 3).
+bool AppendTensorrtProvider(Ort::SessionOptions& options, const std::string& modelPath,
+                            std::string* reason, std::string* cacheDirectory)
+{
+    try {
+        const std::string folder = TrtCacheDirectory(modelPath);
+        std::error_code error;
+#ifdef _WIN32
+        std::filesystem::create_directories(std::filesystem::path(WidePath(folder)), error);
+#else
+        std::filesystem::create_directories(folder, error);
+#endif
+        if (error) {
+            *reason = "the engine cache directory could not be created: " + error.message();
+            return false;
+        }
+        // The C API rather than a C++ wrapper: this header's version has the
+        // TensorRT options only as `OrtTensorRTProviderOptionsV2`, and the
+        // wrapper that owns one arrived with a later header (the runtime the
+        // template links is pinned by ONNXRUNTIME_ROOT, not by this file).
+        const OrtApi& api = Ort::GetApi();
+        OrtTensorRTProviderOptionsV2* raw = nullptr;
+        Ort::ThrowOnError(api.CreateTensorRTProviderOptions(&raw));
+        struct Holder
+        {
+            OrtTensorRTProviderOptionsV2* value;
+            ~Holder() { Ort::GetApi().ReleaseTensorRTProviderOptions(value); }
+        } holder{ raw };
+        const char* keys[] = { "trt_engine_cache_enable", "trt_engine_cache_path",
+                               "trt_timing_cache_enable", "trt_max_workspace_size" };
+        // "True", not "1": the provider's parser refuses `1` with
+        // "The value for the key 'trt_engine_cache_enable' should be 'True' or
+        // 'False'" (references/onnx-and-tensorrt.md section 7, measured).
+        const char* values[] = { "True", folder.c_str(), "True", "1073741824" };
+        Ort::ThrowOnError(api.UpdateTensorRTProviderOptions(raw, keys, values, 4));
+        Ort::ThrowOnError(
+            api.SessionOptionsAppendExecutionProvider_TensorRT_V2(options, raw));
+        if (cacheDirectory) {
+            *cacheDirectory = folder;
+        }
+        return true;
+    } catch (const std::exception& e) {
+        *reason = ShortMessage(e.what()) + PairingNote(e.what());
+        return false;
+    }
+}
+
 /// Requests the CUDA execution provider with every option that decides what the
 /// device computes, or how much of it the device reserves, stated explicitly.
 ///
@@ -929,7 +1009,18 @@ ModelRunner::ModelRunner(const std::string& modelPath, const SessionRequest& req
     std::string providerReason;
     std::string appliedOptions;
     bool providerSerialised = true;
-    if (!forceCpu &&
+    // TensorRT first, and only when it was asked for: ORT assigns the nodes the
+    // engine can take to it and leaves the rest to the CUDA EP and the CPU EP,
+    // which is why the label names the cache and not a node count.
+    std::string tensorrtReason;
+    std::string tensorrtCache;
+    const bool tensorrtAppended =
+        !forceCpu && !aiofx::env::Value("OFXPLUGIN_TRT_EP").empty() &&
+        AppendTensorrtProvider(options, modelPath, &tensorrtReason, &tensorrtCache);
+    if (tensorrtAppended) {
+        _impl->provider = "TensorRT (device 0, " + ThreadLabel(threads) +
+                          ", engine cache " + tensorrtCache + ")";
+    } else if (!forceCpu &&
         AppendCudaProvider(options, &providerReason, &appliedOptions, &providerSerialised,
                            useTf32)) {
         // Both providers print the thread count, because that label is the only
@@ -979,6 +1070,12 @@ ModelRunner::ModelRunner(const std::string& modelPath, const SessionRequest& req
     } else {
         _impl->provider = "CPU (" + ThreadLabel(threads) + ")";
         _impl->providerReason = providerReason;
+        if (!tensorrtReason.empty()) {
+            if (!_impl->providerReason.empty()) {
+                _impl->providerReason += "; ";
+            }
+            _impl->providerReason += "TensorRT not appended: " + tensorrtReason;
+        }
 #if defined(_WIN32) && defined(ORT_API_MANUAL_INIT)
         // A preload failure is not the reason unless the provider failed as well,
         // and then it is the first thing to look at: name the file.

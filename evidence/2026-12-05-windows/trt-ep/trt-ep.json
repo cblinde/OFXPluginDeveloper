@@ -1,0 +1,13 @@
+{
+  "cache": "evidence/2026-12-05-windows/trt-ep/cache",
+  "cold_seconds": 1.457,
+  "cuda_seconds": 0.2259,
+  "model": "templates/onnx-inference-ofx/models/test_conv.onnx",
+  "parity_cold": 1.1920928955078125e-07,
+  "parity_warm": 1.1920928955078125e-07,
+  "size": [
+    1920,
+    1080
+  ],
+  "warm_seconds": 0.0252
+}

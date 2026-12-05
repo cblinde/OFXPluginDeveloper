@@ -416,7 +416,10 @@ is `mae 0.0` and `max 0` over 8,294,400 bytes, and the run took 162.9 s
 (`matrix=0`). The records are the whole captured run:
 [`matrix-run.log`](../evidence/2026-12-05-windows/resolve-21.2.1.7-opencl/matrix-run.log),
 [`matrix.json`](../evidence/2026-12-05-windows/resolve-21.2.1.7-opencl/matrix/matrix.json)
-and the per-case reports in `matrix/cases/<id>/`.
+with [`junit.xml`](../evidence/2026-12-05-windows/resolve-21.2.1.7-opencl/matrix/junit.xml) and
+[`index.html`](../evidence/2026-12-05-windows/resolve-21.2.1.7-opencl/matrix/index.html),
+and the per-case reports in `matrix/cases/<id>/` beside each case's own `path.log`,
+`run.log` and `frames/poc00108000.png`.
 
 | What | Command | Result |
 | --- | --- | --- |
@@ -472,6 +475,58 @@ library), so the plug-in still ships ONNX Runtime and this stays a measured opti
 rather than a promise; no host application applied or rendered an artifact; the
 wheels are a test dependency the repository's `.venv` and `./run-tests.sh` do not
 install; and nothing here is a throughput measurement.
+
+## 8. The 2026-12-05 Windows run of the TensorRT execution provider
+
+Row 62's blocker said "no TensorRT on this machine at any layer". It was right
+about the toolkit executable and wrong about the runtime: the repository's
+`.venv` already has ONNX Runtime **1.23.2**, whose Windows package ships
+`onnxruntime_providers_tensorrt.dll` - a built-in provider with one export,
+importing cuBLAS 12, the CUDA 12 runtime and cuDNN 9, and **not** `nvinfer_10`,
+which the provider loads by name at session creation (`tools/check-runtime.py`).
+NVIDIA publishes the TensorRT 10.9 runtime as a wheel on its own index -
+`tensorrt_cu12_libs-10.9.0.34-py2.py3-none-win_amd64.whl`, 1 627 286 840 bytes,
+sha256 `e43d38cc380d615bf8afab637c265f01a9452dc23deb9b9dd47b7662edf24531` - and
+cuDNN 9.28.1.4 as a PyPI wheel. With those DLL sets on `PATH` the provider builds
+an `sm86` engine from the repository's `test_conv.onnx` and runs it at 1080p on
+the RTX 3060:
+
+```
+{"available_providers": ["TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider"], "nvidia_smi": "NVIDIA GeForce RTX 3060, 621.40, 12288 MiB", "onnxruntime": "1.23.2", "platform": "Windows-10-10.0.26300-SP0", "python": "3.10.6", "step": "runtime"}
+{"entries": [], "step": "cache_before"}
+{"providers": ["TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider"], "step": "trt_session"}
+{"seconds": 1.457, "step": "cold_run"}
+{"entries": ["TensorrtExecutionProvider_TRTKernel_graph_test_conv_5406501850722342211_0_0_sm86.engine", "TensorrtExecutionProvider_TRTKernel_graph_test_conv_5406501850722342211_0_0_sm86.profile", "TensorrtExecutionProvider_cache_sm86.timing"], "sizes": {"..._sm86.engine": 106948, "..._sm86.profile": 34, "TensorrtExecutionProvider_cache_sm86.timing": 1550}, "step": "cache_after_cold"}
+{"seconds": 0.0252, "step": "warm_run"}
+{"providers": ["CUDAExecutionProvider", "CPUExecutionProvider"], "step": "cuda_session"}
+{"seconds": 0.2259, "step": "cuda_run"}
+{"cold_seconds": 1.457, "cuda_seconds": 0.2259, "parity_cold": 1.1920928955078125e-07, "parity_warm": 1.1920928955078125e-07, "step": "parity", "warm_seconds": 0.0252}
+```
+
+| What | Command | Result |
+| --- | --- | --- |
+| The runtime | `.venv/Scripts/python.exe -m pip install --no-deps --force-reinstall build/trt-wheels/tensorrt_cu12_libs-10.9.0.34-py2.py3-none-win_amd64.whl` | `site-packages/tensorrt_libs` holds `nvinfer_10`, `nvinfer_builder_resource_10`, `nvinfer_plugin_10`, `nvonnxparser_10`; the wheel is not committed, the URL and digest are in `machine.txt` **[V]** |
+| The DLL sets | cuDNN 9.28.1.4 (the wheel `.validation/cudnn` already held) and cuBLAS 12 / cuFFT 11 / cudart 12 (the previous GPU bundle's `Contents/Win64`) on `PATH` | without them the provider answers `Please install TensorRT libraries as mentioned in the GPU requirements page, make sure they're in the PATH or LD_LIBRARY_PATH, and that your GPU is supported.` and the session falls back to CPU (`trt-ep-attempts.log`) **[V]** |
+| The boolean spelling | `trt_engine_cache_enable=1` | refused: `The value for the key 'trt_engine_cache_enable' should be 'True' or 'False'. Default value is 'False'.` - the provider's booleans are its own words, not `1`/`0` **[V]** |
+| The cold run | Python 3.10.6 on the `.venv`'s ONNX Runtime, running the script committed beside the log (`trt-ep.py`, its steps in order) against an empty cache directory | 1.457 s at 1080p, and the directory then holds the engine (106 948 B), its `.profile` (34 B) and `cache_sm86.timing` (1 550 B) **[V]** |
+| The warm run | the same script again, the same cache | 0.0252 s - the engine is deserialised, not rebuilt; both runs print the session's providers as `TensorrtExecutionProvider, CUDAExecutionProvider, CPUExecutionProvider` **[V]** |
+| The CUDA parity | the same model and the same 1080p frame on the CUDA EP (`use_tf32=0`) | 0.2259 s and a maximum difference of `1.192e-07` to both TensorRT runs - the two providers agree to float32 rounding **[V]** |
+| The repository's tool | `python tools/bench_ep.py test_conv.onnx --provider TensorrtExecutionProvider --provider-option trt_engine_cache_enable=True --provider-option trt_engine_cache_path=... --size 1920x1080 --iterations 20` | TRT median 12.994 ms, p90 15.918 ms, 76.96 fps; the CUDA EP in the same shape 6.747 ms, p90 7.858 ms, 148.21 fps - on this card the TensorRT engine is the *slower* one at 1080p **[V]** |
+| The bundle's block | `$OFXPLUGIN_TRT_EP` in `templates/onnx-inference-ofx/src/ModelRunner.cpp` | `TrtCacheDirectory` answers `<model folder>/.trt-cache` (`$OFXPLUGIN_TRT_CACHE` overrides it), `AppendTensorrtProvider` sets `trt_engine_cache_enable`, `trt_engine_cache_path`, `trt_timing_cache_enable` and `trt_max_workspace_size` through `UpdateTensorRTProviderOptions`, and the template's suite passes with the block compiled (`test/test.bat`, `all checks passed`) **[V]** |
+| The records | the whole run | [`trt-ep.log`](../evidence/2026-12-05-windows/trt-ep/trt-ep.log), [`trt-ep.json`](../evidence/2026-12-05-windows/trt-ep/trt-ep.json), [`trt-ep-attempts.log`](../evidence/2026-12-05-windows/trt-ep/trt-ep-attempts.log), [`bench-ep.log`](../evidence/2026-12-05-windows/trt-ep/bench-ep.log), [`machine.txt`](../evidence/2026-12-05-windows/trt-ep/machine.txt) and the engine cache the run wrote **[V]** |
+
+What it does not prove: the C++ append's **accepted** path never ran, because no
+runtime under `.validation` carries the TensorRT provider - what a template build
+here can show is the refusal, which falls through to the CUDA append and names
+the reason in the label; the engine cache is proven across two sessions in one
+process, not across a driver update or a second machine, and its name carries
+`sm86` and the model's graph hash for that reason; `trtexec` is still not
+installed (`where.exe trtexec` finds no file), so nothing here builds an engine
+ahead of time; the parity frame is fp32 on both sides (`use_tf32=0`), so a TF32
+or FP16 comparison is not in this run; and no host application renders with the
+provider - the bundle `.validation` holds was built against a runtime without it.
+The two fixes this run needed are the row's own lesson: the TensorRT libraries
+are a **run-time** dependency of the provider, not a build-time toolkit flag.
 
 ## Provenance labels
 
