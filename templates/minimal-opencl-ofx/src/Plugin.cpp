@@ -24,6 +24,7 @@
 // OpenCL is enabled. It cannot - the buffer it was handed is a cl_mem, not a
 // pointer to floats - so a kernel that fails to build is an error, not a quiet
 // second path. The CPU path runs when the host says OpenCL is off.
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
