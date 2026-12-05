@@ -1365,6 +1365,42 @@ today, and `testing-layers.md` §13 has both rows. No step reaches `0xC0000409`,
 sequence either; the remaining difference between the two processes is the host
 (§9).
 
+**The host's own crash reports do not put this plug-in in the frame.** Every
+`AppCrash_Resolve.exe_*` report under WER names a module inside the host's own
+install directory as the faulting one - `cudnn64_9.dll` at `0x1586d` with
+`0xC0000409` twice, `fusionsystem.dll` with `0xC0000005`, `ucrtbase.dll` with
+`0xC0000409` - and each one's loaded-module list (405-458 entries) names other
+third-party OFX bundles (`ONNXLoader`, `YoloDetector`, `ColorGenius`,
+`LensNode`, `Topaz Video AI`, `SAM3Segmenter`, `RemObj`, `OFX-YOLO`,
+`HostDump`) and never `OnnxInference.ofx.bundle`: zero of the reports list it
+**(V)**, [`../evidence/2026-12-05-windows/row13-start-race/wer.txt`](../evidence/2026-12-05-windows/row13-start-race/wer.txt)).
+A plug-in that is not in the list is not the frame that aborted, so the abort is
+the host's own - and with the same `ucrtbase` signature ended this repository's
+console `ai_pipeline_test.exe`, a two-file CPU bundle runs in the host and quits
+cleanly.
+
+**A start that never answers is the host's race, not the bundle's.** The same
+provider bundle, installed unchanged and with nothing rebuilt, timed out on one
+`-nogui` start and connected and rendered on the next: the 14:58 start ended
+`TimeoutError: no Resolve after 300s` after the host's own script server logged
+`RemoteApp::Connect (000000000000029C) - ioctlsocket(block) err 1`, `HostApp
+destroy` and `Script Server Terminated: done: 1, err: 0`, while the 15:09 start
+connected in 29 s and rendered 1920x1080 (**[V]**, [`../evidence/2026-12-05-windows/row13-start-race/host-log-e0.txt`](../evidence/2026-12-05-windows/row13-start-race/host-log-e0.txt),
+[`poc-e0-timeout.json`](../evidence/2026-12-05-windows/row13-start-race/poc-e0-timeout.json) against
+[`poc-e5-second-start.json`](../evidence/2026-12-05-windows/row13-start-race/poc-e5-second-start.json)).
+The same handshake-and-termination lines appear in the host's log on 2026-12-04,
+in sessions that were not this harness's. And the bundle's parts do not change
+it either: with the runtime DLL renamed away the host connects and the effect is
+absent from the 237 it lists (**[V]**,
+[`poc-e2-no-runtime.json`](../evidence/2026-12-05-windows/row13-start-race/poc-e2-no-runtime.json)),
+the two-file CPU bundle connects and renders
+([`poc-cpu-two-files.json`](../evidence/2026-12-05-windows/row13-start-race/poc-cpu-two-files.json)),
+and the bundle removed leaves the reference one connecting and rendering
+([`poc-e3-control.json`](../evidence/2026-12-05-windows/row13-start-race/poc-e3-control.json)).
+So a refused start is not a property of the bundle in the OFX directory, and
+`tests/resolve/test_start_retry.py` pins the harness's answer: one retry, with
+the first start killed with its helpers before the second.
+
 Two more states were tried by swapping the provider DLL in the built bundle, and
 the registration step survives both with a status rather than a fast-fail: with no
 provider beside the `.ofx` it is `Error loading "…" which is missing. (Error 126)`,

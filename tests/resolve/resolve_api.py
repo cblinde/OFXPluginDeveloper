@@ -180,6 +180,30 @@ def launch(executable, nogui=True, environment=None):
     return process
 
 
+def kill_tree(process, grace=60):
+    """Kill the host this run started, with its helpers, and wait for it.
+
+    A `-nogui` start that dies in its own script-server handshake leaves the
+    host loaded: a retry that only kills `Resolve.exe` can attach to one of its
+    helpers next time - a probe on 2026-12-05 left one running after a
+    `Stop-Process` on the launcher. `taskkill /T` takes the tree on Windows.
+    The PID is the one `launch` returned, so no host the user had open is in it.
+    """
+    if process is None or process.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    else:
+        process.kill()
+    try:
+        process.wait(timeout=grace)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=grace)
+
+
 def load_project(resolve, project_path):
     manager = resolve.GetProjectManager()                 # RUN
     # Absolute: the host resolves a relative path against its own working

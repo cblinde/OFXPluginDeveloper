@@ -87,6 +87,19 @@ What the flag does not promise is speed: the same launch took 18.2 s, 40.2 s and
 351 s on this machine, the last with a 673 MB provider bundle installed, so a
 constant is the wrong thing to hard-code.
 
+What it does not promise, either, is that a start *answers*. On 2026-12-05 the
+same provider bundle that timed out at 300 s on one start connected in 29 s and
+rendered on the next, with nothing rebuilt in between: the host's own script
+server logged `RemoteApp::Connect ... ioctlsocket(block) err 1` and `Script
+Server Terminated` before the client could attach, and the same lines are in its
+log on 2026-12-04, in sessions that were not this harness's (**[V]**,
+[`row13-start-race/`](../evidence/2026-12-05-windows/row13-start-race/)). So a
+terminated script server is the host's race, not a property of the bundle in its
+OFX directory, and `tests/resolve/poc.py` retries one start - killing the first
+with its helpers (`resolve_api.kill_tree`), so the retry cannot attach to a
+corpse - and says so in the report when a run needed the second start
+(`first_start`). `tests/resolve/test_start_retry.py` pins the three cases.
+
 Consequence for the framework: `-nogui` is the intended mode and the default
 choice, but a started process proves nothing. The readiness check is
 `scriptapp("Resolve")` returning a project-backed object, and the first real

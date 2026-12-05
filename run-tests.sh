@@ -442,6 +442,9 @@ run_tool_self_tests() {
   echo
   echo "== resolve stale-file test: a second run in one directory must not pass =="
   "${documentation_python}" "${ROOT}/tests/resolve/test_stale_file.py"
+  echo
+  echo "== resolve start-retry test: a start the host kills must be retried once =="
+  "${documentation_python}" "${ROOT}/tests/resolve/test_start_retry.py"
 
   # The matrix has host-free halves too, and its writers are what a CI failure
   # is read from: a failed case has to be counted in JUnit and named in HTML
@@ -481,6 +484,7 @@ summary_tool_tests() {
   echo "  fixture thresholds self-test    (tools/check-fixtures.py --selftest)"
   echo "  resolve pixel checks            (tests/resolve/checks.py)"
   echo "  resolve stale-file test         (tests/resolve/test_stale_file.py)"
+  echo "  resolve start-retry test        (tests/resolve/test_start_retry.py)"
   echo "  resolve matrix self-test         (tests/resolve/matrix.py --selftest)"
   if [[ "${fixtures}" == "ran" ]]; then
     echo "  test fixtures                   (tools/make-testmodels.py)"

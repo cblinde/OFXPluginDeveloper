@@ -1,0 +1,109 @@
+report archive: C:/ProgramData/Microsoft/Windows/WER/ReportArchive
+every AppCrash_Resolve.exe_* report, newest last
+
+AppCrash_Resolve.exe_1dfad8e7d2578e2f6e28c61517509818f65aaf5f_0a01b30b_5b9e89fe-2fa0-45b5-9549-66e3f4c5dacd
+  EventTime 134398533967182661, 428 loaded modules
+  faulting module: cudnn64_9.dll
+  exception offset: 000000000001586d
+  exception code: c0000409
+  OFX bundles loaded: ColorGenius.ofx.bundle, ONNXLoader.ofx.bundle, YoloDetector.ofx.bundle
+
+AppCrash_Resolve.exe_1dfad8e7d2578e2f6e28c61517509818f65aaf5f_0a01b30b_0c4d03c2-8c13-4a35-8aa5-a58597b21178
+  EventTime 134399340824487196, 421 loaded modules
+  faulting module: cudnn64_9.dll
+  exception offset: 000000000001586d
+  exception code: c0000409
+  OFX bundles loaded: ColorGenius.ofx.bundle, YoloDetector.ofx.bundle
+
+AppCrash_Resolve.exe_1fcd79577b2cd8e41178267a16333b1411e3ceb_0a01b30b_5e9a3c7b-d463-451b-b07f-1e477618488c
+  EventTime 134399406535782337, 420 loaded modules
+  faulting module: fusionsystem.dll
+  exception code: c0000005
+  exception offset: 000000000030ddd0
+  OFX bundles loaded: ColorGenius.ofx.bundle, ONNXLoader.ofx.bundle
+
+AppCrash_Resolve.exe_63428529b57366b4b6ef5f1321cd53123f88c7_0a01b30b_04a0e059-f820-4532-a7e5-044cbd946a59
+  EventTime 134402734633213972, 409 loaded modules
+  faulting module: ucrtbase.dll
+  exception offset: 00000000000a527e
+  exception code: c0000409
+  OFX bundles loaded: ColorGenius.ofx.bundle
+
+AppCrash_Resolve.exe_1fcd79577b2cd8e41178267a16333b1411e3ceb_0a01b30b_7cad1ea4-f6a1-4df0-ab75-4f3c93845872
+  EventTime 134403049842549787, 458 loaded modules
+  faulting module: fusionsystem.dll
+  exception code: c0000005
+  exception offset: 000000000030ddd0
+  OFX bundles loaded: ColorGenius.ofx.bundle, LensNode.ofx.bundle, Topaz Video AI BETAframeinterpolation.ofx.bundle
+
+AppCrash_Resolve.exe_1dfad8e7d2578e2f6e28c61517509818f65aaf5f_0a01b30b_cea25575-b3e7-4b84-ba23-6dba013859b0
+  EventTime 134404223262976422, 415 loaded modules
+  faulting module: cudnn64_9.dll
+  exception offset: 000000000001586d
+  exception code: c0000409
+  OFX bundles loaded: ColorGenius.ofx.bundle, SAM3Segmenter.ofx.bundle
+
+AppCrash_Resolve.exe_a22f1ddb0d394b1e1f16fab9dff4b33b5bdd22_0a01b30b_03a07318-54dd-4f98-b9f3-909286345435
+  EventTime 134404382342927505, 438 loaded modules
+  faulting module: StackHash_159c
+  exception code: c0000374
+  exception offset: PCH_D9_FROM_ntdll+0x0000000000166F34
+  OFX bundles loaded: ColorGenius.ofx.bundle, LensNode.ofx.bundle, RemObj.ofx.bundle, SAM3Segmenter.ofx.bundle
+
+AppCrash_Resolve.exe_a22f1ddb0d394b1e1f16fab9dff4b33b5bdd22_0a01b30b_143f93cf-d98b-4809-b1b2-2b37fe574983
+  EventTime 134404416535318419, 432 loaded modules
+  faulting module: StackHash_159c
+  exception code: c0000374
+  exception offset: PCH_D9_FROM_ntdll+0x0000000000166F34
+  OFX bundles loaded: ColorGenius.ofx.bundle, LensNode.ofx.bundle, RemObj.ofx.bundle, SAM3Segmenter.ofx.bundle
+
+AppCrash_Resolve.exe_1a8bee981f665d9647617ff93872aff55d8582_0a01b30b_149e7056-5f1a-435b-bdae-47ea713974ee
+  EventTime 134404527890883018, 427 loaded modules
+  faulting module: StackHash_159c
+  exception code: c0000374
+  exception offset: PCH_C4_FROM_ntdll+0x0000000000166F34
+  OFX bundles loaded: ColorGenius.ofx.bundle, OFX-YOLO.ofx.bundle, RemObj.ofx.bundle
+
+AppCrash_Resolve.exe_51aca843b9adc85a15632bc40b590baa9b19a8_12170028_512e19d3-aacd-498a-a7cf-362702544139
+  EventTime 134408959213829212, 401 loaded modules
+  faulting module: fusionsystem.dll
+  exception code: c0000005
+  exception offset: 000000000030eed0
+  OFX bundles loaded: ColorGenius.ofx.bundle, HostDump.ofx.bundle
+
+AppCrash_Resolve.exe_51aca843b9adc85a15632bc40b590baa9b19a8_12170028_f903d3f3-719e-4f32-afde-3230ffbd02e7
+  EventTime 134408960834674851, 401 loaded modules
+  faulting module: fusionsystem.dll
+  exception code: c0000005
+  exception offset: 000000000030eed0
+  OFX bundles loaded: ColorGenius.ofx.bundle, HostDump.ofx.bundle
+
+AppCrash_Resolve.exe_51aca843b9adc85a15632bc40b590baa9b19a8_12170028_1fee6e94-2d9f-4796-8ded-d244308a6fc1
+  EventTime 134408972557295536, 406 loaded modules
+  faulting module: fusionsystem.dll
+  exception code: c0000005
+  exception offset: 000000000030eed0
+  OFX bundles loaded: ColorGenius.ofx.bundle, HostDump.ofx.bundle
+
+AppCrash_Resolve.exe_51aca843b9adc85a15632bc40b590baa9b19a8_12170028_5738854a-ac4f-4ba3-8248-9d1d2fa5441a
+  EventTime 134408977105679702, 405 loaded modules
+  faulting module: fusionsystem.dll
+  exception code: c0000005
+  exception offset: 000000000030eed0
+  OFX bundles loaded: ColorGenius.ofx.bundle, HostDump.ofx.bundle
+
+AppCrash_Resolve.exe_51aca843b9adc85a15632bc40b590baa9b19a8_12170028_4018478b-4856-4092-a20e-57efa24ec7e4
+  EventTime 134408978065160564, 405 loaded modules
+  faulting module: fusionsystem.dll
+  exception code: c0000005
+  exception offset: 000000000030eed0
+  OFX bundles loaded: ColorGenius.ofx.bundle, HostDump.ofx.bundle
+
+AppCrash_Resolve.exe_51aca843b9adc85a15632bc40b590baa9b19a8_12170028_ea7c41a4-dbf3-46a8-9ceb-91d2e90c930f
+  EventTime 134408984403957807, 405 loaded modules
+  faulting module: fusionsystem.dll
+  exception code: c0000005
+  exception offset: 000000000030eed0
+  OFX bundles loaded: ColorGenius.ofx.bundle, HostDump.ofx.bundle
+
+reports that list OnnxInference.ofx.bundle: 0

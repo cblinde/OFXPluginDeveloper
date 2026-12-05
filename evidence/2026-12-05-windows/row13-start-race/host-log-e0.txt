@@ -1,0 +1,26 @@
+2026-12-05 14:59:35
+[0x00004a20] | UI                   | WARN  | 2026-12-05 14:59:03,760 | Bin to remove [Generators/Krokodove] does not exist in the view []
+[0x00004a20] | UI                   | WARN  | 2026-12-05 14:59:03,760 | Bin to remove [Titles/Subtitles/Animated] does not exist in the view []
+[0x00004a20] | UI                   | WARN  | 2026-12-05 14:59:03,760 | Bin to remove [Titles/Subtitles] does not exist in the view []
+[0x00004a20] | UI                   | WARN  | 2026-12-05 14:59:03,760 | Bin to remove [Titles/Kevshufilms] does not exist in the view []
+[0x00004a20] | UI                   | WARN  | 2026-12-05 14:59:03,760 | Bin to remove [Titles/BroVFX/BroVFX TypeForge] does not exist in the view []
+[0x00004a20] | UI                   | WARN  | 2026-12-05 14:59:03,760 | Bin to remove [Titles/BroVFX] does not exist in the view []
+[0x00004a20] | UI                   | WARN  | 2026-12-05 14:59:03,760 | Bin to remove [Transitions/Kevshufilms] does not exist in the view []
+[0x00004a20] | Fusion               | INFO  | 2026-12-05 14:59:35,344 | Started script server: 7368
+Failed to connect to script server, retrying
+Started script server: 12964
+Failed to connect to script server, retrying
+Started script server: 25280
+Failed to connect to script server
+Script server log:
+63.609 [ 20348] ScriptServerMain
+63.609 [ 20348] ScriptServerApp construct
+63.609 [ 20348] ScriptServerApp::Main() enter
+63.609 [ 20348] Script Server Started
+63.828 [ 20348] Incoming connection
+63.828 [ 20348] HostApp create
+63.828 [ 20348] RemoteApp::Connect (000000000000029C) - ioctlsocket(block) err 1
+63.828 [ 21272] HostApp::AppThreadFunc()
+63.937 [ 20348] HostApp destroy
+63.937 [ 20348] Script Server Terminated: done: 1, err: 0
+

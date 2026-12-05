@@ -1,0 +1,8 @@
+MODULE E:\Program Files\Blackmagic Design\DaVinci Resolve\cudart64_12.dll
+MODULE E:\Program Files\Blackmagic Design\DaVinci Resolve\cublas64_12.dll
+MODULE E:\Program Files\Blackmagic Design\DaVinci Resolve\cufft64_11.dll
+MODULE E:\Program Files\Blackmagic Design\DaVinci Resolve\cudnn64_9.dll
+MODULE E:\Program Files\Blackmagic Design\DaVinci Resolve\onnxruntime.dll
+MODULE E:\Program Files\Blackmagic Design\DaVinci Resolve\cudart64_110.dll
+MODULE E:\Program Files\Blackmagic Design\DaVinci Resolve\cublasLt64_12.dll
+MODULE C:\Program Files\Common Files\OFX\Plugins\ColorGenius1OFX\ColorGenius.ofx.bundle\Contents\Win64\PFCDynamicManagerOnnx.dll

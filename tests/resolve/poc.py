@@ -130,6 +130,59 @@ def kill_host(process, report):
     print(f"  kill      sent     pid {process.pid} with the render in flight", flush=True)
 
 
+def start_host(args, facts, environment, report):
+    """Launch the host and connect, retrying one start the host itself kills.
+
+    A `-nogui` start can accept the scripting connection and then terminate its
+    script server in the client's socket handshake before the client attaches
+    (`RemoteApp::Connect ... ioctlsocket(block) err 1`, then `Script Server
+    Terminated`), and the same bundle answers on the next start: on 2026-12-05
+    the provider bundle timed out at 300 s on the 14:58 start and connected and
+    rendered at 15:09, with nothing rebuilt between the two. One retry, then,
+    is the harness's and not the plug-in's: the first start is killed with its
+    helpers before the second, so the retry cannot attach to a corpse, and the
+    first start stays in the report's `first_start`, because a measurement that
+    needed two starts says so.
+
+    `--gui` is not a preference: on this machine the `-nogui` start reached a
+    live scripting API on some sessions and timed out at 300 s on others
+    (2026-11-27), while the same binary with its UI connected in 23 s. A
+    measurement that only ran on the second kind of start says so. And
+    `--build-project` creates a project, so `connect` does not care whether the
+    host had one open; without it, a host with no last project answers nothing
+    while it waits on the project manager.
+    """
+    def start():
+        return resolve_api.launch(facts["resolve"], nogui=not args.gui,
+                                   environment=environment)
+
+    def connect(process):
+        return resolve_api.connect(timeout=args.timeout,
+                                    executable=facts["resolve"],
+                                    host_log=host_log_path(),
+                                    process=process,
+                                    require_project=bool(args.build_project))
+
+    process = start()
+    step(report, "launch", "pass", f"pid {process.pid}")
+    started = time.monotonic()
+    try:
+        resolve = connect(process)
+    except TimeoutError as error:
+        report["first_start"] = {"error": str(error), "at": stamp()}
+        print(f"  connect   retry    {error}", flush=True)
+        resolve_api.kill_tree(process)
+        process = start()
+        report["first_start"]["retry"] = {"pid": process.pid, "at": stamp()}
+        started = time.monotonic()
+        resolve = connect(process)
+    detail = f"{resolve.GetProductName()} {resolve.GetVersionString()}"
+    if "first_start" in report:
+        detail += ", second start"
+    step(report, "connect", "pass", detail, time.monotonic() - started)
+    return resolve, process
+
+
 def default_ofx_dir():
     # RUN: this is the directory Resolve 21.2 scans for third-party OFX, confirmed
     # against the bundle paths in its own OFXPluginCacheV2.xml. `--ofx-dir` still
@@ -349,25 +402,7 @@ def run(args, report):
             environment = dict(os.environ,
                                MCOFX_PATH_LOG=str(declared_path.resolve()))
         log_mark = datetime.now() - timedelta(seconds=5)
-        # `--gui` is not a preference: on this machine the `-nogui` start reached a
-        # live scripting API on some sessions and timed out at 300 s on others
-        # (2026-11-27), while the same binary with its UI connected in 23 s. A
-        # measurement that only ran on the second kind of start says so.
-        process = resolve_api.launch(facts["resolve"], nogui=not args.gui,
-                                     environment=environment)
-        step(report, "launch", "pass", f"pid {process.pid}", time.monotonic() - started)
-
-        started = time.monotonic()
-        # --project loads its own project, and a host with no last project answers
-        # nothing while it waits on the project manager; --build-project creates
-        # one and does not care whether one was open.
-        resolve = resolve_api.connect(timeout=args.timeout, executable=facts["resolve"],
-                                      host_log=host_log_path(),
-                                      process=process,
-                                      require_project=bool(args.build_project))
-        step(report, "connect", "pass",
-             f"{resolve.GetProductName()} {resolve.GetVersionString()}",
-             time.monotonic() - started)
+        resolve, process = start_host(args, facts, environment, report)
 
         started = time.monotonic()
         api_lines = compute_api_lines(log_mark)

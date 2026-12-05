@@ -1,0 +1,67 @@
+{
+  "started": "2026-12-05T14:06:06+00:00",
+  "mode": "run",
+  "steps": [
+    {
+      "name": "validate",
+      "status": "pass",
+      "detail": "1 .ofx, decoders ['ffmpeg']",
+      "seconds": 0.02
+    },
+    {
+      "name": "install",
+      "status": "pass",
+      "detail": "C:\\Program Files\\Common Files\\OFX\\Plugins\\e2-ofx-only",
+      "seconds": 0.31
+    },
+    {
+      "name": "launch",
+      "status": "pass",
+      "detail": "pid 14088",
+      "seconds": 0.0
+    },
+    {
+      "name": "connect",
+      "status": "pass",
+      "detail": "DaVinci Resolve Studio 21.2.1.7",
+      "seconds": 16.28
+    },
+    {
+      "name": "gpu",
+      "status": "pass",
+      "detail": "2026-12-05 15:06:07,541 | Compute API set to automatic, defaulting to CUDA.; 2026-12-05 15:06:07,541 | Selected compute API: CUDA",
+      "seconds": 0.01
+    },
+    {
+      "name": "error",
+      "status": "fail",
+      "detail": "RuntimeError: no OFX effect named 'ONNX Inference' among 237 effects; is the bundle installed, and did the host scan it at startup?"
+    },
+    {
+      "name": "quit",
+      "status": "pass",
+      "detail": "API quit, then the recorded PID",
+      "seconds": 10.31
+    }
+  ],
+  "facts": {
+    "ofx": [
+      ".validation\\row13\\e2-ofx-only\\Contents\\Win64\\OnnxInference.ofx"
+    ],
+    "source": "build\\resolve\\source.png",
+    "effect": "ONNX Inference",
+    "decoders": [
+      "ffmpeg"
+    ],
+    "ofx_dir": "C:\\Program Files\\Common Files\\OFX\\Plugins",
+    "resolve": "E:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\Resolve.exe"
+  },
+  "gpu": {
+    "compute_api_automatic": true,
+    "lines": [
+      "2026-12-05 15:06:07,541 | Compute API set to automatic, defaulting to CUDA.",
+      "2026-12-05 15:06:07,541 | Selected compute API: CUDA"
+    ]
+  },
+  "result": "fail"
+}

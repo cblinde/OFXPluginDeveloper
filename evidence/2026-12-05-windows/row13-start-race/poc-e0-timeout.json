@@ -1,0 +1,48 @@
+{
+  "started": "2026-12-05T13:58:39+00:00",
+  "mode": "run",
+  "steps": [
+    {
+      "name": "validate",
+      "status": "pass",
+      "detail": "1 .ofx, decoders ['ffmpeg']",
+      "seconds": 0.03
+    },
+    {
+      "name": "install",
+      "status": "pass",
+      "detail": "C:\\Program Files\\Common Files\\OFX\\Plugins\\OnnxInference.ofx.bundle",
+      "seconds": 0.34
+    },
+    {
+      "name": "launch",
+      "status": "pass",
+      "detail": "pid 10408",
+      "seconds": 0.03
+    },
+    {
+      "name": "error",
+      "status": "fail",
+      "detail": "TimeoutError: no Resolve after 300s (last error: None)\n  the host log ends with:\n    Failed to connect to script server, retrying\n    Started script server: 25280\n    Failed to connect to script server\n    Script server log:\n    63.609 [ 20348] ScriptServerMain\n    63.609 [ 20348] ScriptServerApp construct\n    63.609 [ 20348] ScriptServerApp::Main() enter\n    63.609 [ 20348] Script Server Started\n    63.828 [ 20348] Incoming connection\n    63.828 [ 20348] HostApp create\n    63.828 [ 20348] RemoteApp::Connect (000000000000029C) - ioctlsocket(block) err 1\n    63.828 [ 21272] HostApp::AppThreadFunc()\n    63.937 [ 20348] HostApp destroy\n    63.937 [ 20348] Script Server Terminated: done: 1, err: 0\n    63.937 [ 20348] ScriptServerApp::Main() exit"
+    },
+    {
+      "name": "quit",
+      "status": "pass",
+      "detail": "API quit, then the recorded PID",
+      "seconds": 30.39
+    }
+  ],
+  "facts": {
+    "ofx": [
+      ".validation\\build-provider-only\\bundle\\OnnxInference.ofx.bundle\\Contents\\Win64\\OnnxInference.ofx"
+    ],
+    "source": "build\\resolve\\source.png",
+    "effect": "ONNX Inference",
+    "decoders": [
+      "ffmpeg"
+    ],
+    "ofx_dir": "C:\\Program Files\\Common Files\\OFX\\Plugins",
+    "resolve": "E:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\Resolve.exe"
+  },
+  "result": "fail"
+}

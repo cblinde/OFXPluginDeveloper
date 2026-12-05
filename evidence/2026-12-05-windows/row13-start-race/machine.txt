@@ -1,0 +1,8 @@
+host       DaVinci Resolve Studio 21.2.1.7, E:\Program Files\Blackmagic Design\DaVinci Resolve
+start      Resolve.exe -nogui, connect poll 2 s, poc.py --build-project
+provider   .validation/build-provider-only/bundle/OnnxInference.ofx.bundle (655 MB):
+           OnnxInference.ofx, onnxruntime-ofx.dll, onnxruntime_providers_cuda.dll,
+           onnxruntime_providers_shared.dll, Resources/model.onnx
+cpu        .validation/build-cpu-only/bundle/OnnxInference.ofx.bundle (2 files)
+control    templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle
+gpu        NVIDIA GeForce RTX 3060 12,288 MiB, driver 621.40
