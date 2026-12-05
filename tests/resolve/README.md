@@ -357,6 +357,14 @@ two cases are in `cases.json`:
 | `reference-cpu` | `templates/minimal-ofx` at gain 2.0 | `Reference Gain` |
 | `cuda-gpu` | `templates/minimal-cuda-ofx` at gain 2.0, `sm_86` | `Minimal CUDA Gain` |
 
+The CPU/GPU comparison is byte-based and carries a written bound in
+`matrix.py`: `CPU_GPU_TOLERANCE` allows a maximum pixel difference of **1** code
+value and a mean absolute error of **0.05** in 0..255. The current CPU and CUDA
+paths are exact, so the bound is not permission to loosen the comparison in an
+optimisation patch: a candidate that needs more must change the constant with
+measurements first. `--selftest` proves the bound accepts one code value and
+rejects two, using synthetic frames and no host.
+
 ```bash
 python tests/resolve/matrix.py --selftest   # the writers and the comparison, no host
 python tests/resolve/matrix.py --plan       # the case list, no host

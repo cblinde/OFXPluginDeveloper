@@ -44,6 +44,15 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 DEFAULT_CASES = HERE / "cases.json"
 
+# The CPU/GPU parity bound, written down before any reviewed optimisation is
+# adopted. A byte is one 8-bit code value: one code allows a candidate to round
+# differently at the last bit; the mean bound allows at most 5% of bytes to differ
+# by one, so a channel swap, a half-pixel shift or a different colour matrix
+# cannot hide inside it. The current CPU and CUDA paths are bit-exact, and a
+# candidate that needs more than this must change the constant with a measured
+# reason, not in the same patch that adopts it.
+CPU_GPU_TOLERANCE = {"max_mae": 0.05, "max_pixel": 1}
+
 
 def stamp():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -146,12 +155,22 @@ def run_case(case, args, out_root):
     return entry
 
 
+def compare_parity(image, expected):
+    """CPU/GPU parity under the written tolerance, with byte statistics.
+
+    Kept separate from the host plumbing so `--selftest` can prove the bound
+    accepts a one-code difference and rejects a two-code one without Resolve.
+    """
+    return checks.compare_to_reference(image, expected, CPU_GPU_TOLERANCE)
+
+
 def compare_cpu_gpu(entries, reference):
     """Compare the two rendered frames, and each against the reference.
 
     The frames are decoded with the same ffmpeg decoder the host test checks,
     so this compares the host's pixels, not a file name. `mae` and `max_pixel`
-    are byte differences, alpha included.
+    are byte differences, alpha included; the parity bound is
+    `CPU_GPU_TOLERANCE`, not bit-equality.
     """
     by_id = {entry["id"]: entry for entry in entries}
     cpu = by_id.get("reference-cpu")
@@ -159,6 +178,7 @@ def compare_cpu_gpu(entries, reference):
     if not cpu or not gpu or not cpu.get("frame") or not gpu.get("frame"):
         return {"result": "not-run",
                 "reason": "both a passing reference-cpu and cuda-gpu frame are required",
+                "tolerance": dict(CPU_GPU_TOLERANCE),
                 "frames": {"cpu": cpu.get("frame") if cpu else None,
                            "gpu": gpu.get("frame") if gpu else None}}
     image = decode.read_image(gpu["frame"])
@@ -168,7 +188,7 @@ def compare_cpu_gpu(entries, reference):
         problems.append("a case failed before comparison")
     if image.width != expected.width or image.height != expected.height:
         problems.append(f"size {image.width}x{image.height} vs {expected.width}x{expected.height}")
-    compared, stats = checks.compare_to_reference(image, expected)
+    compared, stats = compare_parity(image, expected)
     problems.extend(compared)
     reference_image = decode.read_image(reference)
     ref_stats = {}
@@ -182,6 +202,7 @@ def compare_cpu_gpu(entries, reference):
         "result": "pass" if not problems else "fail",
         "cpu": cpu["frame"], "gpu": gpu["frame"],
         "size": [image.width, image.height],
+        "tolerance": dict(CPU_GPU_TOLERANCE),
         "mae": stats.get("mae"), "max_pixel": stats.get("max_pixel"),
         "compared_bytes": stats.get("compared_bytes"),
         "against_reference": {"mae": ref_stats.get("mae"),
@@ -222,10 +243,13 @@ def html_page(entries, comparison, started, seconds):
                 result.lower(), result, html.escape(check.get("detail", ""))))
     comparison_row = ""
     if comparison:
+        tolerance = comparison.get("tolerance", {})
         comparison_row = (
-            "<p><strong>CPU vs GPU:</strong> {} - mae {} max {} against the "
-            "source times two; {}</p>".format(
+            "<p><strong>CPU vs GPU:</strong> {} - tolerance max pixel {} / "
+            "mae {}; mae {} max {} against the source times two; {}</p>".format(
                 html.escape(comparison.get("result", "not-run")),
+                html.escape(str(tolerance.get("max_pixel"))),
+                html.escape(str(tolerance.get("max_mae"))),
                 html.escape(str(comparison.get("against_reference", {}).get("mae"))),
                 html.escape(str(comparison.get("against_reference", {}).get("max_pixel"))),
                 html.escape("; ".join(comparison.get("problems", [])) or "no problems")))
@@ -246,6 +270,31 @@ result is <code>junit.xml</code>.</p></body></html>
            count=len(entries), comparison=comparison_row, rows="\n".join(rows))
 
 
+def selftest_parity():
+    """The written CPU/GPU bound, without a host.
+
+    One code value must pass; two must fail. Without the second half the
+    tolerance could be so loose that every frame passes, which is not parity.
+    """
+    size = 64 * 64 * 4
+    base = bytes(size)
+    same = decode.Image("cpu", 64, 64, 4, base, "selftest", "selftest")
+    near = bytearray(base)
+    near[0] = 1
+    problems, stats = compare_parity(
+        decode.Image("gpu-near", 64, 64, 4, bytes(near), "selftest", "selftest"), same)
+    assert not problems, problems
+    assert stats["max_pixel"] == 1, stats
+    far = bytearray(base)
+    far[0] = 2
+    problems, stats = compare_parity(
+        decode.Image("gpu-far", 64, 64, 4, bytes(far), "selftest", "selftest"), same)
+    assert problems and stats["max_pixel"] == 2, (problems, stats)
+    print("self-test: CPU/GPU parity accepts 1 code value, rejects 2 "
+          f"(tolerance max pixel {CPU_GPU_TOLERANCE['max_pixel']}, "
+          f"mae {CPU_GPU_TOLERANCE['max_mae']})")
+
+
 def selftest():
     """The writers and the CPU/GPU comparison, without a host."""
     cases = [
@@ -263,6 +312,7 @@ def selftest():
         path.write_text(xml, encoding="utf-8")
         assert path.is_file()
     print("self-test: JUnit and HTML writers pass; a failure is counted")
+    selftest_parity()
     return 0
 
 
@@ -314,7 +364,10 @@ def main(argv=None):
     junit.write_text(junit_xml(entries, seconds), encoding="utf-8")
     page = out_root / "index.html"
     page.write_text(html_page(entries, comparison, started, seconds), encoding="utf-8")
+    tolerance = comparison.get("tolerance", {})
     print(f"  cpu-vs-gpu   {comparison.get('result')} "
+          f"tolerance max pixel {tolerance.get('max_pixel')} / "
+          f"mae {tolerance.get('max_mae')} "
           f"mae {comparison.get('against_reference', {}).get('mae')} "
           f"max {comparison.get('against_reference', {}).get('max_pixel')}")
     print(f"matrix: {matrix}\njunit: {junit}\nhtml: {page}")
