@@ -377,6 +377,34 @@ end, from packages unpacked into the workspace and pointed at a writable path
 where the compiled-in directory would be; both were clean, and what that leaves
 unproven is the CI job itself, not the tools (row 25 is closed on that, §13).
 
+## 5. The 2026-12-05 Windows run of the OpenCL template
+
+One machine (Windows 10.0.26300.10075, MSVC 14.50.35717, CMake 4.4.4, RTX 3060
+driver 621.40), no host application: the fake host sends `opencl=0` and a null
+`pOpenCLCmdQ`, which is what a CUDA-mode Resolve sends. The machine, the loader
+and the commands are in
+[`machine.txt`](../evidence/2026-12-05-windows/opencl-own-device/machine.txt);
+every line below came out of that run.
+
+| What | Command | Result |
+| --- | --- | --- |
+| The plug-in's own context and queue | `MSYS2_ARG_CONV_EXCL='*' cmd /c 'test\run-tests.bat'` | `opencl_suite: 39 checks, 0 failed`: with no queue from the host the render answers `kOfxStatOK`, the frame is the source times two bit for bit, and the host's `cl_mem` is untouched **[V]** |
+| The path decision, with no device at all | the same runner | `opencl_path_test: 31 checks, 0 failed` **[V]** |
+| The contract harness | the same runner | 124 x 3 profiles and 100 on the forced-CPU pass, 0 failed **[V]** |
+| The program cache | the same runner, twice | the first session wrote the two built programs as binaries; the second rendered the same checks with the exact frame and left both files' bytes and clock unchanged, so it loaded them **[V]** |
+| The whole gate | `OFX_SOURCE_DIR=... ONNXRUNTIME_ROOT=... ./run-tests.sh` | exit 0, with `opencl_suite: 39 checks, 0 failed` in its log **[V]** |
+
+The logs are [`opencl-own-device.log`](../evidence/2026-12-05-windows/opencl-own-device/opencl-own-device.log),
+[`opencl-program-cache.log`](../evidence/2026-12-05-windows/opencl-own-device/opencl-program-cache.log)
+and the whole gate's [`run-tests-full.log`](../evidence/2026-12-05-windows/opencl-own-device/run-tests-full.log);
+the machine-readable result is
+[`opencl-own-device.json`](../evidence/2026-12-05-windows/opencl-own-device/opencl-own-device.json).
+
+What it does not prove: no host application rendered this pass, so
+`verification-matrix.tsv` gains no row - that file records host renders, and this
+is a suite through the fake host. It also does not measure the own path's two
+copies against a host queue, and the Linux job is CI's, not this machine's.
+
 ## Provenance labels
 
 Tags in this document mean exactly what they meant in the document it came from:

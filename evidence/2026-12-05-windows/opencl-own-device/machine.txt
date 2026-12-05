@@ -1,0 +1,14 @@
+host       Windows 10.0.26300.10075, MSVC 14.50.35717 (Visual Studio BuildTools), CMake 4.4.4
+gpu        NVIDIA GeForce RTX 3060, 621.40, 12288 MiB
+opencl     platform `NVIDIA CUDA`, device `NVIDIA GeForce RTX 3060 (OpenCL 3.0 CUDA)`
+loader     C:\Windows\System32\OpenCL.dll, file version 3.0.6.0
+           (the driver's own ICD loader: the plug-in calls LoadLibraryA + GetProcAddress,
+            so the build needs no OpenCL SDK and the module imports nothing of the vendor's)
+host queue none: the fake host sends opencl=0 and a null pOpenCLCmdQ (opencl_suite [3/9]),
+           which is what a CUDA-mode Resolve sends (2026-11-27, 2026-12-02)
+bundle     templates/minimal-opencl-ofx/build/bundle/OpenCLGain.ofx.bundle/Contents/Win64/OpenCLGain.ofx
+cache      %TEMP%\ofxplugin-opencl-cache (or OFXPLUGIN_OPENCL_CACHE_DIR)
+commands   MSYS2_ARG_CONV_EXCL='*' cmd /c 'test\run-tests.bat'
+           ./build/opencl_suite.exe build/bundle/OpenCLGain.ofx.bundle/Contents/Win64/OpenCLGain.ofx
+           OFX_SOURCE_DIR=$PWD/.ofx-ref ONNXRUNTIME_ROOT=$PWD/.validation/ort-cpu ./run-tests.sh
+captured   2026-12-05, the runs whose logs and json sit in this folder
