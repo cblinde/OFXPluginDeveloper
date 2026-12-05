@@ -230,6 +230,7 @@ def html_page(entries, comparison, started, seconds):
                 html.escape(str(comparison.get("against_reference", {}).get("max_pixel"))),
                 html.escape("; ".join(comparison.get("problems", [])) or "no problems")))
     return """<!doctype html>
+<!-- SPDX-License-Identifier: BSD-3-Clause -->
 <html lang="en"><head><meta charset="utf-8"><title>Resolve matrix</title>
 <style>body{{font-family:system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem}}
 table{{border-collapse:collapse;width:100%}}th,td{{border:1px solid #ccc;padding:.4rem;text-align:left}}
