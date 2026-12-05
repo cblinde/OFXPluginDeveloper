@@ -513,12 +513,16 @@ the RTX 3060:
 | The CUDA parity | the same model and the same 1080p frame on the CUDA EP (`use_tf32=0`) | 0.2259 s and a maximum difference of `1.192e-07` to both TensorRT runs - the two providers agree to float32 rounding **[V]** |
 | The repository's tool | `python tools/bench_ep.py test_conv.onnx --provider TensorrtExecutionProvider --provider-option trt_engine_cache_enable=True --provider-option trt_engine_cache_path=... --size 1920x1080 --iterations 20` | TRT median 12.994 ms, p90 15.918 ms, 76.96 fps; the CUDA EP in the same shape 6.747 ms, p90 7.858 ms, 148.21 fps - on this card the TensorRT engine is the *slower* one at 1080p **[V]** |
 | The bundle's block | `$OFXPLUGIN_TRT_EP` in `templates/onnx-inference-ofx/src/ModelRunner.cpp` | `TrtCacheDirectory` answers `<model folder>/.trt-cache` (`$OFXPLUGIN_TRT_CACHE` overrides it), `AppendTensorrtProvider` sets `trt_engine_cache_enable`, `trt_engine_cache_path`, `trt_timing_cache_enable` and `trt_max_workspace_size` through `UpdateTensorRTProviderOptions`, and the template's suite passes with the block compiled (`test/test.bat`, `all checks passed`) **[V]** |
-| The records | the whole run | [`trt-ep.log`](../evidence/2026-12-05-windows/trt-ep/trt-ep.log), [`trt-ep.json`](../evidence/2026-12-05-windows/trt-ep/trt-ep.json), [`trt-ep-attempts.log`](../evidence/2026-12-05-windows/trt-ep/trt-ep-attempts.log), [`bench-ep.log`](../evidence/2026-12-05-windows/trt-ep/bench-ep.log), [`machine.txt`](../evidence/2026-12-05-windows/trt-ep/machine.txt) and the engine cache the run wrote **[V]** |
+| The records | the whole run | [`trt-ep.log`](../evidence/2026-12-05-windows/trt-ep/trt-ep.log), [`trt-ep.json`](../evidence/2026-12-05-windows/trt-ep/trt-ep.json), [`trt-ep-attempts.log`](../evidence/2026-12-05-windows/trt-ep/trt-ep-attempts.log), [`bench-ep.log`](../evidence/2026-12-05-windows/trt-ep/bench-ep.log), [`machine.txt`](../evidence/2026-12-05-windows/trt-ep/machine.txt), the append attempt in [`trt-ep-append.log`](../evidence/2026-12-05-windows/trt-ep/trt-ep-append.log) and the engine cache the run wrote **[V]** |
 
-What it does not prove: the C++ append's **accepted** path never ran, because no
-runtime under `.validation` carries the TensorRT provider - what a template build
-here can show is the refusal, which falls through to the CUDA append and names
-the reason in the label; the engine cache is proven across two sessions in one
+What it does not prove: the C++ append's **accepted** path never ran.
+`.validation/ort-gpu-1.32.0` does carry `onnxruntime_providers_tensorrt.dll`, but
+it imports `cublas64_13` (a CUDA-12 host supplies 12), and a template built
+against that tree still reports `provider: CUDA (device 0, 1 thread, bundled CUDA,
+tf32 off, ...)` with `$OFXPLUGIN_TRT_EP` set and the provider exported beside
+`onnxruntime-ofx.dll` - the append does not take, and the reason it gives back is
+only printed when the device attempt reaches the CPU, so the cause is not
+recorded ([`trt-ep-append.log`](../evidence/2026-12-05-windows/trt-ep/trt-ep-append.log)); the engine cache is proven across two sessions in one
 process, not across a driver update or a second machine, and its name carries
 `sm86` and the model's graph hash for that reason; `trtexec` is still not
 installed (`where.exe trtexec` finds no file), so nothing here builds an engine

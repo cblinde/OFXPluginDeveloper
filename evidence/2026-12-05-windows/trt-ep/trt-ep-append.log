@@ -1,0 +1,69 @@
+SPDX-License-Identifier: BSD-3-Clause
+# The template's TensorRT append, attempted against a runtime that carries the
+# provider. Row 62's section said "no runtime under .validation carries the
+# TensorRT provider"; that was wrong - .validation/ort-gpu-1.32.0/bin does. This
+# is the attempt that follows from the correction, and what it showed.
+#
+# Machine: see machine.txt beside this file (Windows 10.0.26300, RTX 3060,
+# driver 621.40, 12288 MiB).
+#
+# 1. The provider the 1.32.0 tree carries, and what it imports
+$ ls -l .validation/ort-gpu-1.32.0/bin/onnxruntime_providers_tensorrt.dll
+-rwxr-xr-x 1 cblinde 197121 890720 Nov 25 16:37 .validation/ort-gpu-1.32.0/bin/onnxruntime_providers_tensorrt.dll
+
+$ dumpbin //nologo //dependents .validation/ort-gpu-1.32.0/bin/onnxruntime_providers_tensorrt.dll
+Dump of file .validation\ort-gpu-1.32.0\bin\onnxruntime_providers_tensorrt.dll
+    cublas64_13.dll
+    nvinfer_10.dll
+    nvonnxparser_10.dll
+    onnxruntime_providers_shared.dll
+    cudnn64_9.dll
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+
+# cublas64_13 for a CUDA-12 host is the known mismatch from row 62's section: the
+# host supplies cublas64_12, and a CUDA-13 provider in that process fails at load.
+
+# 2. The template built against that runtime, the append switched on
+$ set ONNXRUNTIME_ROOT=Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ort-gpu-1.32.0
+$ set OFXPLUGIN_HOST_CUDA_MAJOR=13
+$ .\build.bat Release
+  layout: OnnxInference.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  notices: 1 ONNX Runtime text(s), 0 NVIDIA
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+
+# 3. The session the plug-in opens: provider DLL exported beside onnxruntime-ofx.dll,
+#    TensorRT 10.9 and cuDNN 9 on PATH, $OFXPLUGIN_TRT_EP set
+$ copy .validation\ort-gpu-1.32.0\bin\onnxruntime_providers_tensorrt.dll ^
+    templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\
+$ set OFXPLUGIN_TRT_EP=1
+$ set PATH=...\build\row62-verify\trt\tensorrt_libs;...\.validation\ort-gpu-1.32.0\bin;...\.validation\ort-gpu-1.20.1\bin;%PATH%
+$ templates\onnx-inference-ofx\build\Release\ai_pipeline_test.exe models
+model : models/test_conv.onnx  (c=3 h=48 w=64)
+  model channel count matches the fixture                  ok
+provider: CUDA (device 0, 1 thread, bundled CUDA, tf32 off, arena kSameAsRequested, all nodes on CUDA)
+
+# The label is the CUDA one, not "TensorRT (device 0, ..., engine cache ...)": with
+# the provider present, beside the runtime, and on PATH, the append still did not
+# take. The reason the append gives back is only printed when the device attempt
+# falls all the way to the CPU, and that path did not run here, so the reason is
+# not recorded - this log claims the refusal, not its cause.
+
+# 4. The same template through test\test.bat with the append switched on
+$ templates\onnx-inference-ofx\test\test.bat Release nobuild
+contract_test: 154 checks, 0 skipped, 0 failed
+  FAIL: a CUDA label without tf32 off - the arithmetic is not pinned down
+TESTS FAILED: the host contract did not pass (output above)
+
+# That FAIL is test.bat's own guard, not the plug-in: with a CUDA root it requires
+# "tf32 off" in the label, and a TensorRT session would not carry that phrase
+# either. It says the suite has no TensorRT mode - not that TensorRT ran.
+
+# 5. What still runs, today, unchanged: the Python route of this section
+$ python build/row62-verify/proof.py   (TRT 10.9 on .venv ORT 1.23.2, 1920x1080)
+{"step": "session", "providers": ["TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider"]}
+{"step": "run", "shape": [1, 3, 1080, 1920], "cold_seconds": 1.674, "warm_seconds": 0.0116, "parity_cold": 0.0002356022596359253, "parity_warm": 0.0002356022596359253}
+{"step": "cache", "entries": ["TensorrtExecutionProvider_TRTKernel_graph_test_conv_5406501850722342211_0_0_sm86.engine", "TensorrtExecutionProvider_TRTKernel_graph_test_conv_5406501850722342211_0_0_sm86.profile", "TensorrtExecutionProvider_cache_sm86.timing"], "sizes": {"TensorrtExecutionProvider_TRTKernel_graph_test_conv_5406501850722342211_0_0_sm86.engine": 95876, "TensorrtExecutionProvider_TRTKernel_graph_test_conv_5406501850722342211_0_0_sm86.profile": 34, "TensorrtExecutionProvider_cache_sm86.timing": 1550}}
+{"step": "device", "nvidia_smi": "NVIDIA GeForce RTX 3060, 621.40, 12288 MiB"}
