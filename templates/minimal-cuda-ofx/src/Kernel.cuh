@@ -108,9 +108,10 @@ extern "C" int LaunchGainRGBA32F(void* hostStream,
 /// Multiply-premultiplied RGBA16F by a per-channel gain, written as halves.
 ///
 /// Same contract as LaunchGainRGBA32F, with two differences that come from the
-/// pixel format rather than from taste: the arithmetic converts to float and
-/// back with round-to-nearest-even (so it agrees with a half multiply bit for
-/// bit, see ScaleHalf2), and there is no scalar fallback. A minimum of 4-byte
+/// pixel format rather than from taste: the arithmetic converts the pixel to
+/// float, multiplies by the float gain, and rounds once on the way back (a half
+/// multiply would round the gain first, see ScaleHalf2), and there is no scalar
+/// fallback. A minimum of 4-byte
 /// addressability is what a `__half2` access needs, so a buffer that is not
 /// 4-byte addressable is refused with cudaErrorInvalidValue instead of faulting:
 /// the plug-in can then report kOfxStatGPURenderFailed rather than corrupt a
@@ -160,11 +161,21 @@ extern "C" bool DeviceMemoryFreeBytes(std::int64_t* freeBytes,
 /// still doing - the copy is of the *source*, and no pixel the kernel writes is
 /// in it.
 ///
+/// The copy is ordered against work the host already queued on @p renderStream:
+/// an event is recorded there before the copy is enqueued, and the side stream
+/// waits on that event. A non-blocking stream is not ordered against another
+/// stream, so without it a host that queued the source's producer (Resolve does
+/// for upstream nodes) could still be writing the rows the copy reads. The kernel
+/// is enqueued after this call, so the overlap survives. @p renderStream may be
+/// nullptr, the legacy default stream, which is what the caller passes when the
+/// host supplied no stream.
+///
 /// The pinned buffer and the stream are cached per render thread and never handed
 /// back: pinning is not free, a thread's frame size rarely changes, and a second
 /// thread must not share one buffer with the first. See
 /// references/cuda-streams-and-memory.md §4.2 for the measurement this exists for.
 extern "C" int BeginAnalysisFetch(const void* deviceSrc,
+                                  void* renderStream,
                                   std::int64_t bytes,
                                   void** pinnedHost,
                                   void** sideStream);

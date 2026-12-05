@@ -55,7 +55,13 @@ public:
     bool createBuffer(std::size_t bytes, void** buffer, std::string* why);
     /// Blocking write of `bytes` from host memory into `buffer`.
     bool writeBuffer(void* buffer, std::size_t bytes, const void* host, std::string* why);
-    /// Blocking read of `bytes` from `buffer` into host memory.
+    /// Blocking read of `bytes` from `buffer`, starting `offset` bytes in, into
+    /// host memory. The own-device path reads one render-window row at a time
+    /// with this: a blocking read of the whole allocation would replace every
+    /// pixel outside the window with whatever the device buffer held.
+    bool readBufferRange(void* buffer, std::size_t offset, std::size_t bytes, void* host,
+                         std::string* why);
+    /// Blocking read of `bytes` from the start of `buffer` into host memory.
     bool readBuffer(void* buffer, std::size_t bytes, void* host, std::string* why);
     void releaseBuffer(void* buffer);
 

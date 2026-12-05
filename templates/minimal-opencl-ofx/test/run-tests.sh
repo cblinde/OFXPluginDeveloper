@@ -22,8 +22,9 @@
 # the plug-in resolves the entry points at runtime, so what it gets tested
 # against is the loader a render node has, not a stub.
 #
-# Exit status: 0 both paths pass, 1 a check failed, 2 the machine has no OpenCL
-# device, so the suite did not run. 2 is not a pass and the log says so.
+# Exit status: 0 both paths pass, 1 a check failed (a missing toolchain or a
+# requested-but-missing valgrind is one), 77 the machine has no OpenCL device,
+# so the suite did not run. 77 is not a pass and the log says so.
 set -euo pipefail
 
 # One memcheck pass, the same shape the other templates record: definite leaks
@@ -135,7 +136,7 @@ set +e
 "${SUITE}" "${OFX_FILE}"
 status=$?
 set -e
-if [[ "${status}" == "2" ]]; then
+if [[ "${status}" == "77" ]]; then
   echo "no OpenCL device on this machine: the suite did not run (not a pass)" >&2
 fi
 
@@ -151,7 +152,9 @@ if [[ "${WANT}" == "0" ]]; then
 elif ! command -v valgrind >/dev/null 2>&1; then
   if [[ "${WANT}" == "1" ]]; then
     echo "error: RUN_VALGRIND=1 but valgrind is not on PATH" >&2
-    exit 2
+    # A requested tool that is missing is a failure of this run, not a machine
+    # without a device: 77 is reserved for that one, so it cannot be read green.
+    exit 1
   fi
   echo "  skipped: valgrind not on PATH (install valgrind; on Debian/Ubuntu the"
   echo "  tracebacks want libc6-dbg as well, and PoCL's JIT wants its own image)"

@@ -1,0 +1,3 @@
+$ testkit/check-ofx-artifact.bat --selftest
+selftest: pass (the allowlisted set accepted, an unexpected dependency refused)
+exit=0

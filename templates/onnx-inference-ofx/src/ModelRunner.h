@@ -30,10 +30,13 @@
 //  * The provider label names the thread count and, on Windows, whether the CUDA
 //    stack is the bundle's or the host's: the only evidence that a setting
 //    reached the session.
-//  * The CUDA branch has never run on a GPU. This repository builds against the
-//    CPU package of ONNX Runtime, where the request throws; that path is
-//    compiled and reviewed here, not measured. See references/ai-architectures-and-runtimes.md
-//    section 5 for what a GPU machine still has to verify.
+//  * The CUDA branch has run inside Resolve (2026-11-27: verification-matrix.tsv
+//    rows 15-17, the four-file provider-only bundles and the imported-project
+//    route, label `all nodes on CUDA`), never with a host-supplied CUDA stream:
+//    the frame stays in host memory and no device pointer is asked for. Still
+//    unmeasured: a second GPU and driver, a host other than Resolve, and a
+//    provider that fails to load. See references/ai-architectures-and-runtimes.md
+//    section 5 for the list.
 
 #ifndef AIOFX_MODEL_RUNNER_H
 #define AIOFX_MODEL_RUNNER_H

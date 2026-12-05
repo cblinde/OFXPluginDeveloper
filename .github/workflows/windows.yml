@@ -11,8 +11,8 @@ name: windows
 # kernel ran, any host render, the sanitizer builds (clang-cl ASan is not
 # wired), or valgrind (Linux only). Those keep their own rows and evidence.
 #
-# Before the first CI run this file was checked locally on 2026-11-26: actionlint
-# 1.7.12 clean, and the steps as they stood that day run as written - the three
+# Before the first CI run this file was checked locally on 2026-11-26 with
+# actionlint: clean, and the steps as they stood that day run as written - the three
 # builds and three suites (reference, CUDA through its CPU shim, inference), the
 # negative controls and the two tool steps, exit 0 each. The log is
 # evidence/2026-11-26-windows/windows-job-local.log, and it says where this
@@ -212,21 +212,21 @@ jobs:
         # `call`, and the code read in ranges, because neither is optional here.
         # A batch file invoked by name without `call` transfers control instead of
         # returning: the rest of this block never runs and the script's exit code
-        # becomes the step's, so an exit 2 failed the job with no notice at all.
-        # Measured on Windows with a stub that exits 0/1/2/3: that shape gave
+        # becomes the step's, so a failing exit failed the job with no notice at
+        # all. Measured on Windows with a stub that exits 0/1/2/3: that shape gave
         # 0/1/2/3 and printed nothing; with `call` the code is readable, but
-        # `if errorlevel 2` alone is true for 3 as well, which is a suite failure
-        # (run-tests.sh maps exactly 2 to NOT RUN and everything else to FAILED).
-        # So: high to low, exactly the mapping the POSIX gate uses.
+        # `if errorlevel 2` alone is true for 3 as well, and a missing toolchain
+        # now exits 1. So the one code that is a missing device is compared
+        # exactly (77), and every other non-zero is a failed suite - the same
+        # mapping the POSIX gate reads.
         shell: cmd
         run: |
           call templates\minimal-opencl-ofx\test\run-tests.bat Release
-          if errorlevel 3 exit /b 1
-          if errorlevel 2 (
+          if "%ERRORLEVEL%"=="77" (
             echo ::notice title=No OpenCL device on this runner::the CPU path and the artifact check passed; the OpenCL suite needs a device and this job does not claim one.
             exit /b 0
           )
-          if errorlevel 1 exit /b 1
+          if not "%ERRORLEVEL%"=="0" exit /b 1
 
       - name: Vulkan template, CPU path (the device path needs an SDK this runner lacks)
         # The fifth template: templates/minimal-vulkan-ofx. It needs vulkan/vulkan.h

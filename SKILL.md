@@ -266,7 +266,8 @@ nm -D --defined-only <bundle>/Contents/Linux-x86-64/<Name>.ofx | grep ' T '
 The requirement is **two exported entry-point names**, `OfxGetNumberOfPlugins`
 and `OfxGetPlugin` - plus `OfxSetHost`, which is legal and optional and which
 `references/cmake-and-linking.md` §3.6 describes; the templates here do not
-define it, so their artifact checks pin two and a third export fails them. Total dynamic-symbol count depends on
+define it, so two is what they export, and an artifact check accepts a third
+only when it is `OfxSetHost` (any other third fails it). Total dynamic-symbol count depends on
 the build: `-fvisibility=hidden` alone still exports five weak `std::` helpers
 (measured: 7 symbols **[V]**); the version script in
 `templates/minimal-ofx/exports.map` removes those too, to 2. A count of 5 `T`

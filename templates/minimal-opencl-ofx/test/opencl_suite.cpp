@@ -22,8 +22,8 @@
 //
 //   ./opencl_suite <plugin.ofx>
 //
-// Exit status: 0 all checks passed, 1 a check failed, 2 no OpenCL device (the
-// suite did not run - say so, do not call it a pass).
+// Exit status: 0 all checks passed, 1 a check failed, 64 a usage error, 77 no
+// OpenCL device (the suite did not run - say so, do not call it a pass).
 
 #if defined(_WIN32)
 // windows.h defines min/max as macros, which breaks std::max in this
@@ -190,7 +190,7 @@ int main(int argc, char** argv)
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     if (argc < 2) {
         std::fprintf(stderr, "usage: %s <plugin.ofx> [--frames N]\n", argv[0]);
-        return 2;
+        return 64; // a usage error, so a missing device is not the only 2 either
     }
     const char* path = argv[1];
     // The timed section at the end renders 1080p frames; 120 of them cost a
@@ -226,7 +226,9 @@ int main(int argc, char** argv)
     if (!host.setOpenCL(true)) {
         std::fprintf(stderr,
                      "no OpenCL device: nothing to test (set OPENCL_LOADER_LIB / OCL_ICD_VENDORS)\n");
-        return 2;
+        // 77, not 2: the runners also use 2 for a missing toolchain and for a
+        // requested-but-missing valgrind, and a caller cannot tell them apart.
+        return 77;
     }
     std::printf("  platform: %s\n  device  : %s\n", host.openclPlatformName().c_str(),
                 host.openclDeviceName().c_str());
@@ -299,6 +301,59 @@ int main(int argc, char** argv)
     check(inWindow.inside == 0.0, "inside the window the frame is the source times three");
     check(outWindow.outside == 0.0,
           "outside the window the previous frame is untouched (the kernel wrote no padding)");
+
+    // The same window through the plug-in's own device: the host hands host
+    // memory, so the plug-in allocates its own buffers and copies both images
+    // in. Only the window may change - reading the whole allocation back would
+    // replace every pixel outside it with whatever the device buffer held,
+    // which is how row 126's defect looked.
+    std::printf("[5b/9] the plug-in's own device, with a render window\n");
+    host.setOpenCL(false);
+    check(host.setParam("gain", "2.0"), "the host set gain to 2.0 for the own-device window");
+    check(host.render(0.0, full) == kOfxStatOK,
+          "the own device rendered the full frame before the window");
+    check(host.setParam("gain", "3.0"), "the host set gain to 3.0 for the own-device window");
+    const OfxRectI ownWindow{9, 6, 37, 33};
+    check(host.render(0.0, ownWindow) == kOfxStatOK,
+          "the own device answered kOfxStatOK for a window");
+    const std::vector<float> ownWindowFrame = host.destination();
+    const Delta ownWindowIn = compare(ownWindowFrame, scale(src, 3.0f), kWidth, kHeight, ownWindow);
+    const Delta ownWindowOut = compare(ownWindowFrame, scale(src, 2.0f), kWidth, kHeight, ownWindow);
+    check(ownWindowIn.inside == 0.0,
+          "own device: inside the window the frame is the source times three");
+    check(ownWindowOut.outside == 0.0,
+          "own device: outside the window the previous frame is untouched");
+    const std::string ownWindowLabel = host.paramValue("device");
+    check(ownWindowLabel.find("the plug-in's own OpenCL device") != std::string::npos,
+          "the own-device window label names the plug-in's own device (" + ownWindowLabel + ")");
+
+    // A source whose bounds - and therefore whose row pitch and bounds origin -
+    // differ from the destination's. The kernel takes one pitch and one origin
+    // for both buffers, so this has to demote to the CPU loop instead of
+    // writing the destination at the source's rows.
+    std::printf("[5c/9] the own device, a source with its own pitch and origin\n");
+    host.setSourceBoundsInset(2);
+    check(host.setParam("gain", "2.0"), "the host set gain to 2.0 for the inset source");
+    const OfxRectI insetBounds{2, 2, 62, 46};
+    check(host.render(0.0, insetBounds) == kOfxStatOK,
+          "the inset source rendered its declared bounds");
+    const std::vector<float> insetBefore = host.destination();
+    check(host.setParam("gain", "3.0"), "the host set gain to 3.0 for the inset window");
+    const OfxRectI insetWindow{6, 7, 29, 31};
+    check(host.render(0.0, insetWindow) == kOfxStatOK,
+          "the inset source answered kOfxStatOK for a window");
+    const std::vector<float> insetFrame = host.destination();
+    const Delta insetIn = compare(insetFrame, scale(src, 3.0f), kWidth, kHeight, insetWindow);
+    const Delta insetOut = compare(insetFrame, insetBefore, kWidth, kHeight, insetWindow);
+    check(insetIn.inside == 0.0,
+          "the frame is the source times three inside the window");
+    check(insetOut.outside == 0.0,
+          "the inset source keeps everything outside the window");
+    const std::string insetLabel = host.paramValue("device");
+    check(insetLabel.find("cannot take this buffer") != std::string::npos,
+          "the differing pitch demoted to the CPU loop (" + insetLabel + ")");
+    host.setSourceBoundsInset(0);
+    check(host.setOpenCL(true), "the host re-opened the device after the own-device windows");
 
     std::printf("[6/9] the Images handover: image2d_t in kOfxImageEffectPropOpenCLImage\n");
     if (!host.openclImageSupport()) {

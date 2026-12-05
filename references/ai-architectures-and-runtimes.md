@@ -404,11 +404,16 @@ path rather than on a second one.
 
 ## 5. What this document does not know
 
-- **No performance numbers.** No GPU is present; the CPU figures above are
-  exactness checks, not timings. Any claim that a model "runs in real time" here
-  would be invented.
-- **No host has rendered a model.** Registration and `dlopen` are verified; the
-  render path is not.
+- **No GPU timings in this document.** The CPU figures above are exactness
+  checks, not timings; the measured GPU figures are in `onnx-and-tensorrt.md`
+  section 5. Any claim that a model "runs in real time" here would be
+  invented.
+- **One host has rendered a model, and only one.** Resolve Studio 21.2.0.5 loaded
+  the inference template on its CPU path
+  (`evidence/2026-11-24-windows/onnx-inference-suite.log`) and, from four-file
+  provider-only bundles, on the CUDA path with `all nodes on CUDA` (2026-11-27,
+  `verification-matrix.tsv` rows 15-17). Nuke and SCRATCH have rendered none, no
+  host supplied a CUDA stream, and no second GPU has run it.
 - **Provider support is a moving target.** Op coverage, CUDA/cuDNN pairing and
   concurrency guarantees differ per ORT release; the page to re-read before
   shipping is ORT's execution-provider matrix for your exact version.

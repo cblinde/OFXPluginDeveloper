@@ -257,10 +257,19 @@ call `OFX::Private::setHost(host)` reach the same place the struct field does.
 This repository's templates do not, and that is a policy for these templates,
 chosen so a leaked Support symbol cannot hide behind a legitimate one, not a
 reading of the spec. The gate follows the spec rather than the policy: since
-2026-11-30 `testkit/check-ofx-artifact.bat` and `templates/minimal-ofx/build.sh`
-accept two exports, or three when the third is `OfxSetHost`, and print which set
-they found - three names that are not that set still fail, at the name and not
-only at the count. `exports.map` is untouched and the templates still pin two
+2026-11-30 `testkit/check-ofx-artifact.bat` and `templates/minimal-ofx/build.sh`,
+and since 2026-12-05 `scripts/check-artifact.sh`, accept two exports, or three
+when the third is `OfxSetHost`, and print which set they found - three names
+that are not that set still fail, at the name and not only at the count. The
+POSIX branch was exercised with a stub `nm` on a machine without binutils
+(**[V]** for the decision,
+[`../evidence/2026-12-05-review/artifact/posix-stub.log`](../evidence/2026-12-05-review/artifact/posix-stub.log));
+no real ELF bundle has run it here, because every bundle this machine builds is
+PE (**[U]**). The POSIX check's `--selftest` exercises the export shapes and
+the allowlist with neither tool (**[V]**, [`../evidence/2026-12-05-review/artifact/posix-selftest.log`](../evidence/2026-12-05-review/artifact/posix-selftest.log)),
+and the Windows check's exercises the allowlist with no tool
+(**[V]**, [`../evidence/2026-12-05-review/artifact/windows-selftest.log`](../evidence/2026-12-05-review/artifact/windows-selftest.log)).
+`exports.map` is untouched and the templates still pin two
 (**[V]** for the Windows gate, on a two-export DLL, a three-export DLL and a DLL
 whose third name is a helper, [`third-export-gate.log`](../evidence/2026-11-30-windows/third-export-gate.log);
 the ELF branch of `build.sh` is unrun here, because this machine has no `nm`, **[U]**).
@@ -457,6 +466,18 @@ missing tool fails the build (exit 3); standalone use without the flag keeps the
 named skip. From the field test: 2 exports, 7 cubins
 `sm_75`…`sm_120`, and no CUDA runtime import **[B]**
 ([`field-evidence.md`](field-evidence.md) §3).
+
+Since 2026-12-05 both checks also read the load-time dependencies against an
+allowlist rather than print them: `onnxruntime*`, `cudart64_*`, `nvinfer*`,
+`cublas*`, `cudnn*` and `cufft*` join KERNEL32, MSVCP140, VCRUNTIME140, the
+`api-ms-win-*` stubs and UCRTBASE on Windows, and libc, libm, libpthread,
+libdl, librt, libgcc_s, libstdc++, ld-linux, libcudart.so.*, libonnxruntime.so.*
+and `$ORIGIN/...` on ELF; any other dependency fails at its name. The Windows
+half ran on the five built bundles (**[V]**,
+[`../evidence/2026-12-05-review/artifact/windows-dependents.log`](../evidence/2026-12-05-review/artifact/windows-dependents.log));
+the POSIX half was exercised with a stub `readelf` (**[V]**,
+[`../evidence/2026-12-05-review/artifact/posix-stub.log`](../evidence/2026-12-05-review/artifact/posix-stub.log))
+and no real ELF bundle has run it here (**[U]**).
 
 **One command for this template's suites on Windows.**
 `templates\minimal-cuda-ofx\test\run-tests.bat Release` is the counterpart of

@@ -113,7 +113,7 @@ jobs:
 
       - name: An OpenCL device for that suite
         # Nobody hands a GitHub runner a GPU, so the OpenCL template's suite would
-        # exit 2 (no device) on every push and the gate would owe the reader a
+        # exit 77 (no device) on every push and the gate would owe the reader a
         # paragraph instead of a result. PoCL is the CPU implementation this
         # repository already measured against (references/cmake-and-linking.md
         # §5) and names in its own skip message; the ICD package pulls the kernel
@@ -538,17 +538,19 @@ jobs:
           grep -qF '== [6/6] valgrind memcheck' memcheck-inference.log
           grep -qF 'contract_test: 88 checks, 2 skipped, 0 failed' memcheck-inference.log
           test "$(grep -c 'ERROR SUMMARY: 0 errors from 0 contexts' memcheck-inference.log)" = 2
-          # The fourth suite: its no-device exit code (2) is the suite's word for
+          # The fourth suite: its no-device exit code (77) is the suite's word for
           # "this machine has nothing to run it on". The contract half still goes
           # through memcheck without a device, so that pass is credited and the
-          # device half is reported as NOT RUN instead of failing the job.
+          # device half is reported as NOT RUN instead of failing the job. Every
+          # other non-zero code - including a missing toolchain or a valgrind this
+          # run asked for - is red.
           opencl_status=0
           RUN_VALGRIND=1 ./templates/minimal-opencl-ofx/test/run-tests.sh \
             > memcheck-opencl.log 2>&1 || opencl_status=$?
           cat memcheck-opencl.log
           grep -qF '[7/7] valgrind memcheck' memcheck-opencl.log
           grep -qF 'ERROR SUMMARY: 0 errors from 0 contexts' memcheck-opencl.log
-          if [[ "${opencl_status}" == 2 ]]; then
+          if [[ "${opencl_status}" == 77 ]]; then
             echo "NOT RUN: minimal-opencl-ofx - the OpenCL suite needs a device"
           else
             [[ "${opencl_status}" == 0 ]] || exit "${opencl_status}"

@@ -1,0 +1,6 @@
+$ python tools/check-runtime.py --self-test
+host CUDA major: 12 (from cublas64_12.dll)
+host CUDA major: 12 (from cublas64_12.dll)
+error: no cublas64_<major>.dll or libcublas.so.<major> under C:\Users\cblinde\AppData\Local\Temp\check-runtime-selftest-jefmc0_d\hostcuda-empty
+self-test: 46 checks, 0 failed
+exit=0

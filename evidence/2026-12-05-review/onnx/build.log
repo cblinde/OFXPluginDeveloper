@@ -1,0 +1,49 @@
+[build] generator: Visual Studio 18 2026
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26300.
+-- OpenFX SDK: ab779510b265 from 'Z:/Tools-DEV/OFXPluginDeveloper_Local/.ofx-ref'
+-- ONNX Runtime include: Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ort-cpu/include
+-- ONNX Runtime library: not linked (loaded from beside the .ofx)
+-- Licence texts in Contents/Resources: 1 file(s)
+--   ONNXRuntime-LICENSE (1095 bytes, from Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/onnx-inference-ofx/licenses)
+-- OFX plugin : OnnxInference
+-- Bundle     : Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/onnx-inference-ofx/build/bundle/OnnxInference.ofx.bundle
+-- Configuring done (0.1s)
+-- Generating done (0.1s)
+-- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/onnx-inference-ofx/build
+MSBuild-Version 18.4.0+6e61e96ac für .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/onnx-inference-ofx/CMakeLists.txt
+  ofxsImageEffect-guarded.cpp
+     Bibliothek "Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/onnx-inference-ofx/build/Release/OnnxInference.lib" und Objekt "Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/onnx-inference-ofx/build/Release/OnnxInference.exp" werden erstellt.
+  OnnxInference.vcxproj -> Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx
+  Bundling ONNX Runtime next to the .ofx as onnxruntime-ofx.dll
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/onnx-inference-ofx/CMakeLists.txt
+  ai_pipeline_test.vcxproj -> Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\Release\ai_pipeline_test.exe
+  Copying onnxruntime-ofx.dll next to ai_pipeline_test.exe
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/onnx-inference-ofx/CMakeLists.txt
+
+Bundle: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\onnxruntime-ofx.dll
+  CUDA-major gate: 12 (no host directory found; using the major Resolve 21.2
+  ships - set OFXPLUGIN_HOST_DIR or RESOLVE_EXE to read it from a host)
+  no CUDA provider in this bundle, so the CUDA-major gate does not apply
+
+Exports and load-time imports:
+  layout: OnnxInference.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  notices: 1 ONNX Runtime text(s), 0 NVIDIA
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents:
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-filesystem-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll

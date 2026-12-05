@@ -1,0 +1,3 @@
+$ sh scripts/check-artifact.sh --selftest
+selftest: pass (two exports accepted, OfxSetHost accepted, another third and a missing name refused, allowlisted dependencies accepted, an unexpected one named)
+exit=0

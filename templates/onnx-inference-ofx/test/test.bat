@@ -320,7 +320,7 @@ if errorlevel 1 goto :contractfailure
 rmdir /S /Q "%SHIPPED%"
 
 echo == [5/6] host contract with the plug-in's own tiling (tileSize=16) ==
-echo   tolerance 0.02: feathered overlap is exact only at halo ^>= radius
+echo   tolerance 0.02: no blend, the halo must cover the receptive radius
 set "ONNX_MODEL_PATH=%MODEL%"
 "%HARNESS%" "%PLUGIN%" ^
   --id com.ofxplugindeveloper.onnxinference ^

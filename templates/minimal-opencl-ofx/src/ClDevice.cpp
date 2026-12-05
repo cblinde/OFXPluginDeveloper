@@ -337,22 +337,28 @@ bool Device::writeBuffer(void* buffer, std::size_t bytes, const void* host, std:
     return true;
 }
 
-bool Device::readBuffer(void* buffer, std::size_t bytes, void* host, std::string* why)
+bool Device::readBufferRange(void* buffer, std::size_t offset, std::size_t bytes, void* host,
+                             std::string* why)
 {
     if (impl_->queue == nullptr || buffer == nullptr) {
-        *why = "readBuffer called without an open device and a buffer";
+        *why = "readBufferRange called without an open device and a buffer";
         return false;
     }
     // Blocking, and on the same in-order queue the kernel was enqueued on: this
     // is what waits for the gain without a clFinish of its own.
     const cl_int err = impl_->api.EnqueueReadBuffer(
-        impl_->queue, reinterpret_cast<cl_mem>(buffer), CL_TRUE, 0, bytes, host, 0, nullptr,
+        impl_->queue, reinterpret_cast<cl_mem>(buffer), CL_TRUE, offset, bytes, host, 0, nullptr,
         nullptr);
     if (err != CL_SUCCESS) {
         *why = "clEnqueueReadBuffer failed (err " + std::to_string(err) + ")";
         return false;
     }
     return true;
+}
+
+bool Device::readBuffer(void* buffer, std::size_t bytes, void* host, std::string* why)
+{
+    return readBufferRange(buffer, 0, bytes, host, why);
 }
 
 void Device::releaseBuffer(void* buffer)

@@ -1,0 +1,939 @@
+== [1/6] build (Release) ==
+  skipped: using the existing Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build
+
+== [2/6] inference pipeline (ai_pipeline_test) ==
+model : Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models/test_conv.onnx  (c=3 h=48 w=64)
+  model channel count matches the fixture                  ok
+provider: CPU (1 thread)
+          (CPU path: arena_extend_strategy is a CUDA option and was not requested)
+  two instances share one session                          ok
+  the second instance does not load the model again        ok
+  a different thread count gets a session of its own       ok
+  a different provider gets a session of its own           ok
+  a different precision gets a session of its own          ok
+  the session is freed with the last instance              ok
+  the next instance loads it again                         ok
+  the shared session was acquired                          ok
+  memory    session 1 +8 KiB, session 2 separate +124 KiB, holder of the shared one +0 KiB
+[1b/4] premultiplied frame: divided on the way in, restored on the way out
+  pack(unpremultiply): RGB/A, and A==0 stays 0             ok  (0)
+  unpack(premultiply): RGB*A again                         ok  (0)
+  unpack: alpha untouched                                  ok  (0.5)
+[1/4] PackRGB / UnpackRGB round-trip
+  tight rows, origin (0,0) : pack 64x48                    ok  (0)
+  tight rows, origin (0,0) : pack 1x1                      ok  (0)
+  tight rows, origin (0,0) : pack 32x16                    ok  (0)
+  tight rows, origin (0,0) : pack 3x5                      ok  (0)
+  tight rows, origin (0,0) : RGB written                   ok
+  tight rows, origin (0,0) : alpha untouched               ok
+  padded rows (+3 px), origin (2,1) : pack 1x1             ok  (0)
+  padded rows (+3 px), origin (2,1) : pack 32x16           ok  (0)
+  padded rows (+3 px), origin (2,1) : pack 3x5             ok  (0)
+  padded rows (+3 px), origin (2,1) : RGB written          ok
+  padded rows (+3 px), origin (2,1) : alpha untouched      ok
+  negative row stride : pack 64x48                         ok  (0)
+  negative row stride : pack 1x1                           ok  (0)
+  negative row stride : pack 32x16                         ok  (0)
+  negative row stride : pack 3x5                           ok  (0)
+  negative row stride : RGB written                        ok
+  negative row stride : alpha untouched                    ok
+[2/4] whole-frame inference vs Python golden
+  max |c++ - python| over the frame                        ok  (0)
+  the two-input fixture reports two inputs                 ok
+  input 0 is the RGB image                                 ok
+  input 1 is the one-channel mask                          ok
+  asking for a third input throws instead of answering     ok
+  whole-frame run: out = image * (1 - mask)                ok  (1.49012e-08)
+  tiled run gives the same frame as the whole one          ok  (1.49012e-08)
+  an opaque frame packs as a mask of zeros                 ok  (0)
+  a transparent frame packs as a mask of ones              ok  (0)
+  one plane into a two-input model is refused              ok
+  two planes into the one-input model are refused          ok
+  a profiled run logs one event per node                   ok
+  no node ran on a provider the label does not name        ok
+  device label checked against the trace                   skip
+       label is 'CPU (1 thread)'; no device provider on this machine
+  a CUDA-only label does not admit a CPU node              ok
+  a CPU label does not admit a CUDA node                   ok
+  a label that says nodes were left on the CPU admits one  ok
+  construction runs one inference before any frame         ok
+[1;31m2026-12-05 21:52:31.5158781 [E:onnxruntime:, sequential_executor.cc:516 onnxruntime::ExecuteKernel] Non-zero status code returned while running Gather node. Name:'' Status Message: indices element out of data bounds, idx=5 must be within the inclusive range [-1,0][m
+  a model that loads but cannot run is refused at load time ok
+       ModelRunner: the model loads but cannot run: Non-zero status code returned while running Gather node. Name:'' Status Message: indices element out of data bounds, idx...
+[3/4] tiled inference vs whole-frame inference
+  tile=5 halo=1 matches whole                              ok  (0)
+  tile=13 halo=1 matches whole                             ok  (0)
+  tile=17 halo=1 matches whole                             ok  (0)
+  tile=256 halo=1 matches whole                            ok  (0)
+  odd 1x1 tiled matches whole                              ok  (0)
+  odd 7x5 tiled matches whole                              ok  (0)
+  odd 64x3 tiled matches whole                             ok  (0)
+  odd 3x48 tiled matches whole                             ok  (0)
+  tile=13 halo=-1 is clamped to halo=0                     ok  (0)
+  tile=13 halo=-7 is clamped to halo=0                     ok  (0)
+[4/4] negative controls: no halo, negative halo, bad rect
+  tile=13 halo=0 disagrees with whole (expected)           ok  (0.263276)
+  Add rejects a core rect outside its data rect            ok
+
+PASS: inference pipeline behaves as specified
+  pipeline on CUDA      : NOT RUN - this bundle ships no CUDA provider
+
+== [3/6] host contract (LoadLibraryExW + fake host), exact golden ==
+Der Befehl "vswhere.exe" ist entweder falsch geschrieben oder
+konnte nicht gefunden werden.
+fake_host.cpp
+contract_main.cpp
+Code wird generiert...
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx
+  host profiles: nuke, resolve, natron (reference fuzz: cpu, 4 render threads)
+  host profile: nuke
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.onnxinference
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - param 'tileSize' declared
+ok 23 - param 'tileSize' type
+ok 24 - param 'halo' declared
+ok 25 - param 'halo' type
+ok 26 - clip 'Source' declared
+ok 27 - clip 'Output' declared
+ok 28 - kOfxActionCreateInstance
+ok 29 - host publishes the properties a probing plug-in reads
+ok 30 - set param 'halo'
+[stage] render
+ok 31 - kOfxImageEffectActionRender
+ok 32 - descriptor declares CPURenderSupported
+ok 33 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 34 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 35 - thumbnail render produces the same frame as a full render
+ok 36 - label parameter 'provider' = "CPU (1 thread) - fallback: LoadLibrary failed with error 126    when trying to load  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference..."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 37 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 38 - destination is readable
+ok 39 - render matches the golden
+[stage] concurrency
+ok 40 - a second instance can be created
+ok 41 - two instances are live at the same time
+ok 42 - baseline halo on instance 0
+ok 43 - baseline halo on instance 1
+ok 44 - render instance 0 while instance 1 is alive
+ok 45 - render instance 1 with its own settings
+ok 46 - two instances with identical settings produce identical pixels
+ok 47 - instance for parallel worker 2
+ok 48 - baseline halo on instance 2
+ok 49 - instance for parallel worker 3
+ok 50 - baseline halo on instance 3
+ok 51 - concurrent renders produced every record
+ok 52 - every concurrent render returned kOfxStatOK
+ok 53 - every concurrent render produced a readable destination
+ok 54 - concurrent renders with identical settings are identical
+ok 55 - destroy instance 3
+ok 56 - destroy instance 2
+ok 57 - destroy instance 1
+[stage] byte destination
+ok 58 - render rejects a byte image
+[stage] roi region
+ok 59 - getRegionsOfInterest answers for the source clip
+ok 60 - source RoI is the requested region grown by its halo
+ok 61 - getRegionsOfInterest answers at the source bounds
+ok 62 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 63 - roi context: whole-frame render
+ok 64 - roi context: destination is readable
+ok 65 - roi context: render of an inset window
+ok 66 - roi context: the inset window matches the whole frame bit for bit
+ok 67 - roi context: render of the same window without a context region
+ok 68 - roi context: without a context region the same window differs
+ok 69 - baseline render before the rejected window
+ok 70 - render rejects a window outside the source bounds
+ok 71 - destination is unchanged after the rejected render
+ok 72 - baseline render inside the destination bounds
+ok 73 - render rejects a window outside the destination bounds
+ok 74 - destination is unchanged after the rejected render
+ok 75 - kOfxActionDestroyInstance
+[stage] unload
+ok 76 - kOfxActionUnload
+ok 77 - unload cycle completed
+ok 78 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 79 - OfxGetNumberOfPlugins is exported
+ok 80 - OfxGetPlugin is exported
+ok 81 - OfxGetNumberOfPlugins() >= 1
+ok 82 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 83 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.onnxinference
+ok 84 - OfxGetPlugin(0) returns a plug-in
+ok 85 - pluginApi
+ok 86 - apiVersion
+ok 87 - pluginIdentifier is non-empty
+ok 88 - pluginIdentifier
+ok 89 - pluginIdentifier stable across loads
+ok 90 - pluginVersion
+ok 91 - setHost is non-null
+ok 92 - mainEntry is non-null
+ok 93 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 94 - kOfxActionLoad
+ok 95 - kOfxActionDescribe
+ok 96 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 97 - descriptor lists the requested context
+ok 98 - descriptor sets a legal render thread safety
+ok 99 - param 'tileSize' declared
+ok 100 - param 'tileSize' type
+ok 101 - param 'halo' declared
+ok 102 - param 'halo' type
+ok 103 - clip 'Source' declared
+ok 104 - clip 'Output' declared
+ok 105 - kOfxActionCreateInstance
+ok 106 - host publishes the properties a probing plug-in reads
+ok 107 - set param 'halo'
+[stage] render
+ok 108 - kOfxImageEffectActionRender
+ok 109 - descriptor declares CPURenderSupported
+ok 110 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 111 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 112 - thumbnail render produces the same frame as a full render
+ok 113 - label parameter 'provider' = "CPU (1 thread) - fallback: LoadLibrary failed with error 126    when trying to load  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference..."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 114 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 115 - destination is readable
+ok 116 - render matches the golden
+[stage] concurrency
+ok 117 - a second instance can be created
+ok 118 - two instances are live at the same time
+ok 119 - baseline halo on instance 0
+ok 120 - baseline halo on instance 1
+ok 121 - render instance 0 while instance 1 is alive
+ok 122 - render instance 1 with its own settings
+ok 123 - two instances with identical settings produce identical pixels
+ok 124 - instance for parallel worker 2
+ok 125 - baseline halo on instance 2
+ok 126 - instance for parallel worker 3
+ok 127 - baseline halo on instance 3
+ok 128 - concurrent renders produced every record
+ok 129 - every concurrent render returned kOfxStatOK
+ok 130 - every concurrent render produced a readable destination
+ok 131 - concurrent renders with identical settings are identical
+ok 132 - destroy instance 3
+ok 133 - destroy instance 2
+ok 134 - destroy instance 1
+[stage] byte destination
+ok 135 - render rejects a byte image
+[stage] roi region
+ok 136 - getRegionsOfInterest answers for the source clip
+ok 137 - source RoI is the requested region grown by its halo
+ok 138 - getRegionsOfInterest answers at the source bounds
+ok 139 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 140 - roi context: whole-frame render
+ok 141 - roi context: destination is readable
+ok 142 - roi context: render of an inset window
+ok 143 - roi context: the inset window matches the whole frame bit for bit
+ok 144 - roi context: render of the same window without a context region
+ok 145 - roi context: without a context region the same window differs
+ok 146 - baseline render before the rejected window
+ok 147 - render rejects a window outside the source bounds
+ok 148 - destination is unchanged after the rejected render
+ok 149 - baseline render inside the destination bounds
+ok 150 - render rejects a window outside the destination bounds
+ok 151 - destination is unchanged after the rejected render
+ok 152 - kOfxActionDestroyInstance
+[stage] unload
+ok 153 - kOfxActionUnload
+ok 154 - unload cycle completed
+contract_test: 154 checks, 0 skipped, 0 failed
+  host profile: resolve
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.onnxinference
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - param 'tileSize' declared
+ok 23 - param 'tileSize' type
+ok 24 - param 'halo' declared
+ok 25 - param 'halo' type
+ok 26 - clip 'Source' declared
+ok 27 - clip 'Output' declared
+ok 28 - kOfxActionCreateInstance
+ok 29 - host publishes the properties a probing plug-in reads
+ok 30 - set param 'halo'
+[stage] render
+ok 31 - kOfxImageEffectActionRender
+ok 32 - descriptor declares CPURenderSupported
+ok 33 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 34 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 35 - thumbnail render produces the same frame as a full render
+ok 36 - label parameter 'provider' = "CPU (1 thread) - fallback: LoadLibrary failed with error 126    when trying to load  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference..."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 37 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 38 - destination is readable
+ok 39 - render matches the golden
+[stage] concurrency
+ok 40 - a second instance can be created
+ok 41 - two instances are live at the same time
+ok 42 - baseline halo on instance 0
+ok 43 - baseline halo on instance 1
+ok 44 - render instance 0 while instance 1 is alive
+ok 45 - render instance 1 with its own settings
+ok 46 - two instances with identical settings produce identical pixels
+ok 47 - instance for parallel worker 2
+ok 48 - baseline halo on instance 2
+ok 49 - instance for parallel worker 3
+ok 50 - baseline halo on instance 3
+ok 51 - concurrent renders produced every record
+ok 52 - every concurrent render returned kOfxStatOK
+ok 53 - every concurrent render produced a readable destination
+ok 54 - concurrent renders with identical settings are identical
+ok 55 - destroy instance 3
+ok 56 - destroy instance 2
+ok 57 - destroy instance 1
+[stage] byte destination
+ok 58 - render rejects a byte image
+[stage] roi region
+ok 59 - getRegionsOfInterest answers for the source clip
+ok 60 - source RoI is the requested region grown by its halo
+ok 61 - getRegionsOfInterest answers at the source bounds
+ok 62 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 63 - roi context: whole-frame render
+ok 64 - roi context: destination is readable
+ok 65 - roi context: render of an inset window
+ok 66 - roi context: the inset window matches the whole frame bit for bit
+ok 67 - roi context: render of the same window without a context region
+ok 68 - roi context: without a context region the same window differs
+ok 69 - baseline render before the rejected window
+ok 70 - render rejects a window outside the source bounds
+ok 71 - destination is unchanged after the rejected render
+ok 72 - baseline render inside the destination bounds
+ok 73 - render rejects a window outside the destination bounds
+ok 74 - destination is unchanged after the rejected render
+ok 75 - kOfxActionDestroyInstance
+[stage] unload
+ok 76 - kOfxActionUnload
+ok 77 - unload cycle completed
+ok 78 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 79 - OfxGetNumberOfPlugins is exported
+ok 80 - OfxGetPlugin is exported
+ok 81 - OfxGetNumberOfPlugins() >= 1
+ok 82 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 83 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.onnxinference
+ok 84 - OfxGetPlugin(0) returns a plug-in
+ok 85 - pluginApi
+ok 86 - apiVersion
+ok 87 - pluginIdentifier is non-empty
+ok 88 - pluginIdentifier
+ok 89 - pluginIdentifier stable across loads
+ok 90 - pluginVersion
+ok 91 - setHost is non-null
+ok 92 - mainEntry is non-null
+ok 93 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 94 - kOfxActionLoad
+ok 95 - kOfxActionDescribe
+ok 96 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 97 - descriptor lists the requested context
+ok 98 - descriptor sets a legal render thread safety
+ok 99 - param 'tileSize' declared
+ok 100 - param 'tileSize' type
+ok 101 - param 'halo' declared
+ok 102 - param 'halo' type
+ok 103 - clip 'Source' declared
+ok 104 - clip 'Output' declared
+ok 105 - kOfxActionCreateInstance
+ok 106 - host publishes the properties a probing plug-in reads
+ok 107 - set param 'halo'
+[stage] render
+ok 108 - kOfxImageEffectActionRender
+ok 109 - descriptor declares CPURenderSupported
+ok 110 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 111 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 112 - thumbnail render produces the same frame as a full render
+ok 113 - label parameter 'provider' = "CPU (1 thread) - fallback: LoadLibrary failed with error 126    when trying to load  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference..."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 114 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 115 - destination is readable
+ok 116 - render matches the golden
+[stage] concurrency
+ok 117 - a second instance can be created
+ok 118 - two instances are live at the same time
+ok 119 - baseline halo on instance 0
+ok 120 - baseline halo on instance 1
+ok 121 - render instance 0 while instance 1 is alive
+ok 122 - render instance 1 with its own settings
+ok 123 - two instances with identical settings produce identical pixels
+ok 124 - instance for parallel worker 2
+ok 125 - baseline halo on instance 2
+ok 126 - instance for parallel worker 3
+ok 127 - baseline halo on instance 3
+ok 128 - concurrent renders produced every record
+ok 129 - every concurrent render returned kOfxStatOK
+ok 130 - every concurrent render produced a readable destination
+ok 131 - concurrent renders with identical settings are identical
+ok 132 - destroy instance 3
+ok 133 - destroy instance 2
+ok 134 - destroy instance 1
+[stage] byte destination
+ok 135 - render rejects a byte image
+[stage] roi region
+ok 136 - getRegionsOfInterest answers for the source clip
+ok 137 - source RoI is the requested region grown by its halo
+ok 138 - getRegionsOfInterest answers at the source bounds
+ok 139 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 140 - roi context: whole-frame render
+ok 141 - roi context: destination is readable
+ok 142 - roi context: render of an inset window
+ok 143 - roi context: the inset window matches the whole frame bit for bit
+ok 144 - roi context: render of the same window without a context region
+ok 145 - roi context: without a context region the same window differs
+ok 146 - baseline render before the rejected window
+ok 147 - render rejects a window outside the source bounds
+ok 148 - destination is unchanged after the rejected render
+ok 149 - baseline render inside the destination bounds
+ok 150 - render rejects a window outside the destination bounds
+ok 151 - destination is unchanged after the rejected render
+ok 152 - kOfxActionDestroyInstance
+[stage] unload
+ok 153 - kOfxActionUnload
+ok 154 - unload cycle completed
+contract_test: 154 checks, 0 skipped, 0 failed
+  host profile: natron
+- host profile: Testkit Fake Host (natron: tiles, background renderer) (natron)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.onnxinference
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - param 'tileSize' declared
+ok 23 - param 'tileSize' type
+ok 24 - param 'halo' declared
+ok 25 - param 'halo' type
+ok 26 - clip 'Source' declared
+ok 27 - clip 'Output' declared
+ok 28 - kOfxActionCreateInstance
+ok 29 - host publishes the properties a probing plug-in reads
+ok 30 - set param 'halo'
+[stage] render
+ok 31 - kOfxImageEffectActionRender
+ok 32 - descriptor declares CPURenderSupported
+ok 33 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 34 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 35 - thumbnail render produces the same frame as a full render
+ok 36 - label parameter 'provider' = "CPU (1 thread) - fallback: LoadLibrary failed with error 126    when trying to load  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference..."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 37 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 38 - destination is readable
+ok 39 - render matches the golden
+[stage] concurrency
+ok 40 - a second instance can be created
+ok 41 - two instances are live at the same time
+ok 42 - baseline halo on instance 0
+ok 43 - baseline halo on instance 1
+ok 44 - render instance 0 while instance 1 is alive
+ok 45 - render instance 1 with its own settings
+ok 46 - two instances with identical settings produce identical pixels
+ok 47 - instance for parallel worker 2
+ok 48 - baseline halo on instance 2
+ok 49 - instance for parallel worker 3
+ok 50 - baseline halo on instance 3
+ok 51 - concurrent renders produced every record
+ok 52 - every concurrent render returned kOfxStatOK
+ok 53 - every concurrent render produced a readable destination
+ok 54 - concurrent renders with identical settings are identical
+ok 55 - destroy instance 3
+ok 56 - destroy instance 2
+ok 57 - destroy instance 1
+[stage] byte destination
+ok 58 - render rejects a byte image
+[stage] roi region
+ok 59 - getRegionsOfInterest answers for the source clip
+ok 60 - source RoI is the requested region grown by its halo
+ok 61 - getRegionsOfInterest answers at the source bounds
+ok 62 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 63 - roi context: whole-frame render
+ok 64 - roi context: destination is readable
+ok 65 - roi context: render of an inset window
+ok 66 - roi context: the inset window matches the whole frame bit for bit
+ok 67 - roi context: render of the same window without a context region
+ok 68 - roi context: without a context region the same window differs
+ok 69 - baseline render before the rejected window
+ok 70 - render rejects a window outside the source bounds
+ok 71 - destination is unchanged after the rejected render
+ok 72 - baseline render inside the destination bounds
+ok 73 - render rejects a window outside the destination bounds
+ok 74 - destination is unchanged after the rejected render
+ok 75 - kOfxActionDestroyInstance
+[stage] unload
+ok 76 - kOfxActionUnload
+ok 77 - unload cycle completed
+ok 78 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 79 - OfxGetNumberOfPlugins is exported
+ok 80 - OfxGetPlugin is exported
+ok 81 - OfxGetNumberOfPlugins() >= 1
+ok 82 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 83 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.onnxinference
+ok 84 - OfxGetPlugin(0) returns a plug-in
+ok 85 - pluginApi
+ok 86 - apiVersion
+ok 87 - pluginIdentifier is non-empty
+ok 88 - pluginIdentifier
+ok 89 - pluginIdentifier stable across loads
+ok 90 - pluginVersion
+ok 91 - setHost is non-null
+ok 92 - mainEntry is non-null
+ok 93 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 94 - kOfxActionLoad
+ok 95 - kOfxActionDescribe
+ok 96 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 97 - descriptor lists the requested context
+ok 98 - descriptor sets a legal render thread safety
+ok 99 - param 'tileSize' declared
+ok 100 - param 'tileSize' type
+ok 101 - param 'halo' declared
+ok 102 - param 'halo' type
+ok 103 - clip 'Source' declared
+ok 104 - clip 'Output' declared
+ok 105 - kOfxActionCreateInstance
+ok 106 - host publishes the properties a probing plug-in reads
+ok 107 - set param 'halo'
+[stage] render
+ok 108 - kOfxImageEffectActionRender
+ok 109 - descriptor declares CPURenderSupported
+ok 110 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 111 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 112 - thumbnail render produces the same frame as a full render
+ok 113 - label parameter 'provider' = "CPU (1 thread) - fallback: LoadLibrary failed with error 126    when trying to load  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference..."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 114 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 115 - destination is readable
+ok 116 - render matches the golden
+[stage] concurrency
+ok 117 - a second instance can be created
+ok 118 - two instances are live at the same time
+ok 119 - baseline halo on instance 0
+ok 120 - baseline halo on instance 1
+ok 121 - render instance 0 while instance 1 is alive
+ok 122 - render instance 1 with its own settings
+ok 123 - two instances with identical settings produce identical pixels
+ok 124 - instance for parallel worker 2
+ok 125 - baseline halo on instance 2
+ok 126 - instance for parallel worker 3
+ok 127 - baseline halo on instance 3
+ok 128 - concurrent renders produced every record
+ok 129 - every concurrent render returned kOfxStatOK
+ok 130 - every concurrent render produced a readable destination
+ok 131 - concurrent renders with identical settings are identical
+ok 132 - destroy instance 3
+ok 133 - destroy instance 2
+ok 134 - destroy instance 1
+[stage] byte destination
+ok 135 - render rejects a byte image
+[stage] roi region
+ok 136 - getRegionsOfInterest answers for the source clip
+ok 137 - source RoI is the requested region grown by its halo
+ok 138 - getRegionsOfInterest answers at the source bounds
+ok 139 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 140 - roi context: whole-frame render
+ok 141 - roi context: destination is readable
+ok 142 - roi context: render of an inset window
+ok 143 - roi context: the inset window matches the whole frame bit for bit
+ok 144 - roi context: render of the same window without a context region
+ok 145 - roi context: without a context region the same window differs
+ok 146 - baseline render before the rejected window
+ok 147 - render rejects a window outside the source bounds
+ok 148 - destination is unchanged after the rejected render
+ok 149 - baseline render inside the destination bounds
+ok 150 - render rejects a window outside the destination bounds
+ok 151 - destination is unchanged after the rejected render
+ok 152 - kOfxActionDestroyInstance
+[stage] unload
+ok 153 - kOfxActionUnload
+ok 154 - unload cycle completed
+contract_test: 154 checks, 0 skipped, 0 failed
+  NOT VERIFIED: no CUDA provider beside the .ofx, so the CPU-node half of
+    the label cannot be produced here - point ONNXRUNTIME_ROOT at the CUDA
+    package to run this step.
+
+
+== [4/6] the model the bundle ships (Contents\Resources, no ONNX_MODEL_PATH) ==
+  C:\Users\cblinde\AppData\Local\Temp\onnx-shipped-171573946\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\onnx-shipped-171573946\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.onnxinference
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - param 'tileSize' declared
+ok 23 - param 'tileSize' type
+ok 24 - param 'halo' declared
+ok 25 - param 'halo' type
+ok 26 - clip 'Source' declared
+ok 27 - clip 'Output' declared
+ok 28 - kOfxActionCreateInstance
+ok 29 - host publishes the properties a probing plug-in reads
+ok 30 - isIdentity is false (the plug-in has work to do)
+ok 31 - set param 'halo'
+[stage] render
+ok 32 - kOfxImageEffectActionRender
+ok 33 - descriptor declares CPURenderSupported
+ok 34 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 35 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 36 - thumbnail render produces the same frame as a full render
+ok 37 - label parameter 'provider' = "CPU (1 thread) - fallback: LoadLibrary failed with error 126    when trying to load  C:\Users\cblinde\AppData\Local\Temp\onnx-shipped-171573946\Onn..."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 38 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 39 - destination is readable
+ok 40 - render matches the golden
+[stage] concurrency
+ok 41 - a second instance can be created
+ok 42 - two instances are live at the same time
+ok 43 - baseline halo on instance 0
+ok 44 - baseline halo on instance 1
+ok 45 - render instance 0 while instance 1 is alive
+ok 46 - render instance 1 with its own settings
+ok 47 - two instances with identical settings produce identical pixels
+ok 48 - instance for parallel worker 2
+ok 49 - baseline halo on instance 2
+ok 50 - instance for parallel worker 3
+ok 51 - baseline halo on instance 3
+ok 52 - concurrent renders produced every record
+ok 53 - every concurrent render returned kOfxStatOK
+ok 54 - every concurrent render produced a readable destination
+ok 55 - concurrent renders with identical settings are identical
+ok 56 - destroy instance 3
+ok 57 - destroy instance 2
+ok 58 - destroy instance 1
+[stage] byte destination
+ok 59 - render rejects a byte image
+[stage] roi region
+ok 60 - getRegionsOfInterest answers for the source clip
+ok 61 - source RoI is the requested region grown by its halo
+ok 62 - getRegionsOfInterest answers at the source bounds
+ok 63 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 64 - roi context: whole-frame render
+ok 65 - roi context: destination is readable
+ok 66 - roi context: render of an inset window
+ok 67 - roi context: the inset window matches the whole frame bit for bit
+ok 68 - roi context: render of the same window without a context region
+ok 69 - roi context: without a context region the same window differs
+ok 70 - baseline render before the rejected window
+ok 71 - render rejects a window outside the source bounds
+ok 72 - destination is unchanged after the rejected render
+ok 73 - baseline render inside the destination bounds
+ok 74 - render rejects a window outside the destination bounds
+ok 75 - destination is unchanged after the rejected render
+ok 76 - kOfxActionDestroyInstance
+[stage] unload
+ok 77 - kOfxActionUnload
+ok 78 - unload cycle completed
+ok 79 - dlopen(C:\Users\cblinde\AppData\Local\Temp\onnx-shipped-171573946\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 80 - OfxGetNumberOfPlugins is exported
+ok 81 - OfxGetPlugin is exported
+ok 82 - OfxGetNumberOfPlugins() >= 1
+ok 83 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 84 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.onnxinference
+ok 85 - OfxGetPlugin(0) returns a plug-in
+ok 86 - pluginApi
+ok 87 - apiVersion
+ok 88 - pluginIdentifier is non-empty
+ok 89 - pluginIdentifier
+ok 90 - pluginIdentifier stable across loads
+ok 91 - pluginVersion
+ok 92 - setHost is non-null
+ok 93 - mainEntry is non-null
+ok 94 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_input.bin
+ok 95 - kOfxActionLoad
+ok 96 - kOfxActionDescribe
+ok 97 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 98 - descriptor lists the requested context
+ok 99 - descriptor sets a legal render thread safety
+ok 100 - param 'tileSize' declared
+ok 101 - param 'tileSize' type
+ok 102 - param 'halo' declared
+ok 103 - param 'halo' type
+ok 104 - clip 'Source' declared
+ok 105 - clip 'Output' declared
+ok 106 - kOfxActionCreateInstance
+ok 107 - host publishes the properties a probing plug-in reads
+ok 108 - isIdentity is false (the plug-in has work to do)
+ok 109 - set param 'halo'
+[stage] render
+ok 110 - kOfxImageEffectActionRender
+ok 111 - descriptor declares CPURenderSupported
+ok 112 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 113 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 114 - thumbnail render produces the same frame as a full render
+ok 115 - label parameter 'provider' = "CPU (1 thread) - fallback: LoadLibrary failed with error 126    when trying to load  C:\Users\cblinde\AppData\Local\Temp\onnx-shipped-171573946\Onn..."
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 116 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\models\test_golden.bin
+ok 117 - destination is readable
+ok 118 - render matches the golden
+[stage] concurrency
+ok 119 - a second instance can be created
+ok 120 - two instances are live at the same time
+ok 121 - baseline halo on instance 0
+ok 122 - baseline halo on instance 1
+ok 123 - render instance 0 while instance 1 is alive
+ok 124 - render instance 1 with its own settings
+ok 125 - two instances with identical settings produce identical pixels
+ok 126 - instance for parallel worker 2
+ok 127 - baseline halo on instance 2
+ok 128 - instance for parallel worker 3
+ok 129 - baseline halo on instance 3
+ok 130 - concurrent renders produced every record
+ok 131 - every concurrent render returned kOfxStatOK
+ok 132 - every concurrent render produced a readable destination
+ok 133 - concurrent renders with identical settings are identical
+ok 134 - destroy instance 3
+ok 135 - destroy instance 2
+ok 136 - destroy instance 1
+[stage] byte destination
+ok 137 - render rejects a byte image
+[stage] roi region
+ok 138 - getRegionsOfInterest answers for the source clip
+ok 139 - source RoI is the requested region grown by its halo
+ok 140 - getRegionsOfInterest answers at the source bounds
+ok 141 - source RoI is clamped to the source bounds
+[stage] roi context
+ok 142 - roi context: whole-frame render
+ok 143 - roi context: destination is readable
+ok 144 - roi context: render of an inset window
+ok 145 - roi context: the inset window matches the whole frame bit for bit
+ok 146 - roi context: render of the same window without a context region
+ok 147 - roi context: without a context region the same window differs
+ok 148 - baseline render before the rejected window
+ok 149 - render rejects a window outside the source bounds
+ok 150 - destination is unchanged after the rejected render
+ok 151 - baseline render inside the destination bounds
+ok 152 - render rejects a window outside the destination bounds
+ok 153 - destination is unchanged after the rejected render
+ok 154 - kOfxActionDestroyInstance
+[stage] unload
+ok 155 - kOfxActionUnload
+ok 156 - unload cycle completed
+contract_test: 156 checks, 0 skipped, 0 failed
+== [5/6] host contract with the plug-in's own tiling (tileSize=16) ==
+  tolerance 0.02: no blend, the halo must cover the receptive radius
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.onnxinference
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'tileSize' declared
+ok 22 - param 'tileSize' type
+ok 23 - param 'halo' declared
+ok 24 - param 'halo' type
+ok 25 - clip 'Source' declared
+ok 26 - clip 'Output' declared
+ok 27 - kOfxActionCreateInstance
+ok 28 - host publishes the properties a probing plug-in reads
+ok 29 - set param 'halo'
+ok 30 - set param 'tileSize'
+[stage] render
+ok 31 - kOfxImageEffectActionRender
+ok 32 - descriptor declares CPURenderSupported
+ok 33 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 34 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 35 - thumbnail render produces the same frame as a full render
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] roi context
+ok 36 - roi context: whole-frame render
+ok 37 - roi context: destination is readable
+ok 38 - roi context: render of an inset window
+ok 39 - roi context: the inset window stays within the tolerance of the whole frame
+ok 40 - roi context: render of the same window without a context region
+ok 41 - roi context: without a context region the same window leaves the tolerance
+ok 42 - kOfxActionDestroyInstance
+[stage] unload
+ok 43 - kOfxActionUnload
+ok 44 - unload cycle completed
+ok 45 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 46 - OfxGetNumberOfPlugins is exported
+ok 47 - OfxGetPlugin is exported
+ok 48 - OfxGetNumberOfPlugins() >= 1
+ok 49 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 50 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.onnxinference
+ok 51 - OfxGetPlugin(0) returns a plug-in
+ok 52 - pluginApi
+ok 53 - apiVersion
+ok 54 - pluginIdentifier is non-empty
+ok 55 - pluginIdentifier
+ok 56 - pluginIdentifier stable across loads
+ok 57 - pluginVersion
+ok 58 - setHost is non-null
+ok 59 - mainEntry is non-null
+ok 60 - kOfxActionLoad
+ok 61 - kOfxActionDescribe
+ok 62 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 63 - descriptor lists the requested context
+ok 64 - descriptor sets a legal render thread safety
+ok 65 - param 'tileSize' declared
+ok 66 - param 'tileSize' type
+ok 67 - param 'halo' declared
+ok 68 - param 'halo' type
+ok 69 - clip 'Source' declared
+ok 70 - clip 'Output' declared
+ok 71 - kOfxActionCreateInstance
+ok 72 - host publishes the properties a probing plug-in reads
+ok 73 - set param 'halo'
+ok 74 - set param 'tileSize'
+[stage] render
+ok 75 - kOfxImageEffectActionRender
+ok 76 - descriptor declares CPURenderSupported
+ok 77 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 78 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 79 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] roi context
+ok 80 - roi context: whole-frame render
+ok 81 - roi context: destination is readable
+ok 82 - roi context: render of an inset window
+ok 83 - roi context: the inset window stays within the tolerance of the whole frame
+ok 84 - roi context: render of the same window without a context region
+ok 85 - roi context: without a context region the same window leaves the tolerance
+ok 86 - kOfxActionDestroyInstance
+[stage] unload
+ok 87 - kOfxActionUnload
+ok 88 - unload cycle completed
+contract_test: 88 checks, 2 skipped, 0 failed
+
+== [6/6] fixtures and artifact ==
+  models\test_conv.onnx
+  models\test_input.bin
+  models\test_golden.bin
+  models\test_shape.txt
+  layout: OnnxInference.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  notices: 1 ONNX Runtime text(s), 0 NVIDIA
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents:
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-filesystem-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+
+all checks passed

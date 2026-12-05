@@ -1,0 +1,11 @@
+$ ls -l build/garbage-provider
+total 1
+-rw-r--r-- 1 cblinde 197121 13 Dec  5 21:38 onnxruntime_providers_cuda.dll
+
+$ python tools/check-runtime.py build/garbage-provider --require-cuda-major 12
+root: Z:\Tools-DEV\OFXPluginDeveloper_Local\build\garbage-provider
+header: none in this root (a bundle, or a package shipped without headers); the provider facts below still apply
+core: none found
+provider onnxruntime_providers_cuda.dll: unreadable (unrecognised format (neither PE nor ELF))
+verdict: every gate asked for passed
+exit=0

@@ -70,25 +70,24 @@ std::vector<TileRect> PlanTiles(int width, int height, int tileSize);
 /// `r` grown by `halo` on every side, clamped to [0,width) x [0,height).
 TileRect Expand(const TileRect& r, int halo, int width, int height);
 
-/// Weight for one pixel, 1.0 well inside the data rect and ramping to the edge
-/// over `halo` pixels. The ramp is skipped on a side that coincides with the
-/// image border, where there is no neighbouring tile to blend with.
-float EdgeWeight(int indexInData, int dataExtent, bool atImageStart, bool atImageEnd, int halo);
-
-/// Accumulates overlapping model outputs and normalises by the total weight.
-/// `channels` sizes both full-frame planes; Add() must be given the same count.
+/// Collects each tile's core into one full-frame plane per channel.
+///
+/// The cores are disjoint (`PlanTiles` covers the image once), so every pixel
+/// is written exactly once and nothing is averaged: the halo in `RunTiled()`,
+/// not a blend, is what makes neighbouring tiles agree. `channels` sizes the
+/// planes; Add() must be given the same count.
 class TileAccumulator
 {
 public:
     TileAccumulator(int width, int height, int channels);
 
-    /// `planar` holds channels*data.w*data.h values for `data`. Throws
-    /// std::invalid_argument when `core` does not lie inside `data` and the
-    /// image, which is the case that would otherwise read or write out of
-    /// bounds.
-    void Add(const TileRect& data, const TileRect& core, const float* planar, int channels, int halo);
+    /// `planar` holds channels*data.w*data.h values for `data`; only the
+    /// `core` rect is read. Throws std::invalid_argument when `core` does not
+    /// lie inside `data` and the image, which is the case that would otherwise
+    /// read or write out of bounds.
+    void Add(const TileRect& data, const TileRect& core, const float* planar, int channels);
 
-    /// Writes channels*width*height values; pixels with no contribution are 0.
+    /// Writes channels*width*height values; pixels no tile wrote are 0.
     void Resolve(float* planarOut) const;
 
 private:
@@ -96,7 +95,6 @@ private:
     int _height;
     int _channels;
     std::vector<float> _acc;
-    std::vector<float> _weight;
 };
 
 struct TiledOptions {
@@ -124,10 +122,11 @@ void RunWhole(ModelRunner& runner, const float* rgba, int channels, int width, i
               bool maskFromAlpha = false);
 
 /// Model evaluation over tiles of `opts.tileSize` with `opts.halo` context,
-/// blended back together. It bounds the model's working set (one tile plus its
-/// halo); it does not shrink the plug-in's own buffers. The accumulator holds
-/// two full-frame planes per channel - 24 bytes/pixel at three channels, about
-/// 800 MB at 8K - on top of the caller's output.
+/// stitched back together: each tile writes its disjoint core, so nothing is
+/// blended. It bounds the model's working set (one tile plus its halo); it does
+/// not shrink the plug-in's own buffers. The accumulator holds one full-frame
+/// plane per channel - 12 bytes/pixel at three channels, about 400 MB at 8K -
+/// on top of the caller's output.
 void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, int height,
               long long rowBytes, const TiledOptions& opts, float* planarOut,
               bool unpremultiply = false, bool maskFromAlpha = false);

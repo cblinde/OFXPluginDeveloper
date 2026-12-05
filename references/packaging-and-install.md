@@ -564,6 +564,20 @@ runtime and the string in the image is `cudart_hybrid64.dll` **[B]**
 ([`evidence`](field-evidence.md) §3). The portable statement is "device
 code present, runtime resolved at load"; the import list is what a host depends on.
 
+The artifact checks enforce that list instead of printing it: since 2026-12-05
+`testkit/check-ofx-artifact.bat` and `scripts/check-artifact.sh` accept the
+system C/C++ runtime and the UCRT's `api-ms-win-*` stubs, plus the runtimes this
+repository bundles (`onnxruntime*`, `cudart64_*`, `nvinfer*`, `cublas*`, `cudnn*`,
+`cufft*` on Windows; libc, libm, libpthread, libdl, librt, libgcc_s,
+libstdc++, ld-linux, libcudart.so.* and libonnxruntime.so.* on ELF), and fail
+any other dependency at its name. A bundle whose runtime is beside the `.ofx`
+resolves it through RUNPATH, not through a `NEEDED` path. The Windows half ran
+on the five built bundles (**[V]**,
+[`../evidence/2026-12-05-review/artifact/windows-dependents.log`](../evidence/2026-12-05-review/artifact/windows-dependents.log));
+the POSIX half was exercised with a stub `readelf` (**[V]**,
+[`../evidence/2026-12-05-review/artifact/posix-stub.log`](../evidence/2026-12-05-review/artifact/posix-stub.log))
+and no real ELF bundle has run it here (**[U]**).
+
 **Architecture targets.** `CMAKE_CUDA_ARCHITECTURES` defaults to
 `75;80;86;89;90` plus `100;120` when the toolkit is ≥ 12.8. A bare number emits
 SASS **and** PTX, so the newest architecture still JITs on newer hardware. CUDA

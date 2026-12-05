@@ -125,7 +125,7 @@ if command -v nvcc >/dev/null 2>&1; then
 
   printf '  vec4  : %s ld.global.nc.v4.f32 + %s st.global.v4.f32   (expect 1 + 1)\n' "${vl}" "${vs}"
   printf '  scalar: %s ld.global.nc.f32    + %s st.global.f32     (expect 4 + 4)\n' "${sl}" "${ss}"
-  printf '  16F   : %s ld.global.nc.u32    + %s st.global.u32      + %s cvt.f32.f16   (expect 2 + 2 + 8)\n' "${hl}" "${hs}" "${hc}"
+  printf '  16F   : %s ld.global.nc.u32    + %s st.global.u32      + %s cvt.f32.f16   (expect 2 + 2 + 4)\n' "${hl}" "${hs}" "${hc}"
   printf '  8-bit : %s ld.global.nc.u8     + %s st.global.u8       + %s cvt.rni.s32.f32 (expect 4 + 4 + 4)\n' "${bl}" "${bs}" "${br}"
 
   if [[ "${vl}" != "1" || "${vs}" != "1" || "${sl}" != "4" || "${ss}" != "4" ]]; then
@@ -133,8 +133,8 @@ if command -v nvcc >/dev/null 2>&1; then
     echo "  (if vec4 shows 4 scalar loads, the compiler no longer trusts the float4 indexing)" >&2
     exit 1
   fi
-  if [[ "${hl}" != "2" || "${hs}" != "2" || "${hc}" != "8" ]]; then
-    echo "  FAIL: the 16F kernel is no longer two half2 loads, two stores and eight conversions" >&2
+  if [[ "${hl}" != "2" || "${hs}" != "2" || "${hc}" != "4" ]]; then
+    echo "  FAIL: the 16F kernel is no longer two half2 loads, two stores and four pixel conversions" >&2
     exit 1
   fi
   if [[ "${bl}" != "4" || "${bs}" != "4" || "${br}" != "4" ]]; then

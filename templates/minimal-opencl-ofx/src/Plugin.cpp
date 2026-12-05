@@ -367,9 +367,10 @@ private:
 
 
     /// Whether the own-device path can take these two host buffers: one
-    /// contiguous block per image, with the pitch and the extent to describe it.
-    /// False is a demotion to the CPU loop, never an error - the pixels are on
-    /// the CPU already.
+    /// contiguous block per image, with the pitch and the extent to describe it,
+    /// and one pitch and one bounds origin for both (the kernel takes one of
+    /// each). False is a demotion to the CPU loop, never an error - the pixels
+    /// are on the CPU already.
     static bool ownDeviceBufferUsable(OFX::Image& src, OFX::Image& dst, std::string* why)
     {
         const int srcPitch = src.getRowBytes();
@@ -383,8 +384,23 @@ private:
             *why = "a row pitch that is not a multiple of 4 bytes";
             return false;
         }
+        // The buffer kernel takes one pitch for both images, so the two have to
+        // agree. The host-queue path already refuses a mismatch
+        // (PathDecision.h, HandoverFault::BadPitch); this is the same rule for
+        // the path the plug-in transports itself.
+        if (srcPitch != dstPitch) {
+            *why = "the source and destination row pitches differ";
+            return false;
+        }
         const OfxRectI& sb = src.getBounds();
         const OfxRectI& db = dst.getBounds();
+        // The same reason the host-queue path gives for its handover: the kernel
+        // addresses both buffers from one bounds origin, so two different ones
+        // would shift the destination by the difference.
+        if (sb.x1 != db.x1 || sb.y1 != db.y1) {
+            *why = "the source and destination bounds start at different pixels";
+            return false;
+        }
         if (sb.y2 <= sb.y1 || db.y2 <= db.y1) {
             *why = "an image with no rows";
             return false;
@@ -442,6 +458,15 @@ private:
             dstPitch % static_cast<int>(sizeof(float)) != 0) {
             throwError("the row pitch is not a positive multiple of 4 bytes");
         }
+        // The belt to ownDeviceBufferUsable's braces: the kernel takes one pitch
+        // and one bounds origin for both buffers, and render() has already
+        // refused a window outside either image.
+        if (srcPitch != dstPitch) {
+            throwError("the source and destination row pitches differ");
+        }
+        if (sb.x1 != db.x1 || sb.y1 != db.y1) {
+            throwError("the source and destination bounds start at different pixels");
+        }
 
         const std::size_t srcBytes = static_cast<std::size_t>(srcPitch) *
                                      static_cast<std::size_t>(sb.y2 - sb.y1);
@@ -470,9 +495,24 @@ private:
                                                   srcPitch / static_cast<int>(sizeof(float)),
                                                   gain, &why);
         // The read back is blocking and on the same in-order queue, so it is both
-        // the copy and the wait; it runs only when the kernel was enqueued.
-        const bool copiedOut = enqueued &&
-                               _ownDevice.readBuffer(dstBuffer, dstBytes, dstHost, &why);
+        // the copy and the wait; it runs only when the kernel was enqueued. One
+        // row per read, inside the window only: the destination buffer was never
+        // seeded with the host image, so reading the whole allocation back would
+        // replace every pixel outside the window with uninitialised device
+        // memory. A window a host asked for is the only part this render owns.
+        bool copiedOut = enqueued;
+        constexpr std::int64_t kPixelBytes = 4 * sizeof(float);
+        const int windowWidth = window.x2 - window.x1;
+        const int windowRows = window.y2 - window.y1;
+        for (int row = 0; row < windowRows && copiedOut; ++row) {
+            const std::int64_t imageRow = static_cast<std::int64_t>(window.y1 - db.y1) + row;
+            const std::int64_t offset = imageRow * dstPitch +
+                                        static_cast<std::int64_t>(window.x1 - db.x1) * kPixelBytes;
+            copiedOut = _ownDevice.readBufferRange(
+                dstBuffer, static_cast<std::size_t>(offset),
+                static_cast<std::size_t>(windowWidth) * kPixelBytes,
+                static_cast<char*>(dstHost) + offset, &why);
+        }
         _ownDevice.releaseBuffer(srcBuffer);
         _ownDevice.releaseBuffer(dstBuffer);
         if (!copiedOut) {

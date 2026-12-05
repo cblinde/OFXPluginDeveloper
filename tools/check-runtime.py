@@ -24,7 +24,8 @@ The third fact is the one a host reports as `Error 1114` and nothing else: which
 CUDA major a provider expects. Its import names carry it (`cublas64_13.dll`,
 `libcublas.so.12`), so `--require-cuda-major` answers it against a host that ships
 12 or 13 - a 1.20.1 provider needs CUDA 12, which Resolve 21.2 ships; a 1.32.0
-provider is not.
+provider is not. A provider file that cannot be parsed fails that gate by
+name, because an unreadable import table is not a CUDA major.
 
 No ONNX Runtime install, no numpy, no compiler: it reads the files. PE and ELF
 are parsed in the standard library so the same command works on a Windows zip, a
@@ -438,7 +439,15 @@ def blocked(report, require_api, require_plugin, require_cuda_major=None):
                             "%d cannot be checked" % require_cuda_major)
         for entry in cuda:
             if entry.get("error"):
-                continue                    # already named by the plugin gate above
+                # Not a skip: a file whose import table cannot be read is
+                # exactly the file whose CUDA major cannot be checked, and a
+                # gate that passed over it is how a truncated provider is
+                # green in CI while the host refuses it (error 1114).
+                problems.append(
+                    "%s: unreadable (%s), so --require-cuda-major %d cannot "
+                    "be checked"
+                    % (entry["name"], entry["error"], require_cuda_major))
+                continue
             major = provider_cuda_major(entry)
             if major is None:
                 problems.append(
@@ -745,6 +754,19 @@ def self_test():
         expect("exit status when the majors agree",
                quiet([os.path.join(base, "cuda12"), "--require-cuda-major", "12"])[0],
                0)
+
+        # A provider file that cannot be parsed at all: the gate above used to
+        # `continue`, so a truncated DLL printed "every gate asked for passed"
+        # and exited 0 - which is how it would load in CI and fail in a host.
+        garbage_root = os.path.join(base, "garbage")
+        write("garbage/bin/onnxruntime_providers_cuda.dll", b"not a PE file")
+        report = inspect(garbage_root)
+        problems = blocked(report, None, False, 12)
+        expect("an unreadable provider fails the CUDA major gate",
+               bool(problems) and "unreadable" in problems[0]
+               and "cannot be checked" in problems[0], True)
+        expect("exit status on an unreadable provider and a major gate",
+               quiet([garbage_root, "--require-cuda-major", "12"])[0], 1)
 
         # A 1.20.1 provider: one export, and a header that predates the V2 API.
         legacy_root = os.path.join(base, "legacy")

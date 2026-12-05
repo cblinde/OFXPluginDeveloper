@@ -8,7 +8,7 @@
 // same arrangement as IsVec4Addressable() in Kernel.cuh: a decision worth
 // trusting is a decision a test can execute.
 //
-// The four gates, in order. Each one can only demote: a host that did not hand
+// The five gates, in order. Each one can only demote: a host that did not hand
 // device pointers is not going to be talked into a CUDA render by an override,
 // because the pixels are not on the device to begin with.
 //
@@ -91,7 +91,7 @@ struct FrameFacts {
     bool inputOnDevice = true;
     /// Work that can run while the kernel does, and that is not pixel work.
     bool hasIndependentCpuTask = false;
-    /// Microseconds-scale cost of the kernel, 0 when not yet known.
+    /// Millisecond-scale cost of the kernel, 0 when not yet known.
     double estimatedKernelMs = 0.0;
     /// Host->Device plus Device->Host for this frame, 0 when not applicable.
     double estimatedCopyMs = 0.0;
@@ -124,7 +124,7 @@ inline double EstimatedKernelMs(std::int64_t pixels)
     return static_cast<double>(pixels) * kKernelNsPerPixel / 1e6;
 }
 
-/// The four gates. Both callers (the plug-in and the test) use this one
+/// The five gates. Both callers (the plug-in and the test) use this one
 /// function; there is no second copy of the rules.
 inline ModeDecision DecideMode(ExecutionMode requested, const FrameFacts& facts)
 {

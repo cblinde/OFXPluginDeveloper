@@ -233,10 +233,11 @@ if [[ -n "${BUNDLE_OFX}" ]]; then
 
   # The same pixel comparison with the plug-in's own tiling engaged: tileSize=16
   # makes the 64x48 window go through RunTiled, so the frame is assembled from
-  # overlapping, feathered tiles. There the comparison is a bound rather than
-  # bit-equality - TileAccumulator blends the overlap, which is exact only when
-  # the overlapping tiles agree bitwise, true at halo >= receptive radius but not
-  # guaranteed by construction. Measured on this model: 0 deviation with halo=2
+  # overlapping data rects whose disjoint cores are stitched. There the comparison
+  # is a bound rather than bit-equality - the model's own per-tile arithmetic
+  # need not group a neighbourhood in the same order as the whole-frame call, and
+  # the harness cannot promise it by construction. Measured on this model: 0
+  # deviation with halo=2
   # and 0.1875 without the context region, so 0.02 leaves an order of magnitude
   # between the check and the failure, and matches the halo-ladder threshold in
   # references/onnx-and-tensorrt.md section 4 ("The halo is measured, not guessed").
@@ -377,8 +378,8 @@ else
   grep -E "ERROR SUMMARY|definitely lost|indirectly lost|possibly lost|still reachable" \
     "${TMP}/vg-contract.log" | sed 's/^==[0-9]*== /  /'
 
-  # The tiled pass allocates the whole accumulator, its halo rings and the
-  # feathering weights, and it is the path a real render of a large frame takes -
+  # The tiled pass allocates the whole accumulator and its halo rings, and it is
+  # the path a real render of a large frame takes -
   # so it gets its own memcheck run rather than being covered by the whole-frame
   # one. Same bound, not bit-equality: see the tolerance note above.
   echo "  tiled render under the same tool:"

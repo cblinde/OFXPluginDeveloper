@@ -51,6 +51,19 @@ not.
 | RGB | `kOfxImageComponentRGB` | 12 B (no alpha!) |
 | Alpha | `kOfxImageComponentAlpha` | 4 B |
 
+**A 16F gain is not rounded to half.** The 16F kernel multiplies the pixel
+converted to float by the float gain and rounds once when it writes the half;
+rounding the gain to half first is a different number for any gain a half cannot
+represent (1.1, 0.7, 2.7), and it made the CPU fallback disagree with the
+kernel by up to one half ULP - 190 of 504 components for gain 1.1, and
+6.10e-05 at 0.10998535, six times the `1e-5` fallback the suite uses
+([`half-gain.log`](../evidence/2026-12-05-review/half-gain.log)). Both paths
+now multiply by the float gain, and
+`templates/minimal-cuda-ofx/test/gpu-kernel-test.cu` checks the kernel against
+the CPU rule at gains 1.1 and 1.3/0.7/2.7/1.05, which is the case that failed
+before ([`before.log`](../evidence/2026-12-05-review/cuda/before.log)) and
+passes after ([`after.log`](../evidence/2026-12-05-review/cuda/after.log)).
+
 Declare what you support in `describe()` (`addSupportedBitDepth`) **and** per
 clip (`addSupportedComponent`), and reject anything else in `render()` with
 `kOfxStatErrUnsupported`. If you accept RGB and then read `p[3]`, you read the

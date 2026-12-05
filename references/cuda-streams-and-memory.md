@@ -354,6 +354,20 @@ workload where the transfer dominates is the second shape of §4.4 and is not
 measured here. The full log, including the 132 MB frames and the identity check,
 is [`async-analysis-copy.log`](../evidence/2026-12-01-windows/async-analysis-copy.log).
 
+**The copy is ordered against the host's stream since 2026-12-05.** The analysis
+copy is enqueued on the plug-in's own `cudaStreamNonBlocking` stream, which is
+not ordered against the host's stream; a host that queued the source's producer
+there (Resolve does for upstream nodes) could still be writing the rows the copy
+reads, and the label would then report statistics for a frame that was not
+finished. `BeginAnalysisFetch` now records a `cudaEventDisableTiming` event on
+the render stream the host supplied - or on the legacy default stream when it
+supplied none - and makes the side stream wait on that event before the copy.
+The kernel is enqueued after the record, so the overlap in the table above
+survives, and the destination frame was never at risk: the kernel runs on the
+host's stream. This is a code change, not a new measurement of the overlap; the
+template's suite ran green with it on 2026-12-05, including the hybrid run that
+takes this path ([`suite.log`](../evidence/2026-12-05-review/cuda/suite.log)).
+
 `testkit/fake_host.cpp` reads back the way the measurement's async half does since
 2026-12-01: with a stream, the copies are enqueued on that stream with
 `cudaMemcpyAsync` and joined by one reused event before a pixel is read, so they

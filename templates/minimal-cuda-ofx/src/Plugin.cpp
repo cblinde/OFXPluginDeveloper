@@ -483,7 +483,7 @@ void GainProcessor::processImagesCuda()
         const std::int64_t fetchBytes = static_cast<std::int64_t>(height) * pitchBytes;
         const char* fetchFrom =
             srcPitch < 0 ? srcOrigin + static_cast<std::int64_t>(height - 1) * srcPitch : srcOrigin;
-        analysisStatus = BeginAnalysisFetch(fetchFrom, fetchBytes, &analysisPixels, &analysisStream);
+        analysisStatus = BeginAnalysisFetch(fetchFrom, _pCudaStream, fetchBytes, &analysisPixels, &analysisStream);
         if (analysisStatus != kLaunchOK) {
             OFX::Log::print("Minimal CUDA Gain: analysis fetch failed: %s",
                             StatusMessage(analysisStatus));

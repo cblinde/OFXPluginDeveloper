@@ -141,7 +141,7 @@ for %%I in ("%TMPDIR%\roi_source.bin") do set "FIXSIZE=%%~zI"
 if not "%FIXSIZE%"=="36864" goto :bad_fixture
 echo   3 x 48 x 64 float32 = %FIXSIZE% bytes
 
-echo == [4/4] twenty-three controls ==
+echo == [4/4] twenty-four controls ==
 set "SRC=%TMPDIR%\roi_source.bin"
 set "ROI=--clip Source --clip Output --concurrency-threads 0 --roi-context --size 64x48 --src ""%SRC%"""
 set "TILED=--clip Source --clip Output --concurrency-threads 0 --roi-context-tolerance 0.02 --size 64x48 --src ""%SRC%"""

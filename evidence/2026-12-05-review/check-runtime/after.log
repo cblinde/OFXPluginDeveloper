@@ -1,0 +1,7 @@
+$ python tools/check-runtime.py build/garbage-provider --require-cuda-major 12
+root: Z:\Tools-DEV\OFXPluginDeveloper_Local\build\garbage-provider
+header: none in this root (a bundle, or a package shipped without headers); the provider facts below still apply
+core: none found
+provider onnxruntime_providers_cuda.dll: unreadable (unrecognised format (neither PE nor ELF))
+FAIL: onnxruntime_providers_cuda.dll: unreadable (unrecognised format (neither PE nor ELF)), so --require-cuda-major 12 cannot be checked
+exit=1

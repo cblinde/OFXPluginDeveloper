@@ -541,7 +541,7 @@ void runZeroCopyCase()
 
 void runDirectKernelCases()
 {
-    std::printf("[5/6] both kernels launched directly (bypassing the launcher)\n");
+    std::printf("[5/6] the kernels launched directly (32F vec4/scalar, 16F)\n");
     const int w = 333;
     const int h = 101;
     const long long pitch = static_cast<long long>(w) * kPixelBytes;
@@ -603,6 +603,110 @@ void runDirectKernelCases()
         } else {
             std::printf("  %-14s %dx%d exact match\n", names[which], w, h);
         }
+    }
+
+    // 16F with gains a half cannot represent (1.1, and a mixed 1.3/0.7/2.7/
+    // 1.05 set): the kernel has to multiply the half pixel converted to float
+    // by the float gain and round once, exactly as the CPU loop does. While the
+    // launcher rounded the gain to half first, this case failed by one half ULP
+    // (row 124): 0.1 * 1.1 is 0x2f09 instead of 0x2f0a.
+    {
+        const int hw = 63;
+        const int hh = 2;
+        const int ox = 1;
+        const int oy = 1;
+        const int boundsW = hw + 2;
+        const int boundsH = hh + 2;
+        const long long halfPitch = static_cast<long long>(boundsW) * 8 + 8;
+        const size_t bytes = static_cast<size_t>(halfPitch) * static_cast<size_t>(boundsH);
+        unsigned char* hsrc = nullptr;
+        unsigned char* hdst = nullptr;
+        void* devSrc = nullptr;
+        void* devDst = nullptr;
+        // Mapped pinned memory, like the zero-copy case above: a kernel on a
+        // discrete GPU cannot read pageable host memory, and that fault is how
+        // this fixture first reported "an illegal memory access".
+        if (cudaHostAlloc(reinterpret_cast<void**>(&hsrc), bytes, cudaHostAllocMapped) !=
+                cudaSuccess ||
+            cudaHostAlloc(reinterpret_cast<void**>(&hdst), bytes, cudaHostAllocMapped) !=
+                cudaSuccess) {
+            std::printf("  FAIL 16F gain: cudaHostAlloc: %s\n",
+                        cudaGetErrorString(cudaGetLastError()));
+            ++g_failures;
+        } else if (cudaHostGetDevicePointer(&devSrc, hsrc, 0) != cudaSuccess ||
+                   cudaHostGetDevicePointer(&devDst, hdst, 0) != cudaSuccess) {
+            std::printf("  FAIL 16F gain: cudaHostGetDevicePointer: %s\n",
+                        cudaGetErrorString(cudaGetLastError()));
+            ++g_failures;
+        } else {
+            const float values[] = { 0.1f, 0.25f, 0.333f, 0.7f, 1.0f, 2.0f, 100.0f, 0.05005f };
+            const int count = static_cast<int>(sizeof(values) / sizeof(values[0]));
+            const float gains[2][4] = {
+                { 1.1f, 1.1f, 1.1f, 1.1f },
+                { 1.3f, 0.7f, 2.7f, 1.05f },
+            };
+            const char* gainNames[2] = { "1.1", "1.3/0.7/2.7/1.05" };
+            __half* srcHalf = reinterpret_cast<__half*>(hsrc);
+            for (size_t i = 0; i < bytes / sizeof(__half); ++i) {
+                srcHalf[i] = __float2half_rn(values[static_cast<int>(i) % count]);
+            }
+            const unsigned char* srcOrigin =
+                hsrc + static_cast<long long>(oy) * halfPitch + static_cast<long long>(ox) * 8;
+            const unsigned char* srcDevice = static_cast<const unsigned char*>(devSrc) +
+                                             static_cast<long long>(oy) * halfPitch +
+                                             static_cast<long long>(ox) * 8;
+            const unsigned char* dstHostOrigin =
+                hdst + static_cast<long long>(oy) * halfPitch + static_cast<long long>(ox) * 8;
+            const long long rowHalves = halfPitch / 2; // bytes per row / 2 bytes per half
+            const __half* s = reinterpret_cast<const __half*>(srcOrigin);
+            for (int which = 0; which < 2; ++which) {
+                std::memset(hdst, 0x7f, bytes);
+                void* dstDevice = static_cast<unsigned char*>(devDst) +
+                                  static_cast<long long>(oy) * halfPitch +
+                                  static_cast<long long>(ox) * 8;
+                ++g_launches;
+                const int status = mcofx::LaunchGainRGBA16F(
+                    nullptr, srcDevice, dstDevice, hw, hh, halfPitch, halfPitch, gains[which]);
+                if (status != mcofx::kLaunchOK) {
+                    std::printf("  FAIL 16F gain %s: %s\n", gainNames[which],
+                                mcofx::StatusMessage(status));
+                    ++g_failures;
+                    continue;
+                }
+                const int sync = mcofx::WaitForDefaultStream();
+                if (sync != 0) {
+                    std::printf("  FAIL 16F gain %s: sync failed: %s\n", gainNames[which],
+                                mcofx::StatusMessage(sync));
+                    ++g_failures;
+                    continue;
+                }
+                const __half* d = reinterpret_cast<const __half*>(dstHostOrigin);
+                long long bad = 0;
+                g_components += static_cast<long long>(hw) * hh * 4;
+                for (int y = 0; y < hh; ++y) {
+                    for (int x = 0; x < hw * 4; ++x) {
+                        const int c = x % 4;
+                        const __half expected = __float2half_rn(
+                            __half2float(s[static_cast<long long>(y) * rowHalves + x]) *
+                            gains[which][c]);
+                        if (__half_as_ushort(d[static_cast<long long>(y) * rowHalves + x]) !=
+                            __half_as_ushort(expected)) {
+                            ++bad;
+                        }
+                    }
+                }
+                if (bad != 0) {
+                    std::printf("  FAIL 16F gain %s: %lld components differ\n",
+                                gainNames[which], bad);
+                    ++g_failures;
+                } else {
+                    std::printf("  %-14s %dx%d gain %s exact match\n", "16F (direct)", hw, hh,
+                                gainNames[which]);
+                }
+            }
+        }
+        if (hsrc != nullptr) cudaFreeHost(hsrc);
+        if (hdst != nullptr) cudaFreeHost(hdst);
     }
     cudaFree(src);
     cudaFree(dst);

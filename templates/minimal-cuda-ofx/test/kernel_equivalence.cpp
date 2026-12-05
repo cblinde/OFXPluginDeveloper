@@ -10,7 +10,8 @@
 //      pitches - the cases where choosing the vector kernel would fault.
 //   2. GainKernelRGBA32FVec4 vs GainKernelRGBA32FScalar, byte for byte, over
 //      widths 0-63 (all four width % 4 classes), odd sizes and odd origins.
-//   3. GainKernelRGBA16FHalf4 against a reference that rounds the same way, over
+//   3. GainKernelRGBA16FHalf4 against the CPU rule (the pixel converted to
+//      float, multiplied by the float gain, rounded once), over
 //      the frame shapes an earlier hardware run measured (1920x1080, 1919x1081
 //      with and without a 64-byte pad, 63x1, 1x1) and over the widths where the
 //      boundary check matters.
@@ -394,10 +395,10 @@ struct HalfShape {
     bool tabulate; // print one line per shape in the summary table
 };
 
-/// Runs one shape and returns its mismatch count. `gain` is in halves already,
-/// because the kernel takes halves: the reference has to see the same operands.
-int runHalfShape(const HalfShape& shape, const __half2 gainRG, const __half2 gainBA,
-                 const __half g[4])
+/// Runs one shape and returns its mismatch count. `g` is the float gain, which
+/// is what the launcher and the CPU loop multiply by: rounding it to half first
+/// is the difference row 124 fixed.
+int runHalfShape(const HalfShape& shape, const float g[4])
 {
     const int boundsW = shape.w + 2;
     const int boundsH = shape.h + 2;
@@ -438,7 +439,7 @@ int runHalfShape(const HalfShape& shape, const __half2 gainRG, const __half2 gai
 
     emulate(shape.w, shape.h, [&] {
         GainKernelRGBA16FHalf4(asHalf(srcOrigin), asHalf(dstOrigin), shape.w, shape.h, pitch,
-                               pitch, gainRG, gainBA);
+                               pitch, make_float4(g[0], g[1], g[2], g[3]));
     });
 
     // Reference: the same conversion and the same single rounding, per half.
@@ -447,7 +448,7 @@ int runHalfShape(const HalfShape& shape, const __half2 gainRG, const __half2 gai
         const __half* s = asHalf(srcOrigin + static_cast<long long>(y) * pitch);
         const __half* d = asHalf(dstOrigin + static_cast<long long>(y) * pitch);
         for (int x = 0; x < shape.w * 4; ++x) {
-            const float product = __half2float(s[x]) * __half2float(g[x % 4]);
+            const float product = __half2float(s[x]) * g[x % 4];
             const __half expected = __float2half_rn(product);
             if (d[x].bits != expected.bits) {
                 ++wrong;
@@ -494,11 +495,7 @@ void testHalfKernel()
 {
     std::printf("[3/6] 16F half kernel, over the frame shapes an earlier run measured\n");
 
-    const float gainF[4] = { 1.75f, 0.5f, 2.25f, 1.0f };
-    const __half g[4] = { __float2half_rn(gainF[0]), __float2half_rn(gainF[1]),
-                          __float2half_rn(gainF[2]), __float2half_rn(gainF[3]) };
-    const __half2 gainRG = __halves2half2(g[0], g[1]);
-    const __half2 gainBA = __halves2half2(g[2], g[3]);
+    const float g[4] = { 1.75f, 0.5f, 2.25f, 1.0f };
 
     // The shapes from evidence/2026-11-26-windows/kernel-shapes.log, at the
     // pitch a 16F frame has (8 bytes per pixel): the odd width and the padded
@@ -514,7 +511,7 @@ void testHalfKernel()
     long shapes = 0;
     long wrong = 0;
     for (const HalfShape& shape : measured) {
-        wrong += runHalfShape(shape, gainRG, gainBA, g);
+        wrong += runHalfShape(shape, g);
         ++shapes;
     }
 
@@ -526,7 +523,7 @@ void testHalfKernel()
     for (int w : widths) {
         for (int h : heights) {
             for (int pad : pads) {
-                wrong += runHalfShape(HalfShape{ w, h, pad, "boundary", false }, gainRG, gainBA, g);
+                wrong += runHalfShape(HalfShape{ w, h, pad, "boundary", false }, g);
                 ++shapes;
             }
         }
@@ -553,14 +550,14 @@ void testHalfKernel()
         unsigned char* dstOrigin = dst + static_cast<long long>(boundsH - 2) * pitch + 8;
         emulate(flipped.w, flipped.h, [&] {
             GainKernelRGBA16FHalf4(asHalf(srcOrigin), asHalf(dstOrigin), flipped.w, flipped.h,
-                                   -pitch, -pitch, gainRG, gainBA);
+                                   -pitch, -pitch, make_float4(g[0], g[1], g[2], g[3]));
         });
         int bad = 0;
         for (int y = 0; y < flipped.h; ++y) {
             const __half* s = asHalf(srcOrigin - static_cast<long long>(y) * pitch);
             const __half* d = asHalf(dstOrigin - static_cast<long long>(y) * pitch);
             for (int x = 0; x < flipped.w * 4; ++x) {
-                const __half expected = __float2half_rn(__half2float(s[x]) * __half2float(g[x % 4]));
+                const __half expected = __float2half_rn(__half2float(s[x]) * g[x % 4]);
                 if (d[x].bits != expected.bits) ++bad;
             }
         }

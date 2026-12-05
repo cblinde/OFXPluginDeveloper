@@ -159,7 +159,7 @@ int main()
                DecideMode(ExecutionMode::Auto, facts).mode);
     }
     {
-        // The same rule at 4K RGBA32F: 64 MiB per frame, so 128 MiB plus headroom.
+        // The same rule at 4K RGBA32F: 126.6 MiB per frame, so 253.1 MiB plus headroom.
         mcofx::FrameFacts facts = Viable4k();
         facts.frameBytes = 3840LL * 2160LL * 4LL * 4LL;
         facts.deviceFreeBytes = 2LL * facts.frameBytes; // no room for the headroom

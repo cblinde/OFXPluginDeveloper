@@ -24,8 +24,9 @@ rem
 rem Environment:
 rem   SUITE_THREADS  4 (default) | random - concurrent render threads
 rem
-rem Exit status: 0 both paths passed, 1 a check failed, 2 no OpenCL device on this
-rem machine, so the suite did not run - 2 is not a pass and the log says so.
+rem Exit status: 0 both paths passed, 1 a check failed (a missing toolchain is
+rem one), 77 no OpenCL device on this machine, so the suite did not run - 77 is
+rem not a pass and the log says so.
 rem ---------------------------------------------------------------------------
 setlocal EnableExtensions EnableDelayedExpansion
 set "HERE=%~dp0"
@@ -75,9 +76,11 @@ for /d %%D in ("%ProgramFiles(x86)%\Microsoft Visual Studio\18\BuildTools" "%Pro
 )
 if not defined VCVARS (
   echo error: no vcvars64.bat found; run from a Developer Command Prompt
-  exit /b 2
+  rem A missing toolchain is a failure of this run, not a machine without a
+  rem device: 77 is reserved for that one, so it cannot be read as a green run.
+  exit /b 1
 )
-call "%VCVARS%" >nul || exit /b 2
+call "%VCVARS%" >nul || exit /b 1
 
 echo.
 echo.
@@ -170,10 +173,10 @@ echo [6/7] running the OpenCL suite against %OFX_FILE%
 echo   loader : %OPENCL_LOADER_LIB% (default OpenCL.dll from the driver)
 "%SUITE%" "%OFX_FILE%"
 set "SUITE_STATUS=%ERRORLEVEL%"
-if "%SUITE_STATUS%"=="2" (
-  echo no OpenCL device on this machine: the suite did not run ^(not a pass^)
+if "%SUITE_STATUS%"=="77" (
+  echo no OpenCL device on this machine: the suite did not run ^(not a pass, 77^)
 )
-if not "%SUITE_STATUS%"=="0" if not "%SUITE_STATUS%"=="2" (
+if not "%SUITE_STATUS%"=="0" if not "%SUITE_STATUS%"=="77" (
   echo error: the OpenCL suite failed with exit %SUITE_STATUS%
   exit /b 1
 )

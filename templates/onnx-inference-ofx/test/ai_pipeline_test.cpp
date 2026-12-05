@@ -395,7 +395,7 @@ void TestTiling(aiofx::ModelRunner& runner, const std::vector<float>& planar,
               clampDiff);
     }
 
-    std::printf("[4/4] negative controls: wrong blending, negative halo, bad rect\n");
+    std::printf("[4/4] negative controls: no halo, negative halo, bad rect\n");
     aiofx::TiledOptions opts;
     opts.tileSize = 13;
     opts.halo = 0;
@@ -409,7 +409,7 @@ void TestTiling(aiofx::ModelRunner& runner, const std::vector<float>& planar,
     std::vector<float> tile(static_cast<size_t>(3) * 4 * 4, 0.0f);
     bool refused = false;
     try {
-        acc.Add(aiofx::TileRect{ 0, 0, 4, 4 }, aiofx::TileRect{ 0, 0, 6, 6 }, tile.data(), 3, 1);
+        acc.Add(aiofx::TileRect{ 0, 0, 4, 4 }, aiofx::TileRect{ 0, 0, 6, 6 }, tile.data(), 3);
     } catch (const std::invalid_argument&) {
         refused = true;
     }

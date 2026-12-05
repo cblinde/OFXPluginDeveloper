@@ -29,7 +29,7 @@
 # variant without needing the ONNX template's model or bundle.
 #
 # ../run-tests.sh runs this after the template suites, and its Windows
-# counterpart - run-negative-controls.bat, the same twenty-three controls built with
+# counterpart - run-negative-controls.bat, the same twenty-four controls built with
 # MSVC - after them on that platform. Both exit 0 when every fault is caught, so
 # neither turns a green run red; run-tests.sh skips this stage by name when no C
 # compiler is installed rather than pretending it ran. Run it directly to read
@@ -193,37 +193,11 @@ run_pass()
   echo "  passed, as a plug-in following the pattern must"
 }
 
-# A pass that has to say something: the two-factory and allocation controls are not
-# proven by exit 0 alone. A host that answered the first registered plug-in while it
-# was asked for the second would pass run_pass, and an allocation failure that
-# produced the right status without a line would too, so the output must name it.
-run_pass_mentioning()
-{
-  local title="$1" expected="$2"; shift 2
-  local output status
-  output="$("${BIN}" "$@" 2>&1)"
-  status=$?
-  printf '
---- negative control: %s ---
-' "${title}"
-  printf '%s
-' "${output}" | sed 's/^/  /'
-  if [[ ${status} -ne 0 ]]; then
-    echo "  CONTROL FAILED: the harness rejected the passing half of the pair" >&2
-    fail=1
-    return
-  fi
-  if [[ "${output}" != *"${expected}"* ]]; then
-    echo "  CONTROL FAILED: the run passed but never said '${expected}'" >&2
-    fail=1
-    return
-  fi
-  echo "  passed and named: ${expected}"
-}
-
-# A pass that also has to name a line: without that, a check could pass because it
-# silently did something else - which is exactly the failure a skip is meant to
-# prevent.
+# A pass that also has to name a line: exit 0 alone would let a host that
+# answered the first registered plug-in pass while it was asked for the second, and
+# an allocation failure that produced the right status without a line would pass
+# too. Without the line, a check could pass because it silently did something
+# else - which is exactly the failure a skip is meant to prevent.
 run_pass_mentioning()
 {
   local title="$1" needle="$2"; shift 2

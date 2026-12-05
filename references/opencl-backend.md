@@ -64,12 +64,25 @@ and it can only demote, because with `opencl=0` the pixels are host memory:
 - a row pitch of 0 or less (a bottom-up image) - `a negative row pitch`;
 - a pitch that is not a multiple of `sizeof(float)` - `a row pitch that is not a
   multiple of 4 bytes`;
+- a source and destination pitch that differ - `the source and destination row
+  pitches differ` (the buffer kernel takes one pitch for both images, the rule
+  `PathDecision.h` already applies to the host-queue handover);
+- bounds that start at different pixels - `the source and destination bounds
+  start at different pixels` (the kernel addresses both buffers from one origin);
 - an image with no rows - `an image with no rows`;
 - no `kOfxImagePropData` - `no host pixel buffer`.
 
 The label then reads `CPU - the plug-in's own device cannot take this buffer:
 <why>` instead of `CPU - the plug-in's own OpenCL device`, so the reason a frame
 stayed on the CPU is in the report and not in a guess.
+
+The read back is one render-window row at a time (`Device::readBufferRange`, at
+`(offsetY + row) * dstPitch + offsetX * 16`), because the destination buffer is
+never seeded with the host image: a blocking read of the whole allocation would
+replace every pixel outside the window with uninitialised device memory, and the
+other two paths (the CPU loop and the host's queue) leave those pixels alone.
+That is row 126's first defect; the second is the pitch and origin above.
+The suite's `[5b/9]` and `[5c/9]` cases render exactly those two handovers.
 
 A failure inside the device path (a refused context, a driver error, a read back
 that does not complete) is thrown as `kOfxStatErrUnsupported` with the driver's
@@ -121,18 +134,33 @@ kept and loaded on the next session:
 with MSVC 14.50 and the driver's own loader, on platform `NVIDIA CUDA` and device
 `NVIDIA GeForce RTX 3060 (OpenCL 3.0 CUDA)`:
 
-- `opencl_suite`: **39 checks, 0 failed**. Case `[3/9]`, "the plug-in's own
-  device, with the host offering no queue", renders with `opencl=0` and no
-  `pOpenCLCmdQ`, answers `kOfxStatOK`, and the frame is the source times two bit
-  for bit while the `cl_mem` the host had ready stays untouched; the label reads
-  `OpenCL - the plug-in's own OpenCL device (NVIDIA CUDA / NVIDIA GeForce RTX
-  3060 (OpenCL 3.0 CUDA))`.
+- `opencl_suite`: **54 checks, 0 failed** after row 126's fix. Case `[3/9]`,
+  "the plug-in's own device, with the host offering no queue", renders with
+  `opencl=0` and no `pOpenCLCmdQ`, answers `kOfxStatOK`, and the frame is the
+  source times two bit for bit while the `cl_mem` the host had ready stays
+  untouched; the label reads `OpenCL - the plug-in's own OpenCL device (NVIDIA
+  CUDA / NVIDIA GeForce RTX 3060 (OpenCL 3.0 CUDA))`. `[5b/9]` renders a window
+  (`9,6..37,33`) through the own device and requires the previous frame outside
+  it; `[5c/9]` insets the source by 2 pixels, so its pitch and bounds origin
+  differ from the destination's, requires the CPU demotion (`cannot take this
+  buffer`, the pitch reason) and the correct frame. On the old code the same
+  suite reported **54 checks, 4 failed** (29, 35, 36, 37): the outside-window
+  pixels, both inset checks and the label. Logs:
+  [`suite-before.log`](../evidence/2026-12-05-review/opencl/suite-before.log) and
+  [`after.log`](../evidence/2026-12-05-review/opencl/after.log).
+- exit status: no OpenCL device is **77**, not 2, in both runners and in the
+  suite; a missing toolchain, or `RUN_VALGRIND=1` with valgrind absent, is 1.
+  `run-tests.sh`, `windows.yml` and `linux.yml` map only 77 to a named hole,
+  and the Windows step compares `%ERRORLEVEL%` exactly (`if errorlevel 2` is also
+  true for 3). The runner really returned 77 with a loader path that does not
+  exist ([`bat-no-device.log`](../evidence/2026-12-05-review/opencl/bat-no-device.log)),
+  and the suite alone returns 77 with `OPENCL_LOADER_LIB` pointing nowhere.
 - `opencl_path_test`: **31 checks, 0 failed**, with no device, no loader and no
   SDK - every row of the table in §1, including the refusal.
 - the contract harness: **124 x 3, 0 failed** and **100** on the forced-CPU
   profile.
 - the cache: the first run wrote two binaries into the cache directory (2025 and
-  2969 bytes); a second run of the same suite rendered the same 39 checks with
+  2969 bytes); a second run of the same suite rendered the same checks with
   the exact frame and left both files' bytes and timestamps unchanged, so it
   loaded them instead of compiling
   ([`opencl-program-cache.log`](../evidence/2026-12-05-windows/opencl-own-device/opencl-program-cache.log)).
@@ -142,7 +170,7 @@ Both logs are one pass:
 and its machine-readable summary
 [`opencl-own-device.json`](../evidence/2026-12-05-windows/opencl-own-device/opencl-own-device.json),
 and the repository's own gate ran the same runner in the same pass: `./run-tests.sh`
-exits 0 with `opencl_suite: 39 checks, 0 failed` inside
+exits 0 with its own `opencl_suite` line inside
 [`run-tests-full.log`](../evidence/2026-12-05-windows/opencl-own-device/run-tests-full.log),
 so the checks above are the checks `./run-tests.sh` and CI make.
 

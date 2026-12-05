@@ -354,7 +354,7 @@ report_skipped_opencl() {
   echo "------------------------------------------------------------------"
   echo "NOT A PASS: templates/minimal-opencl-ofx - NOT VERIFIED"
   echo "  No OpenCL platform or device: the plug-in was built and its artifact"
-  echo "  checked, and the suite exited 2 without rendering anything through a"
+  echo "  checked, and the suite exited 77 without rendering anything through a"
   echo "  queue. The counts above do not cover its device path, so this run is not"
   echo "  evidence that the device path works."
   echo "  Close it with: apt install pocl-opencl-icd libpocl2-common"
@@ -578,9 +578,9 @@ if [[ "${windows}" == "1" ]]; then
 
   echo
   echo "== test: minimal-opencl-ofx (build, artifact, contract, OpenCL suite) =="
-  # Exit 2 means "no OpenCL device on this machine", which the runner prints as
-  # NOT A PASS. It is not a build failure, so the run continues and the summary
-  # carries the distinction instead of the exit code deciding it.
+  # Exit 77 means "no OpenCL device on this machine", which the runner prints
+  # as NOT A PASS. It is not a build failure, so the run continues and the
+  # summary carries the distinction instead of the exit code deciding it.
   set +e
   cmd //c "$(cygpath -w "${ROOT}/templates/minimal-opencl-ofx/test/run-tests.bat")"
   opencl_win=$?
@@ -629,7 +629,7 @@ if [[ "${windows}" == "1" ]]; then
   # machine has none.
   if [[ "${opencl_win:-0}" == "0" ]]; then
     echo "  OpenCL device suite             (minimal-opencl-ofx, contract_test + opencl_suite)"
-  elif [[ "${opencl_win:-0}" == "2" ]]; then
+  elif [[ "${opencl_win:-0}" == "77" ]]; then
     echo "  NOT RUN: OpenCL device suite    (minimal-opencl-ofx: no OpenCL device)"
   else
     echo "  FAILED: OpenCL device suite     (minimal-opencl-ofx, exit ${opencl_win})"
@@ -656,15 +656,15 @@ if [[ "${windows}" == "1" ]]; then
   report_skipped_onnx
   report_skipped_vulkan
   report_skipped_gpu
-  if [[ "${opencl_win:-0}" == "2" ]]; then
+  if [[ "${opencl_win:-0}" == "77" ]]; then
     opencl="no-device"
   fi
   require_onnx_in_ci
   require_opencl_in_ci
-  # 2 is "no device on this machine", which the summary already names; anything
+  # 77 is "no device on this machine", which the summary already names; anything
   # else non-zero is a failed suite and has to leave the script red - which under
   # --keep-going means recorded now and reported after the summary.
-  if [[ "${opencl_win:-0}" != "0" && "${opencl_win:-0}" != "2" ]]; then
+  if [[ "${opencl_win:-0}" != "0" && "${opencl_win:-0}" != "77" ]]; then
     if [[ "${KEEP_GOING}" == "1" ]]; then
       record_failure "minimal-opencl-ofx (exit ${opencl_win})"
     else
@@ -711,8 +711,8 @@ echo "== compile check: minimal-cuda-ofx with CPU_ONLY=1 =="
 run_template "minimal-cuda-ofx CPU_ONLY=1" posix_cpu_only
 
 # The OpenCL template asks the machine for a device, and a machine without one
-# has not failed - it has not run the suite. Exit 2 is the suite's word for that,
-# so it becomes a named hole below instead of a red run.
+# has not failed - it has not run the suite. Exit 77 is the suite's word for
+# that, so it becomes a named hole below instead of a red run.
 echo
 echo "== test: minimal-opencl-ofx (build, artifact, OpenCL suite) =="
 opencl="ran"
@@ -720,7 +720,7 @@ set +e
 "${ROOT}/templates/minimal-opencl-ofx/test/run-tests.sh"
 status=$?
 set -e
-if [[ "${status}" == "2" ]]; then
+if [[ "${status}" == "77" ]]; then
   opencl="no-device"
 elif [[ "${status}" != "0" ]]; then
   if [[ "${KEEP_GOING}" == "1" ]]; then

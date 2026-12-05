@@ -1,0 +1,48 @@
+$ PATH=build/stub/bin:$PATH STUB_SHAPE=two STUB_NEEDED=ok sh scripts/check-artifact.sh build/stub/fake.ofx
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents (allowed: libc.so.* libm.so.* libpthread.so.* libdl.so.* librt.so.* libgcc_s.so.* libstdc++.so.* ld-linux*.so.* linux-vdso.so.* libcudart.so.* libonnxruntime.so.* $ORIGIN/*):
+    libc.so.6
+    libstdc++.so.6
+    libonnxruntime.so.1
+exit=0
+
+$ PATH=build/stub/bin:$PATH STUB_SHAPE=three STUB_NEEDED=ok sh scripts/check-artifact.sh build/stub/fake.ofx
+  exports: 3 (OfxGetNumberOfPlugins, OfxGetPlugin, OfxSetHost)
+  dependents (allowed: libc.so.* libm.so.* libpthread.so.* libdl.so.* librt.so.* libgcc_s.so.* libstdc++.so.* ld-linux*.so.* linux-vdso.so.* libcudart.so.* libonnxruntime.so.* $ORIGIN/*):
+    libc.so.6
+    libstdc++.so.6
+    libonnxruntime.so.1
+exit=0
+
+$ PATH=build/stub/bin:$PATH STUB_SHAPE=leak STUB_NEEDED=ok sh scripts/check-artifact.sh build/stub/fake.ofx
+FAIL: nm reports 3 strong text exports, and the third is not OfxSetHost
+      OfxSetHost is the only optional export a plug-in may add (ofxCore.h:577)
+OfxGetNumberOfPlugins
+OfxGetPlugin
+_ZN3OFX4LeakE
+exit=1
+
+$ PATH=build/stub/bin:$PATH STUB_SHAPE=two STUB_NEEDED=bad sh scripts/check-artifact.sh build/stub/fake.ofx
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents (allowed: libc.so.* libm.so.* libpthread.so.* libdl.so.* librt.so.* libgcc_s.so.* libstdc++.so.* ld-linux*.so.* linux-vdso.so.* libcudart.so.* libonnxruntime.so.* $ORIGIN/*):
+    libc.so.6
+    libstdc++.so.6
+FAIL: unexpected dependency at load time: libweird.so.1
+      not one of: libc.so.* libm.so.* libpthread.so.* libdl.so.* librt.so.* libgcc_s.so.* libstdc++.so.* ld-linux*.so.* linux-vdso.so.* libcudart.so.* libonnxruntime.so.* $ORIGIN/*
+FAIL: the bundle depends on a library the loader is not expected to find
+      bundle a runtime beside the .ofx and resolve it through RUNPATH=$ORIGIN
+exit=1
+
+$ PATH=build/stub/bin:$PATH STUB_SHAPE=missing STUB_NEEDED=ok sh scripts/check-artifact.sh build/stub/fake.ofx
+FAIL: not exported as a strong definition: OfxGetPlugin
+exit=1
+
+$ sh scripts/check-artifact.sh build/stub/fake.ofx   # no binutils on PATH: the named skip
+  artifact: skipped (nm not found on PATH)
+  dependents: skipped (readelf not found on PATH)
+exit=0
+
+$ sh scripts/check-artifact.sh build/stub/fake.ofx --strict   # a build must not report success
+check-artifact: FAILED - nm not found
+  looked on PATH and under $CROSS_COMPILE. Install binutils.
+exit=3

@@ -94,33 +94,17 @@ TileRect Expand(const TileRect& r, int halo, int width, int height)
     return TileRect{ x0, y0, x1 - x0, y1 - y0 };
 }
 
-float EdgeWeight(int indexInData, int dataExtent, bool atImageStart, bool atImageEnd, int halo)
-{
-    if (halo <= 0) {
-        return 1.0f;
-    }
-    const int fromStart = atImageStart ? halo : indexInData;
-    const int fromEnd = atImageEnd ? halo : (dataExtent - 1 - indexInData);
-    const int distance = std::min(fromStart, fromEnd);
-    if (distance >= halo) {
-        return 1.0f;
-    }
-    return static_cast<float>(distance + 1) / static_cast<float>(halo);
-}
-
 TileAccumulator::TileAccumulator(int width, int height, int channels)
     : _width(width > 0 ? width : 0)
     , _height(height > 0 ? height : 0)
     , _channels(channels > 0 ? channels : 0)
     , _acc(static_cast<size_t>(_width) * static_cast<size_t>(_height) *
                static_cast<size_t>(_channels), 0.0f)
-    , _weight(static_cast<size_t>(_width) * static_cast<size_t>(_height) *
-                  static_cast<size_t>(_channels), 0.0f)
 {
 }
 
 void TileAccumulator::Add(const TileRect& data, const TileRect& core, const float* planar,
-                          int channels, int halo)
+                          int channels)
 {
     // The planes are sized by the constructor. Writing more channels than that
     // would index past them, which is how a four-channel model would corrupt
@@ -140,25 +124,22 @@ void TileAccumulator::Add(const TileRect& data, const TileRect& core, const floa
             "TileAccumulator: core rect must lie inside the data rect and the image");
     }
     const size_t dataPlane = static_cast<size_t>(data.w) * static_cast<size_t>(data.h);
-    const bool startX = data.x == 0;
-    const bool endX = data.x + data.w == _width;
-    const bool startY = data.y == 0;
-    const bool endY = data.y + data.h == _height;
+    const size_t framePlane = static_cast<size_t>(_width) * static_cast<size_t>(_height);
 
+    // Only the core rect is read out of `planar`: the tiles' data rects overlap
+    // by the halo, but their cores do not, so each pixel is copied exactly once
+    // and no weight is applied or divided out again.
     for (int y = core.y; y < core.y + core.h; ++y) {
         const int iy = y - data.y;
-        const float wy = EdgeWeight(iy, data.h, startY, endY, halo);
         for (int x = core.x; x < core.x + core.w; ++x) {
             const int ix = x - data.x;
-            const float w = wy * EdgeWeight(ix, data.w, startX, endX, halo);
             const size_t src = static_cast<size_t>(iy) * static_cast<size_t>(data.w) +
                                static_cast<size_t>(ix);
             const size_t dst = static_cast<size_t>(y) * static_cast<size_t>(_width) +
                                static_cast<size_t>(x);
             for (int c = 0; c < channels; ++c) {
-                _acc[static_cast<size_t>(c) * static_cast<size_t>(_width) * static_cast<size_t>(_height) + dst] +=
-                    planar[static_cast<size_t>(c) * dataPlane + src] * w;
-                _weight[static_cast<size_t>(c) * static_cast<size_t>(_width) * static_cast<size_t>(_height) + dst] += w;
+                _acc[static_cast<size_t>(c) * framePlane + dst] =
+                    planar[static_cast<size_t>(c) * dataPlane + src];
             }
         }
     }
@@ -166,12 +147,7 @@ void TileAccumulator::Add(const TileRect& data, const TileRect& core, const floa
 
 void TileAccumulator::Resolve(float* planarOut) const
 {
-    const size_t total = static_cast<size_t>(_width) * static_cast<size_t>(_height) *
-                         static_cast<size_t>(_channels);
-    for (size_t i = 0; i < total; ++i) {
-        const float w = _weight[i];
-        planarOut[i] = w > 0.0f ? _acc[i] / w : 0.0f;
-    }
+    std::copy(_acc.begin(), _acc.end(), planarOut);
 }
 
 void PackMaskFromAlpha(const float* rgba, long long rowBytes, int x0, int y0, int w, int h,
@@ -237,7 +213,7 @@ void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, i
         return;
     }
     if (tiles.size() == 1 && halo <= 0) {
-        // Nothing to blend and nothing to add: skip the copy through the
+        // Nothing to stitch and nothing to add: skip the copy through the
         // accumulator.
         RunWhole(runner, rgba, channels, width, height, rowBytes, planarOut, unpremultiply,
                  maskFromAlpha);
@@ -253,7 +229,7 @@ void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, i
         out.resize(elements);
         RunRect(runner, rgba, channels, data.x, data.y, data.w, data.h, rowBytes, out.data(),
                 unpremultiply, maskFromAlpha);
-        acc.Add(data, core, out.data(), channels, halo);
+        acc.Add(data, core, out.data(), channels);
     }
     acc.Resolve(planarOut);
 }

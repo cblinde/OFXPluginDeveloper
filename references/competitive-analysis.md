@@ -130,7 +130,8 @@ next reader does not re-open the question **[B]**.
 into one module, which is how one `.ofx` can ship several plug-ins. Every bundle
 this tree builds carries exactly one. The bundle and export checks
 (`scripts/check-artifact.sh`, `testkit/check-ofx-artifact.bat`) look for **two
-strong exports**, not for two registered plug-ins, so the multi-plugin case would
+strong exports** - or three with the optional `OfxSetHost` - not for two registered
+plug-ins, so the multi-plugin case would
 pass the artifact check while the loader saw one id. Cheap to close with a
 negative-control-style stub (row 118 lists it with the other artifact cases).
 

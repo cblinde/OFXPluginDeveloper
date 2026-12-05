@@ -24,6 +24,8 @@
 
 set -euo pipefail
 
+die() { echo "error: $*" >&2; exit 1; }
+
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_TYPE="Release"
 DO_INSTALL=0

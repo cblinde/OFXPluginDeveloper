@@ -83,18 +83,17 @@ __global__ void GainKernelRGBA32FScalar(const float* __restrict__ src,
     d[3] = s[3] * gain.w;
 }
 
-/// The 16F arithmetic: convert both operands to float, multiply, convert back.
+/// The 16F arithmetic: convert the pixel to float, multiply by the float gain,
+/// convert back.
 ///
-/// Both operands are halves, so the product is exact in float (11 + 11
-/// significand bits fit in 24) and the single conversion rounds once - the same
-/// rounding `__hmul2` applies, so this agrees with half arithmetic bit for bit.
-/// That is what lets the emulated harness compare against a float reference
-/// without a tolerance.
-__device__ __forceinline__ __half2 ScaleHalf2(const __half2 v, const __half2 gain)
+/// The gain stays a float: rounding it to half first is a different number for a
+/// gain a half cannot represent (1.1, for example), and the CPU loop multiplies
+/// by the float gain the launcher receives. The single conversion rounds once,
+/// so a float reference can compare without a tolerance (row 124).
+__device__ __forceinline__ __half2 ScaleHalf2(const __half2 v, const float2 gain)
 {
     const float2 f = __half22float2(v);
-    const float2 g = __half22float2(gain);
-    return __floats2half2_rn(f.x * g.x, f.y * g.y);
+    return __floats2half2_rn(f.x * gain.x, f.y * gain.y);
 }
 
 /// Half-precision RGBA: four `__half` per pixel, 8 bytes, two `__half2` loads
@@ -110,8 +109,7 @@ __global__ void GainKernelRGBA16FHalf4(const __half* __restrict__ src,
                                        const int height,
                                        const long long srcPitch,
                                        const long long dstPitch,
-                                       const __half2 gainRG,
-                                       const __half2 gainBA)
+                                       const float4 gain)
 {
     const int x = blockIdx.x * blockDim.x + threadIdx.x;
     const int y = blockIdx.y * blockDim.y + threadIdx.y;
@@ -125,9 +123,11 @@ __global__ void GainKernelRGBA16FHalf4(const __half* __restrict__ src,
     __half2* d = reinterpret_cast<__half2*>(
         reinterpret_cast<char*>(dst) + static_cast<long long>(y) * dstPitch);
 
-    // Pixel x occupies half2 slots 2x (R,G) and 2x+1 (B,A).
-    d[2 * x] = ScaleHalf2(s[2 * x], gainRG);
-    d[2 * x + 1] = ScaleHalf2(s[2 * x + 1], gainBA);
+    // Pixel x occupies half2 slots 2x (R,G) and 2x+1 (B,A). The gain is a
+    // float4, so a gain a half cannot represent is not rounded before the
+    // multiply (row 124).
+    d[2 * x] = ScaleHalf2(s[2 * x], make_float2(gain.x, gain.y));
+    d[2 * x + 1] = ScaleHalf2(s[2 * x + 1], make_float2(gain.z, gain.w));
 }
 
 /// The 8-bit arithmetic: unpack a stored byte, multiply, quantise back.
@@ -351,8 +351,11 @@ extern "C" int LaunchGainRGBA16F(void* hostStream,
     const long long sp = static_cast<long long>(srcPitch);
     const long long dp = static_cast<long long>(dstPitch);
 
-    // The gain goes over as halves because the kernel multiplies half2 pairs:
-    // converting here means the rounding happens once, not per pixel.
+    // The gain goes over as floats. Rounding it to half here changes the
+    // product by up to one half ULP for a gain a half cannot represent, while
+    // the CPU loop multiplies by the float gain the parameter holds; the kernel
+    // rounds once, when it writes the half (row 124).
+    const float4 g = make_float4(gain[0], gain[1], gain[2], gain[3]);
     GainKernelRGBA16FHalf4<<<grid, block, 0, stream>>>(
         static_cast<const __half*>(src),
         static_cast<__half*>(dst),
@@ -360,8 +363,7 @@ extern "C" int LaunchGainRGBA16F(void* hostStream,
         height,
         sp,
         dp,
-        __floats2half2_rn(gain[0], gain[1]),
-        __floats2half2_rn(gain[2], gain[3]));
+        g);
 
     const cudaError_t launch = cudaGetLastError();
     if (launch != cudaSuccess) {
@@ -450,10 +452,16 @@ namespace {
 thread_local void* g_analysisHost = nullptr;
 thread_local std::int64_t g_analysisBytes = 0;
 thread_local cudaStream_t g_analysisStream = nullptr;
+// The event that orders the copy against the host's stream (row 127). Like the
+// stream above it is per thread, created once and never freed: it lives until
+// the process ends, because a static with a destructor would run at
+// DLL_PROCESS_DETACH and break the next load.
+thread_local cudaEvent_t g_orderingEvent = nullptr;
 
 } // namespace
 
 extern "C" int BeginAnalysisFetch(const void* src,
+                                  void* renderStream,
                                   std::int64_t bytes,
                                   void** pinnedHost,
                                   void** sideStream)
@@ -496,6 +504,30 @@ extern "C" int BeginAnalysisFetch(const void* src,
             return static_cast<int>(created);
         }
         g_analysisStream = stream;
+    }
+    if (g_orderingEvent == nullptr) {
+        cudaEvent_t event = nullptr;
+        const cudaError_t created = cudaEventCreateWithFlags(&event, cudaEventDisableTiming);
+        if (created != cudaSuccess) {
+            return static_cast<int>(created);
+        }
+        g_orderingEvent = event;
+    }
+
+    // The copy reads the source; work the host already queued on its stream may
+    // still be writing those rows. A non-blocking stream is not ordered against
+    // another stream, so record where the host's work has reached and make the
+    // side stream wait there before the copy is enqueued. renderStream may be
+    // nullptr (the legacy default stream), which is what the caller passes when
+    // the host supplied no stream. The kernel is enqueued after this function
+    // returns, so the copy and the kernel still overlap (row 127).
+    cudaError_t ordered =
+        cudaEventRecord(g_orderingEvent, reinterpret_cast<cudaStream_t>(renderStream));
+    if (ordered == cudaSuccess) {
+        ordered = cudaStreamWaitEvent(g_analysisStream, g_orderingEvent, 0);
+    }
+    if (ordered != cudaSuccess) {
+        return static_cast<int>(ordered);
     }
 
     // Not synchronised here on purpose: the caller launches the kernel next, and

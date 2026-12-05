@@ -246,7 +246,7 @@ releases are on the record, [`cuda-nvcc-compile.log`](../evidence/2026-11-26-lin
 | --- | --- | --- |
 | `GainKernelRGBA32FVec4` (shipped fast path) | **1 `ld.global.nc.v4.f32` + 1 `st.global.v4.f32`** | 14 registers, 0 spills, 0 stack |
 | `GainKernelRGBA32FScalar` (alignment fallback) | 4 `ld.global.nc.f32` + 4 `st.global.f32` | 14 registers, 0 spills, 0 stack |
-| `GainKernelRGBA16FHalf4` | 2 `ld.global.nc.u32` + 2 `st.global.u32` + 8 `cvt.f32.f16` | 18 registers, 0 spills, 0 stack |
+| `GainKernelRGBA16FHalf4` | 2 `ld.global.nc.u32` + 2 `st.global.u32` + 4 `cvt.f32.f16` | 18 registers, 0 spills, 0 stack |
 | `GainKernelRGBA8` | 4 `ld.global.nc.u8` + 4 `st.global.u8` + 4 `cvt.rni.s32.f32` | 16 registers, 0 spills, 0 stack |
 
 Same register count, same arithmetic, four times fewer memory instructions on

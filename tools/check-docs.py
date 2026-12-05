@@ -190,10 +190,23 @@ NUMBER_WORDS = {
     "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17,
     "eighteen": 18, "nineteen": 19, "twenty": 20,
 }
+# Hyphenated compounds ("twenty-four controls") are the form the harness README
+# and the runners use; a word-only table could not read them, which is why the
+# count in words drifted without a check noticing.
+TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+        "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90}
 
 
 def num(word):
-    return int(word) if word.isdigit() else NUMBER_WORDS[word.lower()]
+    word = word.lower()
+    if word.isdigit():
+        return int(word)
+    if word in NUMBER_WORDS:
+        return NUMBER_WORDS[word]
+    tens, _, unit = word.partition("-")
+    if tens in TENS and unit in NUMBER_WORDS and 1 <= NUMBER_WORDS[unit] <= 9:
+        return TENS[tens] + NUMBER_WORDS[unit]
+    raise KeyError(word)
 
 
 # ---------------------------------------------------------------------------
@@ -1501,9 +1514,13 @@ def tree_counts(root):
     stub_dir = os.path.join(root, "testkit", "negative-controls")
     if os.path.isdir(stub_dir):
         stubs = len([name for name in os.listdir(stub_dir) if name.endswith(".c")])
+    references_dir = os.path.join(root, "references")
+    references = (len([name for name in os.listdir(references_dir)
+                       if name.endswith(".md")])
+                  if os.path.isdir(references_dir) else 0)
     return {"documents": len(markdown_files(root)), "scripts": scripts,
             "workflows": workflows, "controls": controls,
-            "stubs": stubs, "variants": variants}
+            "references": references, "stubs": stubs, "variants": variants}
 
 
 def check_tree_counts(root, files, texts, report):
@@ -1553,6 +1570,40 @@ def check_tree_counts(root, files, texts, report):
                              f"says {match.group(1)} controls but "
                              f"testkit/run-negative-controls.sh runs {counts['controls']}")
 
+            # The harness README and the two runners state the count in words
+            # ("twenty-four controls"), which the digit rule above never read.
+            # The count belongs to the runner, so this is scoped to the files
+            # that describe it.
+            if path in ("testkit/README.md", "references/testing-layers.md"):
+                for match in re.finditer(
+                        r"builds (?:those|the) ([A-Za-z]+(?:-[A-Za-z]+)?) controls"
+                        r"|the same ([A-Za-z]+(?:-[A-Za-z]+)?) controls",
+                        plain, re.I):
+                    word = match.group(1) or match.group(2)
+                    try:
+                        stated = num(word)
+                    except KeyError:
+                        continue
+                    if stated != counts["controls"]:
+                        report.error(path, number,
+                                     f"says {word} controls but "
+                                     f"testkit/run-negative-controls.sh runs "
+                                     f"{counts['controls']}")
+
+            match = re.search(
+                r"\b([A-Za-z]+(?:-[A-Za-z]+)?|\d[\d,]*) single-subject "
+                r"documents?\b", plain, re.I)
+            if match:
+                try:
+                    stated = num(match.group(1))
+                except KeyError:
+                    stated = None
+                if stated is not None and stated != counts["references"]:
+                    report.error(path, number,
+                                 f"says {match.group(1)} single-subject "
+                                 f"documents but references/ holds "
+                                 f"{counts['references']} .md files")
+
             match = re.search(r"\b(\d+) stubs? \+ (\d+) ([a-z]+)-way", plain, re.I)
             if match:
                 ways = match.group(3).lower()
@@ -1581,6 +1632,29 @@ def check_tree_counts(root, files, texts, report):
                         report.error(path, number,
                                      f"says {target.group(1)} is about {stated} lines; "
                                      f"it is {actual}")
+
+
+    # The two runners state the count in their own headers, which are not
+    # markdown files and so are not in the loop above.
+    for relative, pattern in (
+            ("testkit/run-negative-controls.sh",
+             r"the same ([A-Za-z]+(?:-[A-Za-z]+)?) controls built with"),
+            ("testkit/run-negative-controls.bat",
+             r"== \[4/4\] ([A-Za-z]+(?:-[A-Za-z]+)?) controls ==")):
+        candidate = os.path.join(root, relative)
+        if not os.path.exists(candidate):
+            continue
+        match = re.search(pattern, read(candidate))
+        if not match:
+            continue
+        try:
+            stated = num(match.group(1))
+        except KeyError:
+            continue
+        if stated != counts["controls"]:
+            report.error(relative, 1,
+                         f"says {match.group(1)} controls but the runner "
+                         f"invokes {counts['controls']}")
 
 
 # --------------------------------------------------------------- §1 against its log
@@ -2054,7 +2128,15 @@ def selftest():
                         "templates/c/test/run-tests.sh\n",
         "README.md": "| `templates/a/` | the CPU one |\n\nreferences/verification-matrix.tsv\n\n"
                      "There are 2 workflows here.\n\n"
+                     "There are 5 single-subject documents here.\n\n"
                      "The timings are in `references/runtime-comparison.md`.\n",
+        "testkit/README.md":
+            "| `run-negative-controls.sh` | builds those three controls. |\n",
+        "testkit/run-negative-controls.sh":
+            "# the same three controls built with MSVC\n"
+            "run_control \"a\" \"x\"\nrun_pass \"b\" \"y\"\n",
+        "testkit/run-negative-controls.bat":
+            "echo == [4/4] three controls ==\n",
         "AGENTS.md": "# Router\n\nNo scaffold is named here. references/verification-matrix.tsv\n",
         "SKILL.md": "| Copy a scaffold | `templates/a/` |\n\n"
                     "- Not verified: a GPU path inside any host.\n\n"
@@ -2097,7 +2179,15 @@ def selftest():
                      "The CUDA one is `templates/c/`.\n\n"
                      "references/verification-matrix.tsv\n\n"
                      "There are 3 workflows here.\n\n"
+                     "There are 4 single-subject documents here.\n\n"
                      "The timings are in `references/runtime-comparison.md`.\n",
+        "testkit/README.md":
+            "| `run-negative-controls.sh` | builds those two controls. |\n",
+        "testkit/run-negative-controls.sh":
+            "# the same two controls built with MSVC\n"
+            "run_control \"a\" \"x\"\nrun_pass \"b\" \"y\"\n",
+        "testkit/run-negative-controls.bat":
+            "echo == [4/4] two controls ==\n",
         "AGENTS.md": "# Router\n\nCopy `templates/a/`, `templates/b/` or `templates/c/`. "
                      "references/verification-matrix.tsv\n",
         # A row in README covers a and b, a row in SKILL covers c: one document is
@@ -2141,6 +2231,10 @@ def selftest():
         ("SKILL.md", "a gpu path unverified in a host"),
         ("evidence/lonely.log", "no tracked text names this file"),
         ("README.md", "says 2 workflows"),
+        ("README.md", "says 5 single-subject documents"),
+        ("testkit/README.md", "says three controls"),
+        ("testkit/run-negative-controls.sh", "says three controls"),
+        ("testkit/run-negative-controls.bat", "says three controls"),
         ("SKILL.md", "names 'tools/no-such-generator.py', which does not exist"),
         ("references/one.md", "anchor templates/a/CMakeLists.txt:2 points at"),
         ("references/one.md", "says 3 OfxFakeSuiteV1 functions"),
