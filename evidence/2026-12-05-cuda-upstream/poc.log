@@ -1,0 +1,4 @@
+resolve proof of concept (run)
+  validate  pass     1 .ofx, decoders ['ffmpeg']
+  install   pass     C:\Program Files\Common Files\OFX\Plugins\MinimalCudaGain.ofx.bundle
+  launch    pass     pid 31104

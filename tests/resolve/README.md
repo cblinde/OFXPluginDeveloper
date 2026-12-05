@@ -276,11 +276,10 @@ this plug-in's `render()` ran inside Resolve, its float maths survived the host'
 reference itself, so a frame that skipped the render is off by
 `|gain - 1| x value` everywhere. `checks.py` proves that failure - `an undoubled
 frame is caught by the gain check` - because a check that has never failed is a
-check nobody has tested.
-
-What neither run proves: **tiling or multi-resolution** (Resolve's profile asks
-for neither), **parameter round-trips** (no accessor in the API), and the CUDA
-template's stream handling - the GPU half is covered by run 3.
+check nobody has tested. The gain scales the colour channels only; alpha has its
+own gain (default 1.0) and is compared unchanged. That distinction was measured
+the hard way on run 4: the first pass scaled alpha too and failed with `max pixel
+error 191` on a frame whose colour channels were exact to the byte.
 
 **Run 3, the CUDA template (2026-11-26).** The same recipe with
 `templates/minimal-cuda-ofx`, built as `GAIN_DEFAULT=2.0 CUDA_ARCHS=86
@@ -293,6 +292,27 @@ it launches (Resolve does not log what a plug-in prints through
 eight renders declared `CUDA` - seven full frames and one `208x117` window.
 Log: [`resolve-poc-cuda-gain.log`](../../evidence/2026-11-26-windows/resolve-poc-cuda-gain.log),
 script: `../../references/resolve-automation.md` §14.13.
+
+**Run 4, an upstream node and the analysis copy (2026-12-05).** The 4K version of
+run 3, with two stacked CUDA effects at gain 0.5: `--upstream-effect` applies the
+first and `--analysis-log` names the file the plug-in writes its analysis
+statistics to. The frame is the source times 0.25 (`mae 0.0`, `max 0` against the
+scaled reference over 33,177,600 bytes), and the downstream analysis mean is
+twice the final frame's to within 0.0003 in each channel, so the copy read a
+frame the upstream render had finished. All twenty-five renders declared the same
+host stream (`CUDA 3840x2160 stream=00000150DDB61950`, the two analysis windows
+included). Evidence:
+[`report.json`](../../evidence/2026-12-05-cuda-upstream/report.json),
+[`path.log`](../../evidence/2026-12-05-cuda-upstream/path.log),
+[`analysis.log`](../../evidence/2026-12-05-cuda-upstream/analysis.log),
+[`poc.log`](../../evidence/2026-12-05-cuda-upstream/poc.log) for the harness
+failure and [`poc-gui.log`](../../evidence/2026-12-05-cuda-upstream/poc-gui.log)
+for the passing run.
+
+What neither run proves: **tiling or multi-resolution** (Resolve's profile asks
+for neither), **parameter round-trips** (no accessor in the API), and the CUDA
+template's stream handling is now run 4; it renders one frame, so a pipelined
+host is still not measured.
 
 ## The failure path
 

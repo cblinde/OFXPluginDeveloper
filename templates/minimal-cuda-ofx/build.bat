@@ -18,6 +18,8 @@ rem                    or Support\Developer\OpenFX shipped with Resolve)
 rem   CUDA_ARCHS       e.g. 86;89  (default: 75;80;86;89;90[;100;120])
 rem   GAIN_DEFAULT     default gain baked in (default 1.0); set 2.0 so a host
 rem                    cannot skip render()
+rem   ANALYSIS_DEFAULT default for the analysis pass (default 0); set 1 so a
+rem                    host run selects CPU_CUDA_HYBRID without the scripting API
 rem   CPU_ONLY=1       build without CUDA to prove the fallback path
 rem   OFXPLUGIN_BUILD_DIR  build somewhere other than build\ (a second configuration)
 rem   CMAKE_GENERATOR  force a generator (default: newest VS with the C++ toolset,
@@ -149,6 +151,7 @@ rem Always passed, with 1.0 as the fallback: a cached -DGAIN_DEFAULT=2.0 would
 rem otherwise survive every later build, and the contract suite asserts identity at
 rem neutral settings - which a build tree configured for a host proof then fails.
 if defined GAIN_DEFAULT (set "EXTRA=%EXTRA% -DGAIN_DEFAULT=%GAIN_DEFAULT%") else (set "EXTRA=%EXTRA% -DGAIN_DEFAULT=1.0")
+if defined ANALYSIS_DEFAULT (set "EXTRA=%EXTRA% -DANALYSIS_DEFAULT=%ANALYSIS_DEFAULT%") else (set "EXTRA=%EXTRA% -DANALYSIS_DEFAULT=0")
 rem The packaging switch, passed through because this script is the one that pins the
 rem toolset for the .cu compile: a job that called cmake itself would lose that pin
 rem (see the MSVC version guard in CMakeLists.txt). Unset means OFF, which is the

@@ -1,0 +1,131 @@
+{
+  "started": "2026-12-05T22:32:13+00:00",
+  "mode": "run",
+  "steps": [
+    {
+      "name": "validate",
+      "status": "pass",
+      "detail": "1 .ofx, decoders ['ffmpeg']",
+      "seconds": 0.03
+    },
+    {
+      "name": "install",
+      "status": "pass",
+      "detail": "C:\\Program Files\\Common Files\\OFX\\Plugins\\MinimalCudaGain.ofx.bundle",
+      "seconds": 0.0
+    },
+    {
+      "name": "launch",
+      "status": "pass",
+      "detail": "pid 19964"
+    },
+    {
+      "name": "connect",
+      "status": "pass",
+      "detail": "DaVinci Resolve Studio 21.2.1.7",
+      "seconds": 43.23
+    },
+    {
+      "name": "gpu",
+      "status": "pass",
+      "detail": "2026-12-05 23:32:14,077 | Compute API set to automatic, defaulting to CUDA.; 2026-12-05 23:32:14,077 | Selected compute API: CUDA",
+      "seconds": 0.02
+    },
+    {
+      "name": "build",
+      "status": "pass",
+      "detail": "poc: Minimal CUDA Gain on source-4k.png",
+      "seconds": 4.08
+    },
+    {
+      "name": "render",
+      "status": "pass",
+      "detail": "poc00108000.png",
+      "seconds": 7.69
+    },
+    {
+      "name": "check",
+      "status": "pass",
+      "detail": "3840x2160 via ffmpeg, x0.25 mae 0.0 max 0",
+      "seconds": 14.03
+    },
+    {
+      "name": "path",
+      "status": "pass",
+      "detail": "CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 288x162 stream=00000150DDB61950; CUDA 288x162 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 208x117 stream=00000150DDB61950; CUDA 208x117 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950; CUDA 3840x2160 stream=00000150DDB61950"
+    },
+    {
+      "name": "quit",
+      "status": "pass",
+      "detail": "API quit, then the recorded PID",
+      "seconds": 13.56
+    }
+  ],
+  "facts": {
+    "ofx": [
+      "templates\\minimal-cuda-ofx\\build\\bundle\\MinimalCudaGain.ofx.bundle\\Contents\\Win64\\MinimalCudaGain.ofx"
+    ],
+    "source": "build\\resolve\\source-4k.png",
+    "effect": "Minimal CUDA Gain",
+    "upstream_effect": "Minimal CUDA Gain",
+    "decoders": [
+      "ffmpeg"
+    ],
+    "ofx_dir": "C:\\Program Files\\Common Files\\OFX\\Plugins",
+    "reference": "build\\resolve\\source-4k.png",
+    "resolve": "E:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\Resolve.exe"
+  },
+  "gpu": {
+    "compute_api_automatic": true,
+    "lines": [
+      "2026-12-05 23:32:14,077 | Compute API set to automatic, defaulting to CUDA.",
+      "2026-12-05 23:32:14,077 | Selected compute API: CUDA"
+    ]
+  },
+  "effect": {
+    "id": "Open FX/OFX Plugin Developer/Minimal CUDA Gain",
+    "applied": "Minimal CUDA Gain",
+    "upstream": "Minimal CUDA Gain",
+    "on_item": 2,
+    "timeline": "poc"
+  },
+  "image": {
+    "width": 3840,
+    "height": 2160,
+    "channels": 4,
+    "decoder": "ffmpeg",
+    "source_format": "rgb24",
+    "gain": 0.25,
+    "mae": 0.0,
+    "max_pixel": 0,
+    "compared_bytes": 33177600
+  },
+  "declared_paths": [
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 288x162 stream=00000150DDB61950",
+    "CUDA 288x162 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 208x117 stream=00000150DDB61950",
+    "CUDA 208x117 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950",
+    "CUDA 3840x2160 stream=00000150DDB61950"
+  ],
+  "result": "pass"
+}

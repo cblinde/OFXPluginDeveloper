@@ -47,6 +47,14 @@ constexpr int kVersionMinor = 0;
 #endif
 constexpr double kDefaultGain = GAIN_DEFAULT;
 
+// The same lever for the analysis pass: the Resolve scripting API cannot set an
+// OFX parameter either (references/resolve-automation.md §15.5), so a host run
+// that needs CPU_CUDA_HYBRID builds the default in:
+//   cmake -S . -B build -DANALYSIS_DEFAULT=1
+#ifndef ANALYSIS_DEFAULT
+#define ANALYSIS_DEFAULT 0
+#endif
+
 const char* const kPluginIdentifier = "com.ofxplugindeveloper.minimalcudagain";
 const char* const kPluginName = "Minimal CUDA Gain";
 const char* const kPluginGrouping = "OFX Plugin Developer";
@@ -262,6 +270,36 @@ struct AnalysisResult
     double low[4];
     double high[4];
 };
+
+/// One line per analysis pass into $MCOFX_ANALYSIS_LOG: the per-channel mean,
+/// minimum and maximum the CPU read from the pinned source. A host run cannot
+/// read an OFX parameter back (§15.5), so this is the channel that proves what
+/// the analysis copy read - the label only says the pass ran.
+void RecordAnalysis(const char* path, int width, int height, const AnalysisResult& stats)
+{
+    const std::string target = mcofx::env::Value("MCOFX_ANALYSIS_LOG");
+    if (target.empty()) {
+        return;
+    }
+    std::ofstream log(target.c_str(), std::ios::app);
+    if (!log) {
+        return;
+    }
+    log.precision(9);
+    log << path << ' ' << width << 'x' << height << " mean";
+    for (int c = 0; c < 4; ++c) {
+        log << ' ' << stats.mean[c];
+    }
+    log << " min";
+    for (int c = 0; c < 4; ++c) {
+        log << ' ' << stats.low[c];
+    }
+    log << " max";
+    for (int c = 0; c < 4; ++c) {
+        log << ' ' << stats.high[c];
+    }
+    log << '\n';
+}
 
 /// The hybrid's independent CPU work: per-channel mean, minimum and maximum over
 /// the render window, from the pinned host copy BeginAnalysisFetch put there.
@@ -538,6 +576,7 @@ void GainProcessor::processImagesCuda()
                                       .count();
         char text[256];
         if (analysed) {
+            RecordAnalysis("CUDA", width, height, stats);
             std::snprintf(text, sizeof(text),
                           "; analysis %.1f ms, mean %.3f %.3f %.3f %.3f, min %.3f, max %.3f, %lld px",
                           analysisMs,
@@ -966,7 +1005,7 @@ void GainPluginFactory::describeInContext(OFX::ImageEffectDescriptor& desc, OFX:
     analyseParam->setLabels("Analysis pass", "Analysis", "Analysis pass");
     analyseParam->setScriptName(kParamAnalysis);
     analyseParam->setHint("Computes the frame's per-channel statistics on the CPU while the kernel runs");
-    analyseParam->setDefault(false);
+    analyseParam->setDefault(ANALYSIS_DEFAULT != 0);
     analyseParam->setParent(*group);
     page->addChild(*analyseParam);
 

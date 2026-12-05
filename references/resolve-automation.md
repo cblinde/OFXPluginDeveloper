@@ -1253,6 +1253,45 @@ JSON report, poc-2026-11-26T14-49-40+00-00.json, is written beside the other
 runs into the gitignored tests/resolve/reports/ and is not committed; the log
 is the committed half.
 
+**An upstream node, and the analysis copy (2026-12-05).** The same recipe at
+4K, with the effect stacked on itself so the upstream instance produces the
+source the downstream instance's analysis copy reads:
+
+```bash
+GAIN_DEFAULT=0.5 ANALYSIS_DEFAULT=1 CUDA_ARCHS=86 \
+    templates/minimal-cuda-ofx/build.bat Release
+python tests/resolve/poc.py --build-project --effect "Minimal CUDA Gain" \
+    --upstream-effect "Minimal CUDA Gain" \
+    --bundle templates/minimal-cuda-ofx/build/bundle/MinimalCudaGain.ofx.bundle \
+    --source build/resolve/source-4k.png --reference build/resolve/source-4k.png \
+    --expect-gain 0.25 --expect 3840x2160 \
+    --path-log build/resolve/frames-cuda-upstream/path.log \
+    --analysis-log build/resolve/frames-cuda-upstream/analysis.log ...
+```
+
+`ANALYSIS_DEFAULT` is the build-time lever for the `analyse` parameter, for
+the reason `GAIN_DEFAULT` is: the scripting API cannot set an OFX parameter.
+At 0.5 gain each instance halves the frame, so upstream writes the source
+times 0.5, downstream writes it times 0.25, and no value clips. The host gave
+every render the same stream
+(`CUDA 3840x2160 stream=00000150DDB61950`, the two analysis windows
+included), the final frame is exactly the source times 0.25, and the downstream
+analysis statistics are `mean 0.244674 0.256290 0.246023` - twice the final
+frame (`mean 0.122384 0.128212 0.123085`) to within 0.0003 in each channel.
+The statistics are read in the analysis window, so they describe what the copy
+was handed (the upstream output), not the downstream output.
+
+The first run failed the harness's check, not the render: `compare_scaled`
+scaled alpha too, and a gain of 0.25 made every alpha byte 64 where the frame
+had 255. `checks.py` now scales colour channels only; alpha has its own gain
+parameter (default 1.0), which is what `SetAlphaGain` gives the plug-in. The
+re-run passed `mae 0.0`. Evidence:
+[`report.json`](../evidence/2026-12-05-cuda-upstream/report.json),
+[`path.log`](../evidence/2026-12-05-cuda-upstream/path.log),
+[`analysis.log`](../evidence/2026-12-05-cuda-upstream/analysis.log).
+What it does not show: more than one frame, so a pipelined host is still
+unmeasured, and the analysis statistics do not say the copy's output was used.
+
 ## 15. The API surface a plug-in developer needs
 
 §14 is the run; this is the map behind it - which calls exist, since when, what

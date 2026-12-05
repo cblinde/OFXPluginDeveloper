@@ -124,8 +124,13 @@ def compare_scaled(image, reference, factor, tolerance=1.0):
 
     total = 0
     worst = 0
-    for left, right in zip(a, b):
-        expected = right * factor
+    # Alpha has its own gain parameter, default 1.0, so a colour gain does not
+    # scale it. Scaling all four channels made a gain of 0.25 fail on every
+    # pixel's alpha (expected 64, got 255) - measured on the 4K upstream run,
+    # 2026-12-05, where the colour channels were exact.
+    channels = image.channels if image.channels else 4
+    for index, (left, right) in enumerate(zip(a, b)):
+        expected = right if channels == 4 and index % 4 == 3 else right * factor
         expected = 0.0 if expected < 0.0 else (255.0 if expected > 255.0 else expected)
         delta = left - int(expected + 0.5)
         delta = delta if delta >= 0 else -delta
@@ -188,8 +193,14 @@ def selftest():
          lambda: compare_to_reference(gradient, _Stub(2, 2, 4, bytes(2 * 2 * 4)))[0], None)
 
     def doubled(source, offset=None, value=None):
-        """The frame a gain of 2.0 should produce, in byte space."""
-        scaled = bytearray(min(255, int(byte * 2.0 + 0.5)) for byte in source.pixels)
+        """The frame a colour gain of 2.0 should produce, in byte space."""
+        # Alpha has its own gain (default 1.0), so only the colour channels
+        # double; doubling all four made the first 4K run fail on alpha alone.
+        scaled = bytearray(source.pixels)
+        for index in range(len(scaled)):
+            if source.channels == 4 and index % 4 == 3:
+                continue
+            scaled[index] = min(255, int(scaled[index] * 2.0 + 0.5))
         if offset is not None:
             scaled[offset] = value
         return _Stub(source.width, source.height, source.channels, bytes(scaled))
@@ -205,6 +216,10 @@ def selftest():
     case("clamping at 255 is expected, not an error",
          lambda: compare_scaled(doubled(_Stub(1, 1, 4, bytes([200, 10, 0, 255]))),
                                 _Stub(1, 1, 4, bytes([200, 10, 0, 255])), 2.0)[0], [])
+    case("a colour gain leaves alpha alone",
+         lambda: compare_scaled(_Stub(1, 1, 4, bytes([50, 25, 10, 255])),
+                                _Stub(1, 1, 4, bytes([200, 100, 40, 255])),
+                                0.25)[0], [])
 
     failed = 0
     for index, (name, run, want) in enumerate(cases, 1):

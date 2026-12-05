@@ -409,6 +409,14 @@ set(GAIN_DEFAULT "1.0" CACHE STRING
     "Default gain for the CUDA plug-in (1.0 = passthrough)")
 target_compile_definitions(${PLUGIN_TARGET} PRIVATE GAIN_DEFAULT=${GAIN_DEFAULT})
 
+# The analysis pass has the same lever, for the same reason: the scripting API
+# cannot set an OFX parameter, so a host run that needs CPU_CUDA_HYBRID builds
+# the default in:
+#   cmake -S . -B build -DANALYSIS_DEFAULT=1
+set(ANALYSIS_DEFAULT "0" CACHE STRING
+    "Default for the analysis pass (0 = off, 1 = on)")
+target_compile_definitions(${PLUGIN_TARGET} PRIVATE ANALYSIS_DEFAULT=${ANALYSIS_DEFAULT})
+
 # Bundle scaffolding (Resources/ is optional but hosts that read icons want it)
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/bundle/${PLUGIN_BUNDLE}/Contents/Resources")
 
@@ -488,6 +496,7 @@ add_custom_target(install-bundle
   DEPENDS ${PLUGIN_TARGET})
 
 message(STATUS "Default gain: ${GAIN_DEFAULT}")
+message(STATUS "Analysis default: ${ANALYSIS_DEFAULT}")
 message(STATUS "OFX plugin : ${PLUGIN_TARGET} (CUDA ${OFXPLUGIN_ENABLE_CUDA})")
 message(STATUS "Bundle     : ${CMAKE_BINARY_DIR}/bundle/${PLUGIN_BUNDLE}")
 

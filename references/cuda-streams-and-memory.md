@@ -364,9 +364,28 @@ the render stream the host supplied - or on the legacy default stream when it
 supplied none - and makes the side stream wait on that event before the copy.
 The kernel is enqueued after the record, so the overlap in the table above
 survives, and the destination frame was never at risk: the kernel runs on the
-host's stream. This is a code change, not a new measurement of the overlap; the
-template's suite ran green with it on 2026-12-05, including the hybrid run that
-takes this path ([`suite.log`](../evidence/2026-12-05-review/cuda/suite.log)).
+host's stream. The template's suite ran green with it on 2026-12-05, including the
+hybrid run that takes this path
+([`suite.log`](../evidence/2026-12-05-review/cuda/suite.log)).
+
+**Exercised inside Resolve with an upstream node, 2026-12-05.** Two stacked
+instances of `minimal-cuda-ofx` were applied to one 4K clip, both built with
+`GAIN_DEFAULT=0.5`, so the upstream instance produces the source the downstream
+instance's analysis copy reads. The host supplied the same CUDA stream on all
+twenty-five renders, the two analysis windows included
+(`CUDA 3840x2160 stream=00000150DDB61950`), so this is the overlapped ordering
+on hardware, not the no-stream branch. The downstream analysis statistics are
+`mean 0.244674 0.256290 0.246023` against a final frame of
+`mean 0.122384 0.128212 0.123085`: twice the final frame to within 0.0003 in
+every channel (under 0.08 of an 8-bit byte). The final frame is the source times
+0.25 (`final/source 0.250109 0.250132 0.250149`), and the report names two
+effects on the item, so the upstream render ran, the downstream render ran, and
+the copy read a frame the upstream render had finished. Evidence:
+[`report.json`](../evidence/2026-12-05-cuda-upstream/report.json),
+[`path.log`](../evidence/2026-12-05-cuda-upstream/path.log) and
+[`analysis.log`](../evidence/2026-12-05-cuda-upstream/analysis.log). Without a
+host stream the copy waits on the default stream instead, so this run cannot be
+read as the overlapped path.
 
 `testkit/fake_host.cpp` reads back the way the measurement's async half does since
 2026-12-01: with a stream, the copies are enqueued on that stream with

@@ -215,10 +215,15 @@ def validate(args):
         source = Path(args.source)
         facts["source"] = str(source)
         facts["effect"] = args.effect
+        facts["upstream_effect"] = args.upstream_effect
         if not source.is_file():
             problems.append(f"no still to build the timeline from at {source}")
         if not args.effect:
             problems.append("--effect is required with --build-project")
+        if args.upstream_effect and not args.effect:
+            problems.append("--upstream-effect needs --effect: the effect under test")
+    elif args.upstream_effect:
+        problems.append("--upstream-effect needs --build-project")
     elif args.project or args.import_project:
         project = Path(args.project or args.import_project)
         facts["project"] = str(project)
@@ -394,13 +399,20 @@ def run(args, report):
         # environment to the plug-in, and nothing else can. Cleared first, so a
         # line from a previous run cannot answer this one.
         environment = None
-        if args.path_log:
-            declared_path = Path(args.path_log)
-            declared_path.parent.mkdir(parents=True, exist_ok=True)
-            if declared_path.exists():
-                declared_path.unlink()
-            environment = dict(os.environ,
-                               MCOFX_PATH_LOG=str(declared_path.resolve()))
+        if args.path_log or args.analysis_log:
+            environment = dict(os.environ)
+            if args.path_log:
+                declared_path = Path(args.path_log)
+                declared_path.parent.mkdir(parents=True, exist_ok=True)
+                if declared_path.exists():
+                    declared_path.unlink()
+                environment["MCOFX_PATH_LOG"] = str(declared_path.resolve())
+            if args.analysis_log:
+                analysis_path = Path(args.analysis_log)
+                analysis_path.parent.mkdir(parents=True, exist_ok=True)
+                if analysis_path.exists():
+                    analysis_path.unlink()
+                environment["MCOFX_ANALYSIS_LOG"] = str(analysis_path.resolve())
         log_mark = datetime.now() - timedelta(seconds=5)
         resolve, process = start_host(args, facts, environment, report)
 
@@ -422,10 +434,15 @@ def run(args, report):
             render_size = (still.width, still.height)
             resolve_api.set_timeline_size(project, still.width, still.height)
             effect_id = resolve_api.find_effect(resolve, args.effect)
+            upstream_id = None
+            if args.upstream_effect:
+                upstream_id = (effect_id if args.upstream_effect == args.effect
+                               else resolve_api.find_effect(resolve, args.upstream_effect))
             timeline, item, effect = resolve_api.build_timeline(
-                project, Path(args.source), effect_id, args.timeline_name)
+                project, Path(args.source), effect_id, args.timeline_name, upstream_id)
             placed = effect.GetInfo() or {}
             report["effect"] = {"id": effect_id, "applied": placed.get("name"),
+                                "upstream": args.upstream_effect,
                                 "on_item": len(item.GetEffects("ofx")),
                                 "timeline": timeline.GetName()}
             step(report, "build", "pass",
@@ -572,6 +589,9 @@ def main(argv=None):
                         help="build the project, timeline and effect through the API")
     parser.add_argument("--source", help="the still image --build-project imports")
     parser.add_argument("--effect", help="the OFX menu name --build-project applies")
+    parser.add_argument("--upstream-effect",
+                        help="an OFX menu name applied first on the same item, so it "
+                             "produces the source the effect under test reads")
     parser.add_argument("--timeline-name", default="poc",
                         help="the project and timeline name --build-project creates")
     parser.add_argument("--ofx-dir", help="where the host scans for plug-ins")
@@ -586,6 +606,9 @@ def main(argv=None):
                         help="a file the plug-in declares its pixel path in, through "
                              "$MCOFX_PATH_LOG; Resolve's log does not carry what a "
                              "plug-in logs")
+    parser.add_argument("--analysis-log",
+                        help="a file the plug-in writes its analysis statistics to, "
+                             "through $MCOFX_ANALYSIS_LOG")
     parser.add_argument("--timeout", type=int, default=600, help="startup and render time-out, seconds")
     parser.add_argument("--kill-render-after", type=float, metavar="SECONDS",
                         help="kill the host once the job has been rendering this "

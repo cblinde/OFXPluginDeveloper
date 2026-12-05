@@ -317,13 +317,19 @@ def new_project(resolve, name):
     return manager, project
 
 
-def build_timeline(project, source, effect_id, timeline_name="poc"):
+def build_timeline(project, source, effect_id, timeline_name="poc",
+                   upstream_effect_id=None):
     """A one-clip timeline with the OFX effect on it, built through the API.
 
     This is what removes the prepared `.drp` from the milestone: the host makes
     the project, imports one still, appends it to a timeline and applies the
     effect, all before a frame is rendered. `ImportMedia` takes a list of paths
     and answers 0 items for a list of dicts (RUN: both forms tried on 21.2).
+
+    With `upstream_effect_id`, two effects are applied to the same item: the
+    upstream one is pinned first, so it produces the source the effect under
+    test reads. Both are applied before either index is set; `SetIndex` then
+    makes the order explicit instead of relying on the host's insertion order.
     """
     # Absolute, for the same reason as TargetDir: a relative path imports fine
     # and then fails at render time with "Full resolution media not found".
@@ -339,10 +345,19 @@ def build_timeline(project, source, effect_id, timeline_name="poc"):
     items = timeline.GetItemListInTrack("video", 1)       # RUN
     if not items:
         raise RuntimeError("the new timeline has no video item")
-    effect = items[0].AddEffect("ofx", effect_id)         # RUN
+    item = items[0]
+    upstream = None
+    if upstream_effect_id:
+        upstream = item.AddEffect("ofx", upstream_effect_id)  # RUN
+        if not upstream:
+            raise RuntimeError(f"AddEffect refused the upstream {upstream_effect_id}")
+    effect = item.AddEffect("ofx", effect_id)         # RUN
     if not effect:
         raise RuntimeError(f"AddEffect refused {effect_id}")
-    return timeline, items[0], effect
+    if upstream is not None:
+        upstream.SetIndex(0)                            # RUN
+        effect.SetIndex(1)                              # RUN
+    return timeline, item, effect
 
 
 def set_timeline_size(project, width, height):
