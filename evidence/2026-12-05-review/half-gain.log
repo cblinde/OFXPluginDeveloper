@@ -1,0 +1,7 @@
+$ python --version
+Python 3.10.6
+
+$ python build/review-half.py   # throwaway mirror of Plugin.cpp floatToHalf and Kernel.cu ScaleHalf2
+differing half results: 7 of 80
+first: gain 1.1 pixel 0.1 -> CPU 0x2f0a kernel 0x2f09 (pixel16 0.0999755859375 gain16 1.099609375)
+value difference at the 1e-5 contract tolerance: CPU 0.1099853515625 kernel 0.10992431640625, delta 6.103515625e-05
