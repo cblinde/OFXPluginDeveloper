@@ -443,8 +443,8 @@ struct Runtime::Impl {
         writeCache(cachePath(source, cacheDevice.c_str()), source, cacheDevice, binary);
     }
 
-    bool readCache(const std::string& path, const char* source, const std::string& cacheDevice,
-                   std::vector<unsigned char>* bytes)
+    static bool readCache(const std::string& path, const char* source,
+                          const std::string& cacheDevice, std::vector<unsigned char>* bytes)
     {
         std::FILE* const file = openFile(path, "rb");
         if (file == nullptr) return false;
@@ -474,8 +474,9 @@ struct Runtime::Impl {
         return true;
     }
 
-    void writeCache(const std::string& path, const char* source, const std::string& cacheDevice,
-                    const std::vector<unsigned char>& binary)
+    static void writeCache(const std::string& path, const char* source,
+                           const std::string& cacheDevice,
+                           const std::vector<unsigned char>& binary)
     {
         std::FILE* const file = openFile(path, "wb");
         if (file == nullptr) return;

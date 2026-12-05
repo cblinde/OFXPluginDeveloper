@@ -16,6 +16,8 @@ MSBuild-Version 18.4.0+6e61e96ac für .NET Framework
   1>Checking Build System
   Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-opencl-ofx/CMakeLists.txt
   ClRuntime.cpp
+  Plugin.cpp
+  Code wird generiert...
   ofxsImageEffect-guarded.cpp
      Bibliothek "Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-opencl-ofx/build/Release/OpenCLGain.lib" und Objekt "Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-opencl-ofx/build/Release/OpenCLGain.exp" werden erstellt.
   OpenCLGain.vcxproj -> Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\build\bundle\OpenCLGain.ofx.bundle\Contents\Win64\OpenCLGain.ofx
@@ -672,8 +674,8 @@ Code wird generiert...
   ok 36 - render refused a negative row pitch on an OpenCL buffer
   ok 37 - the refusal wrote nothing into the device buffer
 [8/9] the two handovers at 1080p, timed
-  buffers  120 frames, 29.622 ms/frame, 2.2 GB/s (33.2 MB read + 33.2 MB written)
-  images   120 frames, 30.676 ms/frame, 2.2 GB/s (33.2 MB read + 33.2 MB written)
+  buffers  120 frames, 13.699 ms/frame, 4.8 GB/s (33.2 MB read + 33.2 MB written)
+  images   120 frames, 14.773 ms/frame, 4.5 GB/s (33.2 MB read + 33.2 MB written)
   device   63.3 MiB in 2 cl_mem(s), clGetMemObjectInfo CL_MEM_SIZE (the host's two frames; the plug-in allocates none)
 [9/9] the host destroys the instance and unloads the plug-in
   ok 38 - kOfxActionDestroyInstance answered kOfxStatOK
@@ -689,5 +691,5 @@ exit=0
 
 $ ls -l --full-time /tmp/ofxplugin-opencl-cache
 total 8
--rw-r--r-- 1 cblinde 197121 2025 2026-12-05 15:49:51.092187700 +0100 3811be702a5e0aca.bin
--rw-r--r-- 1 cblinde 197121 2969 2026-12-05 15:49:52.555482900 +0100 8126e1fbf49f0aa3.bin
+-rw-r--r-- 1 cblinde 197121 2025 2026-12-05 16:14:45.427652900 +0100 3811be702a5e0aca.bin
+-rw-r--r-- 1 cblinde 197121 2969 2026-12-05 16:14:45.543860700 +0100 8126e1fbf49f0aa3.bin

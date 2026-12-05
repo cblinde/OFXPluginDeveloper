@@ -46,8 +46,8 @@ $ ./build/opencl_suite.exe build/bundle/OpenCLGain.ofx.bundle/Contents/Win64/Ope
   ok 36 - render refused a negative row pitch on an OpenCL buffer
   ok 37 - the refusal wrote nothing into the device buffer
 [8/9] the two handovers at 1080p, timed
-  buffers  120 frames, 22.883 ms/frame, 2.9 GB/s (33.2 MB read + 33.2 MB written)
-  images   120 frames, 29.628 ms/frame, 2.2 GB/s (33.2 MB read + 33.2 MB written)
+  buffers  120 frames, 13.829 ms/frame, 4.8 GB/s (33.2 MB read + 33.2 MB written)
+  images   120 frames, 14.557 ms/frame, 4.6 GB/s (33.2 MB read + 33.2 MB written)
   device   63.3 MiB in 2 cl_mem(s), clGetMemObjectInfo CL_MEM_SIZE (the host's two frames; the plug-in allocates none)
 [9/9] the host destroys the instance and unloads the plug-in
   ok 38 - kOfxActionDestroyInstance answered kOfxStatOK
@@ -55,12 +55,12 @@ $ ./build/opencl_suite.exe build/bundle/OpenCLGain.ofx.bundle/Contents/Win64/Ope
 opencl_suite: 39 checks, 0 failed
 exit=0
 
-cache before: 1796482191 2025
-1796482192 2969
-cache after : 1796482191 2025
-1796482192 2969
+cache before: 1796483685 2025
+1796483685 2969
+cache after : 1796483685 2025
+1796483685 2969
 
 $ ls -l --full-time /tmp/ofxplugin-opencl-cache
 total 8
--rw-r--r-- 1 cblinde 197121 2025 2026-12-05 15:49:51.092187700 +0100 3811be702a5e0aca.bin
--rw-r--r-- 1 cblinde 197121 2969 2026-12-05 15:49:52.555482900 +0100 8126e1fbf49f0aa3.bin
+-rw-r--r-- 1 cblinde 197121 2025 2026-12-05 16:14:45.427652900 +0100 3811be702a5e0aca.bin
+-rw-r--r-- 1 cblinde 197121 2969 2026-12-05 16:14:45.543860700 +0100 8126e1fbf49f0aa3.bin

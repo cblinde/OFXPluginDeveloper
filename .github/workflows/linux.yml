@@ -131,6 +131,24 @@ jobs:
           set -o pipefail
           ./run-tests.sh 2>&1 | tee run-tests.log
 
+      - name: The failing lines, as annotations
+        # The job log needs a signed-in session; an annotation does not. A stage
+        # that fails now names its own lines in the checks view instead of
+        # leaving "Process completed with exit code 1" as the whole story.
+        if: failure()
+        shell: bash
+        run: |
+          set -uo pipefail
+          [[ -f run-tests.log ]] || exit 0
+          found=0
+          while IFS= read -r line; do
+            echo "::error::${line//$'\r'/}"
+            found=1
+          done < <(grep -aE 'FAIL|error:|FAILED|NOT A PASS' run-tests.log | head -30)
+          if [[ "${found}" == "0" ]]; then
+            echo "::error::run-tests.sh failed without a FAIL line; the log has the rest"
+          fi
+
       - name: The glibc stage really ran
         # A stage that silently stops existing is how the inference bundle stayed
         # above its floor while every run looked green. The bounds themselves live
@@ -482,6 +500,22 @@ jobs:
           # them (2026-12-03: two cppcheck findings stopped the job before three
           # templates had been looked at). The exit status is still non-zero.
           exit "${status}"
+
+      - name: The findings, as annotations
+        # A cppcheck line ends in its check name in brackets and a shellcheck one
+        # in its SC number; both are invisible to a reader without the log, so
+        # each becomes the annotation that names it (2026-12-05: two findings in
+        # the OpenCL template read only as "did not report static analysis: clean").
+        if: failure()
+        shell: bash
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          files=(analysis-*.log)
+          [[ ${#files[@]} -gt 0 ]] || exit 0
+          while IFS= read -r line; do
+            echo "::error::${line//$'\r'/}"
+          done < <(grep -ahE '\[[A-Za-z]+\]$|^error: ' "${files[@]}" | head -30)
 
       - name: memcheck, all four suites
         # The greps refuse a run whose valgrind stage disappeared or whose passes

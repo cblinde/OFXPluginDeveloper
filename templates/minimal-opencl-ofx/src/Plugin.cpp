@@ -393,7 +393,7 @@ private:
         const OfxRectI& db = dst.getBounds();
         const int srcPitch = src.getRowBytes();
         const int dstPitch = dst.getRowBytes();
-        void* const srcHost = src.getPropertySet().propGetPointer(kOfxImagePropData, 0);
+        const void* const srcHost = src.getPropertySet().propGetPointer(kOfxImagePropData, 0);
         void* const dstHost = dst.getPropertySet().propGetPointer(kOfxImagePropData, 0);
 
         // The same refusals the handover check names for a cl_mem, for the host
