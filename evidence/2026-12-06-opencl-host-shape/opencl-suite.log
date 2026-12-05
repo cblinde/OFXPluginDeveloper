@@ -73,14 +73,14 @@ PathDecision: the gates and the handover, no device needed
   the reason names the override                        ok   OFXPLUGIN_OPENCL_MODE=opencl was set
   a missing queue does not demote to a path that cannot read cl_mem ok   OPENCL
   the reason names the missing queue                   ok   the host enabled OpenCL but handed no command queue
-  a queue, a pitch and two cl_mem are usable           ok   
+  a queue, a pitch and two cl_mem are usable           ok
   no queue is a fault, not a demotion                  ok   the host enabled OpenCL but handed no kOfxImageEffectPropOpenCLCommandQueue
   a negative pitch is refused                          ok   the row pitch is not a positive multiple of 4 bytes, or differs between the two images
   a pitch that differs between the images is refused   ok   the row pitch is not a positive multiple of 4 bytes, or differs between the two images
   a pitch that is not a multiple of 4 bytes is refused ok   the row pitch is not a positive multiple of 4 bytes, or differs between the two images
   different bounds origins are refused                 ok   the source and destination bounds start at different pixels
   an empty kOfxImagePropData is refused                ok   kOfxImagePropData holds no cl_mem in OpenCL Buffers mode
-  an image handover needs no row pitch                 ok   
+  an image handover needs no row pitch                 ok
   one image with the property and one without is refused ok   only one of the two images carries kOfxImageEffectPropOpenCLImage
 opencl_path_test: 31 checks, 0 failed
 
