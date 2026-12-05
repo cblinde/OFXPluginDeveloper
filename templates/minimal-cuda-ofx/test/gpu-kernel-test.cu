@@ -52,6 +52,17 @@ long long g_launches = 0;
 constexpr int kPixelBytes = 16;
 const float kGain[4] = { 1.75f, 0.5f, 2.25f, 1.0f };
 
+/// Keeps the host's stream busy long enough that a synchronising plug-in is
+/// observable after the gain launcher returns. The negative control below is the
+/// iw3 finding: it calls `cudaStreamSynchronize` on the host stream and must be
+/// caught, not copied into the template.
+__global__ void PendingStreamKernel(unsigned long long cycles)
+{
+    const unsigned long long start = clock64();
+    while (clock64() - start < cycles) {
+    }
+}
+
 void fail(const char* what, const char* name, int w, int h, long long sp, long long dp, int row)
 {
     ++g_failures;
@@ -436,6 +447,90 @@ void runStreamCases()
     cudaFree(dst);
     g_launches += launches;
     std::printf("  %d queued launches on one non-blocking stream, one sync: ok\n", launches);
+}
+
+/// True when the launcher left work pending on the host's stream. With
+/// `synchronize` set, this is the deliberately broken control: it waits itself
+/// and must return false, so the test below fails if the suite cannot tell the
+/// two apart.
+bool hostStreamContract(bool synchronize)
+{
+    const int w = 64;
+    const int h = 48;
+    const long long pitch = static_cast<long long>(w) * kPixelBytes;
+    const size_t bytes = static_cast<size_t>(pitch) * h;
+    unsigned char* src = nullptr;
+    unsigned char* dst = nullptr;
+    cudaStream_t stream = nullptr;
+    bool ok = true;
+    if (cudaMalloc(reinterpret_cast<void**>(&src), bytes) != cudaSuccess ||
+        cudaMalloc(reinterpret_cast<void**>(&dst), bytes) != cudaSuccess) {
+        std::printf("  FAIL host stream: cudaMalloc: %s\n",
+                    cudaGetErrorString(cudaGetLastError()));
+        ok = false;
+    }
+    if (ok && cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking) != cudaSuccess) {
+        std::printf("  FAIL host stream: cudaStreamCreate: %s\n",
+                    cudaGetErrorString(cudaGetLastError()));
+        ok = false;
+    }
+    if (ok && (cudaMemsetAsync(src, 0, bytes, stream) != cudaSuccess ||
+               cudaMemsetAsync(dst, 0, bytes, stream) != cudaSuccess)) {
+        std::printf("  FAIL host stream: cudaMemsetAsync: %s\n",
+                    cudaGetErrorString(cudaGetLastError()));
+        ok = false;
+    }
+    if (ok) {
+        // A clock-based sentinel, not a host flag: a plug-in that synchronises
+        // waits for it, while the contract test only queries the stream.
+        PendingStreamKernel<<<1, 1, 0, stream>>>(1000000000ULL);
+        const int launch = mcofx::LaunchGainRGBA32F(stream, src, dst, w, h, pitch, pitch, kGain);
+        if (launch != mcofx::kLaunchOK) {
+            std::printf("  FAIL host stream: gain launch %s\n", mcofx::StatusMessage(launch));
+            ok = false;
+        }
+    }
+    if (ok && synchronize) {
+        // The negative control: this is the call the iw3 plug-in makes in its
+        // render path, and it must make the next query answer Success.
+        if (cudaStreamSynchronize(stream) != cudaSuccess) ok = false;
+    }
+    bool pending = false;
+    if (ok) {
+        const cudaError_t query = cudaStreamQuery(stream);
+        pending = query == cudaErrorNotReady;
+        if (query != cudaErrorNotReady && query != cudaSuccess) {
+            std::printf("  FAIL host stream: cudaStreamQuery: %s\n",
+                        cudaGetErrorString(query));
+            ok = false;
+        }
+    }
+    if (stream != nullptr) {
+        // The host's own wait, after the contract has been observed. It also
+        // releases the sentinel and the gain, so the next case starts clean.
+        if (cudaStreamSynchronize(stream) != cudaSuccess) ok = false;
+        cudaStreamDestroy(stream);
+    }
+    if (src != nullptr) cudaFree(src);
+    if (dst != nullptr) cudaFree(dst);
+    return ok && pending;
+}
+
+void runHostStreamContract()
+{
+    std::printf("[2b/6] host stream: the launcher returns with work still pending\n");
+    if (!hostStreamContract(false)) {
+        std::printf("  FAIL host stream: the launcher returned after a synchronisation\n");
+        ++g_failures;
+        return;
+    }
+    std::printf("  ok host stream: work is still pending when the launcher returns\n");
+    if (hostStreamContract(true)) {
+        std::printf("  FAIL host stream: the synchronising negative control was not caught\n");
+        ++g_failures;
+        return;
+    }
+    std::printf("  ok host stream: the synchronising negative control was caught\n");
 }
 
 void runConcurrentCases()
@@ -879,6 +974,7 @@ int main()
 
     runGeometryCases();
     runStreamCases();
+    runHostStreamContract();
     runConcurrentCases();
     runZeroCopyCase();
     runDirectKernelCases();
