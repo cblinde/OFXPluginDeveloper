@@ -275,6 +275,7 @@ struct AnalysisResult
 /// minimum and maximum the CPU read from the pinned source. A host run cannot
 /// read an OFX parameter back (§15.5), so this is the channel that proves what
 /// the analysis copy read - the label only says the pass ran.
+#ifdef OFXPLUGIN_WITH_CUDA
 void RecordAnalysis(const char* path, int width, int height, const AnalysisResult& stats)
 {
     const std::string target = mcofx::env::Value("MCOFX_ANALYSIS_LOG");
@@ -300,6 +301,7 @@ void RecordAnalysis(const char* path, int width, int height, const AnalysisResul
     }
     log << '\n';
 }
+#endif
 
 /// The hybrid's independent CPU work: per-channel mean, minimum and maximum over
 /// the render window, from the pinned host copy BeginAnalysisFetch put there.
