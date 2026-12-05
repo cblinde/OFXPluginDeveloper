@@ -183,6 +183,19 @@ itself waits for row 24's repeatable framework, and row 74's two transports stay
 where they were: the queue is now the plug-in's to choose, which is what they
 needed.
 
+### 2026-12-06: the padded-row host shape
+
+This is a new run on the same Windows machine, not a correction to the
+2026-12-05 result above: platform `NVIDIA CUDA`, device
+`NVIDIA GeForce RTX 3060 (OpenCL 3.0 CUDA)`. `opencl_suite` reports
+**60 checks, 0 failed**. The new `[7b/9]` profile first renders padded
+`rowBytes` through the host's `cl_mem` and compares against the host's pitched
+read-back (`max delta 0`), then hands the plug-in padded rows with a negative
+pitch and a common nonzero bounds origin and requires a refusal with no device
+write (checks 57-58). The earlier 2026-12-05 run with 54 checks, and every
+earlier dated result, remains as recorded. Log:
+[`opencl-suite.log`](../evidence/2026-12-06-opencl-host-shape/opencl-suite.log).
+
 ## 6. Environment variables
 
 | Variable | Values | Effect |
