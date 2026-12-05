@@ -406,6 +406,46 @@ int main(int argc, char** argv)
     check(refused != kOfxStatOK, "render refused a negative row pitch on an OpenCL buffer");
     check(!host.openclDestinationWritten(), "the refusal wrote nothing into the device buffer");
 
+    // The 2026-12-06 OpenEmulsion review found an OpenCL kernel that indexed
+    // with `y * width + x` and ignored rowBytes, while its CPU path honoured
+    // pitch and bounds. The first half is the shape that catches the packed-row
+    // assumption: padded rows with the same origin, rendered through the device
+    // and compared with the host's pitched read-back. The second half combines
+    // padded rows with a negative pitch and a common nonzero bounds origin -
+    // legal for a CPU image, not for OpenCL Buffers - and requires the render
+    // to refuse rather than walk backwards or read the wrong origin.
+    std::printf("[7b/9] padded rows, then a negative pitch at a nonzero bounds origin\n");
+    host.setNegativePitch(false);
+    host.setPaddedRows(true);
+    host.setSourceBoundsInset(0);
+    host.setDestinationBoundsInset(0);
+    check(host.setParam("gain", "2.0"), "the host set gain to 2.0 for the padded rows");
+    const OfxStatus paddedStatus = host.render(0.0, full);
+    check(paddedStatus == kOfxStatOK,
+          "padded rows rendered on the device (got " +
+              std::to_string(static_cast<int>(paddedStatus)) + ")");
+    check(host.openclDestinationWritten(),
+          "the padded-row render wrote through the host's cl_mem");
+    const std::vector<float> padded = host.destination();
+    const Delta paddedDelta = compare(padded, scale(src, 2.0f), kWidth, kHeight, full);
+    check(paddedDelta.inside == 0.0,
+          "padded rows address by rowBytes, not width (max delta " +
+              std::to_string(paddedDelta.inside) + ")");
+
+    host.setSourceBoundsInset(2);
+    host.setDestinationBoundsInset(2);
+    host.setNegativePitch(true);
+    const OfxRectI originWindow{2, 2, 62, 46};
+    const OfxStatus shapeRefused = host.render(0.0, originWindow);
+    check(shapeRefused != kOfxStatOK,
+          "padded rows, a negative pitch and a nonzero bounds origin are refused");
+    check(!host.openclDestinationWritten(),
+          "the refused host shape wrote nothing into the device buffer");
+    host.setPaddedRows(false);
+    host.setSourceBoundsInset(0);
+    host.setDestinationBoundsInset(0);
+    host.setNegativePitch(false);
+
     std::printf("[8/9] the two handovers at 1080p, timed\n");
     // The row this closes asked whether image2d_t is the fast path or a hidden
     // copy. Same pixels, same gain, same bytes to move; the only difference is
