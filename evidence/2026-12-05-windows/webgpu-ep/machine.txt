@@ -33,7 +33,8 @@ model         templates/onnx-inference-ofx/models/test_conv.onnx, one 1x3x64x64 
 
 D3D12         fails at CreateSession in Dawn's DXC step, with and without dxil.dll and
               with the package's dxcompiler.dll (1.8.2502.8) or the DXC v1.8.2502
-              release's; the package's compiler accepts cs_6_6 and cs_6_8 and rejects
+              release's; the package's compiler, driven by that release's dxc.exe,
+              accepts cs_6_6 and cs_6_8 and rejects
               cs_6_9 ('invalid profile') and cs_6_10 ('unable to parse shader model')
 Vulkan        runs: 14 steps, 12288 output values, exit 0. Without the system loader
               preloaded first, Dawn's own open reports

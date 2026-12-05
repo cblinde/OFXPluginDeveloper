@@ -26,7 +26,9 @@ step 4: printed the device list                        ok
 step 5: CreateSessionOptions                           ok
         chosen: WebGpuExecutionProvider (Microsoft)
 step 6: SessionOptionsAppendExecutionProvider_V2       ok
-# The shader compiler the package ships, asked for profiles directly (dxc.exe 1.8.2502)
+# The compiler the package ships (dxcompiler.dll 1.8.2502.8), driven by the DXC
+# v1.8.2502 release's dxc.exe - the wheel carries no CLI of its own - asked for
+# profiles directly
 cs_6_6: 
 cs_6_8: 
 cs_6_9: error: invalid profile cs_6_9  
