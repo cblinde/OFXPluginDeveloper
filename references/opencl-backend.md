@@ -196,6 +196,21 @@ write (checks 57-58). The earlier 2026-12-05 run with 54 checks, and every
 earlier dated result, remains as recorded. Log:
 [`opencl-suite.log`](../evidence/2026-12-06-opencl-host-shape/opencl-suite.log).
 
+### 2026-12-06: failed build and enqueue
+
+A new run on the same Windows machine, extending the 60-check record above
+rather than correcting it: platform `NVIDIA CUDA`, device
+`NVIDIA GeForce RTX 3060 (OpenCL 3.0 CUDA)`. `opencl_suite` reports
+**77 checks, 0 failed**. The new `[7c/9]` profile renders a baseline, then
+injects a `clBuildProgram` failure and separately a
+`clEnqueueNDRangeKernel` failure. Each render must return an error status,
+name the injected call in the `Device` label (`OpenCL - failed: injected …`),
+leave the baseline pixels untouched (`max delta 0`) and publish no black
+frame; the same instance then renders normally after the fault is cleared.
+The earlier 2026-12-06 60-check profile and every earlier dated result remain
+as recorded. Log:
+[`opencl-suite.log`](../evidence/2026-12-06-opencl-failure/opencl-suite.log).
+
 ## 6. Environment variables
 
 | Variable | Values | Effect |

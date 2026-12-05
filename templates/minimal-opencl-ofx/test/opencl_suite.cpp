@@ -446,6 +446,64 @@ int main(int argc, char** argv)
     host.setDestinationBoundsInset(0);
     host.setNegativePitch(false);
 
+    // Row 132: a failed kernel build or enqueue has to surface as an error,
+    // not as a history frame or a silent black image. A successful render is
+    // the baseline; each injected fault must leave exactly those pixels.
+    std::printf("[7c/9] a build or enqueue failure is named, and no black frame\n");
+    const auto setFault = [](const char* value) {
+#if defined(_WIN32)
+        return ::SetEnvironmentVariableA("OFXPLUGIN_OPENCL_FAIL", *value ? value : nullptr) != 0;
+#else
+        return setenv("OFXPLUGIN_OPENCL_FAIL", value, 1) == 0;
+#endif
+    };
+    check(host.setParam("gain", "2.0"), "the host set gain to 2.0 for the baseline");
+    check(host.render(0.0, full) == kOfxStatOK, "the baseline rendered before faulting");
+    const std::vector<float> stable = host.destination();
+    const bool stableColour = std::any_of(stable.begin(), stable.end(), [](float value) {
+        return value != 0.0f;
+    });
+    check(stableColour, "the baseline is a coloured frame, so a black result is distinguishable");
+
+    check(setFault("build"), "the suite set the build failure switch");
+    check(host.setParam("gain", "3.0"), "the host set gain to 3.0 for the failed build");
+    const OfxStatus buildStatus = host.render(0.0, full);
+    const std::string buildLabel = host.paramValue("device");
+    check(buildStatus != kOfxStatOK, "a kernel build failure is reported, not swallowed");
+    check(buildLabel.find("OpenCL - failed") != std::string::npos &&
+              buildLabel.find("injected clBuildProgram failure") != std::string::npos,
+          "the build failure names the injected clBuildProgram error (" + buildLabel + ")");
+    const std::vector<float> afterBuild = host.destination();
+    const Delta buildSame = compare(afterBuild, stable, kWidth, kHeight, full);
+    check(buildSame.inside == 0.0,
+          "a failed build leaves the previous frame, not black (max delta " +
+              std::to_string(buildSame.inside) + ")");
+    check(std::any_of(afterBuild.begin(), afterBuild.end(), [](float value) {
+              return value != 0.0f;
+          }),
+          "a failed build did not publish an all-black frame");
+
+    check(setFault("enqueue"), "the suite set the enqueue failure switch");
+    check(host.setParam("gain", "4.0"), "the host set gain to 4.0 for the failed enqueue");
+    const OfxStatus enqueueStatus = host.render(0.0, full);
+    const std::string enqueueLabel = host.paramValue("device");
+    check(enqueueStatus != kOfxStatOK, "a kernel enqueue failure is reported, not swallowed");
+    check(enqueueLabel.find("OpenCL - failed") != std::string::npos &&
+              enqueueLabel.find("injected clEnqueueNDRangeKernel failure") !=
+                  std::string::npos,
+          "the enqueue failure names the injected clEnqueueNDRangeKernel error (" +
+              enqueueLabel + ")");
+    const std::vector<float> afterEnqueue = host.destination();
+    const Delta enqueueSame = compare(afterEnqueue, stable, kWidth, kHeight, full);
+    check(enqueueSame.inside == 0.0,
+          "a failed enqueue leaves the previous frame, not black (max delta " +
+              std::to_string(enqueueSame.inside) + ")");
+
+    check(setFault(""), "the suite cleared the injected failure switch");
+    check(host.setParam("gain", "2.0"), "the host set gain back to 2.0");
+    check(host.render(0.0, full) == kOfxStatOK,
+          "the same instance renders after clearing the injected fault");
+
     std::printf("[8/9] the two handovers at 1080p, timed\n");
     // The row this closes asked whether image2d_t is the fast path or a hidden
     // copy. Same pixels, same gain, same bytes to move; the only difference is

@@ -44,6 +44,24 @@ __asm__(".symver dlerror,dlerror@GLIBC_2.2.5");
 namespace ocl {
 namespace {
 
+/// The test-only fault switch row 132 uses. It is read by name on every
+/// prepare/enqueue so a control can set it in the same process; a value the
+/// plug-in does not recognise means no injection, exactly like an unset variable.
+bool failureInjected(const char* stage)
+{
+#if defined(_WIN32)
+    // Win32's process environment, not the CRT's copy: the suite sets it with
+    // SetEnvironmentVariableA after loading this DLL, and a static CRT here
+    // would leave _dupenv_s reading the copy it started with.
+    char value[32] = {};
+    const DWORD length = ::GetEnvironmentVariableA("OFXPLUGIN_OPENCL_FAIL", value,
+                                                  static_cast<DWORD>(sizeof(value)));
+    return length > 0 && length < sizeof(value) && std::string(value) == stage;
+#else
+    return oclgain::env::Value("OFXPLUGIN_OPENCL_FAIL") == stage;
+#endif
+}
+
 // ---------------------------------------------------------------------------
 // The OpenCL 1.2 ABI, as much of it as this plug-in touches
 // ---------------------------------------------------------------------------
@@ -509,6 +527,12 @@ bool Runtime::prepare(void* queue, bool images, std::string* why)
         *why = "the host did not hand over a command queue";
         return false;
     }
+    // Before the cache and the built-program checks: a test needs to fail a
+    // prepare that would otherwise reload a valid program.
+    if (failureInjected("build")) {
+        *why = "injected clBuildProgram failure";
+        return false;
+    }
     if (!impl_->loaded) {
         impl_->loaded = true;
         impl_->loadOk = load(&impl_->api, &impl_->loadError);
@@ -555,6 +579,10 @@ bool Runtime::enqueueGain(void* queue, void* srcBuffer, void* dstBuffer, int wid
                           int offsetX, int offsetY, int pitchComponents, float gain,
                           std::string* why) const
 {
+    if (failureInjected("enqueue")) {
+        *why = "injected clEnqueueNDRangeKernel failure";
+        return false;
+    }
     Impl* impl = impl_;
     if (impl->queue != queue || !impl->buffers.built) {
         *why = "enqueueGain called before prepare(queue, false) succeeded for this queue";
@@ -598,6 +626,10 @@ bool Runtime::enqueueGainImages(void* queue, void* srcImage, void* dstImage, int
                                 int offsetX, int offsetY, const float gain[4],
                                 std::string* why) const
 {
+    if (failureInjected("enqueue")) {
+        *why = "injected clEnqueueNDRangeKernel failure";
+        return false;
+    }
     Impl* impl = impl_;
     if (impl->queue != queue || !impl->images.built) {
         *why = "enqueueGainImages called before prepare(queue, true) succeeded for this queue";
