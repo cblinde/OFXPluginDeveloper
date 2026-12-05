@@ -28,6 +28,10 @@
 __asm__(".symver dlopen,dlopen@GLIBC_2.2.5");
 __asm__(".symver dlsym,dlsym@GLIBC_2.2.5");
 __asm__(".symver dlerror,dlerror@GLIBC_2.2.5");
+// dlclose is the one this file needs that ClRuntime.cpp does not, and it is the
+// one that was missed: without the directive the bundle asked for GLIBC_2.34 on
+// a 2.34 build host and the gate's 2.17 floor failed it (CI run 47535148823).
+__asm__(".symver dlclose,dlclose@GLIBC_2.2.5");
 #endif
 
 namespace oclgain {
