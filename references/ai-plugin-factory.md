@@ -184,10 +184,10 @@ list**, the cases where the answer is "not this tree":
   CI can reach; the CUDA template's CPU path exists so a machine without a
   toolkit still builds (`CPU_ONLY=1`, [`testing-layers.md`](testing-layers.md) §13).
 - **OpenCL** when the plug-in may own its context; the template opens one itself,
-  so a host that hands no queue still renders on a kernel
-  ([`opencl-backend.md`](opencl-backend.md)), but no host here has yet *handed* a
-  queue (row 45's host half): a specification that needs the host's queue is a
-  host test first.
+  and Resolve Studio 21.2.1.7 rendered it on 2026-12-05 while handing no queue
+  (`opencl=0`, `pOpenCLCmdQ` null in `verification-status.md` section 6,
+  [`opencl-backend.md`](opencl-backend.md)), so a specification that needs the
+  host's *own* queue is a host test first.
 - **Vulkan** when the host offers a device; CI has lavapipe, which proves barriers
   and policy, not vendor behaviour (row 76).
 - **ONNX** when a model exists; a specification with no model is not an inference

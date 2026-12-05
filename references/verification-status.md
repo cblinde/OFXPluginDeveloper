@@ -150,6 +150,7 @@ not the console transcript.
 | `NatronRenderer` | reference | CPU | 2026-11-24 | [`report.txt`](../evidence/2026-11-24-windows/report.txt) |
 | `Resolve Studio 21.2.1.7` | Reference Gain | CPU | 2026-12-05 | [`report.json`](../evidence/2026-12-05-windows/resolve-21.2.1.7/matrix/cases/reference-cpu/report.json) |
 | `Resolve Studio 21.2.1.7` | Minimal CUDA Gain | GPU | 2026-12-05 | [`report.json`](../evidence/2026-12-05-windows/resolve-21.2.1.7/matrix/cases/cuda-gpu/report.json) |
+| `Resolve Studio 21.2.1.7` | Minimal OpenCL Gain | OpenCL | 2026-12-05 | [`report.json`](../evidence/2026-12-05-windows/resolve-21.2.1.7-opencl/matrix/cases/opencl-own-device/report.json) |
 
 - CUDA-enabled configure + build compiles `Kernel.cu` with real `nvcc` for
   `75;80;86;89;90;100;120`, links `libcudart.so.12`, and produces
@@ -404,6 +405,40 @@ What it does not prove: no host application rendered this pass, so
 `verification-matrix.tsv` gains no row - that file records host renders, and this
 is a suite through the fake host. It also does not measure the own path's two
 copies against a host queue, and the Linux job is CI's, not this machine's.
+
+## 6. The 2026-12-05 Windows run of the OpenCL template inside Resolve
+
+The same machine and driver as section 5, now with Resolve Studio 21.2.1.7 in front
+of it: `tests/resolve/matrix.py` builds a project through `--build-project`,
+applies `OpenCL Gain` to one clip, renders one 1920x1080 frame and compares it
+against the source times two. All three cases pass, the matrix's CPU/GPU comparison
+is `mae 0.0` and `max 0` over 8,294,400 bytes, and the run took 162.9 s
+(`matrix=0`). The records are the whole captured run:
+[`matrix-run.log`](../evidence/2026-12-05-windows/resolve-21.2.1.7-opencl/matrix-run.log),
+[`matrix.json`](../evidence/2026-12-05-windows/resolve-21.2.1.7-opencl/matrix/matrix.json)
+and the per-case reports in `matrix/cases/<id>/`.
+
+| What | Command | Result |
+| --- | --- | --- |
+| The reference case | `.venv/Scripts/python.exe tests/resolve/matrix.py --cases tests/resolve/cases.json --resolve "E:/Program Files/Blackmagic Design/DaVinci Resolve/Resolve.exe" --source build/resolve/source.png --reference build/resolve/source.png --ofx-dir "E:/Program Files/Common Files/OFX/Plugins" --out evidence/2026-12-05-windows/resolve-21.2.1.7-opencl/matrix --timeout 300` | `Reference Gain` applied in `DaVinci Resolve Studio 21.2.1.7` (connected through the scripting API in 31.0 s), one 1920x1080 render, `mae 0.0`, `max 0` **[V]** |
+| The OpenCL case | the same command | `OpenCL Gain` applied and rendered in 58.5 s, exit 0, `mae 0.0`, `max 0` against the source times two over 8,294,400 bytes: the frame is the doubled source to the byte **[V]** |
+| What the host did with it | the same command, `MCOFX_PATH_LOG` from `--path-log` | the host's own lines read `Compute API set to automatic, defaulting to CUDA.` and `Selected compute API: CUDA`, and all nine `render()` calls were declared `path=OpenCL 1920x1080 opencl=0 queue=null reason="the plug-in's own OpenCL device"` (one of them a 208x117 window): the host handed no queue and the plug-in's own device made the pixel work **[V]** |
+| The CUDA case, in the same session | the same command | `Minimal CUDA Gain` rendered `mae 0.0`, `max 0` with all eight calls declared CUDA, and the matrix's CPU/GPU comparison is `mae 0.0`, `max 0` **[V]** |
+
+The CUDA case needed its bundle rebuilt at `-DGAIN_DEFAULT=2.0` and, on this
+machine, `/EHsc` added to the CUDA template's own sources: MSVC 14.44 warns C4530
+on a `try`/`catch` under the Ninja generator, and `/WX` turns that warning into
+the build's only error (`templates/minimal-cuda-ofx/CMakeLists.txt`). Without
+gain 2.0 the host's project applies the effect at gain 1.0 and the frame
+legitimately equals the source, so every pixel check would pass while proving
+nothing.
+
+What it does not prove: the host still hands no queue (`opencl=0` and
+`pOpenCLCmdQ` null on every call), so the own-device path is the plug-in's and no
+AMD or Intel GPU was involved; the session is headless, so nothing here says the
+host would route its own GPU render through this plug-in; throughput, multi-GPU and
+multi-stream ordering stay unverified; and no driver other than NVIDIA's was
+exercised.
 
 ## Provenance labels
 

@@ -16,5 +16,14 @@
     "expect_gain": 2.0,
     "expect": "1920x1080",
     "path_log": true
+  },
+  {
+    "id": "opencl-own-device",
+    "mode": "OpenCL",
+    "bundle": "templates/minimal-opencl-ofx/build/bundle/OpenCLGain.ofx.bundle",
+    "effect": "OpenCL Gain",
+    "expect_gain": 2.0,
+    "expect": "1920x1080",
+    "path_log": true
   }
 ]

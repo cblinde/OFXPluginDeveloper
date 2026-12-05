@@ -26,6 +26,7 @@
 // second path. The CPU path runs when the host says OpenCL is off.
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <memory>
 #include <string>
 
@@ -264,11 +265,13 @@ public:
         if (decision.path == oclgain::Path::OpenCL && ownDeviceTakes) {
             if (facts.hostEnabledOpenCL) {
                 setLabel(std::string("OpenCL - ") + decision.reason);
+                recordPath(decision, args);
                 renderWithOpenCL(args, *src, *dst, gain);
                 return;
             }
             setLabel(std::string("OpenCL - ") + decision.reason + " (" +
                      _ownDevice.name() + ")");
+            recordPath(decision, args);
             renderWithOwnDevice(args, *src, *dst, gain);
             return;
         }
@@ -289,6 +292,7 @@ public:
                  (ownDeviceTakes ? decision.reason
                                  : "the plug-in's own device cannot take this buffer: " +
                                        bufferProblem));
+        recordPath(decision, args);
 
         GainProcessor processor(*this);
         processor.setDstImg(dst.get());
@@ -330,6 +334,37 @@ private:
         } catch (const OFX::Exception::Suite&) {
         }
     }
+
+    /// One line per render into $MCOFX_PATH_LOG, the channel `tests/resolve/poc.py
+    /// --path-log` sets, so a host run can be read back afterwards - the same
+    /// mechanism the CUDA template uses, for the same reason: pixels cannot tell
+    /// the paths apart (the loop and the kernel apply the same multiplies), and
+    /// Resolve's own log carries nothing a plug-in printed (measured 2026-11-26).
+    /// Unset, which is the normal case, nothing is written and no file is made.
+    void recordPath(const oclgain::Decision& decision, const OFX::RenderArguments& args)
+    {
+        const std::string target = oclgain::env::Value("MCOFX_PATH_LOG");
+        if (target.empty()) {
+            return;
+        }
+        std::ofstream log(target.c_str(), std::ios::app);
+        if (!log) {
+            return;
+        }
+        log << "path=" << (decision.path == oclgain::Path::OpenCL ? "OpenCL" : "CPU") << ' '
+            << args.renderWindow.x2 - args.renderWindow.x1 << 'x'
+            << args.renderWindow.y2 - args.renderWindow.y1
+            << " opencl=" << (args.isEnabledOpenCLRender ? 1 : 0) << " queue=";
+        if (args.pOpenCLCmdQ == nullptr) {
+            log << "null";
+        } else {
+            char address[32] = {0};
+            std::snprintf(address, sizeof address, "%p", args.pOpenCLCmdQ);
+            log << address;
+        }
+        log << " reason=\"" << decision.reason << "\"\n";
+    }
+
 
     /// Whether the own-device path can take these two host buffers: one
     /// contiguous block per image, with the pitch and the extent to describe it.

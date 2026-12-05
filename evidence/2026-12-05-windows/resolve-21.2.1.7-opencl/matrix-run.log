@@ -1,0 +1,11 @@
+case reference-cpu ...
+  pass     exit 0 evidence\2026-12-05-windows\resolve-21.2.1.7-opencl\matrix\cases\reference-cpu\frames\poc00108000.png
+case cuda-gpu ...
+  pass     exit 0 evidence\2026-12-05-windows\resolve-21.2.1.7-opencl\matrix\cases\cuda-gpu\frames\poc00108000.png
+case opencl-own-device ...
+  pass     exit 0 evidence\2026-12-05-windows\resolve-21.2.1.7-opencl\matrix\cases\opencl-own-device\frames\poc00108000.png
+  cpu-vs-gpu   pass mae 0.0 max 0
+matrix: evidence\2026-12-05-windows\resolve-21.2.1.7-opencl\matrix\matrix.json
+junit: evidence\2026-12-05-windows\resolve-21.2.1.7-opencl\matrix\junit.xml
+html: evidence\2026-12-05-windows\resolve-21.2.1.7-opencl\matrix\index.html
+matrix=0

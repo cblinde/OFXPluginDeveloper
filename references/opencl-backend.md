@@ -146,8 +146,9 @@ exits 0 with `opencl_suite: 39 checks, 0 failed` inside
 [`run-tests-full.log`](../evidence/2026-12-05-windows/opencl-own-device/run-tests-full.log),
 so the checks above are the checks `./run-tests.sh` and CI make.
 
-What this does **not** prove: that a host hands this plug-in a queue (no host here
-has been observed doing that - row 45's host half), that the own path is faster
+What this does **not** prove: that a host hands this plug-in a queue (none here
+has: Resolve Studio 21.2.1.7 rendered the template on 2026-12-05 with `opencl=0`
+and a null `pOpenCLCmdQ`, `verification-status.md` section 6), that the own path is faster
 or slower than the host's (the two copies are unmeasured against a host queue),
 or that a driver other than NVIDIA's accepts the cached binary. The host run
 itself waits for row 24's repeatable framework, and row 74's two transports stay

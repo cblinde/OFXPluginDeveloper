@@ -307,8 +307,11 @@ set(OFXPLUGIN_WARNINGS_AS_ERRORS "ON" CACHE BOOL
     "Compile this template's own sources at /W4 /WX (-Wall -Wextra -Werror)")
 if(OFXPLUGIN_WARNINGS_AS_ERRORS)
   if(MSVC)
+    # /EHsc: MSVC 14.44 (VS 18 BuildTools) warns C4530 on a try/catch in
+    # Plugin.cpp without it, and /WX turns that warning into the build's only
+    # error (measured 2026-12-05, Ninja generator); the VS generator sets it.
     set_source_files_properties(${OFXPLUGIN_OWN_SOURCES} PROPERTIES
-      COMPILE_OPTIONS "/W4;/WX")
+      COMPILE_OPTIONS "/W4;/WX;/EHsc")
   else()
     set_source_files_properties(${OFXPLUGIN_OWN_SOURCES} PROPERTIES
       COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
