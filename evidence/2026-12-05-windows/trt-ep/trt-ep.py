@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
 """Row 62: the repo's model through ORT's TensorRT EP, against the CUDA EP.
 
 Cold run builds the engine, warm run reuses it from the cache directory, and
