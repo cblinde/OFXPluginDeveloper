@@ -17,6 +17,15 @@
 // Usage:
 //     ep_register_probe <model.onnx> <provider.dll> [--stop N]
 //                       [--private-core <onnxruntime.dll copy>] [--preload <dll>]...
+//                       [--ep-name NAME] [--device SUBSTRING]
+//                       [--option KEY=VALUE]...
+//
+// `--ep-name` is the handle the library is registered under (the CUDA runs use
+// "cuda-probe") and `--device` is the substring that picks the device out of
+// `GetEpDevices`; both default to today's CUDA behaviour, so the WebGPU plugin
+// needs no second file: `--ep-name WebGpuExecutionProvider --device WebGPU`.
+// `--option` is a provider option pair handed to the append call, which is the
+// only place a plugin EP's own switches reach it.
 //
 // Every step prints before it runs and the result after it, flushed, so a crash
 // names its own step: registration alone is `--stop 2`, the device list
@@ -99,19 +108,38 @@ int main(int argc, char** argv)
     if (argc < 3) {
         std::printf("usage: ep-register-probe <model.onnx> <provider.dll> [--stop N]\n"
                     "                         [--private-core <onnxruntime.dll copy>]\n"
-                    "                         [--preload <dll>]...\n");
+                    "                         [--preload <dll>]...\n"
+                    "                         [--ep-name NAME] [--device SUBSTRING]\n"
+                    "                         [--option KEY=VALUE]...\n");
         return 2;
     }
     const std::string model = argv[1];
     const std::string provider = argv[2];
     std::string privateCorePath;
+    std::string epName = "cuda-probe";
+    std::string deviceMatch = "CUDA";
     std::vector<std::string> preloads;
+    std::vector<std::string> optionKeys;
+    std::vector<std::string> optionValues;
     for (int index = 3; index < argc; ++index) {
         if (std::strcmp(argv[index], "--stop") == 0 && index + 1 < argc) {
             stopAfter = std::atoi(argv[index + 1]);
             ++index;
         } else if (std::strcmp(argv[index], "--private-core") == 0 && index + 1 < argc) {
             privateCorePath = argv[++index];
+        } else if (std::strcmp(argv[index], "--ep-name") == 0 && index + 1 < argc) {
+            epName = argv[++index];
+        } else if (std::strcmp(argv[index], "--device") == 0 && index + 1 < argc) {
+            deviceMatch = argv[++index];
+        } else if (std::strcmp(argv[index], "--option") == 0 && index + 1 < argc) {
+            const std::string pair = argv[++index];
+            const std::string::size_type equals = pair.find('=');
+            if (equals == std::string::npos) {
+                std::printf("--option wants KEY=VALUE, got %s\n", pair.c_str());
+                return 2;
+            }
+            optionKeys.push_back(pair.substr(0, equals));
+            optionValues.push_back(pair.substr(equals + 1));
         } else if (std::strcmp(argv[index], "--preload") == 0 && index + 1 < argc) {
             preloads.push_back(argv[++index]);
         }
@@ -161,8 +189,10 @@ int main(int argc, char** argv)
     }
 
     // The step that aborted inside the plug-in.
-    if (!Step("RegisterExecutionProviderLibrary(cuda)",
-              api->RegisterExecutionProviderLibrary(env, "cuda-probe", Wide(provider).c_str()))) {
+    const std::string registerStep = "RegisterExecutionProviderLibrary(" + epName + ")";
+    if (!Step(registerStep.c_str(),
+              api->RegisterExecutionProviderLibrary(env, epName.c_str(),
+                                                   Wide(provider).c_str()))) {
         return 1;
     }
 
@@ -188,25 +218,34 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    // The first device that calls itself CUDA; the plugin EP exposes the same
-    // device the built-in one would.
+    // The first device whose EP name contains `--device`; the plugin EP exposes
+    // the same device the built-in one would.
     const OrtEpDevice* chosen = nullptr;
     for (size_t index = 0; index < deviceCount; ++index) {
-        if (std::strstr(api->EpDevice_EpName(devices[index]), "CUDA") != nullptr) {
+        if (std::strstr(api->EpDevice_EpName(devices[index]), deviceMatch.c_str()) != nullptr) {
             chosen = devices[index];
             break;
         }
     }
     if (chosen == nullptr) {
-        std::printf("no CUDA device in the list, cannot append\n");
+        std::printf("no device matching '%s' in the list, cannot append\n", deviceMatch.c_str());
         return 1;
     }
     std::printf("        chosen: %s (%s)\n", api->EpDevice_EpName(chosen), api->EpDevice_EpVendor(chosen));
     std::fflush(stdout);
 
+    std::vector<const char*> keyPointers;
+    std::vector<const char*> valuePointers;
+    for (size_t index = 0; index < optionKeys.size(); ++index) {
+        keyPointers.push_back(optionKeys[index].c_str());
+        valuePointers.push_back(optionValues[index].c_str());
+    }
     if (!Step("SessionOptionsAppendExecutionProvider_V2",
-              api->SessionOptionsAppendExecutionProvider_V2(options, env, &chosen, 1, nullptr,
-                                                            nullptr, 0))) {
+              api->SessionOptionsAppendExecutionProvider_V2(
+                  options, env, &chosen, 1,
+                  keyPointers.empty() ? nullptr : keyPointers.data(),
+                  valuePointers.empty() ? nullptr : valuePointers.data(),
+                  keyPointers.size()))) {
         return 1;
     }
 
@@ -265,7 +304,7 @@ int main(int argc, char** argv)
     api->ReleaseSessionOptions(options);
 
     if (!Step("UnregisterExecutionProviderLibrary",
-              api->UnregisterExecutionProviderLibrary(env, "cuda-probe"))) {
+              api->UnregisterExecutionProviderLibrary(env, epName.c_str()))) {
         return 1;
     }
     api->ReleaseEnv(env);

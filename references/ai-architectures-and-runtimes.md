@@ -190,10 +190,10 @@ something else.
 
 ### A Vulkan execution provider for ONNX Runtime: possible, not adopted
 
-ONNX Runtime ships no Vulkan EP, and for a while the only GPU-without-CUDA route
-from ONNX was the WebGPU plugin EP (`improvement-backlog.md` row 63). There is
-now a third-party one, and it is worth knowing what it is rather than dismissing
-it: [`onnx-vulkan-rs`](https://github.com/automataIA/onnx-vulkan-rs) implements
+ONNX Runtime ships no Vulkan EP, and for a while the only official
+GPU-without-CUDA route from ONNX was the WebGPU plugin EP - now measured on
+this host, in the subsection after this one. There is also a third-party one,
+and it is worth knowing what it is rather than dismissing it: [`onnx-vulkan-rs`](https://github.com/automataIA/onnx-vulkan-rs) implements
 the **Plugin EP API** (ORT >= 1.23; the project pins and tests **1.29.0**) as a
 Rust `cdylib` (`onnxruntime_ep_vulkan`), budgets its kernels as WGSL compiled to
 SPIR-V at run time through naga, and ships a standalone engine with its own
@@ -232,6 +232,36 @@ Until those exist, the shipped path stays the CUDA EP with the CPU fallback, and
 this stays a row in the backlog rather than a promise. What it does change is the
 shape of the claim: "no Vulkan path to a model on this machine" was true of
 official providers, not of the ecosystem.
+
+### The WebGPU plugin EP, measured on this host
+
+The row said no machine here could run it. What it needed was not a second
+vendor's GPU but a runtime above the plugin's floor and the DLLs a wheel already
+ships: `onnxruntime-ep-webgpu` 0.6.0 on PyPI
+(`onnxruntime_ep_webgpu-0.6.0-py3-none-win_amd64.whl`, 18 122 790 bytes,
+sha256 `00853e24...`) carries `onnxruntime_providers_webgpu.dll`, its own
+`dxcompiler.dll` and the preview D3D12 Agility SDK under `D3D12/`
+(**[V]**, [`../evidence/2026-12-05-windows/webgpu-ep/machine.txt`](../evidence/2026-12-05-windows/webgpu-ep/machine.txt)).
+Registered into the 1.32.0 tree the repository already carries
+(`RegisterExecutionProviderLibrary`), it lists five devices - the CPU and four
+WebGPU NVIDIA adapters - and the repository's `test_conv.onnx` ran at 64x64
+through its **Vulkan** backend on the RTX 3060 with 12 288 output values
+(**[V]**, `verification-status.md` section 9).
+
+The three facts that decide whether it runs anywhere:
+
+| Fact | What the run showed | Why it matters |
+| --- | --- | --- |
+| The version floor is the runtime's, not the plugin's | the repository's `.venv` (1.23.2) refuses it: `ORT runtime version "1.23.2" is below the minimum required version "1.24.4"`; the 1.32.0 tree accepts it | PyPI's newest `onnxruntime` is 1.23.2 and `ort-nightly` publishes no Windows wheel, so a Python host needs a runtime from outside PyPI; a native host needs only the 1.22 registration API |
+| Dawn's D3D12 path needs a compiler newer than the package's | with `dawnBackendType=D3D12`, `CreateSession` fails with `DXC compile failed with error: E_INVALIDARG` after `Info: [AgilitySDK] active: SDK version = 721`; the package's `dxc.exe` compiles `cs_6_6`/`cs_6_8` and rejects `cs_6_9`/`cs_6_10` | the preview SDK the Windows package bundles advertises a profile its own shader compiler cannot emit; the failure is in the pipeline compile, before any node runs |
+| The Vulkan backend needs the system loader loaded first | without it: `Couldn't load Vulkan: DynamicLib.Open: vulkan-1.dll Windows Error: 87`, then `No supported adapters`; with `LoadLibraryW` of `C:\\Windows\\System32\\vulkan-1.dll` before registration: 14 steps and a run | Windows is not a D3D12-only WebGPU host: Dawn's Vulkan backend runs on the NVIDIA driver's ICD, which is the path this machine can measure today |
+
+What it does not prove: the run is a throwaway probe, not a host render, and no
+plug-in ships the provider yet; all four WebGPU devices are the NVIDIA adapter,
+so another vendor's device and the vendor-specific paths the row names are still
+unmeasured; the parity is one 64x64 frame with no golden against the CPU path,
+so correctness is "ran", not "matches"; and nothing here is timed, so the WebGPU
+EP is an available path, not a faster one.
 
 ### Compiling the model ahead of time: measured, not adopted
 

@@ -1,0 +1,41 @@
+row 63 - ONNX Runtime's WebGPU plugin execution provider, measured 2026-12-05
+        on Windows with the repository's own model
+
+host          Windows 10.0.26300.10075, Git Bash (MINGW64)
+GPU           NVIDIA GeForce RTX 3060, driver 621.40, 12288 MiB
+Agility SDK   %SystemRoot%\System32\D3D12Core.dll present (the loader update); the
+              package's D3D12/D3D12Core.dll beside the host makes the provider print
+              'Info: [AgilitySDK] active: SDK version = 721'
+DeveloperMode HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock\
+              AllowDevelopmentWithoutDevLicense = 1 (the preview SDK's requirement)
+Vulkan loader C:\Windows\System32\vulkan-1.dll, NVIDIA's ICD
+
+package       onnxruntime_ep_webgpu-0.6.0-py3-none-win_amd64.whl
+              https://pypi.org/project/onnxruntime-ep-webgpu/0.6.0/
+              18122790 bytes, sha256
+              00853e242f74f4b9072e1620bce9222547c2f988265eb674b5749680c8d62fb9
+              members: onnxruntime_providers_webgpu.dll (14026040),
+                       dxcompiler.dll (17986360),
+                       D3D12/D3D12Core.dll (5814072),
+                       D3D12/d3d12SDKLayers.dll (5680992)
+core          Microsoft.ML.OnnxRuntime 1.32.0 from .validation/ort-1.32.0 (NuGet, the
+              same tree .github/actions/onnx-runtime unpacks); OrtApi version 32
+              the repository's .venv has the Python runtime 1.23.2, which refuses the
+              plugin: 'ORT runtime version "1.23.2" is below the minimum required
+              version "1.24.4"', and PyPI's newest onnxruntime is 1.23.2, so the
+              Python route ends there
+host dir      ep_register_probe.exe (tools/ep_register_probe.cpp, MSVC 2019 x64,
+              /std:c++17 /O2 /W4) + onnxruntime.dll and
+              onnxruntime_providers_shared.dll from the 1.32.0 tree + the package's
+              provider and D3D12/ + the model + vulkan-1.dll preloaded by absolute path
+model         templates/onnx-inference-ofx/models/test_conv.onnx, one 1x3x64x64 f32
+              frame; the probe reads the input and output names from the session
+
+D3D12         fails at CreateSession in Dawn's DXC step, with and without dxil.dll and
+              with the package's dxcompiler.dll (1.8.2502.8) or the DXC v1.8.2502
+              release's; the package's compiler accepts cs_6_6 and cs_6_8 and rejects
+              cs_6_9 ('invalid profile') and cs_6_10 ('unable to parse shader model')
+Vulkan        runs: 14 steps, 12288 output values, exit 0. Without the system loader
+              preloaded first, Dawn's own open reports
+              'Couldn't load Vulkan: DynamicLib.Open: vulkan-1.dll Windows Error: 87'
+              and the session fails with 'No supported adapters'

@@ -1,0 +1,29 @@
+setup: preload C:\Windows\System32\vulkan-1.dll -> ok
+OrtApi version 32 from 1.32.0
+provider library: onnxruntime_providers_webgpu.dll
+
+step 1: CreateEnv                                      ok
+step 2: RegisterExecutionProviderLibrary(WebGpuExecutionProvider) ok
+step 3: GetEpDevices                                   ok
+        5 device(s)
+        [0] ep=CPUExecutionProvider vendor=Microsoft hw=Intel type=0
+        [1] ep=WebGpuExecutionProvider vendor=Microsoft hw=NVIDIA type=1
+        [2] ep=WebGpuExecutionProvider vendor=Microsoft hw=NVIDIA type=1
+        [3] ep=WebGpuExecutionProvider vendor=Microsoft hw=NVIDIA type=1
+        [4] ep=WebGpuExecutionProvider vendor=Microsoft hw=NVIDIA type=1
+step 4: printed the device list                        ok
+step 5: CreateSessionOptions                           ok
+        chosen: WebGpuExecutionProvider (Microsoft)
+step 6: SessionOptionsAppendExecutionProvider_V2       ok
+step 7: CreateSession                                  ok
+step 8: CreateCpuMemoryInfo                            ok
+step 9: CreateTensorWithDataAsOrtValue                 ok
+step 10: SessionGetInputName                            ok
+step 11: SessionGetOutputName                           ok
+        input: input, output: output
+step 12: Run                                            ok
+        output: 12288 values
+step 13: read the output shape                          ok
+step 14: UnregisterExecutionProviderLibrary             ok
+
+all steps completed

@@ -528,6 +528,59 @@ provider - the bundle `.validation` holds was built against a runtime without it
 The two fixes this run needed are the row's own lesson: the TensorRT libraries
 are a **run-time** dependency of the provider, not a build-time toolkit flag.
 
+## 9. The 2026-12-05 Windows run of the WebGPU plugin execution provider
+
+Row 63's blocker said nothing here could run it. The Python half of that is
+right for a different reason than the row gave: the plugin is real and on PyPI
+(`onnxruntime-ep-webgpu` 0.6.0, `onnxruntime_ep_webgpu-0.6.0-py3-none-win_amd64.whl`,
+18 122 790 bytes, sha256 `00853e24...`), it registers with `OrtApi`'s
+`RegisterExecutionProviderLibrary`, and the repository's `.venv` refuses it -
+`ORT runtime version "1.23.2" is below the minimum required version "1.24.4"` -
+because PyPI's newest `onnxruntime` is 1.23.2 and `ort-nightly` publishes no
+Windows wheel. The native half needed no new machine: the 1.32.0 tree the
+repository already carries in `.validation/ort-1.32.0` registers it, `OrtApi
+version 32` lists five devices, and the repository's `test_conv.onnx` runs on the
+RTX 3060 through Dawn:
+
+```
+OrtApi version 32 from 1.32.0
+provider library: onnxruntime_providers_webgpu.dll
+
+step 1: CreateEnv                                      ok
+step 2: RegisterExecutionProviderLibrary(WebGpuExecutionProvider) ok
+step 3: GetEpDevices                                   ok
+        5 device(s)
+        [0] ep=CPUExecutionProvider vendor=Microsoft hw=Intel type=0
+        [1] ep=WebGpuExecutionProvider vendor=Microsoft hw=NVIDIA type=1
+        [2] ep=WebGpuExecutionProvider vendor=Microsoft hw=NVIDIA type=1
+        [3] ep=WebGpuExecutionProvider vendor=Microsoft hw=NVIDIA type=1
+        [4] ep=WebGpuExecutionProvider vendor=Microsoft hw=NVIDIA type=1
+step 11: SessionGetOutputName                           ok
+        input: input, output: output
+step 12: Run                                            ok
+        output: 12288 values
+```
+
+| What | Command | Result |
+| --- | --- | --- |
+| The package | the PyPI wheel, unpacked beside the probe | `onnxruntime_providers_webgpu.dll` (14 026 040) and `dxcompiler.dll` (17 986 360), with `D3D12/D3D12Core.dll` (5 814 072) and `D3D12/d3d12SDKLayers.dll` (5 680 992) - the preview Agility SDK the row says the Windows package needs **[V]** |
+| The host | `tools/ep_register_probe.cpp` built with MSVC 2019 x64 against `.validation/ort-1.32.0`, run as `--ep-name WebGpuExecutionProvider --device WebGpu --preload C:\\Windows\\System32\\vulkan-1.dll --option dawnBackendType=Vulkan` | 14 steps, `Run` returns 12 288 values, exit 0 - the model ran through the WebGPU EP's Dawn **Vulkan** backend on the RTX 3060 **[V]** |
+| The loader | the same run without the preload | `Couldn't load Vulkan: DynamicLib.Open: vulkan-1.dll Windows Error: 87`, then `No supported adapters`: Dawn's own open of the system loader fails in this process, and loading it first by absolute path is what the run needed **[V]** |
+| The D3D12 backend | `--option dawnBackendType=D3D12`, with and without `dxil.dll`, with the package's `dxcompiler.dll` and with DXC v1.8.2502's | `Info: [AgilitySDK] active: SDK version = 721`, then `CreateSession` fails: `Failed to create a WebGPU compute pipeline: DXC compile failed with error: E_INVALIDARG.` - the machine's own D3D12 path does not build a session **[V]** |
+| The shader compiler | the package's `dxc.exe` (1.8.2502) against `cs_6_6`, `cs_6_8`, `cs_6_9`, `cs_6_10` | the first two compile, `cs_6_9` answers `invalid profile` and `cs_6_10` `unable to parse shader model` - the compiler the package ships stops below the preview SDK's profile, which is where the D3D12 failure above sits **[V]** |
+| The Python route | `.venv`'s `model_probe.py` and `register_execution_provider_library` | `providers CPUExecutionProvider`, and the registration refused with the version message above; `onnxruntime` on PyPI is 1.23.2 and `ort-nightly` has no Windows wheel **[V]** |
+| The records | the whole run | [`webgpu-ep.log`](../evidence/2026-12-05-windows/webgpu-ep/webgpu-ep.log), [`webgpu-ep.json`](../evidence/2026-12-05-windows/webgpu-ep/webgpu-ep.json), [`webgpu-ep-attempts.log`](../evidence/2026-12-05-windows/webgpu-ep/webgpu-ep-attempts.log) and [`machine.txt`](../evidence/2026-12-05-windows/webgpu-ep/machine.txt) **[V]** |
+
+What it does not prove: no host application rendered with it - the session came
+from a throwaway probe, so the plug-in that would ship it has no measured path;
+the devices are the NVIDIA adapter four times over, so a second vendor's device
+(the row's own condition) is still untested; the D3D12 route, which is the row's
+stated one on Windows, does not build a session on this machine, so the measured
+backend is Vulkan and the D3D12 gap is the compiler's profile ceiling rather
+than a confirmed cause; the Python route needs ONNX Runtime 1.24.4 and no wheel on
+PyPI provides it; and nothing here measures throughput, so the provider is
+proven to run, not to be faster than the CPU path it replaces.
+
 ## Provenance labels
 
 Tags in this document mean exactly what they meant in the document it came from:

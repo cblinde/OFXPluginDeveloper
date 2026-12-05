@@ -1,0 +1,57 @@
+row 63 - the attempts that did not run the model, captured 2026-12-05
+# D3D12, the package's own dxcompiler.dll in the host directory, no dxil.dll
+step 4: printed the device list                        ok
+step 5: CreateSessionOptions                           ok
+        chosen: WebGpuExecutionProvider (Microsoft)
+step 6: SessionOptionsAppendExecutionProvider_V2       ok
+Info: [AgilitySDK] active: SDK version = 721
+step 7: CreateSession                                  FAILED: Failed to create a WebGPU compute pipeline: DXC compile failed with error: E_INVALIDARG.
+ - While initializing [ComputePipeline (unlabeled)]
+    at CompileShaderDXC (N:\_work\1\b\Release\_deps\dawn-src\src\dawn\native\d3d\ShaderUtils.cpp:180)
+# D3D12, the same, with dxil.dll 1.8.2502 (DXC release v1.8.2502 / Windows Kits 10.0.26100.0)
+step 4: printed the device list                        ok
+step 5: CreateSessionOptions                           ok
+        chosen: WebGpuExecutionProvider (Microsoft)
+step 6: SessionOptionsAppendExecutionProvider_V2       ok
+Info: [AgilitySDK] active: SDK version = 721
+step 7: CreateSession                                  FAILED: Failed to create a WebGPU compute pipeline: DXC compile failed with error: E_INVALIDARG.
+ - While initializing [ComputePipeline (unlabeled)]
+    at CompileShaderDXC (N:\_work\1\b\Release\_deps\dawn-src\src\dawn\native\d3d\ShaderUtils.cpp:180)
+# D3D12 with the loader of the preview Agility SDK removed (system D3D12Core.dll only)
+        [1] ep=WebGpuExecutionProvider vendor=Microsoft hw=NVIDIA type=1
+        [2] ep=WebGpuExecutionProvider vendor=Microsoft hw=NVIDIA type=1
+        [3] ep=WebGpuExecutionProvider vendor=Microsoft hw=NVIDIA type=1
+        [4] ep=WebGpuExecutionProvider vendor=Microsoft hw=NVIDIA type=1
+step 4: printed the device list                        ok
+step 5: CreateSessionOptions                           ok
+        chosen: WebGpuExecutionProvider (Microsoft)
+step 6: SessionOptionsAppendExecutionProvider_V2       ok
+# The shader compiler the package ships, asked for profiles directly (dxc.exe 1.8.2502)
+cs_6_6: 
+cs_6_8: 
+cs_6_9: error: invalid profile cs_6_9  
+cs_6_10: dxc failed : unable to parse shader model. 
+# Vulkan, before the system loader was loaded into the process first
+step 4: printed the device list                        ok
+step 5: CreateSessionOptions                           ok
+        chosen: WebGpuExecutionProvider (Microsoft)
+step 6: SessionOptionsAppendExecutionProvider_V2       ok
+Warning: Couldn't load Vulkan: DynamicLib.Open: vulkan-1.dll Windows Error: 87
+    at operator () (N:\_work\1\b\Release\_deps\dawn-src\src\dawn\native\vulkan\BackendVk.cpp:368)
+
+step 7: CreateSession                                  FAILED: N:\_work\1\s\onnxruntime\core\session\plugin_ep\ep_plugin_provider_interfaces.cc:393 onnxruntime::PluginExecutionProviderFactory::CreateProvider [ONNXRuntimeError] : 11 : EP_FAIL : N:\_work\1\s\onnxruntime\core\providers\webgpu\webgpu_context.cc:303 onnxruntime::webgpu::WebGpuContext::Initialize::<lambda_1>::operator () adapter_result.status == wgpu::RequestAdapterStatus::Success was false. Failed to get a WebGPU adapter: No supported adapters
+# Python: the same plugin against the repository's .venv runtime
+onnxruntime 1.23.2 register api: True
+registration refused: [ONNXRuntimeError] : 1 : FAIL : ORT runtime version "1.23.2" is below the minimum required version "1.24.4".
+
+# tools/model_probe.py on the same model, in the repository's .venv
+model        test_conv.onnx  (611 B, sha256 87f145d8da98f00d, opset 17 IR 8)
+input        input  tensor(float)  [1, 3, h, w]
+output       output  tensor(float)  [1, 3, h, w]
+channels     3  (from the model)
+frame        64x64  (from --size)
+size         1x1 - output matches the input
+dynamic H/W  yes - sizes are not fixed by the export
+alignment    63 ok, 72 ok, 80 ok, 96 ok  => multiple of 1
+providers    CPUExecutionProvider
+             available but not used here: TensorrtExecutionProvider, CUDAExecutionProvider
