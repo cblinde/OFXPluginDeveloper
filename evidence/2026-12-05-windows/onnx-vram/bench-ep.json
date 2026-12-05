@@ -1,0 +1,29 @@
+{
+  "model": "build\\onnx-vram\\model.onnx",
+  "size": {
+    "width": 256,
+    "height": 256
+  },
+  "channels": 3,
+  "iterations": 5,
+  "warmup": 3,
+  "available_providers": [
+    "TensorrtExecutionProvider",
+    "CUDAExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "results": [
+    {
+      "provider": "CUDAExecutionProvider",
+      "error": null,
+      "session_providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "iterations": 5,
+      "median_ms": 235.323,
+      "p90_ms": 237.834,
+      "fps": 4.25
+    }
+  ]
+}

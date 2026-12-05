@@ -462,6 +462,13 @@ run_tool_self_tests() {
   fi
   echo "== test fixtures: synthetic models must load and match their shapes =="
   "${documentation_python}" "${ROOT}/tools/make-testmodels.py" --out "${ROOT}/build/test-fixtures"
+
+  # The VRAM model is written with its weights in a second file, so the load
+  # that is worth checking is the one with that file moved away: a model that
+  # still loads without it would make the tool's own check worthless.
+  echo
+  echo "== VRAM model: a model without its weights file must not load =="
+  "${documentation_python}" "${ROOT}/tools/make-vram-model.py" --selftest
   fixtures="ran"
 }
 
@@ -477,8 +484,10 @@ summary_tool_tests() {
   echo "  resolve matrix self-test         (tests/resolve/matrix.py --selftest)"
   if [[ "${fixtures}" == "ran" ]]; then
     echo "  test fixtures                   (tools/make-testmodels.py)"
+    echo "  VRAM model self-test            (tools/make-vram-model.py --selftest)"
   else
     echo "  NOT RUN: test fixtures          (numpy, onnx or onnxruntime is missing)"
+    echo "  NOT RUN: VRAM model self-test   (numpy, onnx or onnxruntime is missing)"
   fi
 }
 

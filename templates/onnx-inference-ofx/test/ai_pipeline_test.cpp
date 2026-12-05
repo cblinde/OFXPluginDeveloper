@@ -14,12 +14,22 @@
 //      out bit-identical to halo = 0 instead of shrinking the data rect below
 //      the core rect, and Add() MUST refuse a core rect outside its data rect
 //      rather than read or write past the buffers.
+//   5. A real model, given on the command line (`--model path [--size WxH]
+//      [--iterations N] [--profile]`): the shipped 611-byte fixture cannot
+//      exhaust a card, and a provider that passes the fixture can still be
+//      wrong on a graph whose weights fill a card's memory. This mode loads
+//      the model, requires the CUDA provider unless it is missing, and prints
+//      the provider label, the protocol's checksum of the output (two runs are
+//      repeatable when the checksums match) and a median frame time that came
+//      from the run. It is not part of the exit-status suite below because a
+//      GPU and the model are not in the repository.
 //
 // Exit status 0 only if every case behaves as expected.
 
 #include <algorithm>
 #include <numeric>
 #include <chrono>
+#include <cstdlib>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -700,6 +710,178 @@ void TestProviderTrace(const std::string& dir)
           "a label that says nodes were left on the CPU admits one");
 }
 
+/// Parses `WxH` (as in `--size 256x256`) into `width` and `height`.
+///
+/// Not sscanf: MSVC deprecates it (C4996) in every translation unit that
+/// includes <cstdio>, and a warning in a suite that builds with MSVC's defaults
+/// is noise a reader learns to ignore. Both numbers have to be there, be
+/// positive, and be the whole argument.
+bool ParseSize(const char* text, int& width, int& height)
+{
+    char* end = nullptr;
+    const long w = std::strtol(text, &end, 10);
+    if (end == text || (*end != 'x' && *end != 'X')) {
+        return false;
+    }
+    char* second = nullptr;
+    const long h = std::strtol(end + 1, &second, 10);
+    if (second == end + 1 || *second != '\0') {
+        return false;
+    }
+    if (w <= 0 || h <= 0 || w > 65535 || h > 65535) {
+        return false;
+    }
+    width = static_cast<int>(w);
+    height = static_cast<int>(h);
+    return true;
+}
+
+/// Backlog row 46: one real model, on this machine's device.
+///
+/// The fixture in the repository is 611 bytes. It proves the plumbing and says
+/// nothing about a model whose weights are gigabytes: a session that loads and
+/// runs the fixture can still fail to fit a graph whose weights fill the card,
+/// and a provider label that is true for one convolution is not evidence about
+/// a graph with a tile-memory path. This mode takes a model on the command
+/// line, so the numbers printed here come from a real graph, and refuses a CPU
+/// session rather than reporting a slow frame as a working one.
+///
+/// Two runs are repeatable when the printed checksums match: the checksum is
+/// FNV-1a over the output's bytes, computed from the frame the runtime
+/// returned, not from a golden file.
+int RunRealModel(const std::string& modelPath, int width, int height, int iterations,
+                 bool profile)
+{
+    std::printf("model : %s\n", modelPath.c_str());
+    std::printf("frame : %dx%d\n", width, height);
+
+    aiofx::SessionRequest request;
+    request.intraThreads = 1;
+    request.profile = profile;
+    const auto loadBegin = std::chrono::steady_clock::now();
+    std::unique_ptr<aiofx::ModelRunner> runner;
+    try {
+        runner.reset(new aiofx::ModelRunner(modelPath, request));
+    } catch (const std::exception& e) {
+        std::printf("FAIL: the model did not load: %s\n", e.what());
+        std::printf("real-model checks: 0 of 1, there is no session\n");
+        return 2;
+    }
+    const double loadMs = std::chrono::duration<double, std::milli>(
+                              std::chrono::steady_clock::now() - loadBegin).count();
+    std::printf("load  : %.1f ms\n", loadMs);
+
+    const std::string provider = runner->Provider();
+    const std::string reason = runner->ProviderReason();
+    std::printf("provider : %s\n", provider.c_str());
+    if (!reason.empty()) {
+        std::printf("reason : %s\n", reason.c_str());
+    }
+
+    // The point of the mode: a CPU session here would print a frame time that
+    // is 25x the device's and call it measured. It is not a measurement of
+    // what this mode exists to measure, so it is a failure, not a fallback.
+    if (provider.compare(0, 4, "CUDA") != 0) {
+        std::printf("FAIL: the session is '%s', not the device: build against a GPU\n"
+                    "      ONNX Runtime, put its CUDA DLLs on PATH (or next to the\n"
+                    "      executable) and pass a model the device can run\n",
+                    provider.c_str());
+        return 2;
+    }
+
+    Check(runner->InputChannels() == 3, "the real model takes 3 channels");
+    Check(provider.find("kSameAsRequested") != std::string::npos,
+          "the CUDA label names the arena strategy");
+    Check(provider.find("arena NOT applied") == std::string::npos,
+          "the CUDA label does not report the arena strategy as dropped");
+    Check(provider.find("tf32 off") != std::string::npos,
+          "the CUDA label names fp32 arithmetic");
+
+    // A label is what the plug-in shows a user; the trace is what ran. The
+    // fixture checks this on the CPU path; here the same rule is applied to a
+    // real graph, where one node left on the CPU is a frame that is silently
+    // slower and, on a host, a deadline that is missed.
+    if (profile) {
+        const std::map<std::string, int>& events = runner->ProviderEvents();
+        Check(!events.empty(), "a profiled run logs one event per node");
+        bool unaccounted = false;
+        bool cudaEvents = false;
+        for (const auto& entry : events) {
+            if (entry.first == "CUDAExecutionProvider") {
+                cudaEvents = true;
+            }
+            if (!LabelAdmitsProvider(provider, entry.first)) {
+                unaccounted = true;
+                std::printf("       %s ran %d node event(s) and the label does not say so\n",
+                            entry.first.c_str(), entry.second);
+            }
+        }
+        Check(!unaccounted, "no node ran on a provider the label does not name");
+        Check(cudaEvents, "a label that says CUDA has CUDA node events behind it");
+    } else {
+        std::printf("  %-56s skip\n", "per-node placement checked against the trace");
+        std::printf("       pass --profile to make the runtime report it\n");
+    }
+
+    const int channels = runner->InputChannels();
+    const size_t elements = static_cast<size_t>(channels) *
+                            static_cast<size_t>(width) * static_cast<size_t>(height);
+    std::vector<float> in(elements, 0.0f);
+    std::vector<float> out(elements, 0.0f);
+    for (size_t i = 0; i < elements; ++i) {
+        in[i] = static_cast<float>((i * 37) % 251) / 251.0f;
+    }
+
+    try {
+        runner->Run(in.data(), channels, height, width, out.data());
+    } catch (const std::exception& e) {
+        std::printf("FAIL: the model loaded and did not run: %s\n", e.what());
+        return 2;
+    }
+
+    // The template's warm-up policy on a real graph: the first frame after a
+    // load pays for cuDNN workspace planning, and a frame time measured from
+    // it is not the steady state.
+    for (int i = 0; i < 3; ++i) {
+        runner->Run(in.data(), channels, height, width, out.data());
+    }
+
+    std::vector<double> times;
+    for (int i = 0; i < iterations; ++i) {
+        const auto begin = std::chrono::steady_clock::now();
+        runner->Run(in.data(), channels, height, width, out.data());
+        times.push_back(
+            std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - begin).count());
+    }
+    std::sort(times.begin(), times.end());
+    const double medianMs = times[times.size() / 2];
+
+    // FNV-1a over the bytes of the output: the value two runs compare, and
+    // the only honest way to say "the same frame" without a golden that a
+    // generated model cannot have.
+    unsigned long long hash = 1469598103934665603ull;
+    for (size_t i = 0; i < elements; ++i) {
+        unsigned int bits = 0;
+        std::memcpy(&bits, &out[i], sizeof(bits));
+        for (int byte = 0; byte < 4; ++byte) {
+            hash ^= (bits >> (8 * byte)) & 0xFFu;
+            hash *= 1099511628211ull;
+        }
+    }
+
+    std::printf("run   : %d frame(s), median %.3f ms\n", iterations, medianMs);
+    std::printf("output : %016llx  (FNV-1a over %zu float32 values)\n", hash, elements);
+
+    const int failures = g_failures;
+    if (failures == 0) {
+        std::printf("PASS: the real model ran on the device\n");
+        return 0;
+    }
+    std::printf("FAIL: %d check(s) failed\n", failures);
+    return 1;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -708,6 +890,49 @@ int main(int argc, char** argv)
     // block-buffered stdout loses the whole run when a provider or a driver dies
     // mid-frame, which is exactly the failure this harness exists to localise.
     std::setvbuf(stdout, nullptr, _IONBF, 0);
+
+    // Mode 5: a real model from the command line. Parsed before the fixture
+    // path because `--model` is not a directory and would fail as one.
+    if (argc > 1 && std::string(argv[1]) == "--model") {
+        std::string modelPath;
+        int width = 64;
+        int height = 64;
+        int iterations = 5;
+        bool profile = false;
+        for (int i = 2; i < argc; ++i) {
+            const std::string arg = argv[i];
+            if (arg == "--size" && i + 1 < argc) {
+                if (!ParseSize(argv[++i], width, height)) {
+                    std::printf("FAIL: --size wants WxH, got '%s'\n", argv[i]);
+                    return 2;
+                }
+            } else if (arg == "--iterations" && i + 1 < argc) {
+                iterations = std::atoi(argv[++i]);
+                if (iterations <= 0) {
+                    std::printf("FAIL: --iterations wants a positive count\n");
+                    return 2;
+                }
+            } else if (arg == "--profile") {
+                profile = true;
+            } else if (!arg.empty() && arg[0] == '-') {
+                std::printf("FAIL: unknown option '%s' (try --size WxH, "
+                            "--iterations N, --profile)\n", arg.c_str());
+                return 2;
+            } else if (modelPath.empty()) {
+                modelPath = arg;
+            } else {
+                std::printf("FAIL: one model per run\n");
+                return 2;
+            }
+        }
+        if (modelPath.empty()) {
+            std::printf("FAIL: --model wants a path, e.g. --model model.onnx "
+                        "--size 256x256\n");
+            return 2;
+        }
+        return RunRealModel(modelPath, width, height, iterations, profile);
+    }
+
     const std::string dir = argc > 1 ? argv[1] : "models";
     int channels = 0;
     int height = 0;

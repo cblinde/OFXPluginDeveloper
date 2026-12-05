@@ -1,0 +1,11 @@
+{
+  "model": "build\\onnx-vram\\model.onnx",
+  "external_data": "build\\onnx-vram\\weights.bin",
+  "model_bytes": 982,
+  "data_bytes": 9437307204,
+  "model_sha256": "ac8c05c4fa70af10d5302fb57cd3683e0fa303df9dae5b4aa44e8c15d647fa42",
+  "data_sha256": "dbd5ad198a1b5c70ae759ada889ce049973ab034dca30ed0a3681dcc0c901ceb",
+  "requested_mib": 9000.0,
+  "ramp_channels": 1024,
+  "heavy_channels": 393216000
+}

@@ -36,7 +36,7 @@ gates, the host record - is here and green ([`testing-layers.md`](testing-layers
 | Quick win, no new hardware and no new dependency | 118 (the three failure cases), 120 (the release manifest) |
 | Architectural change | 121 (the generator), 122 (the orchestrator), which is the sum of 114, 115, 120 and 121 |
 | Research, payoff uncertain | 123 (an agent benchmark), and the LPIPS question left open by the now-done 115 |
-| Needs a toolchain or hardware this machine lacks | 119 (a GPU runner for the GPU rows), 10, 45, 46, 73 |
+| Needs a toolchain or hardware this machine lacks | 119 (a GPU runner for the GPU rows), 10, 45, 73 |
 | Needs a commercial host installation - a user decision | 117 (Nuke, SCRATCH) |
 
 ## 2. How each one was checked
@@ -244,7 +244,7 @@ carry.
 | Resolve automation + host record | `tests/resolve/`, [`resolve-automation.md`](resolve-automation.md), `verification-matrix.tsv` | host evidence has one authority; rows 117 feed it |
 | Artifact and glibc gates | `scripts/check-artifact.sh`, `tools/check-glibc.sh` | release work (row 120) starts from checks that exist |
 | Benchmark scripts and their tables | `tools/bench-frames.py`, [`performance-model.md`](performance-model.md) | row 119 adds a matrix and a threshold, not a harness |
-| Per-instance comparison for mask outputs | `tools/compare-instances.py` | row 46's real-model work already has its gate |
+| Per-instance comparison for mask outputs | `tools/compare-instances.py` | an instance comparison has its gate; a real model's does too, since `ai_pipeline_test --model` |
 | Sky-box of documented limits | [`verification-status.md`](verification-status.md), [`field-evidence.md`](field-evidence.md) | a factory must read them before promising anything |
 
 ## 9. Proposals this analysis rejects, with reasons

@@ -689,9 +689,64 @@ make the choice visible — and the consequence is packaging, not a second build
   without one it exits 3 instead of printing an empty table. On Windows the
   ceiling frequently cannot be provoked at all: one handover ramped to 39 GB of
   process RSS without an allocation failure, because WDDM pages video memory into
-  system memory instead of refusing (**B**). A window that never fails is "no
-  ceiling found", not "fits", and the number that matters on such a machine is
-  measured frame time at the sizes you ship.
+  system memory instead of refusing (**B**). That is not universal: a
+  17,230,311,936-byte allocation was refused on Windows on 2026-12-05 (the next
+  subsection), so a Windows ceiling is measured, not assumed either way. A window
+  that never fails is "no ceiling found", not "fits", and the number that
+  matters on such a machine is measured frame time at the sizes you ship.
+
+#### A model whose weights fill the card
+
+The models §5 measured are 195 to 611 bytes, and a VRAM ceiling is the one thing
+they cannot produce: until 2026-12-05 `tools/sweep-vram.sh` against them printed
+`no OOM up to core 128`. `tools/make-vram-model.py` writes the model that can:
+two 1x1 convolutions carry `--mib` of float32 weights (9,437,307,204 bytes at
+`--mib 9000`, 393,216,000 heavy channels), a 3x3 ramp at 1024 channels grows the
+tile memory with the frame, and every node is Conv, GlobalAveragePool or Add - all
+of them on the CUDA EP, so a failure is memory rather than an unsupported op
+(**[V]**, [`../evidence/2026-12-05-windows/onnx-vram/vram-model.log`](../evidence/2026-12-05-windows/onnx-vram/vram-model.log)).
+Measured on this section's RTX 3060, 11,418 MiB free before the run:
+
+| Measurement | Result |
+|---|---| weights | 9,437,307,204 B = 9,000 MiB of the card's 12,288 MiB ([`vram-model.json`](../evidence/2026-12-05-windows/onnx-vram/vram-model.json), the card and runtime in [`machine.txt`](../evidence/2026-12-05-windows/onnx-vram/machine.txt)) |
+| `bench_ep.py`, CUDA, 256x256 | median **235.3 ms**, p90 237.8 ms, 4.25 fps ([`bench-ep.json`](../evidence/2026-12-05-windows/onnx-vram/bench-ep.json)) |
+| `sweep-vram.sh --halo 0`, core 256 | 444.1 ms |
+| core 1792 | 16,570.4 ms |
+| core 2048 | **OOM**: `bfc_arena.cc:359 ... Failed to allocate memory for requested buffer of size 17230311936` |
+
+The refused 17,230,311,936 bytes are the ramp's activation (1024 channels x
+2048 x 2048 x 4 bytes), so the ceiling is the card's memory: 9.0 GiB of weights
+plus the ramp exhausted 12,288 MiB, and `no OOM up to core 128` is no longer what
+this machine prints. Two defects the measurement exposed were fixed and re-run:
+
+- **The sweep cut the failure at 200 characters.** `bfc_arena.cc:359` puts
+  "Failed to allocate memory" after the node name, so a real OOM was reported as
+  "stopped for a reason that is not memory" - a memory ceiling misread as an
+  arithmetic failure. It classifies the whole first line now, and knows the
+  arena's own sentence (`bfc_arena`, `available memory of`).
+- **The harness could not reach the provider.** `ModelRunner` preloads the
+  provider beside the executable, not from `PATH`, and `ai_pipeline_test` copied
+  only `onnxruntime.dll`: a GPU root fell back with `LoadLibrary failed with
+  error 126 ... onnxruntime_providers_cuda.dll` and the label read
+  `CPU (1 thread)` - the silent 25x slowdown §6 is about, caught by the label.
+  The test target now copies the root's provider DLLs beside the executable.
+
+**The template's own harness runs the same model end to end**, since 2026-12-05
+through `ai_pipeline_test --model model.onnx --size 64x64 --profile`:
+
+| Run | Load | Checksum | Median frame |
+|---|---|---|---|
+| 1, the 9,000 MiB model | 38.4 s | `6e062a3310cdabc7` | 30,602 ms |
+| 2, a separate process | 33.4 s | `6e062a3310cdabc7` | 29,784 ms |
+| the 1,792 MiB model, two runs | 7.1 s | `9eed32514d9fb08a` in both | 4,020 ms |
+
+Both runs print `CUDA (device 0, 1 thread, bundled CUDA, tf32 off, arena
+kSameAsRequested, all nodes on CUDA)` and pass the seven checks (channel count,
+the arena strategy, fp32 arithmetic, one profiled event per node, and no node on
+a provider the label does not name). One checksum in two separate processes is the
+CUDA EP's repeatability across runs on a real graph, which no earlier model in
+this repository could show. The frame time is this shape's - the 1,792 MiB model took 4.0 s at the
+same 64x64 frame - and no other model inherits it.
 
 #### One thread budget per node, and a label that proves it
 

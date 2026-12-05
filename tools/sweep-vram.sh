@@ -147,7 +147,12 @@ start, step, cap, iterations, warmup = (
 model = Path(model_path)
 
 # The markers a runtime uses when it has no memory left. One of these in the
-# first line is what turns "it failed" into "the ceiling is memory".
+# error line is what turns "it failed" into "the ceiling is memory". The BFC
+# arena is ONNX Runtime's allocator: when the CUDA provider cannot get device
+# memory, the message that comes back is `bfc_arena.cc:359 ... Failed to
+# allocate memory for requested buffer of size N`, not the words "out of
+# memory", so the arena's own name has to be here or a real OOM reads as an
+# arithmetic failure.
 OOM_MARKERS = (
     "out of memory",
     "out_of_memory",
@@ -156,6 +161,8 @@ OOM_MARKERS = (
     "bad_alloc",
     "allocator",
     "cuda_error_out_of_memory",
+    "bfc_arena",
+    "available memory of",
 )
 
 
@@ -274,7 +281,9 @@ while core <= cap:
         try:
             session.run(None, feed)
         except Exception as exc:  # noqa: BLE001 - the message is the result
-            error = str(exc).strip().splitlines()[0][:200]
+            # The whole first line, not a prefix of it: the allocator's sentence
+            # puts the reason after the node name (see OOM_MARKERS).
+            error = str(exc).strip().splitlines()[0]
             break
     if error is None:
         for _ in range(max(1, iterations)):
@@ -282,7 +291,7 @@ while core <= cap:
             try:
                 session.run(None, feed)
             except Exception as exc:  # noqa: BLE001 - the message is the result
-                error = str(exc).strip().splitlines()[0][:200]
+                error = str(exc).strip().splitlines()[0]
                 break
             times.append(time.perf_counter() - started)
 

@@ -73,6 +73,7 @@
 - `tools/factory.py`
 - `tools/make-fixtures.py`
 - `tools/make-testmodels.py`
+- `tools/make-vram-model.py`
 - `tools/measure-halo.sh`
 - `tools/model_probe.py`
 - `tools/new-template.py`

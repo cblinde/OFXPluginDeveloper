@@ -953,6 +953,25 @@ else()
   target_link_libraries(ai_pipeline_test PRIVATE "${ONNXRUNTIME_LIBRARY}")
 endif()
 target_link_libraries(ai_pipeline_test PRIVATE ${CMAKE_DL_LIBS})
+# A GPU root carries the provider next to its runtime, and the harness is only
+# a CUDA session when that DLL is beside the module: ModelRunner preloads the
+# provider from its own folder, not from PATH, and a folder without one is the
+# silent CPU fallback the label then has to report (backlog row 46). Copy it
+# when the root has one; a CPU root has none, which is not an error - the
+# harness prints the CPU label and the CUDA mode refuses it.
+if(WIN32)
+  foreach(_test_cuda_file onnxruntime_providers_cuda.dll onnxruntime_providers_shared.dll)
+    find_file(_test_cuda_${_test_cuda_file} NAMES ${_test_cuda_file}
+      HINTS "${ONNXRUNTIME_ROOT}/bin" "${_onnx_dir}" NO_DEFAULT_PATH)
+    if(_test_cuda_${_test_cuda_file})
+      add_custom_command(TARGET ai_pipeline_test POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy
+                "${_test_cuda_${_test_cuda_file}}"
+                "$<TARGET_FILE_DIR:ai_pipeline_test>/${_test_cuda_file}"
+        COMMENT "Copying ${_test_cuda_file} next to ai_pipeline_test.exe")
+    endif()
+  endforeach()
+endif()
 # Windows resolves an import from the executable's own directory first, then
 # System32, then PATH. Copy ours beside the .exe under the private name
 # ModelRunner loads, for the same reason the bundle carries it: the build

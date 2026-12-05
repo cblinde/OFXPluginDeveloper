@@ -1,0 +1,50 @@
+Sat Dec  5 14:40:16 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 621.40                 KMD Version: 621.40        CUDA UMD Version: 13.5     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                  Driver-Model | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GeForce RTX 3060      WDDM  |   00000000:01:00.0 Off |                  N/A |
+|  0%   38C    P8              7W /  170W |     480MiB /  12288MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A             192    C+G   ...Chrome\Application\chrome.exe      N/A      |
+|    0   N/A  N/A            4952    C+G   ...freebuff-desktop\Freebuff.exe      N/A      |
+|    0   N/A  N/A            8032    C+G   ...t\Edge\Application\msedge.exe      N/A      |
+|    0   N/A  N/A           10396    C+G   C:\Windows\explorer.exe               N/A      |
+|    0   N/A  N/A           10528    C+G   ...indows\System32\ShellHost.exe      N/A      |
+|    0   N/A  N/A           10836    C+G   ...2txyewy\CrossDeviceResume.exe      N/A      |
+|    0   N/A  N/A           11236    C+G   ...ntrolPanel\SystemSettings.exe      N/A      |
+|    0   N/A  N/A           11568    C+G   ...em32\ApplicationFrameHost.exe      N/A      |
+|    0   N/A  N/A           11592    C+G   ..._cw5n1h2txyewy\SearchHost.exe      N/A      |
+|    0   N/A  N/A           11616    C+G   ...y\StartMenuExperienceHost.exe      N/A      |
+|    0   N/A  N/A           11852    C+G   ...1g1gvanyjgm\WhatsApp.Root.exe      N/A      |
+|    0   N/A  N/A           13808    C+G   ...App_cw5n1h2txyewy\LockApp.exe      N/A      |
+|    0   N/A  N/A           13840    C+G   ....0.4370.45\msedgewebview2.exe      N/A      |
+|    0   N/A  N/A           15848    C+G   ...\NearbyShare\nearby_share.exe      N/A      |
+|    0   N/A  N/A           16264    C+G   ...5n1h2txyewy\TextInputHost.exe      N/A      |
+|    0   N/A  N/A           16524    C+G   ...IA app\CEF\NVIDIA Overlay.exe      N/A      |
+|    0   N/A  N/A           16724    C+G   ...IA app\CEF\NVIDIA Overlay.exe      N/A      |
+|    0   N/A  N/A           19412    C+G   ....0.4370.45\msedgewebview2.exe      N/A      |
+|    0   N/A  N/A           21832    C+G   ...Files\Notepad++\notepad++.exe      N/A      |
+|    0   N/A  N/A           22028    C+G   ...yb3d8bbwe\WindowsTerminal.exe      N/A      |
+|    0   N/A  N/A           22232    C+G   ...\Creative Cloud UI Helper.exe      N/A      |
+|    0   N/A  N/A           22648    C+G   ...Chrome\Application\chrome.exe      N/A      |
+|    0   N/A  N/A           24480    C+G   ...Files\LM Studio\LM Studio.exe      N/A      |
+|    0   N/A  N/A           25516    C+G   ...xyewy\ShellExperienceHost.exe      N/A      |
++-----------------------------------------------------------------------------------------+
+
+15.52.32.370
+
+python 3.10.6
+numpy 2.2.6
+onnx 1.23.2
+onnxruntime 1.23.2 ['TensorrtExecutionProvider', 'CUDAExecutionProvider', 'CPUExecutionProvider']

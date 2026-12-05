@@ -1,0 +1,177 @@
+# Backlog row 46: a real model on this machine's CUDA GPU, Windows.
+#
+# Why: the template had only ever seen models of 195 to 611 bytes, and
+# tools/sweep-vram.sh against them reported `no OOM up to core 128` - a VRAM
+# ceiling is the one thing a 611-byte model cannot produce. The row asked for
+# onnxruntime-gpu in the venv and a model whose weights fill the card, so the
+# sweep reaches a real OOM. Both are here, and every number below came from a
+# run, not from an estimate.
+#
+# Machine: RTX 3060 12,288 MiB, Windows 11, driver 621.40; 11,418 MiB free
+#   before the model was generated (the desktop held 698 MiB).
+# Runtime: .venv, onnxruntime-gpu 1.23.2 (CUDA 12 build), installed with
+#   `.venv/Scripts/python.exe -m pip install onnxruntime-gpu==1.23.2`.
+# CUDA DLLs: .validation/ort-gpu-1.20.1/bin (cuDNN 9, cuBLAS 12, cuFFT 11,
+#   cudart 12), the same CUDA 12 pairing the template's bundle ships; put on
+#   PATH for every run below.
+# Model: tools/make-vram-model.py --out build/onnx-vram --mib 9000
+#   - two 1x1 convolutions carry the weights, a 3x3 ramp grows with the tile,
+#   Conv/GlobalAveragePool/Add only - no op the CUDA EP does not implement.
+#
+# The model, as written (machine-readable beside this log as vram-model.json):
+{
+  "model": "build\\onnx-vram\\model.onnx",
+  "external_data": "build\\onnx-vram\\weights.bin",
+  "model_bytes": 982,
+  "data_bytes": 9437307204,
+  "model_sha256": "ac8c05c4fa70af10d5302fb57cd3683e0fa303df9dae5b4aa44e8c15d647fa42",
+  "data_sha256": "dbd5ad198a1b5c70ae759ada889ce049973ab034dca30ed0a3681dcc0c901ceb",
+  "requested_mib": 9000.0,
+  "ramp_channels": 1024,
+  "heavy_channels": 393216000
+}
+
+# tools/bench_ep.py --size 256x256 --provider CUDAExecutionProvider.
+# The session ended up with CUDAExecutionProvider, CPUExecutionProvider; no
+# fallback message, no CPU-only provider.
+{
+  "model": "build\\onnx-vram\\model.onnx",
+  "size": {
+    "width": 256,
+    "height": 256
+  },
+  "channels": 3,
+  "iterations": 5,
+  "warmup": 3,
+  "available_providers": [
+    "TensorrtExecutionProvider",
+    "CUDAExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "results": [
+    {
+      "provider": "CUDAExecutionProvider",
+      "error": null,
+      "session_providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "iterations": 5,
+      "median_ms": 235.323,
+      "p90_ms": 237.834,
+      "fps": 4.25
+    }
+  ]
+}
+
+# tools/sweep-vram.sh --halo 0 --start 256 --step 256 --max 4096.
+# 9.0 GiB of weights plus the ramp: core 1792 runs, core 2048 dies on a
+# 17,230,311,936-byte allocation (1024 channels x 2048 x 2048 x 4 B).
+model        model.onnx  (982 B)
+halo         0 px, from --halo
+provider     CUDAExecutionProvider  (session ended up with CUDAExecutionProvider, CPUExecutionProvider)
+steps        core 256 .. 4096 step 256, input = core + 2*halo
+
+    core    input   median ms  result
+-------------------------------------
+     256      256     444.087  ok
+     512      512     227.100  ok
+     768      768     647.708  ok
+    1024     1024    1237.026  ok
+    1280     1280    1959.460  ok
+    1536     1536   27585.162  ok
+    1792     1792   16570.384  ok
+    2048     2048           -  out of memory
+
+first error  [ONNXRuntimeError] : 6 : RUNTIME_EXCEPTION : Non-zero status code returned while running Conv node. Name:'ramp' Status Message: E:\_work\1\s\onnxruntime\core\framework\bfc_arena.cc:359 onnxruntime::BFCArena::AllocateRawInternal Failed to allocate memory for requested buffer of size 17230311936
+
+largest core that ran: 1792 (input 1792); OOM at core 2048 (input 2048)
+the ceiling is memory: that is the number a tile budget starts from
+
+# The template's own harness, build/onnx-vram/template/Release/ai_pipeline_test
+# built against .validation/ort-gpu-1.20.1 (CUDA 12), run 1:
+#   ai_pipeline_test.exe --model build/onnx-vram/model.onnx --size 64x64
+#                        --iterations 3 --profile
+model : Z:/Tools-DEV/OFXPluginDeveloper_Local/build/onnx-vram/model.onnx
+frame : 64x64
+load  : 38412.8 ms
+provider : CUDA (device 0, 1 thread, bundled CUDA, tf32 off, arena kSameAsRequested, all nodes on CUDA)
+  the real model takes 3 channels                          ok
+  the CUDA label names the arena strategy                  ok
+  the CUDA label does not report the arena strategy as dropped ok
+  the CUDA label names fp32 arithmetic                     ok
+  a profiled run logs one event per node                   ok
+  no node ran on a provider the label does not name        ok
+  a label that says CUDA has CUDA node events behind it    ok
+run   : 3 frame(s), median 30602.768 ms
+output : 6e062a3310cdabc7  (FNV-1a over 12288 float32 values)
+PASS: the real model ran on the device
+
+# Run 2, a separate process, --iterations 1: the same checksum is the
+# repeatability of the CUDA EP across runs.
+model : Z:/Tools-DEV/OFXPluginDeveloper_Local/build/onnx-vram/model.onnx
+frame : 64x64
+load  : 33448.0 ms
+provider : CUDA (device 0, 1 thread, bundled CUDA, tf32 off, arena kSameAsRequested, all nodes on CUDA)
+  the real model takes 3 channels                          ok
+  the CUDA label names the arena strategy                  ok
+  the CUDA label does not report the arena strategy as dropped ok
+  the CUDA label names fp32 arithmetic                     ok
+  a profiled run logs one event per node                   ok
+  no node ran on a provider the label does not name        ok
+  a label that says CUDA has CUDA node events behind it    ok
+run   : 1 frame(s), median 29784.490 ms
+output : 6e062a3310cdabc7  (FNV-1a over 12288 float32 values)
+PASS: the real model ran on the device
+
+# The first model of this evidence set (1,792 MiB) for comparison. The desktop
+# held about 9.4 GiB of the card when it was generated, so the weights were
+# sized against free memory; the sweep still reached a real OOM, on the ramp's
+# 16 GiB allocation. Two processes of the same harness on it printed one
+# checksum: 9eed32514d9fb08a.
+model        model.onnx  (977 B)
+halo         0 px, from --halo
+provider     CUDAExecutionProvider  (session ended up with CUDAExecutionProvider, CPUExecutionProvider)
+steps        core 256 .. 4096 step 128, input = core + 2*halo
+
+    core    input   median ms  result
+-------------------------------------
+     256      256      18.459  ok
+     384      384      20.765  ok
+     512      512      24.951  ok
+     640      640      30.730  ok
+     768      768      37.229  ok
+     896      896      44.522  ok
+    1024     1024      53.624  ok
+    1152     1152     925.210  ok
+    1280     1280    1141.467  ok
+    1408     1408    1406.286  ok
+    1536     1536   12162.156  ok
+    1664     1664   14178.070  ok
+    1792     1792   16491.136  ok
+    1920     1920   18737.880  ok
+    2048     2048           -  out of memory
+
+first error  [ONNXRuntimeError] : 6 : RUNTIME_EXCEPTION : Non-zero status code returned while running Conv node. Name:'ramp' Status Message: E:\_work\1\s\onnxruntime\core\framework\bfc_arena.cc:359 onnxruntime::BFCArena::AllocateRawInternal Failed to allocate memory for requested buffer of size 17230311936
+
+largest core that ran: 1920 (input 1920); OOM at core 2048 (input 2048)
+the ceiling is memory: that is the number a tile budget starts from
+
+# The provider-staging failure, before the CMake change: the test target copied
+# onnxruntime.dll and nothing else, and the preload - which searches beside the
+# executable, not PATH - left the session on the CPU with the reason below.
+# The label is what caught it; the same run now reads `all nodes on CUDA`.
+model : Z:/Tools-DEV/OFXPluginDeveloper_Local/build/onnx-vram/model.onnx
+frame : 64x64
+load  : 7053.6 ms
+provider : CUDA (device 0, 1 thread, bundled CUDA, tf32 off, arena kSameAsRequested, all nodes on CUDA)
+  the real model takes 3 channels                          ok
+  the CUDA label names the arena strategy                  ok
+  the CUDA label does not report the arena strategy as dropped ok
+  the CUDA label names fp32 arithmetic                     ok
+  a profiled run logs one event per node                   ok
+  no node ran on a provider the label does not name        ok
+  a label that says CUDA has CUDA node events behind it    ok
+run   : 5 frame(s), median 4020.113 ms
+output : 9eed32514d9fb08a  (FNV-1a over 12288 float32 values)
+PASS: the real model ran on the device

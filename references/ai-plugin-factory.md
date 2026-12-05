@@ -236,7 +236,7 @@ document names):
 - **An agent benchmark with a fixed task set.** Row 123. The scoring is the easy
   half; the hard half is a task set whose answer is not memorised by whoever
   writes the next prompt.
-- **A GPU CI runner.** Row 73, and it gates rows 10, 45, 46, 62. Hardware, not
+- **A GPU CI runner.** Row 73, and it gates rows 10, 45, 62. Hardware, not
   research, but it is the same decision: what a machine may spend.
 
 ## 10. Dependency graph
