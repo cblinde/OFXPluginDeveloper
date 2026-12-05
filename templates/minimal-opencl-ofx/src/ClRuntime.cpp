@@ -16,7 +16,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
+
+#if defined(_WIN32)
+#include <direct.h>
+#else
+#include <sys/stat.h>
+#endif
 
 #include "ClKernel.h"
 #include "Environment.h"
@@ -62,6 +69,17 @@ constexpr cl_int CL_SUCCESS = 0;
 constexpr cl_uint CL_QUEUE_CONTEXT = 0x1090;
 constexpr cl_uint CL_QUEUE_DEVICE = 0x1091;
 constexpr cl_uint CL_PROGRAM_BUILD_LOG = 0x1183;
+// The binary build: the array of binaries a program was built from, and the
+// device name that is part of the cache key - a binary compiled for one device
+// is not portable to another.
+// The OpenCL 1.2 program-info block, in order: 0x1162 NUM_DEVICES, 0x1163
+// DEVICES, 0x1165 BINARY_SIZES, 0x1166 BINARIES. Asking 0x1163 for sizes - the
+// first version of this line did - reads a device pointer as a byte count and
+// the allocation that follows is kOfxStatErrMemory, measured 2026-12-05.
+constexpr cl_uint CL_PROGRAM_NUM_DEVICES = 0x1162;
+constexpr cl_uint CL_PROGRAM_BINARY_SIZES = 0x1165;
+constexpr cl_uint CL_PROGRAM_BINARIES = 0x1166;
+constexpr cl_uint CL_DEVICE_NAME = 0x102B;
 constexpr cl_bool CL_TRUE = 1;
 
 struct Api {
@@ -73,6 +91,13 @@ struct Api {
     cl_int (*BuildProgram)(cl_program, cl_uint, const cl_device_id*, const char*,
                            void (*)(cl_program, void*), void*);
     cl_int (*GetProgramBuildInfo)(cl_program, cl_device_id, cl_uint, std::size_t, void*, std::size_t*);
+    // Optional (see load()): present together on every loader this repository
+    // has measured, and null together on one that has no binary support.
+    cl_int (*GetProgramInfo)(cl_program, cl_uint, std::size_t, void*, std::size_t*) = nullptr;
+    cl_program (*CreateProgramWithBinary)(cl_context, cl_uint, const cl_device_id*,
+                                          const std::size_t*, const unsigned char**, cl_int*,
+                                          cl_int*) = nullptr;
+    cl_int (*GetDeviceInfo)(cl_device_id, cl_uint, std::size_t, void*, std::size_t*) = nullptr;
     cl_kernel (*CreateKernel)(cl_program, const char*, cl_int*);
     cl_int (*SetKernelArg)(cl_kernel, cl_uint, std::size_t, const void*);
     cl_int (*EnqueueNDRangeKernel)(cl_command_queue, cl_kernel, cl_uint, const std::size_t*,
@@ -143,12 +168,90 @@ bool load(Api* api, std::string* why)
 #endif
         return false;
     }
+    // The program cache is optional: a loader without these three still renders,
+    // it just compiles from source every session. A missing symbol leaves its
+    // pointer null, and every use below checks for that before reading the cache.
+    symbol(h, "clGetProgramInfo", api->GetProgramInfo);
+    symbol(h, "clCreateProgramWithBinary", api->CreateProgramWithBinary);
+    symbol(h, "clGetDeviceInfo", api->GetDeviceInfo);
     return true;
 }
 
 std::size_t roundUp(std::size_t value, std::size_t multiple)
 {
     return (value + multiple - 1) / multiple * multiple;
+}
+
+// ---------------------------------------------------------------------------
+// The program cache: one binary per (kernel source, device), on disk
+// ---------------------------------------------------------------------------
+//
+// A program is built once per context (see Runtime::prepare), so no *frame*
+// pays for the compiler twice in a session. Across sessions it does, and a host
+// that restarts per job pays it every time. So the built program is read back
+// as a binary and written to a file the next session can load with
+// clCreateProgramWithBinary; a driver that refuses the binary or a cache file
+// that does not match is a miss, not a failure - the source is compiled then.
+//
+// The file is keyed on a hash of the kernel source *and* the device name, and
+// carries both in its header, because a binary is not portable between devices
+// and a plug-in update must not load the previous kernel.
+
+constexpr std::uint64_t kCacheMagic = 0x4F434C4341434831ull; // "OCLCACH1"
+
+std::uint64_t fnv1a(const char* text)
+{
+    std::uint64_t hash = 0xCBF29CE484222325ull;
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(text); *p != 0; ++p) {
+        hash ^= *p;
+        hash *= 0x100000001B3ull;
+    }
+    return hash;
+}
+
+/// fopen through the safe variant on MSVC: the strict build treats C4996 as an
+/// error, and Environment.h's note is why the answer is not
+/// _CRT_SECURE_NO_WARNINGS.
+std::FILE* openFile(const std::string& path, const char* mode)
+{
+#if defined(_MSC_VER)
+    std::FILE* file = nullptr;
+    return ::fopen_s(&file, path.c_str(), mode) == 0 ? file : nullptr;
+#else
+    return std::fopen(path.c_str(), mode);
+#endif
+}
+
+std::string cacheDirectory()
+{
+    // The environment is read through Environment.h for the same reason
+    // Plugin.cpp does: std::getenv's pointer is not the caller's to keep, and
+    // MSVC flags it under /W4.
+    const std::string fromEnv = oclgain::env::Value("OFXPLUGIN_OPENCL_CACHE_DIR");
+    if (!fromEnv.empty()) return fromEnv;
+    std::string base = oclgain::env::Value("TEMP");
+    if (base.empty()) base = oclgain::env::Value("TMPDIR");
+    if (base.empty()) base = "/tmp";
+#if defined(_WIN32)
+    const std::string path = base + "\\ofxplugin-opencl-cache";
+    _mkdir(path.c_str());
+#else
+    const std::string path = base + "/ofxplugin-opencl-cache";
+    ::mkdir(path.c_str(), 0700);
+#endif
+    return path;
+}
+
+std::string cachePath(const char* source, const char* deviceName)
+{
+    std::uint64_t hash = fnv1a(source);
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(deviceName); *p != 0; ++p) {
+        hash ^= *p;
+        hash *= 0x100000001B3ull;
+    }
+    char name[32];
+    std::snprintf(name, sizeof(name), "%016llx.bin", static_cast<unsigned long long>(hash));
+    return cacheDirectory() + "/" + name;
 }
 
 } // namespace
@@ -207,6 +310,10 @@ struct Runtime::Impl {
 
     bool build(Program& target, const char* source, const char* name, std::string* why)
     {
+        // A cached binary first: a hit is the whole point of the cache, and a
+        // miss (no file, another device, a driver that refuses it) falls through
+        // to the source below without an error.
+        if (loadBinary(target, source, name)) return true;
         cl_int err = CL_SUCCESS;
         cl_program program = api.CreateProgramWithSource(context, 1, &source, nullptr, &err);
         if (program == nullptr || err != CL_SUCCESS) {
@@ -236,7 +343,152 @@ struct Runtime::Impl {
         target.program = program;
         target.kernel = kernel;
         target.built = true;
+        saveBinary(program, source);
         return true;
+    }
+
+    /// The device's own name, for the cache key. Empty when the loader cannot
+    /// answer, which turns every cache lookup into a miss.
+    std::string deviceName()
+    {
+        if (api.GetDeviceInfo == nullptr || device == nullptr) return std::string();
+        std::size_t size = 0;
+        if (api.GetDeviceInfo(device, CL_DEVICE_NAME, 0, nullptr, &size) != CL_SUCCESS ||
+            size == 0) {
+            return std::string();
+        }
+        std::string value(size, '\0');
+        if (api.GetDeviceInfo(device, CL_DEVICE_NAME, size, value.data(), nullptr) != CL_SUCCESS) {
+            return std::string();
+        }
+        while (!value.empty() && value.back() == '\0') value.pop_back();
+        return value;
+    }
+
+    bool loadBinary(Program& target, const char* source, const char* name)
+    {
+        if (api.GetProgramInfo == nullptr || api.CreateProgramWithBinary == nullptr ||
+            context == nullptr || device == nullptr) {
+            return false;
+        }
+        const std::string cacheDevice = deviceName();
+        if (cacheDevice.empty()) return false;
+        std::vector<unsigned char> bytes;
+        if (!readCache(cachePath(source, cacheDevice.c_str()), source, cacheDevice, &bytes)) {
+            return false;
+        }
+        const std::size_t size = bytes.size();
+        const unsigned char* pointer = bytes.data();
+        cl_int status = CL_SUCCESS;
+        cl_int err = CL_SUCCESS;
+        cl_program program = api.CreateProgramWithBinary(context, 1, &device, &size, &pointer,
+                                                         &status, &err);
+        if (program == nullptr || status != CL_SUCCESS || err != CL_SUCCESS) {
+            return false;
+        }
+        // A binary the driver loads but will not link is still a miss: the call
+        // that decides is clBuildProgram, and its failure is why the source is
+        // compiled instead.
+        if (api.BuildProgram(program, 1, &device, "", nullptr, nullptr) != CL_SUCCESS) {
+            api.ReleaseProgram(program);
+            return false;
+        }
+        cl_kernel kernel = api.CreateKernel(program, name, &err);
+        if (kernel == nullptr || err != CL_SUCCESS) {
+            api.ReleaseProgram(program);
+            return false;
+        }
+        target.program = program;
+        target.kernel = kernel;
+        target.built = true;
+        return true;
+    }
+
+    void saveBinary(cl_program program, const char* source)
+    {
+        if (api.GetProgramInfo == nullptr) return;
+        const std::string cacheDevice = deviceName();
+        if (cacheDevice.empty()) return;
+        // CL_PROGRAM_BINARY_SIZES + CL_PROGRAM_BINARIES, the array recipe the
+        // Khronos samples use: one size per device, one caller-owned buffer per
+        // device, and an array of pointers to those buffers that the driver
+        // copies the binaries into. This plug-in builds for exactly one device.
+        //
+        // Both earlier shapes were measured wrong on 2026-12-05: passing a
+        // plain buffer (whatever its size) saved a zero-filled binary the next
+        // session ran as garbage, and passing one null pointer had the driver
+        // write to it, which is the access violation opencl_suite took at
+        // [3/9].
+        cl_uint devices = 1;
+        if (api.GetProgramInfo(program, CL_PROGRAM_NUM_DEVICES, sizeof(devices), &devices,
+                               nullptr) != CL_SUCCESS ||
+            devices == 0) {
+            devices = 1;
+        }
+        std::vector<std::size_t> sizes(devices, 0);
+        if (api.GetProgramInfo(program, CL_PROGRAM_BINARY_SIZES,
+                               devices * sizeof(std::size_t), sizes.data(), nullptr) !=
+            CL_SUCCESS) {
+            return;
+        }
+        const std::size_t size = sizes[0];
+        if (size == 0) return;
+        std::vector<unsigned char> binary(size);
+        std::vector<unsigned char*> pointers(devices, binary.data());
+        if (api.GetProgramInfo(program, CL_PROGRAM_BINARIES,
+                               devices * sizeof(unsigned char*), pointers.data(), nullptr) !=
+            CL_SUCCESS) {
+            return;
+        }
+        writeCache(cachePath(source, cacheDevice.c_str()), source, cacheDevice, binary);
+    }
+
+    bool readCache(const std::string& path, const char* source, const std::string& cacheDevice,
+                   std::vector<unsigned char>* bytes)
+    {
+        std::FILE* const file = openFile(path, "rb");
+        if (file == nullptr) return false;
+        std::uint64_t magic = 0;
+        std::uint64_t hash = 0;
+        std::uint32_t nameLength = 0;
+        const bool header = std::fread(&magic, sizeof(magic), 1, file) == 1 &&
+                            std::fread(&hash, sizeof(hash), 1, file) == 1 &&
+                            std::fread(&nameLength, sizeof(nameLength), 1, file) == 1;
+        std::string name(nameLength, '\0');
+        const bool nameOk = !header || nameLength == 0 ||
+                            std::fread(name.data(), 1, nameLength, file) == nameLength;
+        std::vector<unsigned char> data;
+        if (header && nameOk) {
+            unsigned char chunk[65536];
+            std::size_t got = 0;
+            while ((got = std::fread(chunk, 1, sizeof(chunk), file)) > 0) {
+                data.insert(data.end(), chunk, chunk + got);
+            }
+        }
+        std::fclose(file);
+        if (!header || !nameOk || magic != kCacheMagic || name != cacheDevice ||
+            hash != fnv1a(source) || data.empty()) {
+            return false;
+        }
+        *bytes = std::move(data);
+        return true;
+    }
+
+    void writeCache(const std::string& path, const char* source, const std::string& cacheDevice,
+                    const std::vector<unsigned char>& binary)
+    {
+        std::FILE* const file = openFile(path, "wb");
+        if (file == nullptr) return;
+        const std::uint64_t magic = kCacheMagic;
+        const std::uint64_t hash = fnv1a(source);
+        const std::uint32_t nameLength = static_cast<std::uint32_t>(cacheDevice.size());
+        bool ok = std::fwrite(&magic, sizeof(magic), 1, file) == 1 &&
+                  std::fwrite(&hash, sizeof(hash), 1, file) == 1 &&
+                  std::fwrite(&nameLength, sizeof(nameLength), 1, file) == 1 &&
+                  std::fwrite(cacheDevice.data(), 1, nameLength, file) == nameLength &&
+                  std::fwrite(binary.data(), 1, binary.size(), file) == binary.size();
+        if (std::fclose(file) != 0) ok = false;
+        (void)ok;   // a cache that cannot be written is a miss next session
     }
 };
 

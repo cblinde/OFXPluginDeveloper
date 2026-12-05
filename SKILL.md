@@ -94,6 +94,7 @@ relative to this file.
 | How fast each runtime is on the same frame, and what the whole suite costs | `references/runtime-comparison.md` | host quirks, colour |
 | Plugin/instance/render lifecycle, what may block, thread safety | `references/ofx-lifecycle-and-threads.md` | colour, packaging |
 | The stream contract, `cudaDeviceSynchronize`, zero-copy, who owns a GPU object | `references/cuda-streams-and-memory.md` | pitch arithmetic |
+| An OpenCL context the plug-in owns: platform/device choice, the gate table, which buffer demotes to the CPU, the program cache | `references/opencl-backend.md` | kernel syntax; the host's queue contract is in `host-detection-and-acceptance.md` |
 | What to build next, and how an outside project or an agent platform changes the plan | `references/improvement-backlog.md` -> `references/competitive-analysis.md` -> `references/ai-plugin-factory.md` | rows that need hardware or a commercial seat |
 | Whether Resolve can be driven headlessly, and what its scripting API does not expose | `references/resolve-automation.md` | §14 was measured on a Studio seat (2026-11-25); §15 maps the API, its version gates and its gaps |
 | `rowBytes`, stride, padded rows, depth matrix, drawing into the frame | `references/pixel-formats-and-pitch.md` | RoD/RoI |
@@ -171,7 +172,7 @@ probe is choosing between.
 | --- | --- | --- |
 | CPU-only pixel maths | `templates/minimal-ofx/` | smallest host-loadable module; no CUDA, no model |
 | CUDA path with CPU fallback | `templates/minimal-cuda-ofx/` | stream contract, pitch arithmetic and `DeviceGuard` already correct |
-| OpenCL path through the host's queue | `templates/minimal-opencl-ofx/` | `cl_mem`/image2d lifetime, queue ordering and the no-device fallback are written; the host hands over the queue, the plug-in never creates a context |
+| OpenCL path, host queue or its own device | `templates/minimal-opencl-ofx/` | `cl_mem`/image2d lifetime, queue ordering and the no-device fallback are written; the host's queue is the fast path when `opencl=1`, and with `opencl=0` (a CUDA-mode host) the plug-in opens its own context and queue, copies in and out, and loads its kernel from `%TEMP%\ofxplugin-opencl-cache`; `opencl-backend.md` has the gate table and the refusals |
 | Vulkan compute with no host property | `templates/minimal-vulkan-ofx/` | own instance, device and queue; host-visible and device-local staging paths with their barriers; the unload-safe device lifetime is written; the path is six gates in `src/VulkanMode.h`, `OFXPLUGIN_VULKAN_MODE=cpu|gpu|vulkan` forces one (`vulkan` is `gpu`'s synonym), and the policy is tested without a device; `vulkan-compute.md` says when a GPU round trip is the wrong tool |
 | ONNX model per frame | `templates/onnx-inference-ofx/` | session, packing, tiling, goldens; CUDA EP first, CPU fallback (`references/onnx-and-tensorrt.md` §4) |
 | Model whose output is not an image | `templates/onnx-inference-ofx/` for session and packaging only | `ModelRunner` requires out shape == in shape; the head decoder is yours |

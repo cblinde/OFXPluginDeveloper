@@ -184,6 +184,10 @@ bool sameBits(const std::vector<float>& a, const std::vector<float>& b)
 
 int main(int argc, char** argv)
 {
+    // Unbuffered, so a run redirected to a log keeps the checks it already made
+    // when the next one crashes: measured 2026-12-05, an access violation lost
+    // every line of a run that had printed nine sections into a file.
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
     if (argc < 2) {
         std::fprintf(stderr, "usage: %s <plugin.ofx> [--frames N]\n", argv[0]);
         return 2;
@@ -250,16 +254,32 @@ int main(int argc, char** argv)
     host.setSourcePixels(src, kWidth, kHeight);
     const OfxRectI full{0, 0, kWidth, kHeight};
 
-    std::printf("[3/9] the CPU path, with the host offering no device\n");
+    // The case row 82 is about: the host is in CUDA mode, so it enables no
+    // OpenCL and hands no queue, and the plug-in still renders on a device -
+    // the one it opens for itself. The label is the evidence that this branch
+    // ran rather than the CPU loop: the frame alone cannot tell them apart,
+    // because both compute the same arithmetic.
+    std::printf("[3/9] the plug-in's own device, with the host offering no queue\n");
     host.setOpenCL(false);
-    check(host.render(0.0, full) == kOfxStatOK, "render answered kOfxStatOK without OpenCL");
-    const std::vector<float> cpu = host.destination();
-    check(sameBits(cpu, scale(src, 2.0f)), "the CPU frame is the source times two, bit for bit");
-    check(!host.openclDestinationWritten(), "no device buffer was written while OpenCL was off");
+    const OfxStatus ownStatus = host.render(0.0, full);
+    check(ownStatus == kOfxStatOK,
+          "render answered kOfxStatOK without a host queue (got " +
+              std::to_string(static_cast<int>(ownStatus)) + ")");
+    const std::vector<float> own = host.destination();
+    check(sameBits(own, scale(src, 2.0f)),
+          "the own-device frame is the source times two, bit for bit");
+    check(!host.openclDestinationWritten(),
+          "the host's cl_mem stayed untouched: the plug-in used buffers of its own");
+    const std::string ownLabel = host.paramValue("device");
+    check(ownLabel.find("the plug-in's own OpenCL device") != std::string::npos,
+          "the Device label names the plug-in's own device (" + ownLabel + ")");
 
     std::printf("[4/9] the same render with the device enabled\n");
     check(host.setOpenCL(true), "the host re-opened the device");
-    check(host.render(0.0, full) == kOfxStatOK, "render answered kOfxStatOK with OpenCL enabled");
+    const OfxStatus hostStatus = host.render(0.0, full);
+    check(hostStatus == kOfxStatOK,
+          "render answered kOfxStatOK with OpenCL enabled (got " +
+              std::to_string(static_cast<int>(hostStatus)) + ")");
     check(host.openclDestinationWritten(),
           "the plug-in wrote through the cl_mem it was handed, not a host pointer");
     const std::vector<float> device = host.destination();

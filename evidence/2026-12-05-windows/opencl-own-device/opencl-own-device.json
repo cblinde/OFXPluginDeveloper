@@ -1,0 +1,37 @@
+{
+  "pass": "2026-12-05-windows/opencl-own-device",
+  "date": "2026-12-05",
+  "host": "testkit FakeHost (no host queue offered: opencl=0, pOpenCLCmdQ null)",
+  "machine": "Windows, MSVC 14.50, NVIDIA CUDA platform, device `NVIDIA GeForce RTX 3060 (OpenCL 3.0 CUDA)`",
+  "question": "does templates/minimal-opencl-ofx create and use an OpenCL context and queue of its own when the host offers none, and is the built kernel cached as a binary?",
+  "commands": {
+    "cold": "MSYS2_ARG_CONV_EXCL='*' cmd /c 'test\\run-tests.bat'",
+    "warm": "./build/opencl_suite.exe build/bundle/OpenCLGain.ofx.bundle/Contents/Win64/OpenCLGain.ofx"
+  },
+  "results": {
+    "opencl_suite": { "checks": 39, "failed": 0, "exit": 0 },
+    "opencl_path_test": { "checks": 31, "failed": 0 },
+    "contract_test": { "profiles": [124, 124, 124], "forced_cpu": 100, "failed": 0 }
+  },
+  "own_device_case": {
+    "section": "[3/9] the plug-in's own device, with the host offering no queue",
+    "render_status": "kOfxStatOK (0)",
+    "frame": "the source times two, bit for bit",
+    "host_memory_untouched": true,
+    "device_label": "OpenCL - the plug-in's own OpenCL device (NVIDIA CUDA / NVIDIA GeForce RTX 3060 (OpenCL 3.0 CUDA))"
+  },
+  "program_cache": {
+    "directory": "%TEMP%/ofxplugin-opencl-cache",
+    "files": [
+      { "name": "3811be702a5e0aca.bin", "bytes": 2025 },
+      { "name": "8126e1fbf49f0aa3.bin", "bytes": 2969 }
+    ],
+    "warm_run_rewrote": false,
+    "evidence": "the warm run renders the same 39 checks with the exact frame and neither file's bytes nor mtime changed (1796482191 2025 before and after), so no source compile happened"
+  },
+  "fixes_this_pass": [
+    "CL_PROGRAM_BINARY_SIZES was read as 0x1163 (CL_PROGRAM_DEVICES); the size it returned was a device pointer, and the allocation that followed surfaced as kOfxStatErrMemory on the own-device render (suite check 11, got 8)",
+    "CL_PROGRAM_BINARIES was passed a single null pointer and the driver wrote to it: the access violation the suite took at [3/9] (exit -1073741819). Both calls now use the array recipe from the Khronos samples"
+  ],
+  "logs": ["opencl-own-device.log", "opencl-program-cache.log"]
+}

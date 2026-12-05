@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 //
-// A gain plug-in that can render two ways: through an OpenCL device the host
-// owns, or on the CPU when the host does not offer one.
+// A gain plug-in that can render three ways: through the OpenCL queue the host
+// owns, through an OpenCL device it opens for itself, or on the CPU when the
+// machine offers no device at all.
 //
 // The OFX shape this follows is "OpenCL Buffers" (ofxGPURender.h): the plug-in
 // sets kOfxImageEffectPropOpenCLRenderSupported on its descriptor, and a host
@@ -36,6 +37,7 @@
 // support, not in ofxImageEffect.h.
 #include "ofxGPURender.h"
 
+#include "ClDevice.h"
 #include "ClRuntime.h"
 #include "Environment.h"
 #include "PathDecision.h"
@@ -232,11 +234,42 @@ public:
         oclgain::Facts facts;
         facts.hostEnabledOpenCL = args.isEnabledOpenCLRender;
         facts.queuePresent = args.pOpenCLCmdQ != nullptr;
+        // The host's queue is the fast path: its buffers are already on the
+        // device. A host that offers none (Resolve in CUDA mode) is where the
+        // plug-in's own device comes in - opened once, kept for the session.
+        if (!facts.hostEnabledOpenCL && requestedMode() != oclgain::Request::CpuOnly) {
+            std::string why;
+            facts.ownDeviceAvailable = ownDevice(&why);
+        }
         const oclgain::Decision decision = oclgain::DecidePath(requestedMode(), facts);
 
-        if (decision.path == oclgain::Path::OpenCL) {
+        if (decision.refused) {
+            // No device for a request that forbids the CPU path. An error with
+            // the reason in the label, not a frame nobody rendered.
             setLabel(std::string("OpenCL - ") + decision.reason);
-            renderWithOpenCL(args, *src, *dst, gain);
+            OFX::Log::error(true, "OpenCL render refused: %s", decision.reason);
+            OFX::throwSuiteStatusException(kOfxStatErrUnsupported);
+        }
+
+        // The own-device path copies host memory, so it needs a buffer it can
+        // name as one contiguous block. A negative row pitch - legal for a CPU
+        // image, and what the contract harness's `--negative-pitch` profile
+        // hands over - walks its rows upwards and is not one. That is not an
+        // error: the pixels really are in host memory, so the CPU loop is the
+        // right path, and the label says why the device was not used.
+        std::string bufferProblem;
+        const bool ownDeviceTakes = facts.hostEnabledOpenCL ||
+                                    ownDeviceBufferUsable(*src, *dst, &bufferProblem);
+
+        if (decision.path == oclgain::Path::OpenCL && ownDeviceTakes) {
+            if (facts.hostEnabledOpenCL) {
+                setLabel(std::string("OpenCL - ") + decision.reason);
+                renderWithOpenCL(args, *src, *dst, gain);
+                return;
+            }
+            setLabel(std::string("OpenCL - ") + decision.reason + " (" +
+                     _ownDevice.name() + ")");
+            renderWithOwnDevice(args, *src, *dst, gain);
             return;
         }
 
@@ -252,7 +285,10 @@ public:
             OFX::throwSuiteStatusException(kOfxStatErrUnsupported);
         }
 
-        setLabel(std::string("CPU - ") + decision.reason);
+        setLabel(std::string("CPU - ") +
+                 (ownDeviceTakes ? decision.reason
+                                 : "the plug-in's own device cannot take this buffer: " +
+                                       bufferProblem));
 
         GainProcessor processor(*this);
         processor.setDstImg(dst.get());
@@ -292,6 +328,120 @@ private:
             _device->setValue(text);
             _label = text;
         } catch (const OFX::Exception::Suite&) {
+        }
+    }
+
+    /// Whether the own-device path can take these two host buffers: one
+    /// contiguous block per image, with the pitch and the extent to describe it.
+    /// False is a demotion to the CPU loop, never an error - the pixels are on
+    /// the CPU already.
+    static bool ownDeviceBufferUsable(OFX::Image& src, OFX::Image& dst, std::string* why)
+    {
+        const int srcPitch = src.getRowBytes();
+        const int dstPitch = dst.getRowBytes();
+        if (srcPitch <= 0 || dstPitch <= 0) {
+            *why = "a negative row pitch";
+            return false;
+        }
+        if (srcPitch % static_cast<int>(sizeof(float)) != 0 ||
+            dstPitch % static_cast<int>(sizeof(float)) != 0) {
+            *why = "a row pitch that is not a multiple of 4 bytes";
+            return false;
+        }
+        const OfxRectI& sb = src.getBounds();
+        const OfxRectI& db = dst.getBounds();
+        if (sb.y2 <= sb.y1 || db.y2 <= db.y1) {
+            *why = "an image with no rows";
+            return false;
+        }
+        if (src.getPropertySet().propGetPointer(kOfxImagePropData, 0) == nullptr ||
+            dst.getPropertySet().propGetPointer(kOfxImagePropData, 0) == nullptr) {
+            *why = "no host pixel buffer";
+            return false;
+        }
+        return true;
+    }
+
+    /// Opens the plug-in's own device once. A failure is remembered with its
+    /// reason, so a session with no device does not reopen the loader per frame.
+    bool ownDevice(std::string* why)
+    {
+        if (!_ownDeviceTried) {
+            _ownDeviceTried = true;
+            std::string problem;
+            _ownDeviceOpen = _ownDevice.open(&problem);
+            if (!_ownDeviceOpen) {
+                _ownDeviceProblem = problem;
+            }
+        }
+        if (!_ownDeviceOpen) {
+            *why = _ownDeviceProblem;
+        }
+        return _ownDeviceOpen;
+    }
+
+    /// The render through the plug-in's own device: the host handed host memory
+    /// (a host that enabled OpenCL hands a cl_mem instead), so the two images
+    /// are copied to the device, the same kernel runs on them, and the result is
+    /// copied back. The kernel and its addressing are ClRuntime.cpp's, shared
+    /// with the host-queue path on purpose - one arithmetic, two transports.
+    void renderWithOwnDevice(const OFX::RenderArguments& args, OFX::Image& src, OFX::Image& dst,
+                             float gain)
+    {
+        const OfxRectI& window = args.renderWindow;
+        const OfxRectI& sb = src.getBounds();
+        const OfxRectI& db = dst.getBounds();
+        const int srcPitch = src.getRowBytes();
+        const int dstPitch = dst.getRowBytes();
+        void* const srcHost = src.getPropertySet().propGetPointer(kOfxImagePropData, 0);
+        void* const dstHost = dst.getPropertySet().propGetPointer(kOfxImagePropData, 0);
+
+        // The same refusals the handover check names for a cl_mem, for the host
+        // buffers this path reads: a pitch that is not a positive multiple of a
+        // pixel, or a buffer the host did not fill in, is an error.
+        if (srcHost == nullptr || dstHost == nullptr) {
+            throwError("the host handed no pixel buffer for the plug-in's own device");
+        }
+        if (srcPitch <= 0 || dstPitch <= 0 ||
+            srcPitch % static_cast<int>(sizeof(float)) != 0 ||
+            dstPitch % static_cast<int>(sizeof(float)) != 0) {
+            throwError("the row pitch is not a positive multiple of 4 bytes");
+        }
+
+        const std::size_t srcBytes = static_cast<std::size_t>(srcPitch) *
+                                     static_cast<std::size_t>(sb.y2 - sb.y1);
+        const std::size_t dstBytes = static_cast<std::size_t>(dstPitch) *
+                                     static_cast<std::size_t>(db.y2 - db.y1);
+        std::string why;
+        void* srcBuffer = nullptr;
+        void* dstBuffer = nullptr;
+        if (!_ownDevice.createBuffer(srcBytes, &srcBuffer, &why)) {
+            throwError(why);
+        }
+        if (!_ownDevice.createBuffer(dstBytes, &dstBuffer, &why)) {
+            _ownDevice.releaseBuffer(srcBuffer);
+            throwError(why);
+        }
+        const bool copiedIn = _ownDevice.writeBuffer(srcBuffer, srcBytes, srcHost, &why);
+        if (!copiedIn) {
+            _ownDevice.releaseBuffer(srcBuffer);
+            _ownDevice.releaseBuffer(dstBuffer);
+            throwError(why);
+        }
+        const bool enqueued = _opencl.prepare(_ownDevice.queue(), /*images=*/false, &why) &&
+                              _opencl.enqueueGain(_ownDevice.queue(), srcBuffer, dstBuffer,
+                                                  window.x2 - window.x1, window.y2 - window.y1,
+                                                  window.x1 - sb.x1, window.y1 - sb.y1,
+                                                  srcPitch / static_cast<int>(sizeof(float)),
+                                                  gain, &why);
+        // The read back is blocking and on the same in-order queue, so it is both
+        // the copy and the wait; it runs only when the kernel was enqueued.
+        const bool copiedOut = enqueued &&
+                               _ownDevice.readBuffer(dstBuffer, dstBytes, dstHost, &why);
+        _ownDevice.releaseBuffer(srcBuffer);
+        _ownDevice.releaseBuffer(dstBuffer);
+        if (!copiedOut) {
+            throwError(why);
         }
     }
 
@@ -367,9 +517,13 @@ private:
         // not to finish it. A host that wants the pixels reads them back.
     }
 
-    static void throwError(const std::string& why)
+    void throwError(const std::string& why)
     {
-        // The status a host can act on, and the driver's own words in the log.
+        // The status a host can act on, the driver's own words in the log, and
+        // the same sentence in the Device label: a host that swallows the log
+        // (Resolve's scripting view has no console) still shows the reason, and
+        // a suite can read it back through the parameter instead of guessing.
+        setLabel(std::string("OpenCL - failed: ") + why);
         OFX::Log::error(true, "OpenCL render failed: %s", why.c_str());
         OFX::throwSuiteStatusException(kOfxStatErrUnsupported);
     }
@@ -379,6 +533,12 @@ private:
     OFX::DoubleParam* _gain;
     OFX::StringParam* _device;
     std::string _label;
+    // Declared before the Runtime so it is destroyed after it: the Runtime's
+    // cached programs belong to this device's context and queue.
+    oclgain::Device _ownDevice;
+    bool _ownDeviceTried = false;
+    bool _ownDeviceOpen = false;
+    std::string _ownDeviceProblem;
     ocl::Runtime _opencl;
 };
 

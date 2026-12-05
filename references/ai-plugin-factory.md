@@ -183,9 +183,11 @@ list**, the cases where the answer is "not this tree":
 - **CUDA** only when a host will hand over a stream or the machine has a GPU that
   CI can reach; the CUDA template's CPU path exists so a machine without a
   toolkit still builds (`CPU_ONLY=1`, [`testing-layers.md`](testing-layers.md) §13).
-- **OpenCL** when the plug-in may own its context; the template today uses only
-  the host's queue, and no host here has handed it one (row 82, row 45). A
-  specification that needs an OpenCL backend is a template change first.
+- **OpenCL** when the plug-in may own its context; the template opens one itself,
+  so a host that hands no queue still renders on a kernel
+  ([`opencl-backend.md`](opencl-backend.md)), but no host here has yet *handed* a
+  queue (row 45's host half): a specification that needs the host's queue is a
+  host test first.
 - **Vulkan** when the host offers a device; CI has lavapipe, which proves barriers
   and policy, not vendor behaviour (row 76).
 - **ONNX** when a model exists; a specification with no model is not an inference
@@ -253,7 +255,6 @@ row 116 temporal harness ── needs row 114 (a host that renders frames) and a
 row 118 artifact/GPU failure cases ── independent, closes G5/G7's edges
 row 119 benchmark matrix ── needs a runner that repeats (row 73 for the GPU half)
 row 117 Nuke/SCRATCH rows ── needs commercial installs (user decision)
-row 82 OpenCL backend ── unblocks row 45's host half only on an AMD/Intel GPU
 ```
 
 Read it as: **122 is the sum of four rows and cannot start before two of them

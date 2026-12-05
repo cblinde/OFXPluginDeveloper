@@ -10,6 +10,15 @@
 // machine with a device never ran the loop, a machine without one never ran the
 // kernel, and no run could assert that the decision is *reported*.
 //
+// The host is no longer the only source of a device: ClDevice.cpp opens one of
+// the plug-in's own when the host hands over no queue, which is what a host in
+// CUDA mode does (Resolve, measured 2026-11-27 and 2026-12-02). So a render with
+// opencl=0 now runs a kernel instead of the loop whenever the machine has a
+// device, and the loop is left to the two cases that really have no device: the
+// override, and a host that enabled nothing on a machine whose loader finds no
+// device. An override that *asks* for the device on such a machine is refused,
+// not demoted - see row 4 of the table in references/opencl-backend.md.
+//
 // So the rule lives here, as a pure function of facts, with three callers: the
 // plug-in, test/opencl_path_test.cpp (which needs no device, no loader and no
 // SDK), and the runner's forced-CPU step, which checks that the label the
@@ -30,8 +39,11 @@
 //                     describe(), so a host cannot hand it a cl_mem in the first
 //                     place; a host that does it anyway gets an error, not a
 //                     frame of garbage
-//   opencl / gpu    - asks for the device, and is demoted to the CPU with the
-//                     reason in the label when the host did not enable OpenCL
+//   opencl / gpu    - asks for the device: the host's queue, else the plug-in's
+//                     own. A machine with no device at all is a *refusal*, not a
+//                     demotion - the operator asked for a device, and a silent
+//                     CPU frame is how "the GPU path ran" gets claimed about a
+//                     run that never left the loop
 // Anything else is unrecognised: it reads as auto and the label says so, so a
 // typo is visible instead of silently doing nothing.
 
@@ -83,16 +95,26 @@ inline Request ParseModeOverride(const char* text, bool* recognised)
     return Request::Auto;
 }
 
-/// What the render knows about itself when it has to choose. Both facts come
-/// from the render action: kOfxImageEffectPropOpenCLEnabled and whether the host
-/// supplied kOfxImageEffectPropOpenCLCommandQueue.
+/// What the render knows about itself when it has to choose. The first two facts
+/// come from the render action - kOfxImageEffectPropOpenCLEnabled and whether the
+/// host supplied kOfxImageEffectPropOpenCLCommandQueue - and the third from
+/// ClDevice.cpp, which the render asks only when the host offered nothing.
 struct Facts {
     bool hostEnabledOpenCL = false;
     bool queuePresent = false;
+    /// A device the plug-in opened for itself. False is "this machine's loader
+    /// found none", which is the one fact that puts a render with opencl=0 back
+    /// on the CPU loop.
+    bool ownDeviceAvailable = false;
 };
 
 struct Decision {
     Path path;
+    /// True when the request cannot be met and the CPU path may not stand in:
+    /// OFXPLUGIN_OPENCL_MODE=opencl on a machine with no device. The plug-in
+    /// reports it as an error with this reason in the label, because the one
+    /// thing it must not do is render nothing and call that success.
+    bool refused;
     /// A static string, written into the plug-in's Device label: the reason is
     /// the useful part of the decision when a host renders slower than the user
     /// expects.
@@ -101,30 +123,38 @@ struct Decision {
 
 /// The gates, in the order the plug-in asks them. The override is first because
 /// it is the cheapest and the only one an operator can take without changing the
-/// host; the host's answer is second because nothing below it matters when the
-/// host has not offered a device.
+/// host; the host's answer is second, because a host that hands over a queue is
+/// the fast path - its buffers are already on the device; the plug-in's own
+/// device is third; and the CPU loop is last, which is where a machine with no
+/// device at all ends up.
 inline Decision DecidePath(Request requested, const Facts& facts)
 {
     if (requested == Request::CpuOnly) {
-        return { Path::Cpu, "OFXPLUGIN_OPENCL_MODE=cpu was set" };
+        return { Path::Cpu, false, "OFXPLUGIN_OPENCL_MODE=cpu was set" };
     }
-    if (!facts.hostEnabledOpenCL) {
-        if (requested == Request::OpenCLOnly) {
-            return { Path::Cpu,
-                     "OFXPLUGIN_OPENCL_MODE=opencl was set, but the host did not enable OpenCL" };
+    if (facts.hostEnabledOpenCL) {
+        // The host says yes and gives no queue. The handover check turns that
+        // into kOfxStatErrValue; the path is still the device's, because a host
+        // that enabled OpenCL handed a cl_mem and there is no CPU copy of it.
+        if (!facts.queuePresent) {
+            return { Path::OpenCL, false,
+                     "the host enabled OpenCL but handed no command queue" };
         }
-        return { Path::Cpu, "the host did not enable OpenCL on this render" };
+        return { Path::OpenCL, false, requested == Request::OpenCLOnly
+                     ? "OFXPLUGIN_OPENCL_MODE=opencl was set"
+                     : "the host's OpenCL queue" };
     }
-    // The host says yes and gives no queue. The handover check turns that into
-    // kOfxStatErrValue; the path is still the device's, because there is no
-    // CPU path for a cl_mem.
-    if (!facts.queuePresent) {
-        return { Path::OpenCL, "the host enabled OpenCL but handed no command queue" };
+    if (facts.ownDeviceAvailable) {
+        return { Path::OpenCL, false, requested == Request::OpenCLOnly
+                     ? "OFXPLUGIN_OPENCL_MODE=opencl was set"
+                     : "the plug-in's own OpenCL device" };
     }
     if (requested == Request::OpenCLOnly) {
-        return { Path::OpenCL, "OFXPLUGIN_OPENCL_MODE=opencl was set" };
+        return { Path::OpenCL, true,
+                 "OFXPLUGIN_OPENCL_MODE=opencl was set, but this machine has no OpenCL device" };
     }
-    return { Path::OpenCL, "the host's OpenCL queue" };
+    return { Path::Cpu, false,
+             "the host did not enable OpenCL and this machine has no OpenCL device" };
 }
 
 /// What can be wrong with an OpenCL handover. Each maps to the status the

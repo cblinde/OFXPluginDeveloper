@@ -140,26 +140,48 @@ int main()
                "the forced-CPU reason names the override", forced.reason,
                "OFXPLUGIN_OPENCL_MODE=cpu was set");
 
-        // Gate 1: no OpenCL from the host, which is every host that has no device.
+        // Gate 1: no queue from the host, but the plug-in opened a device of its
+        // own. That is the case this row exists for: a host in CUDA mode hands
+        // over nothing and the render still belongs to the device.
+        oclgain::Facts ownDevice;
+        ownDevice.ownDeviceAvailable = true;
+        const oclgain::Decision mine = oclgain::DecidePath(oclgain::Request::Auto, ownDevice);
+        expectPath(mine.path == oclgain::Path::OpenCL,
+                   "a host without OpenCL uses the plug-in's own device", mine.path,
+                   oclgain::Path::OpenCL);
+        expect(!mine.refused && std::strstr(mine.reason, "own OpenCL device") != nullptr,
+               "the reason names the plug-in's own device", mine.reason,
+               "the plug-in's own OpenCL device");
+
+        // Gate 2: no queue from the host and no device either - the one shape
+        // that really renders on the CPU loop.
         oclgain::Facts noHost;
         const oclgain::Decision plain = oclgain::DecidePath(oclgain::Request::Auto, noHost);
-        expectPath(plain.path == oclgain::Path::Cpu, "a host without OpenCL renders on the CPU",
-                   plain.path, oclgain::Path::Cpu);
-        expect(std::strstr(plain.reason, "the host did not enable OpenCL") != nullptr,
-               "the reason says the host did not enable it", plain.reason,
-               "the host did not enable OpenCL on this render");
+        expectPath(plain.path == oclgain::Path::Cpu,
+                   "a machine with no device at all renders on the CPU", plain.path,
+                   oclgain::Path::Cpu);
+        expect(!plain.refused &&
+                   std::strstr(plain.reason, "no OpenCL device") != nullptr,
+               "the reason says this machine has no device", plain.reason,
+               "the host did not enable OpenCL and this machine has no OpenCL device");
 
-        // The device request cannot promote past that gate; it is demoted with a
-        // reason that names the override, so a reader can tell the two apart.
-        const oclgain::Decision demoted =
+        // The device request cannot be met on that machine, and it may not fall
+        // back: a request for the device that quietly renders on the CPU is how
+        // a "the GPU path ran" claim gets made about a CPU frame.
+        const oclgain::Decision refused =
             oclgain::DecidePath(oclgain::Request::OpenCLOnly, noHost);
-        expectPath(demoted.path == oclgain::Path::Cpu,
-                   "OFXPLUGIN_OPENCL_MODE=opencl is demoted without a host queue",
-                   demoted.path, oclgain::Path::Cpu);
-        expect(std::strstr(demoted.reason, "did not enable OpenCL") != nullptr &&
-                   std::strstr(demoted.reason, "opencl was set") != nullptr,
-               "the demoted reason names both the override and the host", demoted.reason,
-               "OFXPLUGIN_OPENCL_MODE=opencl was set, but the host did not enable OpenCL");
+        expect(refused.refused && std::strstr(refused.reason, "opencl was set") != nullptr &&
+                   std::strstr(refused.reason, "no OpenCL device") != nullptr,
+               "OFXPLUGIN_OPENCL_MODE=opencl with no device is refused", refused.reason,
+               "OFXPLUGIN_OPENCL_MODE=opencl was set, but this machine has no OpenCL device");
+
+        // The override is still satisfied by a device, so the same request on a
+        // machine that has one is the device's path, not a refusal.
+        const oclgain::Decision askedOwn =
+            oclgain::DecidePath(oclgain::Request::OpenCLOnly, ownDevice);
+        expectPath(askedOwn.path == oclgain::Path::OpenCL && !askedOwn.refused,
+                   "OFXPLUGIN_OPENCL_MODE=opencl is met by the plug-in's own device",
+                   askedOwn.path, oclgain::Path::OpenCL);
 
         // Gate 2: the host's queue is what the device path runs on.
         const oclgain::Decision device =

@@ -28,6 +28,7 @@
 - [OFX API constants and verified header quirks](references/ofx-api-constants.md)
 - [OFX lifecycle, the layer contract and thread safety](references/ofx-lifecycle-and-threads.md)
 - [ONNX Runtime and TensorRT inside a plug-in](references/onnx-and-tensorrt.md)
+- [The OpenCL backend a plug-in owns](references/opencl-backend.md)
 - [Packaging, bundle layout and install](references/packaging-and-install.md)
 - [Pattern index: task and property routes](references/pattern-index.md)
 - [The performance model](references/performance-model.md)
