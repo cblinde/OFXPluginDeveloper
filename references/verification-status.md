@@ -337,7 +337,7 @@ Every line below came out of that run; the logs are in
 | CUDA template, CPU path | `CPU_ONLY=1 templates/minimal-cuda-ofx/test/run-tests.sh` | 144 checks × 3 profiles, 0 failed; memcheck skipped, no valgrind **[V]** |
 | Inference template | `ONNXRUNTIME_ROOT=… ./build.sh`, then `test/run-tests.sh` | 168 checks per host profile plus 90 on the tiled pass, 0 failed **[V]** |
 | ONNX Runtime pin | `python3 tools/check-docs.py` (the pin is one of its checks) | the pin is the `default:` of the `version` input in the composite action; the one release path in the documentation agrees, plain mentions are counted as measurements - and moving the default to 1.33.0 fails with the file and line ([`ort-pin.log`](../evidence/2026-11-26-linux/ort-pin.log)) **[V]** |
-| Ahead-of-time compile (IREE) | `tools/aot-compile-model.sh` | ONNX → 1808 B MLIR → 13.8 KB `llvm-cpu` artifact (runs, matches golden at 5.96e-08) and 15.1 KB Vulkan artifact with SPIR-V (compiled, not run: no Vulkan device) **[V]** for the compile half, **[I]** for anything about a device |
+| Ahead-of-time compile (IREE) | `tools/aot-compile-model.sh` | ONNX → 1808 B MLIR → 13.8 KB `llvm-cpu` artifact (runs, matches golden at 5.96e-08) and 15.1 KB Vulkan artifact with SPIR-V, compiled on this Linux machine and not run there: no Vulkan device - the load half ran later on Windows (section 7) **[V]** for the compile half |
 | OpenVINO against the CPU provider | [`openvino-bench.log`](../evidence/2026-11-26-linux/openvino-bench.log) - the script was cut on 2026-11-26 and the log is the record; `--size 1920x1080`, `--threads 2` and `--threads 1` | ONNX Runtime 1.32.0 15.80 / 21.90 ms median, OpenVINO 2026.4.1 30.77 / 25.11 ms, AMD Ryzen 7 3800X with 2 CPUs - OpenVINO slower, so the published 1.77-3.51x claim is not reproduced here (`performance-model.md` §6) **[V]** |
 | OFX 1.5.1 capability properties | inside the contract: both descriptor strings, plus a render with the thumbnail and no-spatial-awareness hints | declared `"true"` in the reference, CUDA and inference templates and the frame is unchanged, 0 failed; the negative-control stubs declare them too, so a control still fails for its own fault ([`v151-properties.log`](../evidence/2026-11-26-linux/v151-properties.log)) **[V]** |
 | Whole gate | `CPU_ONLY=1 ./run-tests.sh` | exit 0; the headline names the one hole, `NOT RUN: GPU kernels (CPU_ONLY)` **[V]** |
@@ -439,6 +439,39 @@ AMD or Intel GPU was involved; the session is headless, so nothing here says the
 host would route its own GPU render through this plug-in; throughput, multi-GPU and
 multi-stream ordering stay unverified; and no driver other than NVIDIA's was
 exercised.
+
+## 7. The 2026-12-05 Windows run of the ahead-of-time artifact
+
+Section 1's spike stopped at the compile half because the machine had no Vulkan
+device. On this Windows machine the load half runs: `iree-base-runtime` and
+`iree-base-compiler` 3.14.0 publish `cp311-cp311-win_amd64` wheels, they went
+into a `.venv-iree` (Python 3.11.3 - the repository's `.venv` is 3.10.6 and the
+release has no `cp310` Windows wheel), the committed model and its fixtures were
+compiled here, and both artifacts were executed through the wheel's
+`iree-run-module`: the `llvm-cpu` one on `local-task`, and the Vulkan one on a
+real device, which `iree.runtime`'s Vulkan driver enumerated without a Vulkan
+SDK installed:
+
+```
+{'device_id': 1, 'path': 'GPU-779f0a2032e7cfd0d0f8f87f69ec5e2d',
+ 'name': 'NVIDIA GeForce RTX 3060 (NVIDIA 621.40)'}
+```
+
+| What | Command | Result |
+| --- | --- | --- |
+| The interpreter | `.venv-iree/Scripts/python.exe -m pip install iree-base-runtime==3.14.0 iree-base-compiler==3.14.0` | `pip download --no-deps` fetched `iree_base_runtime-3.14.0-cp311-cp311-win_amd64.whl` (12.9 MB); `iree.runtime.query_available_drivers()` answers `cuda, hip, local-sync, local-task, vulkan` **[V]** |
+| The compile, here | `iree-import-onnx test_conv.onnx -o test_conv.mlir`, then `iree-compile` for `llvm-cpu` and for `vulkan` | MLIR 1827 bytes, `llvm-cpu` artifact 13358 bytes, Vulkan artifact 15931 bytes - the Linux spike's 1808 / 13.8 KB / 15.1 KB reproduced on this machine **[V]** |
+| The CPU artifact | `iree-run-module --module=test_conv-cpu.vmfb --device=local-task --input=1x3x48x64xf32=@test_input.bin --output=@test_conv-cpu-out.bin` | 9216 floats, max difference `5.962e-08` against the golden: it loaded and executed **[V]** |
+| The Vulkan artifact | the same with `--module=test_conv-vulkan.vmfb --device=vulkan` | 9216 floats, max difference `5.962e-08` against the golden **on the RTX 3060** - the run half section 1 could not do **[V]** |
+| The records | the whole run | [`machine.txt`](../evidence/2026-12-05-windows/aot-iree/machine.txt), [`aot-runtime.log`](../evidence/2026-12-05-windows/aot-iree/aot-runtime.log), [`aot-runtime.json`](../evidence/2026-12-05-windows/aot-iree/aot-runtime.json), the three artifacts it built - [`test_conv.mlir`](../evidence/2026-12-05-windows/aot-iree/test_conv.mlir), [`test_conv-cpu.vmfb`](../evidence/2026-12-05-windows/aot-iree/test_conv-cpu.vmfb), [`test_conv-vulkan.vmfb`](../evidence/2026-12-05-windows/aot-iree/test_conv-vulkan.vmfb) - and what each run wrote, [`test_conv-cpu-out.bin`](../evidence/2026-12-05-windows/aot-iree/test_conv-cpu-out.bin) and [`test_conv-vulkan-out.bin`](../evidence/2026-12-05-windows/aot-iree/test_conv-vulkan-out.bin) **[V]** |
+
+What it does not prove: the runtime **C API is not linked into a `.ofx`** - the
+wheel carries a Python extension only (86 entries; the sole binary is
+`iree/_runtime_libs/_runtime.cp311-win_amd64.pyd`, with no header and no import
+library), so the plug-in still ships ONNX Runtime and this stays a measured option
+rather than a promise; no host application applied or rendered an artifact; the
+wheels are a test dependency the repository's `.venv` and `./run-tests.sh` do not
+install; and nothing here is a throughput measurement.
 
 ## Provenance labels
 

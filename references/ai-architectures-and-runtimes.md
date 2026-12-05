@@ -237,29 +237,35 @@ official providers, not of the ecosystem.
 
 The alternative to shipping a runtime is compiling the graph before it ships: one
 artifact per target, no provider fallback to hide behind. `tools/aot-compile-model.sh`
-runs that whole chain on the committed model and stops at the C++ half, which is
-where a Vulkan device would be needed
-(`../evidence/2026-11-26-linux/aot-spike.log`, IREE 2026.4 on this machine):
+runs that whole chain on the committed model; the load half runs where a Vulkan
+device exists, and one does on Windows
+(`../evidence/2026-11-26-linux/aot-spike.log` for the compile half, IREE 2026.4;
+`../evidence/2026-12-05-windows/aot-iree/aot-runtime.log` for the load half, IREE
+3.14.0 wheels):
 
 | Step | Result |
 | --- | --- |
-| `iree-import-onnx` (ONNX → MLIR/StableHLO) | 1808 bytes of MLIR, under a second |
-| `iree-compile` for `llvm-cpu`, `--iree-llvmcpu-target-cpu=generic` | **13.8 KB** `.vmfb`, under a second |
-| `iree-compile` for `vulkan` | **15.1 KB** `.vmfb`, one module carrying SPIR-V - compiled here, **not run**: no Vulkan device |
-| `iree-run-module` on the committed input, compared with the golden | max difference **5.96e-08**, i.e. float32 rounding rather than a different computation |
+| `iree-import-onnx` (ONNX → MLIR/StableHLO) | 1808 bytes of MLIR on Linux, 1827 on Windows, under a second |
+| `iree-compile` for `llvm-cpu`, `--iree-llvmcpu-target-cpu=generic` | **13.8 KB** `.vmfb` on Linux, 13358 bytes on Windows, under a second |
+| `iree-compile` for `vulkan` | **15.1 KB** `.vmfb` (15931 bytes on Windows), one module carrying SPIR-V |
+| `iree-run-module` on the committed input, compared with the golden | max difference **5.96e-08** on `local-task`, i.e. float32 rounding rather than a different computation |
+| the Vulkan artifact on a device | max difference **5.96e-08** on the RTX 3060 (driver 621.40), which IREE's Vulkan driver enumerated with no Vulkan SDK installed - the load half ran; a plug-in's C++ API did not |
 
 What that buys and costs, measured or known: the graph is expressible outside
 ONNX (the import succeeded), the CPU artifact reproduces the reference to seven
-digits, and the whole compile is a second of CI per target. Against that: a
-per-target artifact, a compiler in the build, no provider to fall back to when a
-layer is unsupported, and - the part this spike did **not** reach - the IREE
-runtime C API linked into the `.ofx`, which is what decides whether the artifact
-is usable from a host at all. Until that is done, the shipped path stays ONNX
-Runtime, and this stays a measured option rather than a promise. One thing that
-does not help: Mesa's software Vulkan driver. IREE's Vulkan HAL creates an
-instance against lavapipe 24.0.5 - the loader finds one physical device - and then
-enumerates none (`--dump_devices=vulkan` prints an empty list), so the artifact
-still needs a real device. That was measured, not assumed.
+digits, the Vulkan artifact reproduces it on a real NVIDIA device through the
+official wheel's runtime, and the whole compile is a second of CI per target.
+Against that: a per-target artifact, a compiler in the build, no provider to fall
+back to when a layer is unsupported, and - the part not reached yet - the IREE
+runtime C API linked into the `.ofx`: the wheel ships a Python extension only, so
+loading from C++ needs headers and an import library it does not carry. Until that
+is done, the shipped path stays ONNX Runtime, and this stays a measured option
+rather than a promise. One thing that does not help: Mesa's software Vulkan driver.
+IREE's Vulkan HAL creates an instance against lavapipe 24.0.5 - the loader finds
+one physical device - and then enumerates none (`--dump_devices=vulkan` prints an
+empty list), so the artifact still needs a real device; the RTX 3060 enumerated
+by the Windows wheel is one, which is how the Vulkan row above ran. Both were
+measured, not assumed.
 
 ---
 

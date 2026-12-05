@@ -1,0 +1,55 @@
+{
+  "started": "2026-12-05T18:18:00+00:00",
+  "result": "pass",
+  "python": {
+    "interpreter": ".venv-iree",
+    "version": "3.11.3"
+  },
+  "packages": {
+    "iree-base-runtime": "3.14.0",
+    "iree-base-compiler": "3.14.0",
+    "onnx": "1.23.2",
+    "numpy": "2.4.6"
+  },
+  "mlir": {
+    "file": "test_conv.mlir",
+    "bytes": 1827,
+    "sha256": "9a28f9fd319d310a70b9f62b3844cf3924aeac0a8cdd4d78b1c208d23c752ded"
+  },
+  "golden": {
+    "file": "templates\\onnx-inference-ofx\\models\\test_golden.bin",
+    "bytes": 36864,
+    "sha256": "9e4d58f189cbc94336eaa617847e6c56b47ab945c9da2821317886bd5fed4d83"
+  },
+  "vulkan_devices": [
+    {
+      "device_id": 1,
+      "path": "GPU-779f0a2032e7cfd0d0f8f87f69ec5e2d",
+      "name": "NVIDIA GeForce RTX 3060 (NVIDIA 621.40)"
+    }
+  ],
+  "results": {
+    "cpu": {
+      "artifact": "test_conv-cpu.vmfb",
+      "artifact_bytes": 13358,
+      "artifact_sha256": "b02ec746d1f10b98406617bc9840710ddf2f0f43f29fe991c8a698d5708c2889",
+      "device": "local-task",
+      "output_bytes": 36864,
+      "output_sha256": "6cea09cf2c86a846ae8d60352358d1a932a7a6e1f63c27c19563aaf96fc44870",
+      "floats": 9216,
+      "max_abs_difference": 5.960464477539063e-08,
+      "matches_golden": true
+    },
+    "vulkan": {
+      "artifact": "test_conv-vulkan.vmfb",
+      "artifact_bytes": 15931,
+      "artifact_sha256": "65996b0eaa9b5871c45ca411b60453e9fd154041b6543c0cbe1e2db03f4a8584",
+      "device": "vulkan",
+      "output_bytes": 36864,
+      "output_sha256": "763fdbd77f8167328b9abc55d686ca75f7656d846f8a1e40386a1938e349c7ce",
+      "floats": 9216,
+      "max_abs_difference": 5.960464477539063e-08,
+      "matches_golden": true
+    }
+  }
+}

@@ -1,0 +1,29 @@
++ python -c 'import iree.runtime as rt;print('\''drivers:'\'',sorted(rt.query_available_drivers()))'
+drivers: ['cuda', 'hip', 'local-sync', 'local-task', 'vulkan']
++ python -c 'import iree.runtime as rt;print('\''vulkan devices:'\'',[str(d) for d in rt.get_driver('\''vulkan'\'').query_available_devices()])'
+vulkan devices: ["{'device_id': 1, 'path': 'GPU-779f0a2032e7cfd0d0f8f87f69ec5e2d', 'name': 'NVIDIA GeForce RTX 3060 (NVIDIA 621.40)'}"]
++ iree-import-onnx ../../../templates/onnx-inference-ofx/models/test_conv.onnx -o test_conv.mlir
++ ls -l test_conv.mlir
+-rw-r--r-- 1 cblinde 197121 1827 Dec  5 18:18 test_conv.mlir
++ iree-compile test_conv.mlir --iree-hal-target-device=local --iree-hal-local-target-device-backends=llvm-cpu --iree-llvmcpu-target-cpu=generic -o test_conv-cpu.vmfb
++ ls -l test_conv-cpu.vmfb
+-rw-r--r-- 1 cblinde 197121 13358 Dec  5 18:18 test_conv-cpu.vmfb
++ iree-compile test_conv.mlir --iree-hal-target-device=vulkan -o test_conv-vulkan.vmfb
++ ls -l test_conv-vulkan.vmfb
+-rw-r--r-- 1 cblinde 197121 15931 Dec  5 18:18 test_conv-vulkan.vmfb
++ iree-run-module --module=test_conv-cpu.vmfb --device=local-task --input=3x48x64xf32=@../../../templates/onnx-inference-ofx/models/test_input.bin --output=@test_conv-out.bin
+EXEC @test_conv
+D:\a\iree\iree\c\runtime\src\iree\modules\hal\utils\buffer_diagnostics.c:214: INVALID_ARGUMENT; tensor shape rank mismatch; expected 4 but have 3; expected shape `1x3x64x0`, actual shape `3x48x64`; while invoking native function hal.buffer_view.assert; while calling import; 
+[ 1] bytecode module.__init:284 test_conv.mlir:1:1
+[ 0] bytecode module@1:64 -; invoking function 'test_conv'
+++ python ../../../tools/_model_shape.py ../../../templates/onnx-inference-ofx/models/test_shape.txt
++ spec=1x3x48x64xf32
++ echo 'spec: 1x3x48x64xf32'
+spec: 1x3x48x64xf32
++ iree-run-module --module=test_conv-cpu.vmfb --device=local-task --input=1x3x48x64xf32=@../../../templates/onnx-inference-ofx/models/test_input.bin --output=@test_conv-cpu-out.bin
+EXEC @test_conv
++ iree-run-module --module=test_conv-vulkan.vmfb --device=vulkan --input=1x3x48x64xf32=@../../../templates/onnx-inference-ofx/models/test_input.bin --output=@test_conv-vulkan-out.bin
+EXEC @test_conv
++ python -
+cpu/local-task: 9216 floats, max |difference| = 5.96e-08
+vulkan: 9216 floats, max |difference| = 5.96e-08

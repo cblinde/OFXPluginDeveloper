@@ -1,0 +1,10 @@
+Machine: Windows 10.0.26300.10075 (x86-64)
+Python:  3.11.3 (the .venv-iree beside the repository; the repository's .venv is 3.10.6, and
+         iree-base-runtime 3.14.0 publishes no cp310 win_amd64 wheel)
+GPU:     NVIDIA GeForce RTX 3060, 12288 MiB, driver 621.40
+Vulkan:  found by IREE's vulkan driver, with no Vulkan SDK installed - the wheel carries the
+         runtime and the NVIDIA driver supplies the implementation; it enumerated one device:
+         {'device_id': 1, 'path': 'GPU-779f0a2032e7cfd0d0f8f87f69ec5e2d', 'name': 'NVIDIA GeForce RTX 3060 (NVIDIA 621.40)'}
+Packages: iree-base-runtime 3.14.0, iree-base-compiler 3.14.0 (both cp311-cp311-win_amd64),
+         onnx 1.23.2, numpy 2.4.6
+IREE drivers in the wheel: cuda, hip, local-sync, local-task, vulkan

@@ -28,6 +28,8 @@ __pycache__/
 
 # A project-local interpreter for the Python side of the suite (testing-layers.md section 13)
 .venv/
+# the Python 3.11 environment the IREE wheels need (a cp310 Windows wheel does not exist)
+.venv-iree/
 
 # A project-local Natron install for the Tier 2 render check (testkit/verify-bundle.bat)
 .natron/
