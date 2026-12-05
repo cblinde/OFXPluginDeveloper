@@ -1,0 +1,350 @@
+{
+  "started": "2026-12-05T12:39:09+00:00",
+  "seconds": 115.453,
+  "result": "pass",
+  "cases": [
+    {
+      "id": "checks",
+      "kind": "local",
+      "command": [
+        "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\.venv\\Scripts\\python.exe",
+        "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\resolve\\checks.py"
+      ],
+      "exit_code": 0,
+      "status": "pass",
+      "stdout": "case 1: a gradient passes ... ok (0 problem(s))\ncase 2: a uniform frame is caught ... ok (1 problem(s))\ncase 3: an opaque black frame is caught ... ok (1 problem(s))\ncase 4: a wrong size is caught ... ok (1 problem(s))\ncase 5: a wrong channel count is caught ... ok (1 problem(s))\ncase 6: an identical reference passes ... ok (0 problem(s))\ncase 7: a reference that differs by 200 is caught ... ok (2 problem(s))\ncase 8: a reference of another size is caught ... ok (1 problem(s))\ncase 9: a doubled frame passes the gain check ... ok (0 problem(s))\ncase 10: an undoubled frame is caught by the gain check ... ok (1 problem(s))\ncase 11: a doubled frame with one byte off by 4 is caught ... ok (1 problem(s))\ncase 12: clamping at 255 is expected, not an error ... ok (0 problem(s))\nself-test: 0 case(s) failed\n",
+      "stderr": "",
+      "seconds": 0.062
+    },
+    {
+      "id": "test_stale_file",
+      "kind": "local",
+      "command": [
+        "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\.venv\\Scripts\\python.exe",
+        "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\resolve\\test_stale_file.py"
+      ],
+      "exit_code": 0,
+      "status": "pass",
+      "stdout": "case 1: the first run returns the file it wrote ... ok (returned poc_0003.dpx)\ncase 2: a second run without a new file fails ... ok (refused with: job Complete but it wrote nothing new in C:\\Users\\cblinde\\AppData\\Local\\Temp\\stale-file-n91zffvh)\ncase 3: a second run that overwrites its own name is accepted ... ok (returned poc_0001.dpx with 2048 bytes)\ncase 4: a fresh file beats a newer stale one ... ok (returned poc_0002.dpx, the stale file is newer on disk)\ncase 5: a fresh but empty file fails ... ok (refused with: job Complete but poc_0001.dpx is empty)\ncase 6: a file with another prefix is not a candidate ... ok (refused with: job Complete but it wrote nothing new in C:\\Users\\cblinde\\AppData\\Local\\Temp\\stale-file-c_b4z0n9)\nstale-file test: 0 case(s) failed\n",
+      "stderr": "",
+      "seconds": 0.125
+    },
+    {
+      "id": "reference-cpu",
+      "kind": "host",
+      "mode": "CPU",
+      "bundle": "templates\\minimal-ofx\\build\\bundle\\ReferenceGain.ofx.bundle",
+      "effect": "Reference Gain",
+      "command": [
+        "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\.venv\\Scripts\\python.exe",
+        "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\resolve\\poc.py",
+        "--bundle",
+        "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\templates\\minimal-ofx\\build\\bundle\\ReferenceGain.ofx.bundle",
+        "--build-project",
+        "--effect",
+        "Reference Gain",
+        "--source",
+        "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\resolve\\source.png",
+        "--reference",
+        "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\resolve\\source.png",
+        "--expect-gain",
+        "2.0",
+        "--expect",
+        "1920x1080",
+        "--resolve",
+        "E:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\Resolve.exe",
+        "--ofx-dir",
+        "E:\\Program Files\\Common Files\\OFX\\Plugins",
+        "--out",
+        "evidence\\2026-12-05-windows\\resolve-21.2.1.7\\matrix\\cases\\reference-cpu\\frames",
+        "--timeline-name",
+        "reference-cpu",
+        "--json",
+        "evidence\\2026-12-05-windows\\resolve-21.2.1.7\\matrix\\cases\\reference-cpu\\report.json",
+        "--timeout",
+        "300"
+      ],
+      "exit_code": 0,
+      "status": "pass",
+      "seconds": 70.563,
+      "report": "evidence\\2026-12-05-windows\\resolve-21.2.1.7\\matrix\\cases\\reference-cpu\\report.json",
+      "frame": "evidence\\2026-12-05-windows\\resolve-21.2.1.7\\matrix\\cases\\reference-cpu\\frames\\poc00108000.png",
+      "report_data": {
+        "started": "2026-12-05T12:39:09+00:00",
+        "mode": "run",
+        "steps": [
+          {
+            "name": "validate",
+            "status": "pass",
+            "detail": "1 .ofx, decoders ['ffmpeg']",
+            "seconds": 0.03
+          },
+          {
+            "name": "install",
+            "status": "pass",
+            "detail": "E:\\Program Files\\Common Files\\OFX\\Plugins\\ReferenceGain.ofx.bundle",
+            "seconds": 0.03
+          },
+          {
+            "name": "launch",
+            "status": "pass",
+            "detail": "pid 22684",
+            "seconds": 0.06
+          },
+          {
+            "name": "connect",
+            "status": "pass",
+            "detail": "DaVinci Resolve Studio 21.2.1.7",
+            "seconds": 30.78
+          },
+          {
+            "name": "gpu",
+            "status": "pass",
+            "detail": "2026-12-05 13:39:11,836 | Compute API set to automatic, defaulting to CUDA.; 2026-12-05 13:39:11,836 | Selected compute API: CUDA",
+            "seconds": 0.01
+          },
+          {
+            "name": "build",
+            "status": "pass",
+            "detail": "reference-cpu: Reference Gain on source.png",
+            "seconds": 2.24
+          },
+          {
+            "name": "render",
+            "status": "pass",
+            "detail": "poc00108000.png",
+            "seconds": 17.92
+          },
+          {
+            "name": "check",
+            "status": "pass",
+            "detail": "1920x1080 via ffmpeg, x2 mae 0.0 max 0",
+            "seconds": 2.92
+          },
+          {
+            "name": "quit",
+            "status": "pass",
+            "detail": "API quit, then the recorded PID",
+            "seconds": 16.44
+          }
+        ],
+        "facts": {
+          "ofx": [
+            "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\templates\\minimal-ofx\\build\\bundle\\ReferenceGain.ofx.bundle\\Contents\\Win64\\ReferenceGain.ofx"
+          ],
+          "source": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\resolve\\source.png",
+          "effect": "Reference Gain",
+          "decoders": [
+            "ffmpeg"
+          ],
+          "ofx_dir": "E:\\Program Files\\Common Files\\OFX\\Plugins",
+          "reference": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\resolve\\source.png",
+          "resolve": "E:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\Resolve.exe"
+        },
+        "gpu": {
+          "compute_api_automatic": true,
+          "lines": [
+            "2026-12-05 13:39:11,836 | Compute API set to automatic, defaulting to CUDA.",
+            "2026-12-05 13:39:11,836 | Selected compute API: CUDA"
+          ]
+        },
+        "effect": {
+          "id": "Open FX/OFX Plugin Developer/Reference Gain",
+          "applied": "Reference Gain",
+          "on_item": 1,
+          "timeline": "reference-cpu"
+        },
+        "image": {
+          "width": 1920,
+          "height": 1080,
+          "channels": 4,
+          "decoder": "ffmpeg",
+          "source_format": "rgb24",
+          "gain": 2.0,
+          "mae": 0.0,
+          "max_pixel": 0,
+          "compared_bytes": 8294400
+        },
+        "result": "pass"
+      },
+      "stdout": "resolve proof of concept (run)\n  validate  pass     1 .ofx, decoders ['ffmpeg']\n  install   pass     E:\\Program Files\\Common Files\\OFX\\Plugins\\ReferenceGain.ofx.bundle\n  launch    pass     pid 22684\n  connect   pass     DaVinci Resolve Studio 21.2.1.7\n  gpu       pass     2026-12-05 13:39:11,836 | Compute API set to automatic, defaulting to CUDA.; 2026-12-05 13:39:11,836 | Selected compute API: CUDA\n  build     pass     reference-cpu: Reference Gain on source.png\n  render    pass     poc00108000.png\n  check     pass     1920x1080 via ffmpeg, x2 mae 0.0 max 0\n  quit      pass     API quit, then the recorded PID\nreport: Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\resolve\\reports\\poc-2026-12-05T12-39-09+00-00.json\nreport: evidence\\2026-12-05-windows\\resolve-21.2.1.7\\matrix\\cases\\reference-cpu\\report.json\n",
+      "stderr": ""
+    },
+    {
+      "id": "cuda-gpu",
+      "kind": "host",
+      "mode": "GPU",
+      "bundle": "templates\\minimal-cuda-ofx\\build\\bundle\\MinimalCudaGain.ofx.bundle",
+      "effect": "Minimal CUDA Gain",
+      "command": [
+        "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\.venv\\Scripts\\python.exe",
+        "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\resolve\\poc.py",
+        "--bundle",
+        "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\templates\\minimal-cuda-ofx\\build\\bundle\\MinimalCudaGain.ofx.bundle",
+        "--build-project",
+        "--effect",
+        "Minimal CUDA Gain",
+        "--source",
+        "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\resolve\\source.png",
+        "--reference",
+        "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\resolve\\source.png",
+        "--expect-gain",
+        "2.0",
+        "--expect",
+        "1920x1080",
+        "--resolve",
+        "E:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\Resolve.exe",
+        "--ofx-dir",
+        "E:\\Program Files\\Common Files\\OFX\\Plugins",
+        "--out",
+        "evidence\\2026-12-05-windows\\resolve-21.2.1.7\\matrix\\cases\\cuda-gpu\\frames",
+        "--timeline-name",
+        "cuda-gpu",
+        "--json",
+        "evidence\\2026-12-05-windows\\resolve-21.2.1.7\\matrix\\cases\\cuda-gpu\\report.json",
+        "--timeout",
+        "300",
+        "--path-log",
+        "evidence\\2026-12-05-windows\\resolve-21.2.1.7\\matrix\\cases\\cuda-gpu\\path.log"
+      ],
+      "exit_code": 0,
+      "status": "pass",
+      "seconds": 41.718,
+      "report": "evidence\\2026-12-05-windows\\resolve-21.2.1.7\\matrix\\cases\\cuda-gpu\\report.json",
+      "frame": "evidence\\2026-12-05-windows\\resolve-21.2.1.7\\matrix\\cases\\cuda-gpu\\frames\\poc00108000.png",
+      "report_data": {
+        "started": "2026-12-05T12:40:20+00:00",
+        "mode": "run",
+        "steps": [
+          {
+            "name": "validate",
+            "status": "pass",
+            "detail": "1 .ofx, decoders ['ffmpeg']",
+            "seconds": 0.02
+          },
+          {
+            "name": "install",
+            "status": "pass",
+            "detail": "E:\\Program Files\\Common Files\\OFX\\Plugins\\MinimalCudaGain.ofx.bundle",
+            "seconds": 0.03
+          },
+          {
+            "name": "launch",
+            "status": "pass",
+            "detail": "pid 16244",
+            "seconds": 0.0
+          },
+          {
+            "name": "connect",
+            "status": "pass",
+            "detail": "DaVinci Resolve Studio 21.2.1.7",
+            "seconds": 16.34
+          },
+          {
+            "name": "gpu",
+            "status": "pass",
+            "detail": "2026-12-05 13:40:20,681 | Compute API set to automatic, defaulting to CUDA.; 2026-12-05 13:40:20,681 | Selected compute API: CUDA",
+            "seconds": 0.02
+          },
+          {
+            "name": "build",
+            "status": "pass",
+            "detail": "cuda-gpu: Minimal CUDA Gain on source.png",
+            "seconds": 1.88
+          },
+          {
+            "name": "render",
+            "status": "pass",
+            "detail": "poc00108000.png",
+            "seconds": 7.16
+          },
+          {
+            "name": "check",
+            "status": "pass",
+            "detail": "1920x1080 via ffmpeg, x2 mae 0.0 max 0",
+            "seconds": 2.94
+          },
+          {
+            "name": "path",
+            "status": "pass",
+            "detail": "CUDA 1920x1080 stream=0000014DE83AD4A0; CUDA 1920x1080 stream=0000014DE83AD4A0; CUDA 208x117 stream=0000014DE83AD4A0; CUDA 1920x1080 stream=0000014DE83AD4A0; CUDA 1920x1080 stream=0000014DE83AD4A0; CUDA 1920x1080 stream=0000014DE83AD4A0; CUDA 1920x1080 stream=0000014DE83AD4A0; CUDA 1920x1080 stream=0000014DE83AD4A0"
+          },
+          {
+            "name": "quit",
+            "status": "pass",
+            "detail": "API quit, then the recorded PID",
+            "seconds": 13.2
+          }
+        ],
+        "facts": {
+          "ofx": [
+            "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\templates\\minimal-cuda-ofx\\build\\bundle\\MinimalCudaGain.ofx.bundle\\Contents\\Win64\\MinimalCudaGain.ofx"
+          ],
+          "source": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\resolve\\source.png",
+          "effect": "Minimal CUDA Gain",
+          "decoders": [
+            "ffmpeg"
+          ],
+          "ofx_dir": "E:\\Program Files\\Common Files\\OFX\\Plugins",
+          "reference": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\resolve\\source.png",
+          "resolve": "E:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\Resolve.exe"
+        },
+        "gpu": {
+          "compute_api_automatic": true,
+          "lines": [
+            "2026-12-05 13:40:20,681 | Compute API set to automatic, defaulting to CUDA.",
+            "2026-12-05 13:40:20,681 | Selected compute API: CUDA"
+          ]
+        },
+        "effect": {
+          "id": "Open FX/OFX Plugin Developer/Minimal CUDA Gain",
+          "applied": "Minimal CUDA Gain",
+          "on_item": 1,
+          "timeline": "cuda-gpu"
+        },
+        "image": {
+          "width": 1920,
+          "height": 1080,
+          "channels": 4,
+          "decoder": "ffmpeg",
+          "source_format": "rgb24",
+          "gain": 2.0,
+          "mae": 0.0,
+          "max_pixel": 0,
+          "compared_bytes": 8294400
+        },
+        "declared_paths": [
+          "CUDA 1920x1080 stream=0000014DE83AD4A0",
+          "CUDA 1920x1080 stream=0000014DE83AD4A0",
+          "CUDA 208x117 stream=0000014DE83AD4A0",
+          "CUDA 1920x1080 stream=0000014DE83AD4A0",
+          "CUDA 1920x1080 stream=0000014DE83AD4A0",
+          "CUDA 1920x1080 stream=0000014DE83AD4A0",
+          "CUDA 1920x1080 stream=0000014DE83AD4A0",
+          "CUDA 1920x1080 stream=0000014DE83AD4A0"
+        ],
+        "result": "pass"
+      },
+      "stdout": "resolve proof of concept (run)\n  validate  pass     1 .ofx, decoders ['ffmpeg']\n  install   pass     E:\\Program Files\\Common Files\\OFX\\Plugins\\MinimalCudaGain.ofx.bundle\n  launch    pass     pid 16244\n  connect   pass     DaVinci Resolve Studio 21.2.1.7\n  gpu       pass     2026-12-05 13:40:20,681 | Compute API set to automatic, defaulting to CUDA.; 2026-12-05 13:40:20,681 | Selected compute API: CUDA\n  build     pass     cuda-gpu: Minimal CUDA Gain on source.png\n  render    pass     poc00108000.png\n  check     pass     1920x1080 via ffmpeg, x2 mae 0.0 max 0\n  path      pass     CUDA 1920x1080 stream=0000014DE83AD4A0; CUDA 1920x1080 stream=0000014DE83AD4A0; CUDA 208x117 stream=0000014DE83AD4A0; CUDA 1920x1080 stream=0000014DE83AD4A0; CUDA 1920x1080 stream=0000014DE83AD4A0; CUDA 1920x1080 stream=0000014DE83AD4A0; CUDA 1920x1080 stream=0000014DE83AD4A0; CUDA 1920x1080 stream=0000014DE83AD4A0\n  quit      pass     API quit, then the recorded PID\nreport: Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\resolve\\reports\\poc-2026-12-05T12-40-20+00-00.json\nreport: evidence\\2026-12-05-windows\\resolve-21.2.1.7\\matrix\\cases\\cuda-gpu\\report.json\n",
+      "stderr": ""
+    }
+  ],
+  "cpu_vs_gpu": {
+    "result": "pass",
+    "cpu": "evidence\\2026-12-05-windows\\resolve-21.2.1.7\\matrix\\cases\\reference-cpu\\frames\\poc00108000.png",
+    "gpu": "evidence\\2026-12-05-windows\\resolve-21.2.1.7\\matrix\\cases\\cuda-gpu\\frames\\poc00108000.png",
+    "size": [
+      1920,
+      1080
+    ],
+    "mae": 0.0,
+    "max_pixel": 0,
+    "compared_bytes": 8294400,
+    "against_reference": {
+      "mae": 0.0,
+      "max_pixel": 0,
+      "problems": []
+    },
+    "problems": []
+  }
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="resolve-matrix" tests="4" failures="0" errors="0" skipped="0" time="115.453">
+  <testcase classname="resolve.matrix" name="checks" time="0.062">
+  </testcase>
+  <testcase classname="resolve.matrix" name="test_stale_file" time="0.125">
+  </testcase>
+  <testcase classname="resolve.matrix" name="reference-cpu" time="70.563">
+  </testcase>
+  <testcase classname="resolve.matrix" name="cuda-gpu" time="41.718">
+  </testcase>
+</testsuite>

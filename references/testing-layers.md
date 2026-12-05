@@ -1141,7 +1141,20 @@ cmd //c testkit/run-negative-controls.bat      # the same controls, Windows
 # comparator without a host or a decoder.
 tests/openfx-runner/build-runner.sh
 python3 tests/openfx-runner/run.py --selftest
+
+# The regression matrix (row 24, closed 2026-12-05): two cases through the
+# host, compared with each other and with the source, written as JSON, JUnit and
+# HTML. The first two commands need no host; the third needs a Studio seat.
+python3 tests/resolve/matrix.py --selftest
+python3 tests/resolve/matrix.py --plan
+python3 tests/resolve/matrix.py --cases tests/resolve/cases.json \
+    --resolve "E:/Program Files/Blackmagic Design/DaVinci Resolve/Resolve.exe" \
+    --source build/resolve/source.png --reference build/resolve/source.png \
+    --out build/resolve/matrix
 ```
+
+The matrix's last command is the one exception to the paragraph above: it needs
+a Studio seat, and `verification-status.md` §1 records what it did.
 
 The Python side has one pinned home, and the entry points prefer it over whatever
 `python3` happens to be: `run-tests.sh`, `templates/minimal-ofx/build.sh` and

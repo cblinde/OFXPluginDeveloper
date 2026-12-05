@@ -86,6 +86,15 @@ OpenFX `OFX_Release_1.5.1`):
   `tests/openfx-runner/host.patch`, not claimed as another host's
   behaviour.
 
+- **One host, two cases, one command (2026-12-05).** `tests/resolve/matrix.py`
+  ran `tests/resolve/cases.json` against Resolve Studio 21.2.1.7: the reference
+  template at gain 2.0 (`reference-cpu`, 70.6 s) and the CUDA template at gain
+  2.0 (`cuda-gpu`, 41.7 s, all eight renders declaring CUDA), both `mae 0.0`
+  against the source times two and identical to each other over 8,294,400 bytes,
+  with `matrix.json`, `junit.xml` and `index.html` beside the per-case reports
+  ([`matrix.json`](../evidence/2026-12-05-windows/resolve-21.2.1.7/matrix/matrix.json)).
+  It is one frame per case, not a sequence, and not a `.drp` a case imports.
+
 **Executed elsewhere, not here [B]** (2026-11-22 field test: Windows 11, RTX 3060
 sm_86, CUDA 13.0 toolkit on a 13.5 driver, MSVC 19.44/19.50; logs and limits in
 [`field-evidence.md`](field-evidence.md)):
@@ -139,6 +148,8 @@ not the console transcript.
 | `Resolve Studio 21.2.0.5` | Reference Gain | CPU | 2026-12-02 | [`resolve-reference-report.json`](../evidence/2026-12-02-windows/resolve-reference-report.json) |
 | `Resolve Studio 21.2.0.5` | OpenCL Gain | CPU | 2026-12-02 | [`resolve-opencl-probe-report.json`](../evidence/2026-12-02-windows/resolve-opencl-probe-report.json) |
 | `NatronRenderer` | reference | CPU | 2026-11-24 | [`report.txt`](../evidence/2026-11-24-windows/report.txt) |
+| `Resolve Studio 21.2.1.7` | Reference Gain | CPU | 2026-12-05 | [`report.json`](../evidence/2026-12-05-windows/resolve-21.2.1.7/matrix/cases/reference-cpu/report.json) |
+| `Resolve Studio 21.2.1.7` | Minimal CUDA Gain | GPU | 2026-12-05 | [`report.json`](../evidence/2026-12-05-windows/resolve-21.2.1.7/matrix/cases/cuda-gpu/report.json) |
 
 - CUDA-enabled configure + build compiles `Kernel.cu` with real `nvcc` for
   `75;80;86;89;90;100;120`, links `libcudart.so.12`, and produces

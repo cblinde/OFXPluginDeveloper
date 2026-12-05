@@ -1,0 +1,20 @@
+[
+  {
+    "id": "reference-cpu",
+    "mode": "CPU",
+    "bundle": "templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle",
+    "effect": "Reference Gain",
+    "expect_gain": 2.0,
+    "expect": "1920x1080",
+    "path_log": false
+  },
+  {
+    "id": "cuda-gpu",
+    "mode": "GPU",
+    "bundle": "templates/minimal-cuda-ofx/build/bundle/MinimalCudaGain.ofx.bundle",
+    "effect": "Minimal CUDA Gain",
+    "expect_gain": 2.0,
+    "expect": "1920x1080",
+    "path_log": true
+  }
+]

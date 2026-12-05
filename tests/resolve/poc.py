@@ -560,6 +560,7 @@ def main(argv=None):
                              "-nogui start does not always answer on every machine")
     parser.add_argument("--plan", action="store_true", help="run only what needs no host")
     parser.add_argument("--keep", action="store_true", help="leave the installed bundle in place")
+    parser.add_argument("--json", help="write the report here as well")
     args = parser.parse_args(argv)
     if not args.resolve:
         args.resolve = os.environ.get("RESOLVE_EXE")
@@ -568,7 +569,12 @@ def main(argv=None):
     print(f"resolve proof of concept ({report['mode']})", flush=True)
     result = run(args, report)
     report["result"] = report.get("result", "fail")
-    write_report(report, args)
+    path = write_report(report, args)
+    if args.json:
+        target = Path(args.json)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(f"report: {target}")
     return result
 
 

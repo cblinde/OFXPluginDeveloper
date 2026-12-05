@@ -324,14 +324,74 @@ Two bugs only this test could find, both state a killed run leaves behind: the
 **project** (cleared by `new_project` on the next run) and the **partial frame**
 (a second run into the same directory now counts an overwritten file as written).
 
+## The regression matrix
+
+`matrix.py` is the suite backlog row 24 asked for (closed 2026-12-05), built on
+the three paths that were already measured: a case is a bundle, an effect and one
+frame - exactly what `poc.py` renders - and the matrix adds a list of cases, a run
+per case, a comparison between two renders, and results a machine can read. The
+two cases are in `cases.json`:
+
+| Case | Bundle | Effect |
+|---|---|---|
+| `reference-cpu` | `templates/minimal-ofx` at gain 2.0 | `Reference Gain` |
+| `cuda-gpu` | `templates/minimal-cuda-ofx` at gain 2.0, `sm_86` | `Minimal CUDA Gain` |
+
+```bash
+python tests/resolve/matrix.py --selftest   # the writers and the comparison, no host
+python tests/resolve/matrix.py --plan       # the case list, no host
+python tests/resolve/matrix.py \
+    --cases tests/resolve/cases.json \
+    --resolve "E:/Program Files/Blackmagic Design/DaVinci Resolve/Resolve.exe" \
+    --source build/resolve/source.png --reference build/resolve/source.png \
+    --out build/resolve/matrix
+```
+
+Before the suite existed the tree answered `No such file or directory` (exit 2)
+for `ls tests/resolve/junit* tests/resolve/matrix*`, so there was no entry point
+to run and no machine-readable result to fail in
+([`backlog-blockers-2.log`](../../evidence/2026-12-02-windows/backlog-blockers-2.log)).
+
+`--selftest` proves the two writers without a host or a frame (the JUnit file
+counts a failure and the HTML page names it), and `--plan` prints one line per
+case and stops before the host. A run reuses `poc.py` per case, so a case has
+every step, the pixel check and the failure path that file already has; the
+matrix adds what surrounds them: the two host-free cases first (`checks.py`,
+`test_stale_file.py`), then one `poc.py` run per case into `cases/<id>/`, and
+one comparison that decodes both frames with ffmpeg (`decode.py`, `checks.py`)
+and compares each with the source times the gain and with the other frame. The
+comparison is over pixels, not file names: `mae` and `max_pixel` are byte
+differences with alpha included, and a size mismatch is a failure. `--path-log`
+is the CUDA case's answer to which path ran: the plug-in appends one line per
+render and the case passes only if every render declared CUDA, because a frame
+alone cannot say which path produced it.
+
+The results are `matrix.json` (`result`, every case with its command, exit code,
+report and frame, and the comparison), `junit.xml` (one test case per case, so CI
+names the failure) and `index.html` (a page for a human); each case's own
+`report.json` and log stay beside its frames in `cases/<id>/`, and a failure
+exits 1.
+
+**Run, 2026-12-05.** Resolve Studio 21.2.1.7 on the RTX 3060, both bundles
+built at gain 2.0: `reference-cpu` passed in 70.6 s, `cuda-gpu` passed in
+41.7 s with all eight renders declaring CUDA (one `208x117` window among seven
+1920x1080 frames), and the comparison passed - `mae 0.0` and `max 0` against
+the source times two, and the same against the other frame over 8,294,400 bytes.
+Exit 0, four test cases in `junit.xml` with no failure. Evidence:
+[`matrix.json`](../../evidence/2026-12-05-windows/resolve-21.2.1.7/matrix/matrix.json),
+[`junit.xml`](../../evidence/2026-12-05-windows/resolve-21.2.1.7/matrix/junit.xml),
+[`index.html`](../../evidence/2026-12-05-windows/resolve-21.2.1.7/matrix/index.html),
+and the run's own log
+([`matrix-run.log`](../../evidence/2026-12-05-windows/resolve-21.2.1.7/matrix-run.log)).
+
 ## What is not here yet
 
 - The `.drp` projects and hand-made reference images: one still is enough for the
   built project, and a non-default parameter no longer needs a project either
   (run 2 sets it at build time). A `.drp` would only add the GUI-authored case.
-- HTML and JUnit reports, the CPU/GPU comparison and the test matrix: that is
-  backlog row 24, and it no longer waits for anything: the host path, the pixel
-  path and the kill path have all been measured.
+- A prepared project per case: every case builds its own timeline with
+  `--build-project`, so a case is `(bundle, effect, mode)` rather than a `.drp`
+  this host exported and a run imports.
 - Anything that would select a render backend: Resolve's GPU mode is a user
-  preference, so the plug-in has to declare which path it took and the harness has
-  to read that declaration back.
+  preference, so the plug-in has to declare which path it took and the harness
+  has to read that declaration back.

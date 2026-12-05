@@ -443,6 +443,13 @@ run_tool_self_tests() {
   echo "== resolve stale-file test: a second run in one directory must not pass =="
   "${documentation_python}" "${ROOT}/tests/resolve/test_stale_file.py"
 
+  # The matrix has host-free halves too, and its writers are what a CI failure
+  # is read from: a failed case has to be counted in JUnit and named in HTML
+  # before any run of it is credited.
+  echo
+  echo "== resolve matrix self-test: a failed case must be counted in JUnit and HTML =="
+  "${documentation_python}" "${ROOT}/tests/resolve/matrix.py" --selftest
+
   # Writing the fixtures and loading them back is a test of the tool. It imports
   # all three packages, so all three are asked for in one line - a missing one
   # would otherwise end the run inside an import traceback instead of naming the
@@ -467,6 +474,7 @@ summary_tool_tests() {
   echo "  fixture thresholds self-test    (tools/check-fixtures.py --selftest)"
   echo "  resolve pixel checks            (tests/resolve/checks.py)"
   echo "  resolve stale-file test         (tests/resolve/test_stale_file.py)"
+  echo "  resolve matrix self-test         (tests/resolve/matrix.py --selftest)"
   if [[ "${fixtures}" == "ran" ]]; then
     echo "  test fixtures                   (tools/make-testmodels.py)"
   else

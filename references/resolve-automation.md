@@ -283,7 +283,12 @@ exercises every unknown in §1, and it is done when:
    the harness reports FAIL with the log, not a hang.
 
 Everything after that — the matrix of projects, reports, JUnit — is engineering
-on a foundation that either works or does not.
+on a foundation that either works or does not, and that part now exists:
+`tests/resolve/matrix.py` (2026-12-05) runs a list of cases, compares two
+renders with each other and with the source times the gain, and writes JSON,
+JUnit and HTML - four test cases on Resolve Studio 21.2.1.7, both cases
+`mae 0.0` and the two frames identical over 8,294,400 bytes
+(`../tests/resolve/README.md`, "The regression matrix").
 
 **Status, 2026-11-25:** 1, 2, 3 and 4 hold on Resolve Studio 21.2.0.5. The first
 run (`evidence/2026-11-25-windows/resolve-poc.log`, exit 0, no process left
@@ -311,12 +316,13 @@ once, and the harness must not touch the licence.
 ## 11. Implementation references
 
 The task's prototypes A-H are kept whole in §13, as an appendix, because they are
-the reference an implementation starts from. None of them has been executed: the
-2026-11-25 run went through `tests/resolve/poc.py` instead, so these prototypes
-are still reference code rather than evidence. Every call into
-`DaVinciResolveScript` is marked `# unverified` in the appendix, and each
-prototype ends with the questions that have to be answered before its first run
-counts.
+the reference an implementation starts from. None of them has been executed as
+written: the runs went through `tests/resolve/`, which answers the same questions
+with different code - B and C as `resolve_api.py` and `poc.py`, E as `decode.py`,
+F and G as `matrix.py` - so these prototypes are still reference code rather
+than evidence. Every call into `DaVinciResolveScript` is marked `# unverified` in
+the appendix, and each prototype ends with the questions that have to be answered
+before its first run counts.
 
 What each one has to settle, in the order the milestone needs them:
 

@@ -1,0 +1,12 @@
+resolve proof of concept (run)
+  validate  pass     1 .ofx, decoders ['ffmpeg']
+  install   pass     E:\Program Files\Common Files\OFX\Plugins\ReferenceGain.ofx.bundle
+  launch    pass     pid 22684
+  connect   pass     DaVinci Resolve Studio 21.2.1.7
+  gpu       pass     2026-12-05 13:39:11,836 | Compute API set to automatic, defaulting to CUDA.; 2026-12-05 13:39:11,836 | Selected compute API: CUDA
+  build     pass     reference-cpu: Reference Gain on source.png
+  render    pass     poc00108000.png
+  check     pass     1920x1080 via ffmpeg, x2 mae 0.0 max 0
+  quit      pass     API quit, then the recorded PID
+report: Z:\Tools-DEV\OFXPluginDeveloper_Local\tests\resolve\reports\poc-2026-12-05T12-39-09+00-00.json
+report: evidence\2026-12-05-windows\resolve-21.2.1.7\matrix\cases\reference-cpu\report.json
