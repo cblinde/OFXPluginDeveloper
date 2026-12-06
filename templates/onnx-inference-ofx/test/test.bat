@@ -29,10 +29,13 @@ rem   2. ai_pipeline_test models  - packing, whole-frame and tiled inference
 rem   3. host contract, exact golden, through the OFX API
 rem   4. the model a bundle ships: a copy of the bundle with the fixture written
 rem      to Contents\Resources\model.onnx, ONNX_MODEL_PATH cleared, same golden
-rem   5. host contract with the plug-in's own tiling (tileSize=16), tolerance
-rem   6. artifact and fixture presence, then check-ofx-artifact.bat --strict
+rem   5. CPU vs CUDA frame parity: the same model rendered by the bundle under
+rem      test and by a copy with onnxruntime_providers_cuda.dll removed, compared
+rem      per channel with tools\check-parity.py (tolerance onnx-float)
+rem   6. host contract with the plug-in's own tiling (tileSize=16), tolerance
+rem   7. artifact and fixture presence, then check-ofx-artifact.bat --strict
 rem
-rem What test.bat cannot do that run-tests.sh can: step 5's nm/readelf counts are
+rem What test.bat cannot do that run-tests.sh can: step 6's nm/readelf counts are
 rem dumpbin's job here (the checker does them), and there is no valgrind.
 rem
 rem Verified: this script runs green in this repository on Windows 11, against
@@ -102,7 +105,7 @@ set "GPU_PROVIDER="
 if exist "%ONNXRUNTIME_ROOT%\bin\onnxruntime_providers_cuda.dll" set "GPU_PROVIDER=%ONNXRUNTIME_ROOT%\bin\onnxruntime_providers_cuda.dll"
 if not defined GPU_PROVIDER if exist "%ONNXRUNTIME_ROOT%\lib\onnxruntime_providers_cuda.dll" set "GPU_PROVIDER=%ONNXRUNTIME_ROOT%\lib\onnxruntime_providers_cuda.dll"
 
-echo == [1/6] build (%CONFIG%) ==
+echo == [1/7] build (%CONFIG%) ==
 if "%NOBUILD%"=="1" (
   if not exist "%BUILD%\CMakeCache.txt" (
     echo error: nobuild was asked for but %BUILD%\CMakeCache.txt does not exist
@@ -114,7 +117,7 @@ if "%NOBUILD%"=="1" (
 )
 
 echo.
-echo == [2/6] inference pipeline (ai_pipeline_test) ==
+echo == [2/7] inference pipeline (ai_pipeline_test) ==
 set "AI=%BUILD%\ai_pipeline_test.exe"
 if not exist "%AI%" set "AI=%BUILD%\%CONFIG%\ai_pipeline_test.exe"
 if not exist "%AI%" (
@@ -156,7 +159,7 @@ echo   ^(provider line in %PIPE_LOG%^)
 :pipedone
 
 echo.
-echo == [3/6] host contract (LoadLibraryExW + fake host), exact golden ==
+echo == [3/7] host contract (LoadLibraryExW + fake host), exact golden ==
 set "OFX_INC="
 if exist "%BUILD%\CMakeCache.txt" (
   for /f "usebackq tokens=1,* delims==" %%A in (`findstr /B /C:"OFX_SOURCE_DIR:PATH=" "%BUILD%\CMakeCache.txt"`) do set "OFX_INC=%%B"
@@ -284,7 +287,7 @@ if defined GPU_PROVIDER (
 
 echo.
 echo.
-echo == [4/6] the model the bundle ships (Contents\Resources, no ONNX_MODEL_PATH) ==
+echo == [4/7] the model the bundle ships (Contents\Resources, no ONNX_MODEL_PATH) ==
 rem The branch a user relies on, and the one no run above reaches: those set the
 rem variable or clear it, never ship a model. A packaging step puts the .onnx in
 rem Contents\Resources beside Win64, and the plug-in resolves it relative to the
@@ -319,7 +322,77 @@ call :checkgpulabel "shipped model"
 if errorlevel 1 goto :contractfailure
 rmdir /S /Q "%SHIPPED%"
 
-echo == [5/6] host contract with the plug-in's own tiling (tileSize=16) ==
+rem ---- [5] CPU vs CUDA parity -----------------------------------------------
+rem Backlog row 131's remaining bound: `onnx-float` was declared and unapplied,
+rem because a CPU-only package has no device frame and a CPU-only suite pass was
+rem never the same statement as the device frame. The two frames here come from
+rem the same bundle and the same model: the CPU copy is the built bundle with
+rem onnxruntime_providers_cuda.dll removed, so the only difference between the
+rem two sessions is the execution provider. The copy is in the temp directory,
+rem and the built bundle is left exactly as it is.
+echo.
+echo == [5/7] CPU vs CUDA frame parity (tools\check-parity.py, tolerance onnx-float) ==
+if not defined GPU_PROVIDER (
+  echo   NOT RUN: ONNXRUNTIME_ROOT ships no CUDA provider, so this root has no
+  echo     device frame to compare with. Point ONNXRUNTIME_ROOT at the CUDA
+  echo     package to run this step.
+  goto :paritydone
+)
+set "PARITY=%TEMP%\onnx-parity-%RANDOM%%RANDOM%"
+if not exist "%PARITY%" mkdir "%PARITY%" || goto :error
+set "CPU_BUNDLE=%PARITY%\OnnxInference.ofx.bundle"
+xcopy /E /I /Q /Y "%BUILD%\bundle\OnnxInference.ofx.bundle" "%CPU_BUNDLE%\" >nul || goto :error
+del /Q "%CPU_BUNDLE%\Contents\Win64\onnxruntime_providers_cuda.dll" >nul 2>&1
+if exist "%CPU_BUNDLE%\Contents\Win64\onnxruntime_providers_cuda.dll" (
+  echo   FAIL: the CPU copy still ships onnxruntime_providers_cuda.dll
+  goto :error
+)
+set "CPU_OFX=%CPU_BUNDLE%\Contents\Win64\OnnxInference.ofx"
+set "PARITY_ARGS=--id com.ofxplugindeveloper.onnxinference"
+set "PARITY_ARGS=%PARITY_ARGS% --param tileSize:int --param halo:int --clip Source --clip Output --size 64x48"
+set "PARITY_ARGS=%PARITY_ARGS% --src "%ROOT%\models\test_input.bin" --golden "%ROOT%\models\test_golden.bin""
+set "PARITY_ARGS=%PARITY_ARGS% --set halo=2 --roi-expand 2 --roi-context --label-param provider"
+set "ONNX_MODEL_PATH=%MODEL%"
+echo   cpu frame: the same bundle with onnxruntime_providers_cuda.dll removed
+"%HARNESS%" "%CPU_OFX%" %PARITY_ARGS% --fuzz cpu --host-profile resolve --frame-out "%PARITY%\onnx-cpu.frame" > "%PARITY%\cpu.log" 2>&1
+if errorlevel 1 (
+  type "%PARITY%\cpu.log"
+  goto :contractfailure
+)
+type "%PARITY%\cpu.log"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "if (Select-String -Path '%PARITY%\cpu.log' -Pattern 'label parameter .provider. = .CPU' -Quiet) { exit 0 } else { exit 1 }"
+if errorlevel 1 (
+  echo   FAIL: the copy without the provider did not run on the CPU
+  goto :contractfailure
+)
+echo   device frame: the bundle under test
+"%HARNESS%" "%PLUGIN%" %PARITY_ARGS% --fuzz cuda --host-profile resolve --frame-out "%PARITY%\onnx-device.frame" > "%PARITY%\device.log" 2>&1
+if errorlevel 1 (
+  type "%PARITY%\device.log"
+  goto :contractfailure
+)
+type "%PARITY%\device.log"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "if (Select-String -Path '%PARITY%\device.log' -Pattern 'label parameter .provider. = .CUDA' -Quiet) { exit 0 } else { exit 1 }"
+if errorlevel 1 (
+  echo   FAIL: the bundle under test did not run on the device
+  goto :contractfailure
+)
+set "PARITY_PY="
+if exist "%ROOT%\..\..\.venv\Scripts\python.exe" set "PARITY_PY=%ROOT%\..\..\.venv\Scripts\python.exe"
+if not defined PARITY_PY for /f "delims=" %%P in ('where python 2^>nul') do if not defined PARITY_PY set "PARITY_PY=%%P"
+if not defined PARITY_PY (
+  echo   NOT RUN: no Python interpreter, so tools\check-parity.py did not run
+  goto :paritydone
+)
+"%PARITY_PY%" "%ROOT%\..\..\tools\check-parity.py" --cpu "%PARITY%\onnx-cpu.frame" --device "%PARITY%\onnx-device.frame" --tolerance onnx-float --json "%PARITY%\onnx-parity.json"
+if errorlevel 1 (
+  echo error: the CPU and CUDA frames are outside the onnx-float tolerance
+  goto :error
+)
+rmdir /S /Q "%PARITY%"
+:paritydone
+
+echo == [6/7] host contract with the plug-in's own tiling (tileSize=16) ==
 echo   tolerance 0.02: no blend, the halo must cover the receptive radius
 set "ONNX_MODEL_PATH=%MODEL%"
 "%HARNESS%" "%PLUGIN%" ^
@@ -330,7 +403,7 @@ set "ONNX_MODEL_PATH=%MODEL%"
   --set-status-only --concurrency-threads 0 --roi-context-tolerance 0.02 || goto :error
 
 echo.
-echo == [6/6] fixtures and artifact ==
+echo == [7/7] fixtures and artifact ==
 for %%F in (test_conv.onnx test_input.bin test_golden.bin test_shape.txt) do (
   if not exist "%ROOT%\models\%%F" (
     echo   FAIL: models\%%F is missing

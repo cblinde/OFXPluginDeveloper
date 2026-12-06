@@ -39,6 +39,10 @@ rem   OFXPLUGIN_HOST_DIR / RESOLVE_EXE
 rem                     where to look for that host (default: the DaVinci Resolve
 rem                     directory under Program Files)
 rem
+rem   OFXPLUGIN_BUILD_DIR
+rem                     build somewhere other than build\ (a second
+rem                     configuration, e.g. a CPU-only bundle beside a provider
+rem                     one); test\test.bat reads the same variable
 rem   OFXPLUGIN_BUNDLE_CUDA_PROVIDER
 rem                     ON copies onnxruntime_providers_cuda and the DLLs it
 rem                     imports beside the .ofx. Needs the -gpu package under
@@ -66,7 +70,13 @@ rem ---------------------------------------------------------------------------
 setlocal EnableExtensions EnableDelayedExpansion
 
 set "HERE=%~dp0"
-set "BUILD_DIR=%HERE%build"
+rem A second configuration - a provider bundle beside a CPU-only one - goes
+rem somewhere other than build\: this is the variable test\test.bat already
+rem reads and documents. Without this block the runner promised a second build
+rem that this script could not produce: test.bat looked in the directory while
+rem build.bat reconfigured build\ instead (measured 2026-12-06, the first run of
+rem the CPU/CUDA parity step).
+if defined OFXPLUGIN_BUILD_DIR (set "BUILD_DIR=%OFXPLUGIN_BUILD_DIR%") else (set "BUILD_DIR=%HERE%build")
 if "%~1"=="" (set "CONFIG=Release") else (set "CONFIG=%~1")
 
 if /I not "%CONFIG%"=="Release" if /I not "%CONFIG%"=="Debug" if /I not "%CONFIG%"=="RelWithDebInfo" if /I not "%CONFIG%"=="MinSizeRel" (

@@ -223,6 +223,11 @@ struct Spec {
   // --json FILE: the run's machine-readable result, metrics included. A matrix
   // runner parses this instead of scraping the TAP stream.
   std::string jsonFile;
+  // --frame-out FILE: the rendered frame as a `.frame` file (little-endian
+  // float32 RGBA), the format tools/check-parity.py reads. A suite uses it to
+  // compare one bundle's frame with another's - the inference template's CPU and
+  // CUDA sessions (backlog row 131).
+  std::string frameOut;
   // --fuzz NAME: read the bound from the reference's `<name>.<NAME>.fuzz` file.
   // A missing sidecar is a warning and an exact comparison, not a silent bound.
   std::string fuzzName;
@@ -1014,6 +1019,20 @@ struct GoldenVerdict {
   }
 };
 
+// One frame as tools/check-parity.py reads it: two header lines, then
+// little-endian float32 RGBA - the format the OpenCL and Vulkan suites write
+// with --parity-out. A file a human can name and check, not a private blob.
+bool writeFrameFile(const std::string& path, const std::vector<float>& rgba,
+                    int width, int height) {
+  std::FILE* file = std::fopen(path.c_str(), "wb");
+  if (file == nullptr) return false;
+  const bool wrote =
+      std::fprintf(file, "PFRAME 1\n%d %d 4 float32\n", width, height) > 0 &&
+      std::fwrite(rgba.data(), sizeof(float), rgba.size(), file) == rgba.size();
+  std::fclose(file);
+  return wrote;
+}
+
 // dst is the rendered frame, RGBA-interleaved, width*height*4 floats.
 // golden is the reference, planar RGB, width*height*3 floats.
 GoldenVerdict compareGolden(const std::vector<float>& dst, const std::vector<float>& golden,
@@ -1799,6 +1818,22 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
   }
   if (!check("kOfxImageEffectActionRender", renderStatus == kOfxStatOK, statusName(renderStatus))) {
     return failCycle(host);
+  }
+
+  // Backlog row 131: the frame this render produced, written down for a check
+  // that is not this binary's own comparison (tools/check-parity.py). Written
+  // here, before any second render, so the file is the frame the checks above
+  // compared - a copy of the same bundle without its provider gives the CPU
+  // frame the tool compares it with.
+  if (!spec.frameOut.empty()) {
+    stage("write frame");
+    const std::vector<float> frame = host.destination();
+    const bool fullFrame = frame.size() == static_cast<size_t>(spec.width) * spec.height * 4;
+    if (!check("write the frame for tools/check-parity.py",
+               fullFrame && writeFrameFile(spec.frameOut, frame, spec.width, spec.height),
+               spec.frameOut)) {
+      return failCycle(host);
+    }
   }
 
   // Backlog rows 133 and 136: the record the render wrote, compared with the
@@ -2600,6 +2635,8 @@ int main(int argc, char** argv) {
                  "       [--metrics-only] [--psnr-min D] [--ssim-min D] (a written\n"
                  "        metric bound per fixture, on the same bytes the pixel bound\n"
                  "        compares) [--json FILE] (the machine-readable result)\n"
+                 "       [--frame-out FILE] (write the rendered frame as a .frame\n"
+                 "        file, little-endian float32 RGBA, for check-parity.py)\n"
                  "       [--fuzz NAME] (the bound comes from <name>.<NAME>.fuzz beside\n"
                  "        the reference; the reference itself resolves to\n"
                  "        <name>-<platform>.<ext> first, then <name>.<ext>)\n"
@@ -2715,6 +2752,8 @@ int main(int argc, char** argv) {
       spec.ssimMinSet = true;
     } else if (a == "--json") {
       spec.jsonFile = next("--json");
+    } else if (a == "--frame-out") {
+      spec.frameOut = next("--frame-out");
     } else if (a == "--fuzz") {
       spec.fuzzName = next("--fuzz");
     } else if (a == "--size") {

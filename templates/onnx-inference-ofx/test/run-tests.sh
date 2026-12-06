@@ -13,8 +13,11 @@
 #   4. the model a bundle ships: a copy of the built bundle, models/test_conv.onnx
 #      written to Contents/Resources/model.onnx, ONNX_MODEL_PATH unset, the same
 #      golden compared - the branch the reference host actually used
-#   5. bundle hygiene, when a build/ tree exists
-#   6. valgrind memcheck of the contract harness, whole-frame and tiled, when
+#   5. CPU vs CUDA frame parity: the same model rendered by the bundle under
+#      test and by a copy with libonnxruntime_providers_cuda.so removed,
+#      compared per channel with tools/check-parity.py (tolerance onnx-float)
+#   6. bundle hygiene, when a build/ tree exists
+#   7. valgrind memcheck of the contract harness, whole-frame and tiled, when
 #      valgrind is installed
 #
 # Environment:
@@ -294,7 +297,61 @@ fi
 require_gpu_label "${TMP}/shipped.log" "shipped model"
 
 echo
-echo "== [4/6] model fixtures =="
+echo "== [4/7] CPU vs CUDA frame parity (tools/check-parity.py, tolerance onnx-float) =="
+# Backlog row 131's remaining bound: `onnx-float` was declared and unapplied,
+# because a CPU-only package has no device frame and a CPU-only suite pass was
+# never the same statement as the device frame. The two frames here come from
+# the same bundle and the same model: the CPU copy is the built bundle with
+# libonnxruntime_providers_cuda.so removed, so the only difference between the
+# two sessions is the execution provider. The copy is in the temp directory,
+# and the built bundle is left exactly as it is.
+if [[ -z "${PROVIDER_IN_ROOT}" ]]; then
+  echo "  NOT RUN: ONNXRUNTIME_ROOT ships no CUDA provider, so this root has no"
+  echo "    device frame to compare with. Point ONNXRUNTIME_ROOT at the CUDA"
+  echo "    package to run this step."
+elif [[ -z "${BUNDLE_OFX:-}" ]]; then
+  echo "  skipped: no .ofx under build/bundle"
+else
+  CPU_BUNDLE="${TMP}/parity-bundle"
+  cp -a "${BUNDLE_ROOT}" "${CPU_BUNDLE}"
+  find "${CPU_BUNDLE}" -type f -name 'libonnxruntime_providers_cuda.so' -delete
+  CPU_OFX="${CPU_BUNDLE}/Contents/${ARCH_DIR}/$(basename "${BUNDLE_OFX}")"
+  if [[ ! -f "${CPU_OFX}" ]]; then
+    echo "  FAIL: the CPU copy has no ${ARCH_DIR}/$(basename "${BUNDLE_OFX}")" >&2
+    exit 1
+  fi
+  PARITY_ARGS=(--id com.ofxplugindeveloper.onnxinference
+    --param tileSize:int --param halo:int
+    --clip Source --clip Output --size 64x48
+    --src "${ROOT}/models/test_input.bin" --golden "${ROOT}/models/test_golden.bin"
+    --set halo=2 --roi-expand 2 --roi-context --label-param provider)
+  echo "  cpu frame: the same bundle with libonnxruntime_providers_cuda.so removed"
+  ONNX_MODEL_PATH="${MODEL_ENV}" "${TMP}/contract_test" "${CPU_OFX}" "${PARITY_ARGS[@]}" \
+    --fuzz cpu --host-profile resolve --frame-out "${TMP}/onnx-cpu.frame" \
+    2>&1 | tee "${TMP}/parity-cpu.log"
+  if ! grep -qE "label parameter 'provider' = \"CPU" "${TMP}/parity-cpu.log"; then
+    echo "  FAIL: the copy without the provider did not run on the CPU" >&2
+    exit 1
+  fi
+  echo "  device frame: the bundle under test"
+  ONNX_MODEL_PATH="${MODEL_ENV}" "${TMP}/contract_test" "${BUNDLE_OFX}" "${PARITY_ARGS[@]}" \
+    --fuzz cuda --host-profile resolve --frame-out "${TMP}/onnx-device.frame" \
+    2>&1 | tee "${TMP}/parity-device.log"
+  if ! grep -qE "label parameter 'provider' = \"CUDA" "${TMP}/parity-device.log"; then
+    echo "  FAIL: the bundle under test did not run on the device" >&2
+    exit 1
+  fi
+  if command -v python3 >/dev/null 2>&1; then
+    python3 "${ROOT}/../../tools/check-parity.py" --cpu "${TMP}/onnx-cpu.frame" \
+      --device "${TMP}/onnx-device.frame" --tolerance onnx-float \
+      --json "${TMP}/onnx-parity.json"
+  else
+    echo "  NOT RUN: no python3, so tools/check-parity.py did not run"
+  fi
+fi
+
+echo
+echo "== [5/7] model fixtures =="
 for f in test_conv.onnx test_input.bin test_golden.bin test_shape.txt; do
   if [[ -f "${ROOT}/models/${f}" ]]; then
     echo "  ${f}: $(stat -c%s "${ROOT}/models/${f}") bytes"
@@ -305,7 +362,7 @@ for f in test_conv.onnx test_input.bin test_golden.bin test_shape.txt; do
 done
 
 echo
-echo "== [5/6] bundle hygiene =="
+echo "== [6/7] bundle hygiene =="
 BUNDLE_OFX="$(find "${ROOT}/build/bundle" -type f -name '*.ofx' 2>/dev/null | head -1 || true)"
 if [[ -n "${BUNDLE_OFX}" ]]; then
   EXPORTS="$(nm -D --defined-only "${BUNDLE_OFX}" | grep -c ' T ' || true)"
@@ -342,7 +399,7 @@ else
 fi
 
 echo
-echo "== [6/6] valgrind memcheck (contract harness, whole frame and tiled) =="
+echo "== [7/7] valgrind memcheck (contract harness, whole frame and tiled) =="
 WANT="${RUN_VALGRIND:-auto}"
 if [[ "${WANT}" == "0" ]]; then
   echo "  skipped: RUN_VALGRIND=0"
