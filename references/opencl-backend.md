@@ -211,6 +211,20 @@ The earlier 2026-12-06 60-check profile and every earlier dated result remain
 as recorded. Log:
 [`opencl-suite.log`](../evidence/2026-12-06-opencl-failure/opencl-suite.log).
 
+### 2026-12-06: one maths source for the generated kernels
+
+A further run on the same machine, not a correction to either 2026-12-06
+record above: platform `NVIDIA CUDA`, device
+`NVIDIA GeForce RTX 3060 (OpenCL 3.0 CUDA)`. `opencl_suite` reports
+**80 checks, 0 failed**. `GainMaths.h` is now the single definition of the
+operation, and `GainKernelGenerator.cpp` lowers it into both the buffer and
+`image2d_t` kernel strings; the CPU loop and the suite's expected frame use the
+same definition. The new `[4b/9]` profile checks the generated RGB multiply
+and carried alpha, then compares the generated-kernel frame with the CPU maths
+(`max delta 0`). This is a prototype in this template, not a widened generator.
+The 77-check `[7c/9]` and 60-check `[7b/9]` records remain as recorded. Log:
+[`opencl-suite.log`](../evidence/2026-12-06-opencl-maths/opencl-suite.log).
+
 ## 6. Environment variables
 
 | Variable | Values | Effect |

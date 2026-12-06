@@ -25,7 +25,7 @@ below is the checks, not the compiler.
 | `minimal-opencl-ofx`: build, path policy, artifact, contract ×3 + the forced-CPU pass, `opencl_suite` | 27.6 s | 372 + 100 + 29 + 38 | `OK: the OpenCL template passed on this machine` |
 | `minimal-vulkan-ofx`: build, path policy, artifact, contract ×7 + device label, `vulkan_suite` | 51.1 s | 496 + 300 + 96 + 29 + 28 | `all Windows checks passed` |
 | `onnx-inference-ofx`: `build.bat`, then `test/test.bat` | 20.6 s | 706 | `all checks passed` |
-| negative controls: `testkit/run-negative-controls.bat` | 12.9 s | 18 controls, 10 of them must fail; 900 checks from the 17 `contract_test` runs, 20 skipped (counts from the 2026-12-04 run below; the clock is this pass's) | every fault detected, the pattern still passes |
+| negative controls: `testkit/run-negative-controls.bat` | 12.9 s | 24 controls, 13 of them must fail; 1,148 checks from the 24 `contract_test` runs, 24 skipped (counts from the 2026-12-06 run; the clock is this pass's) | every fault detected, the pattern still passes |
 | **total** | **203.8 s** (one stopwatch; the rows add up to 192.9 s) | **3,534 assertions + 2 skipped, and 900 + 20 across the eighteen-control run** | - |
 
 **Two numbers, and which one is which.** The eight rows are eight stages of one
