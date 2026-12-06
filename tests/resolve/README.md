@@ -356,7 +356,7 @@ every backend with a device path has a row of its own:
 | `cuda-float` | 0..1 floats | 1e-6 | the CUDA suite's CPU maths vs its device frame |
 | `opencl-float` | 0..1 floats | 1e-6 | the OpenCL suite's CPU maths vs its device frame |
 | `vulkan-float` | 0..1 floats | 1e-6 | Vulkan's CPU loop vs its device frame |
-| `onnx-float` | 0..1 floats | 1e-5 | the inference template's existing CPU/CUDA bound |
+| `onnx-float` | 0..1 floats | 1e-5 | the inference template's CPU frame vs its CUDA frame (`test.bat` `[5/7]`) |
 
 The comparison is per channel, alpha included, so a failure names R, G, B or A.
 A channel swap, a NaN, a size or channel mismatch, an undeclared tolerance and
