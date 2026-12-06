@@ -796,6 +796,48 @@ if(OFXPLUGIN_BUNDLE_CUDA_PROVIDER)
         "CUDA provider bundle: ${_cuda_count} file(s), ${_cuda_mb} MB")
     endif()
   endif()
+else()
+  # A rebuild with the provider switched off must not keep what a previous
+  # configure copied: the bundle would still load CUDA, the session would run on
+  # the device from a CPU-only root, and the exact CPU golden would then fail by
+  # a rounding the label cannot show. Measured 2026-12-06: a tree built against
+  # the CUDA package and reconfigured against the CPU one kept all 16 CUDA
+  # files, reported a CUDA label, and failed `render matches the golden` by one
+  # code value at 0.301947 vs 0.301947 (psnr 162.9 dB).
+  #
+  # Pruned by the names this template copies when the option is on, in both the
+  # Windows (`cudnn64_9.dll`) and the POSIX (`libcudnn.so.9`) spelling, and by
+  # nothing else: the runtime under its private name, the .ofx and a file nobody
+  # here wrote stay. The NVIDIA notices go with the libraries they cover, because
+  # a CPU-only bundle that ships them claims terms for files it does not carry.
+  # A fresh tree has none of these files, so this is a no-op there.
+  set(_stale_files)
+  foreach(_pattern IN ITEMS
+      "cudnn*" "cublas*" "cublasLt*" "cufft*" "cudart*"
+      "libcudnn*" "libcublas*" "libcublasLt*" "libcufft*" "libcudart*"
+      "onnxruntime_providers_*")
+    file(GLOB _stale_hits "${_ofx_bundle_arch_dir}/${_pattern}")
+    if(_stale_hits)
+      list(APPEND _stale_files ${_stale_hits})
+    endif()
+  endforeach()
+  file(GLOB _stale_notices
+       "${CMAKE_BINARY_DIR}/bundle/${PLUGIN_BUNDLE}/Contents/Resources/NVIDIA-*")
+  if(_stale_notices)
+    list(APPEND _stale_files ${_stale_notices})
+  endif()
+  if(_stale_files)
+    # Deduplicated before the count: `cublas*` and `cublasLt*` are two globs
+    # for one file, and the first run of this block said 19 for the 18 it
+    # removed (measured 2026-12-06).
+    list(REMOVE_DUPLICATES _stale_files)
+    list(LENGTH _stale_files _stale_count)
+    file(REMOVE ${_stale_files})
+    message(STATUS
+      "CUDA provider bundle: OFF - removed ${_stale_count} stale file(s) a "
+      "previous configure copied, so this bundle ships what this configuration "
+      "asked for and not what the last one did")
+  endif()
 endif()
 
 # ---------------------------------------------------------------------------
