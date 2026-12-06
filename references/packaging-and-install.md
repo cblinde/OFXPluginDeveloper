@@ -657,7 +657,11 @@ caller that sets it. The job runs on a `v*` tag or by hand, on `windows-latest`:
   package, so asking for the provider would be a configure error, and a component
   nobody asked for is not missing. A provider bundle needs the GPU package or the
   runtime from the host, plus NVIDIA's redistribution texts; that is a packaging
-  decision this job does not make.
+  decision this job does not make. Since 2026-12-06 the bundle is CPU-only
+  **by the copy step as well**: the configure prunes the 16 CUDA files and two
+  NVIDIA notices that a previous configure on the same `build/` copied (measured
+  on a switch from the provider root), so a cached build directory cannot ship a
+  provider this job did not ask for.
 - both caches are read back (`OFXPLUGIN_REQUIRE_ALL:BOOL=ON`), so a forwarding bug
   in either `build.bat` is named with its template instead of hiding.
 - after the upload, the negative control: the same `build.bat` with
