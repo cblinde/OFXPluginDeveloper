@@ -183,10 +183,23 @@ extern "C" int BeginAnalysisFetch(const void* deviceSrc,
 /// Waits for the copy BeginAnalysisFetch put on @p sideStream.
 extern "C" int FinishAnalysisFetch(void* sideStream);
 
+/// How many analysis allocations this process has made: the pinned host buffer,
+/// the side stream and the ordering event, each counted once when it is created
+/// (references/cuda-streams-and-memory.md §4.2). A count, not a clock: the claim
+/// it exists for is that a second render of the same window creates nothing at
+/// all, and only a count can say that.
+extern "C" int AnalysisAllocationCount();
+
 /// Blocks until the default stream is idle. Only call this when the host did NOT
 /// hand you a cudaStream_t: the OFX contract then requires the render action to
 /// return with its work complete. See references/ofx-lifecycle-and-threads.md.
 extern "C" int WaitForDefaultStream();
+
+/// Blocks until the stream the host supplied is idle. This is the call the
+/// contract forbids, exposed here for the negative control of backlog row 129: a
+/// build of the template with OFXPLUGIN_SYNC_HOST_STREAM=ON calls it in render(),
+/// and the harness's probe has to fail that build. No shipping path calls it.
+extern "C" int WaitForHostStream(void* hostStream);
 
 /// Human readable form of a value returned by the two functions above.
 extern "C" const char* StatusMessage(int status);

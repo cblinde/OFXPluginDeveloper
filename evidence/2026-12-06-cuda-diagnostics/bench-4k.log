@@ -1,0 +1,8 @@
+bench: 3840x2160, 2 frames after 0 warm-up
+  path      CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 44.8 ms, mean 0.250 0.500 0.831 1.000, min 0.250, max 0.250, 8294400 px
+  setup     147.19 ms (load + describe + createInstance)
+  first     206.57 ms
+  frame     min 57.940, median 57.940, p90 57.940, p99 57.940, max 57.940 ms
+  rate      17.26 fps, 4.58 GB/s read+written at 132.7 MB per image
+  vram      256.0 MiB held (cuMemGetInfo: 11255.0 free before, 10999.0 after, of 12287.4 MiB)
+  rss       629.5 MiB peak working set (this process)

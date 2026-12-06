@@ -5,6 +5,8 @@
 
 #ifdef OFXPLUGIN_WITH_CUDA
 
+#include <atomic>
+
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
 
@@ -460,6 +462,14 @@ thread_local cudaEvent_t g_orderingEvent = nullptr;
 
 } // namespace
 
+// How many analysis allocations this process has made: the pinned host buffer,
+// the side stream and the ordering event, each counted once when it is created.
+// A count and not a clock, because the claim is "a second render of the same
+// window creates nothing new" (references/cuda-streams-and-memory.md §4.2,
+// backlog row 136) and only a count can say that; a duration would say it only
+// after a measurement long enough to separate the two, which a 64x48 frame is not.
+std::atomic<int> g_analysisAllocations{0};
+
 extern "C" int BeginAnalysisFetch(const void* src,
                                   void* renderStream,
                                   std::int64_t bytes,
@@ -496,6 +506,7 @@ extern "C" int BeginAnalysisFetch(const void* src,
         }
         g_analysisHost = fresh;
         g_analysisBytes = bytes;
+        ++g_analysisAllocations;
     }
     if (g_analysisStream == nullptr) {
         cudaStream_t stream = nullptr;
@@ -504,6 +515,7 @@ extern "C" int BeginAnalysisFetch(const void* src,
             return static_cast<int>(created);
         }
         g_analysisStream = stream;
+        ++g_analysisAllocations;
     }
     if (g_orderingEvent == nullptr) {
         cudaEvent_t event = nullptr;
@@ -512,6 +524,7 @@ extern "C" int BeginAnalysisFetch(const void* src,
             return static_cast<int>(created);
         }
         g_orderingEvent = event;
+        ++g_analysisAllocations;
     }
 
     // The copy reads the source; work the host already queued on its stream may
@@ -545,6 +558,11 @@ extern "C" int BeginAnalysisFetch(const void* src,
     return kLaunchOK;
 }
 
+extern "C" int AnalysisAllocationCount()
+{
+    return g_analysisAllocations.load();
+}
+
 extern "C" int FinishAnalysisFetch(void* sideStream)
 {
     if (sideStream == nullptr) {
@@ -556,6 +574,12 @@ extern "C" int FinishAnalysisFetch(void* sideStream)
 int WaitForDefaultStream()
 {
     return static_cast<int>(cudaStreamSynchronize(nullptr));
+}
+
+extern "C" int WaitForHostStream(void* hostStream)
+{
+    return static_cast<int>(cudaStreamSynchronize(
+        reinterpret_cast<cudaStream_t>(hostStream)));
 }
 
 extern "C" const char* StatusMessage(int status)

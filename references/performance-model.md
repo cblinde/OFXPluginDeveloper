@@ -609,6 +609,67 @@ from a plateau; one count cannot. A cache that grew 21 MB per frame sat behind a
 green "memory stable over 200 frames" check for weeks **[B]**, because the check
 asserted that a matte came out, which no allocation can prevent.
 
+### What one render's record can assert, and what it cannot (2026-12-06)
+
+A frame that allocates is the failure the counts above exist to catch, and the
+count is the only way to catch it without a clock: a pinned 33.2 MB buffer at
+1080p is one `cudaMallocHost` whether it is paid per render or once per thread,
+and a frame time moves by far more than one allocation.
+
+The CUDA template now writes one line per render into `$MCOFX_RENDER_LOG`
+(`recordDiagnostics` in `templates/minimal-cuda-ofx/src/Plugin.cpp`): the path,
+the window, the kernel launches (`passes`), the bytes the analysis copy read
+(`srcCopied`), the bytes this plug-in staged or uploaded (`dstCopied`,
+`uploaded`; both 0 - the destination is written in place), the windows covered
+(`tiles`, 1) and the pixels rendered twice (`overlap`, 0), and the allocations
+the render made (`allocs`). They are counters, not timings: "zero copies, zero
+uploads, one tile, no new allocation" is a statement a count makes exactly.
+
+`testkit/contract_main.cpp` sets the path **before** it loads the module (a
+plug-in linked against its own static CRT takes its environment at load time,
+`testing-layers.md` §16), truncates the file once per cycle, and compares the last
+record with the frame it asked for; a plug-in that writes no record is a `skip`
+by name. `--selftest-render-log` is the truth table of those conditions with no
+plug-in and no host: 14 checks, ten of them one corrupted field each, so a record
+that describes another render cannot pass (the writer and the reader are in
+different binaries, which is why the round trip is a case of its own;
+[`selftest.log`](../evidence/2026-12-06-cuda-diagnostics/selftest.log)). Before
+the change neither the writer nor the reader existed
+([`before.log`](../evidence/2026-12-06-cuda-diagnostics/before.log)), and the
+three profile runs and the hybrid run of `test/run-tests.bat` exercise it:
+**190 checks, 0 skipped, 0 failed** per profile, **150 checks, 2 skipped** in
+the hybrid run ([`run.log`](../evidence/2026-12-06-host-stream/run.log)): the
+diagnostics run that added them printed 186 and 150 before the host-stream probe
+added its four checks ([`suite.log`](../evidence/2026-12-06-cuda-diagnostics/suite.log)),
+with the stages named in [`stages.log`](../evidence/2026-12-06-cuda-diagnostics/stages.log).
+The CPU-only gate (row 130) compiles the writer without a CUDA toolchain and its
+contract run asserts the CPU path's record: **134 checks, 0 skipped, 0 failed**
+([`cpu-only.log`](../evidence/2026-12-06-cuda-diagnostics/cpu-only.log),
+[`cpu-only-contract.log`](../evidence/2026-12-06-cuda-diagnostics/cpu-only-contract.log)),
+and the build itself is warning-free ([`build.log`](../evidence/2026-12-06-cuda-diagnostics/build.log)).
+
+Measured here, one RTX 3060, one driver (2026-12-06):
+
+- The first render of the analysis pass allocated - the harness asserts
+  `allocs > 0`, and the three are the pinned buffer, the side stream and the
+  ordering event, one each in `BeginAnalysisFetch` - and the second render of the
+  same window allocated nothing (`allocs == 0`) with an identical frame. The
+  reuse is a count; the same two renders timed would only say the allocation
+  was small.
+- Peak working set for the two-frame run: **248.5 MiB at 1080p** and
+  **629.5 MiB at 4K**, with the CUDA path holding **64.0 MiB / 256.0 MiB** of
+  device memory (`cuMemGetInfo` before and after). The pinned buffer is the frame
+  size (1920x1080x16 = 33 177 600 bytes, 3840x2160x16 = 132 710 400), which is
+  why the 4K run is not twice the 1080p one in device memory
+  ([`bench-1080p.log`](../evidence/2026-12-06-cuda-diagnostics/bench-1080p.log),
+  [`bench-4k.log`](../evidence/2026-12-06-cuda-diagnostics/bench-4k.log)).
+- What it does not prove: the record is the plug-in's own count and the harness
+  asserts only the fields it can compute from the frame it asked for (the path,
+  the window, one launch, no staged copy, one tile, and whether the analysis
+  pass allocated at all); the working set is this process's, not a host's; and
+  no second GPU and no host render were available
+  ([`suite.log`](../evidence/2026-12-06-cuda-diagnostics/suite.log)).
+
 ## 8. A performance pass a reviewer can fail
 
 Adjectives cannot be reviewed; a table with a ceiling can. The order below is the

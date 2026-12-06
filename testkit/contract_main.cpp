@@ -24,8 +24,10 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <process.h>
 #else
 #include <dlfcn.h>
+#include <unistd.h>
 #endif
 
 #include <algorithm>
@@ -427,6 +429,94 @@ std::string extensionOf(const std::string& path) {
 bool fileExists(const std::string& path) {
   std::ifstream in(path);
   return in.good();
+}
+
+// One render record the plug-in writes into $MCOFX_RENDER_LOG (backlog row
+// 133): "CUDA 64x48 passes=1 srcCopied=0 dstCopied=0 uploaded=0 tiles=1
+// overlap=0 allocs=0". The harness reads the last line and compares it with
+// the render it just asked for; a number the host guessed would be evidence
+// about the host, and this record is the plug-in's own count.
+struct RenderRecord {
+  std::string path;
+  int width = 0;
+  int height = 0;
+  std::map<std::string, long long> fields;
+
+  long long value(const char* key) const {
+    auto it = fields.find(key);
+    return it == fields.end() ? -1 : it->second;
+  }
+
+  std::string text() const {
+    std::string out = path + " " + std::to_string(width) + "x" + std::to_string(height);
+    for (const auto& field : fields) out += " " + field.first + "=" + std::to_string(field.second);
+    return out;
+  }
+};
+
+// The temp file the plug-in writes its render records into. Set before the
+// module is loaded: a plug-in linked against its own static CRT takes its copy
+// of the environment at load time (references/testing-layers.md §16), so a
+// variable set after LoadLibraryExW can be invisible to it. A path in the temp
+// directory, because a run must leave nothing in the tree.
+std::string renderLogPath() {
+  const char* dir = std::getenv("TMPDIR");
+#ifdef _WIN32
+  if (dir == nullptr || *dir == '\0') dir = std::getenv("TEMP");
+  if (dir == nullptr || *dir == '\0') dir = std::getenv("TMP");
+#endif
+  const std::string base = (dir == nullptr || *dir == '\0') ? std::string(".") : std::string(dir);
+#ifdef _WIN32
+  const int pid = _getpid();
+#else
+  const int pid = static_cast<int>(::getpid());
+#endif
+  return base + "/mcofx-render-" + std::to_string(pid) + ".log";
+}
+
+void setEnvironment(const char* name, const std::string& value) {
+#ifdef _WIN32
+  _putenv_s(name, value.c_str());
+#else
+  ::setenv(name, value.c_str(), 1);
+#endif
+}
+
+// The last record a run wrote, parsed. False when the file is missing or its
+// last line is not a record, which is how a plug-in that declares none is told
+// apart from one whose record is malformed: the second fails a check.
+bool readLastRenderRecord(const std::string& path, RenderRecord* out) {
+  std::ifstream in(path.c_str());
+  if (!in) return false;
+  std::string line;
+  std::string last;
+  while (std::getline(in, line)) {
+    if (!line.empty()) last = line;
+  }
+  if (last.empty()) return false;
+  char label[32] = {0};
+  int width = 0;
+  int height = 0;
+  int consumed = 0;
+  if (std::sscanf(last.c_str(), "%31s %dx%d%n", label, &width, &height, &consumed) != 3) {
+    return false;
+  }
+  out->path = label;
+  out->width = width;
+  out->height = height;
+  size_t at = static_cast<size_t>(consumed);
+  while (at < last.size()) {
+    while (at < last.size() && last[at] == ' ') ++at;
+    const size_t eq = last.find('=', at);
+    if (eq == std::string::npos) break;
+    const size_t end = last.find(' ', eq);
+    const std::string key = last.substr(at, eq - at);
+    const std::string value =
+        last.substr(eq + 1, end == std::string::npos ? std::string::npos : end - eq - 1);
+    out->fields[key] = std::atoll(value.c_str());
+    at = (end == std::string::npos) ? last.size() : end;
+  }
+  return !out->fields.empty();
 }
 
 // A `.fuzz` file holds one number: the largest deviation this reference may be
@@ -1201,7 +1291,194 @@ std::string rectText(const OfxRectD& r) {
   return buffer;
 }
 
+// One condition a render record has to satisfy, with the sentence that names
+// it. Data rather than a chain of checks, because the self-test
+// (--selftest-render-log) has to ask exactly the same questions without a host
+// and must not restate them in its own words.
+struct RecordCheck {
+  std::string what;
+  bool ok;
+  std::string detail;
+};
+
+// The conditions checkRenderDiagnostics asserts, as data. cudaPath is the path
+// this run asked for (spec.cuda), window the frame it asked for, and
+// analysisPass is set to whether the record says the analysis copy ran.
+std::vector<RecordCheck> inspectRenderRecord(const RenderRecord& r, bool cudaPath,
+                                             const OfxRectI& window, bool* analysisPass) {
+  const bool cudaRecord = r.path == "CUDA";
+  *analysisPass = r.value("srcCopied") > 0;
+  // The analysis copy reads the source window and nothing else, so it is at
+  // least the window's own pixels when the pass ran, and exactly zero when it
+  // did not: a copy smaller than the window would have read rows the kernel's
+  // pixels do not cover.
+  const long long windowBytes =
+      static_cast<long long>(window.x2 - window.x1) * (window.y2 - window.y1) * 16;
+  std::vector<RecordCheck> checks;
+  checks.push_back({"render diagnostics: the record names the path this run took",
+                    r.path == (cudaPath ? "CUDA" : "CPU"), r.text()});
+  checks.push_back({"render diagnostics: the record covers the window the host asked for",
+                    r.width == window.x2 - window.x1 && r.height == window.y2 - window.y1,
+                    r.text()});
+  checks.push_back({"render diagnostics: one kernel launch per CUDA render, none on the CPU",
+                    r.value("passes") == (cudaRecord ? 1 : 0), r.text()});
+  checks.push_back({"render diagnostics: the plug-in stages no copy and no upload",
+                    r.value("dstCopied") == 0 && r.value("uploaded") == 0, r.text()});
+  checks.push_back({"render diagnostics: one tile, and no pixel rendered twice",
+                    r.value("tiles") == 1 && r.value("overlap") == 0, r.text()});
+  checks.push_back({"render diagnostics: the source copy is the window or nothing",
+                    *analysisPass ? r.value("srcCopied") >= windowBytes
+                                  : r.value("srcCopied") == 0,
+                    r.text()});
+  // A render that allocated nothing is consistent on its own, and a render of
+  // the analysis pass has to have allocated its pinned buffer, side stream and
+  // ordering event on the first frame of a thread.
+  checks.push_back({"render diagnostics: only the analysis pass allocates on a render",
+                    *analysisPass ? r.value("allocs") > 0 : r.value("allocs") == 0,
+                    r.text()});
+  return checks;
+}
+
+// Backlog row 133: what the render wrote into $MCOFX_RENDER_LOG has to
+// describe the frame the host asked for, and its counters have to be the ones
+// the path implies. A plug-in that declares no record is a skip by name, not a
+// pass: the other templates write no record, and an assertion about a record
+// that does not exist is a check that can never fail. Reports whether the
+// render copied the source for the analysis pass, which the reuse check below
+// needs: only a render that allocated has a second render that can prove a
+// reuse.
+bool checkRenderDiagnostics(const Spec& spec, const OfxRectI& window, bool* analysisPass) {
+  RenderRecord record;
+  if (!readLastRenderRecord(renderLogPath(), &record)) {
+    skip("render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)");
+    return true;
+  }
+  for (const RecordCheck& c : inspectRenderRecord(record, spec.cuda, window, analysisPass)) {
+    if (!check(c.what, c.ok, c.detail)) return false;
+  }
+  return true;
+}
+
+// The truth table of the record assertion (backlog rows 133 and 136). The writer
+// is recordDiagnostics in the CUDA template and the reader is
+// readLastRenderRecord above, in another binary, so the first case here is a
+// round trip in the exact format the writer produces; the rest change one field
+// at a time and each has to be refused, or a check would pass on a record that
+// describes another render. Run with no plug-in and no host, like
+// --selftest-compare.
+int runRenderLogSelftest() {
+  const OfxRectI window = {0, 0, 64, 48};
+  // 64x48 RGBA32F is 49152 bytes, the smallest analysis copy of that window.
+  const std::string goodCuda =
+      "CUDA 64x48 passes=1 srcCopied=49152 dstCopied=0 uploaded=0 tiles=1 overlap=0 allocs=3";
+  const std::string goodCpu =
+      "CPU 64x48 passes=0 srcCopied=0 dstCopied=0 uploaded=0 tiles=1 overlap=0 allocs=0";
+  const std::string path = renderLogPath() + ".selftest";
+  int failures = 0;
+  const auto expect = [&](const std::string& what, bool condition, const std::string& detail) {
+    if (!check("self-test: " + what, condition, detail)) ++failures;
+  };
+  const auto write = [&](const std::string& line) {
+    std::ofstream out(path.c_str(), std::ios::trunc);
+    out << line << '\n';
+  };
+  const auto inspect = [&](const std::string& line, bool cuda, bool* analysis,
+                           int* failed) {
+    write(line);
+    RenderRecord record;
+    if (!readLastRenderRecord(path, &record)) return false;
+    const std::vector<RecordCheck> checks = inspectRenderRecord(record, cuda, window, analysis);
+    *failed = 0;
+    for (const RecordCheck& c : checks) {
+      if (!c.ok) ++*failed;
+    }
+    return true;
+  };
+
+  {
+    bool analysis = false;
+    int failed = 0;
+    expect("a record in the writer's format is read back",
+           inspect(goodCuda, true, &analysis, &failed), "the parser refused it");
+    expect("a CUDA record with the analysis pass on passes every condition",
+           failed == 0 && analysis, std::to_string(failed) + " condition(s) failed");
+  }
+  {
+    bool analysis = true;
+    int failed = 0;
+    expect("a CPU record passes every condition",
+           inspect(goodCpu, false, &analysis, &failed) && failed == 0 && !analysis,
+           std::to_string(failed) + " condition(s) failed");
+  }
+  const std::pair<std::string, std::string> mutations[] = {
+      {"a record for another path is refused", "CPU 64x48 passes=1 srcCopied=49152 dstCopied=0 uploaded=0 tiles=1 overlap=0 allocs=3"},
+      {"a record for another window is refused", "CUDA 63x48 passes=1 srcCopied=48384 dstCopied=0 uploaded=0 tiles=1 overlap=0 allocs=3"},
+      {"a second kernel launch on a CUDA record is refused", "CUDA 64x48 passes=2 srcCopied=49152 dstCopied=0 uploaded=0 tiles=1 overlap=0 allocs=3"},
+      {"a staged destination copy is refused", "CUDA 64x48 passes=1 srcCopied=49152 dstCopied=49152 uploaded=0 tiles=1 overlap=0 allocs=3"},
+      {"an upload is refused", "CUDA 64x48 passes=1 srcCopied=49152 dstCopied=0 uploaded=49152 tiles=1 overlap=0 allocs=3"},
+      {"a second tile is refused", "CUDA 64x48 passes=1 srcCopied=49152 dstCopied=0 uploaded=0 tiles=2 overlap=0 allocs=3"},
+      {"an overlapping tile is refused", "CUDA 64x48 passes=1 srcCopied=49152 dstCopied=0 uploaded=0 tiles=1 overlap=16 allocs=3"},
+      {"a copy smaller than the window is refused", "CUDA 64x48 passes=1 srcCopied=16384 dstCopied=0 uploaded=0 tiles=1 overlap=0 allocs=3"},
+      {"a first render that allocated nothing is refused", "CUDA 64x48 passes=1 srcCopied=49152 dstCopied=0 uploaded=0 tiles=1 overlap=0 allocs=0"},
+      {"a record missing a field is refused", "CUDA 64x48 passes=1 srcCopied=49152 tiles"},
+  };
+  for (const auto& mutation : mutations) {
+    bool analysis = false;
+    int failed = 0;
+    const bool parsed = inspect(mutation.second, true, &analysis, &failed);
+    expect(mutation.first, !parsed || failed > 0,
+           parsed ? "every condition passed a wrong record" : "the record was refused as unreadable");
+  }
+  std::remove(path.c_str());
+  expect("the self-test wrote nothing into the tree", !fileExists(path), path);
+  std::printf("render-log self-test: %d case(s) failed\n", failures);
+  return failures == 0 ? 0 : 1;
+}
+
+// Backlog row 136: the analysis pass's pinned buffer, side stream and ordering
+// event are created once per render thread (src/Kernel.cu, BeginAnalysisFetch),
+// so a second render of the same window in the same process must create none
+// of them. The count is deterministic; two renders timed would only say the
+// allocation was small.
+bool checkBufferReuse(testkit::FakeHost& host, const OfxRectI& window) {
+  const std::vector<float> first = host.destination();
+  const OfxStatus status = host.render(0.0, window);
+  if (!check("buffer reuse: the second render succeeds", status == kOfxStatOK,
+             statusName(status))) {
+    return false;
+  }
+  RenderRecord second;
+  if (!readLastRenderRecord(renderLogPath(), &second)) {
+    return check("buffer reuse: the second render wrote a record", false,
+                 "no record was written");
+  }
+  if (!check("buffer reuse: the second render made no new allocation",
+             second.value("allocs") == 0, second.text())) {
+    return false;
+  }
+  if (!check("buffer reuse: the second render still launched the kernel",
+             second.value("passes") == (second.path == "CUDA" ? 1 : 0), second.text())) {
+    return false;
+  }
+  const std::vector<float> again = host.destination();
+  const bool sameSize = first.size() == again.size();
+  return check("buffer reuse: the second render produced the same frame",
+               sameSize && std::equal(first.begin(), first.end(), again.begin()),
+               sameSize ? "the frame changed between two renders of one instance"
+                        : "the destination changed size");
+}
+
 bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
+  // The plug-in's render records (backlog rows 133 and 136) go to a file in the
+  // temp directory, named by the environment before the module is loaded, and
+  // truncated once per cycle so a check reads this cycle's record. A second
+  // cycle reuses the path: the file is a channel, not evidence, and the
+  // evidence is the run's log in evidence/.
+  const std::string renderLog = renderLogPath();
+  setEnvironment("MCOFX_RENDER_LOG", renderLog);
+  {
+    std::ofstream truncate(renderLog.c_str(), std::ios::trunc);
+  }
   testkit::FakeHost host;
   host.setHostProfile(spec.profile);
   if (spec.cuda) {
@@ -1522,6 +1799,55 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
   }
   if (!check("kOfxImageEffectActionRender", renderStatus == kOfxStatOK, statusName(renderStatus))) {
     return failCycle(host);
+  }
+
+  // Backlog rows 133 and 136: the record the render wrote, compared with the
+  // frame this host asked for, and a second render that must not allocate again
+  // when the first one did.
+  bool analysisPass = false;
+  {
+    if (!checkRenderDiagnostics(spec, window, &analysisPass)) return failCycle(host);
+    if (analysisPass) {
+      stage("buffer reuse");
+      if (!checkBufferReuse(host, window)) return failCycle(host);
+    }
+  }
+
+  // Backlog row 129, the half the pixels cannot show: with a stream supplied,
+  // the plug-in must return without waiting on it. The probe queues 8 GiB on that
+  // stream before this render, so work completed inside it means the plug-in
+  // waited - a stream, a device or an event synchronisation.
+  //
+  // The probe render is the second render on the instance, not the first: the
+  // first launch initialises the context and loads the module, measured here as
+  // 428 ms, which would be compared against the queued work by coincidence.
+  //
+  // Not on a hybrid run: its analysis copy is ordered after the host's queued
+  // work through an event, so the plug-in waits on that work by design and the
+  // probe would call the design a violation. That wait is the analysis pass's,
+  // not a synchronisation of the plug-in's own output.
+  if (spec.cudaStream && !analysisPass) {
+    if (!host.armStreamSyncProbe()) {
+      skip("host stream: the sync probe queued (NOT ARMED: no device memory for its work)");
+    } else {
+      stage("host stream");
+      const OfxStatus probeStatus = host.render(0.0, window);
+      if (!check("host stream: the probe render succeeds", probeStatus == kOfxStatOK,
+                 statusName(probeStatus))) {
+        return failCycle(host);
+      }
+      if (!check("host stream: the render returned without waiting on it",
+                 !host.hostStreamSynchronised(),
+                 "the render synchronised the host's stream after " +
+                     std::to_string(host.hostStreamSyncProbeQueued()) +
+                     " queued write(s), query status " +
+                     std::to_string(host.hostStreamSyncProbeQuery()) + " after " +
+                     std::to_string(host.hostStreamSyncProbeMs()) + " ms")) {
+        return failCycle(host);
+      }
+    }
+  } else if (spec.cudaStream) {
+    skip("host stream: the probe (NOT RUN: the analysis pass orders its copy after the host's queued work)");
   }
 
   // OFX 1.5.1 put two capability properties in the descriptor and two hints in
@@ -2249,6 +2575,12 @@ int main(int argc, char** argv) {
       const std::string directory = (i + 1 < argc) ? argv[i + 1] : std::string();
       return runCompareSelftest(directory);
     }
+    // The truth table of the render record's assertion (backlog rows 133 and
+    // 136): a parser and a set of conditions have to refuse a record that
+    // describes another render, not only accept the one a run produced.
+    if (std::string(argv[i]) == "--selftest-render-log") {
+      return runRenderLogSelftest();
+    }
   }
   if (argc < 2) {
     std::fprintf(stderr,
@@ -2274,6 +2606,9 @@ int main(int argc, char** argv) {
                  "       [--selftest-compare [DIR]] (run the comparator's truth table\n"
                  "        instead of a plug-in; DIR is where the lookup cases are\n"
                  "        written)\n"
+                 "       [--selftest-render-log] (run the render record's truth table,\n"
+                 "        no plug-in or host needed)\n"
+
                  "       [--label-param NAME[=VALUE]] (a string the plug-in sets itself)\n"
                  "       [--cuda] [--cuda-stream] (device pointers from this host)\n"
                  "       [--label-contains NAME=TEXT] (repeatable: that parameter has to\n"

@@ -124,6 +124,36 @@ Log the facts that distinguish the branches: host name and version, whether
 CUDA was enabled for this render, the stream pointer (as `%p`), image bounds,
 rowBytes, and every non-success `cudaError_t` with `cudaGetErrorString`.
 
+### One record per render, so a host run can be read back (2026-12-06)
+
+`$MCOFX_PATH_LOG` says which path produced a frame and `$MCOFX_ANALYSIS_LOG`
+what the analysis copy read; neither says what the render did, and a host run
+cannot ask the plug-in afterwards (an OFX parameter cannot be read back,
+`resolve-automation.md` §15.5). The CUDA template writes a second line per
+render into `$MCOFX_RENDER_LOG` - path, window, kernel launches, bytes copied
+for the analysis, bytes staged and uploaded, windows covered, overlap and
+allocations - and `testkit/contract_main.cpp` asserts it against the frame it
+asked for, so a render that stages a copy, launches twice, uploads, renders a
+pixel twice or allocates on every frame fails the contract run instead of just
+running slower. A plug-in that writes no record is a `skip` by name, not a
+failure, because the other templates have no record to assert.
+
+Two symptoms the record names directly:
+
+- **`srcCopied=0` with the analysis pass on**: the copy was never enqueued, so
+  the hybrid path did no CPU work beside the kernel, and the "analysis ... ms" in
+  the Device label is the harness's rather than the plug-in's.
+- **`allocs=` above zero on a second render**: an allocation moved into the
+  render path, so the pinned buffer, the side stream or the ordering event is
+  created per frame - a 33.2 MB `cudaMallocHost` at 1080p, which costs more than
+  the kernel it was meant to hide behind
+  ([`suite.log`](../evidence/2026-12-06-cuda-diagnostics/suite.log),
+  [`bench-1080p.log`](../evidence/2026-12-06-cuda-diagnostics/bench-1080p.log)).
+  `--selftest-render-log` proves both names can fire without a host: 14 checks,
+  ten of them a record with one field corrupted, so "the record is wrong" is not
+  a check that can only pass
+  ([`selftest.log`](../evidence/2026-12-06-cuda-diagnostics/selftest.log)).
+
 ### The five crashes worth memorising
 
 1. **`cudaErrorInvalidDevicePointer`** — launched on the wrong device, or the host

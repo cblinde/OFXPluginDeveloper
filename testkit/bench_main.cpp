@@ -61,6 +61,10 @@
 // windows.h defines min/max as macros; the percentile below is std::min.
 #define NOMINMAX
 #include <windows.h>
+// PROCESS_MEMORY_COUNTERS only: the entry point is resolved from kernel32 at
+// run time (K32GetProcessMemoryInfo), so the harness links no psapi.lib that
+// build-contract-test.bat does not pass.
+#include <psapi.h>
 #else
 #include <dlfcn.h>
 #endif
@@ -559,6 +563,25 @@ int main(int argc, char** argv) {
   if (options.digest) {
     std::printf("  digest    0x%016llx over %zu component(s)\n", digestValue, digestComponents);
   }
+#ifdef _WIN32
+  // Peak working set of this process (backlog row 136): the two-frame case is
+  // what a host pays at startup, and the pinned analysis buffer, the CUDA context
+  // and the driver's own allocations are not visible to cuMemGetInfo above.
+  {
+    using GetProcessMemoryInfoFn = BOOL(WINAPI*)(HANDLE, PPROCESS_MEMORY_COUNTERS, DWORD);
+    const HMODULE kernel = ::GetModuleHandleW(L"kernel32.dll");
+    const auto info = kernel == nullptr
+                          ? nullptr
+                          : reinterpret_cast<GetProcessMemoryInfoFn>(
+                                ::GetProcAddress(kernel, "K32GetProcessMemoryInfo"));
+    PROCESS_MEMORY_COUNTERS memory{};
+    memory.cb = sizeof(memory);
+    if (info != nullptr && info(::GetCurrentProcess(), &memory, sizeof(memory))) {
+      std::printf("  rss       %.1f MiB peak working set (this process)\n",
+                  static_cast<double>(memory.PeakWorkingSetSize) / 1048576.0);
+    }
+  }
+#endif
 
   if (options.json) {
     std::printf(

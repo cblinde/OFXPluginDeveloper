@@ -1,0 +1,15 @@
+ok 1 - self-test: a record in the writer's format is read back
+ok 2 - self-test: a CUDA record with the analysis pass on passes every condition
+ok 3 - self-test: a CPU record passes every condition
+ok 4 - self-test: a record for another path is refused
+ok 5 - self-test: a record for another window is refused
+ok 6 - self-test: a second kernel launch on a CUDA record is refused
+ok 7 - self-test: a staged destination copy is refused
+ok 8 - self-test: an upload is refused
+ok 9 - self-test: a second tile is refused
+ok 10 - self-test: an overlapping tile is refused
+ok 11 - self-test: a copy smaller than the window is refused
+ok 12 - self-test: a first render that allocated nothing is refused
+ok 13 - self-test: a record missing a field is refused
+ok 14 - self-test: the self-test wrote nothing into the tree
+render-log self-test: 0 case(s) failed

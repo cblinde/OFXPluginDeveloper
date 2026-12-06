@@ -168,6 +168,48 @@ void recordPath(const char* path, int width, int height, const void* stream, boo
     log << '\n';
 }
 
+/// One line per render call into $MCOFX_RENDER_LOG: what the render actually
+/// did. On the CPU path a multithreaded or tiled host calls the window writer
+/// once per window, so its record is per window - one render, one window on every
+/// host this harness presents.
+///
+/// Why it exists (backlog row 133): $MCOFX_PATH_LOG says which path produced
+/// the frame and $MCOFX_ANALYSIS_LOG says what the analysis copy read, and
+/// neither says what the render cost. These are the numbers a host run cannot
+/// ask the plug-in for afterwards: passes is the number of GPU kernel launches
+/// this render enqueued, srcCopied the bytes the analysis fetch copied off the
+/// device, dstCopied and uploaded the bytes this plug-in staged (both 0 on both
+/// paths - it writes the destination in place and never uploads a frame),
+/// tiles the windows this render covered, overlap the pixels it rendered more
+/// than once, and allocs the allocations it made.
+///
+/// They are counters, not timings: a duration would be a measurement of this
+/// machine, and the claim the caller asserts is "zero copies, zero uploads, one
+/// tile, no new allocation", which a count states exactly.
+void recordDiagnostics(const char* path, int width, int height, int passes,
+                       std::int64_t srcCopied, std::int64_t dstCopied,
+                       std::int64_t uploaded, int tiles, int overlap,
+                       int allocations)
+{
+    const std::string target = mcofx::env::Value("MCOFX_RENDER_LOG");
+    if (target.empty()) {
+        return;
+    }
+    std::ofstream log(target.c_str(), std::ios::app);
+    if (!log) {
+        return;
+    }
+    log << path << ' ' << width << 'x' << height
+        << " passes=" << passes
+        << " srcCopied=" << srcCopied
+        << " dstCopied=" << dstCopied
+        << " uploaded=" << uploaded
+        << " tiles=" << tiles
+        << " overlap=" << overlap
+        << " allocs=" << allocations
+        << '\n';
+}
+
 /// Bytes per pixel for each depth the plug-in declares. Every pointer offset in
 /// this file is expressed in terms of the depth's value, so a mixed-depth mistake
 /// is a named constant away rather than a bare 16.
@@ -459,6 +501,12 @@ void GainProcessor::processImagesCuda()
     const OfxRectI window = _renderWindow;
     const int width = window.x2 - window.x1;
     const int height = window.y2 - window.y1;
+    // Backlog rows 133 and 136: what this render is about to do, so its own
+    // record can say it. The allocation count is read before anything is
+    // enqueued, and the analysis bytes are set only if the copy was actually
+    // enqueued below.
+    const int allocationsAtStart = AnalysisAllocationCount();
+    std::int64_t analysisBytesCopied = 0;
     // render() rejects an unconnected source before it gets here, so _src is
     // never null. Checking for it and returning would leave the destination
     // unwritten - the failure mode the silent-image bugs are made of.
@@ -527,6 +575,8 @@ void GainProcessor::processImagesCuda()
         if (analysisStatus != kLaunchOK) {
             OFX::Log::print("Minimal CUDA Gain: analysis fetch failed: %s",
                             StatusMessage(analysisStatus));
+        } else {
+            analysisBytesCopied = fetchBytes;
         }
     }
 
@@ -554,6 +604,17 @@ void GainProcessor::processImagesCuda()
         OFX::Log::print("Minimal CUDA Gain: kernel launch failed: %s", StatusMessage(status));
         OFX::throwSuiteStatusException(kOfxStatGPURenderFailed);
     }
+
+#ifdef OFXPLUGIN_SYNC_HOST_STREAM
+    // Negative control for the host-stream probe (backlog row 129), not a code
+    // path: the spec forbids waiting on the host's stream, and the contract
+    // harness must catch a build that does. Only a build configured with
+    // -DOFXPLUGIN_SYNC_HOST_STREAM=ON contains this line; the default build has
+    // no synchronisation on the supplied stream at all.
+    if (_pCudaStream != nullptr) {
+        (void)WaitForHostStream(_pCudaStream);
+    }
+#endif
 
     // The other half of the overlap: wait for the copy (not for the kernel), then
     // do the CPU work while the kernel is still on the device. A fetch that failed
@@ -608,6 +669,16 @@ void GainProcessor::processImagesCuda()
                     _pCudaStream == nullptr ? "not supplied by the host" : "supplied by the host",
                     decision.reason);
     recordPath("CUDA", width, height, _pCudaStream, true);
+    // What the render did, beside the path that did it (backlog row 133): the
+    // two lines are read back by the contract harness, which compares them with
+    // the frame it asked for - passes=1 on this path, no staged copies and no
+    // upload, one tile, and the allocations this render made.
+    recordDiagnostics("CUDA", width, height, 1, analysisBytesCopied,
+                      0,  // destination written in place: zero copy
+                      0,  // nothing uploaded by the plug-in: the host mirrors the frame
+                      1,  // one window is one tile: this effect declares no tiling
+                      0,  // and no pixel is rendered twice
+                      AnalysisAllocationCount() - allocationsAtStart);
     // The analysis numbers ride in the label because that is the one channel a host
     // keeps (see the Device parameter): a hybrid run that did no CPU work would
     // otherwise read exactly like this one.
@@ -638,6 +709,12 @@ void GainProcessor::multiThreadProcessImages(OfxRectI window)
     // OFX::Log::print here - a tiled or multithreaded host would call this once
     // per window, and the file is the channel the harness can read.
     recordPath("CPU", window.x2 - window.x1, window.y2 - window.y1, nullptr, false);
+    // The CPU path's record (backlog row 133): no kernel launch, no copy, no
+    // upload, one tile, no overlap and no allocation. The harness asserts these
+    // against the same frame the render was handed, so a label is not the only
+    // thing that has to be honest about the path.
+    recordDiagnostics("CPU", window.x2 - window.x1, window.y2 - window.y1, 0, 0, 0, 0,
+                      1, 0, 0);
     static_cast<GainPlugin&>(_effect).setDeviceLabelOnce(WithOverride(
         "CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers"));
 

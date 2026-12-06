@@ -1,0 +1,8 @@
+# Row 133/136 before-state, read from HEAD (e4e45f9): the writer, the reader and the self-test did not exist.
+
+Plugin.cpp mentions of MCOFX_RENDER_LOG: 0
+Plugin.cpp render diagnostics functions: 0
+Kernel.cu allocation counters: 0
+contract_main.cpp render diagnostics checks: 0
+contract_main.cpp buffer reuse checks: 0
+bench_main.cpp peak working set: 0
