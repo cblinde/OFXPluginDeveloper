@@ -51,6 +51,8 @@
 #include "ofxImageEffect.h"
 
 #include "fake_host.h"
+#include "GainKernelGenerator.h"
+#include "GainMaths.h"
 
 namespace {
 
@@ -155,10 +157,10 @@ std::vector<float> scale(const std::vector<float>& src, float gain)
 {
     std::vector<float> out(src.size());
     for (size_t i = 0; i + 3 < src.size(); i += 4) {
-        out[i + 0] = src[i + 0] * gain;
-        out[i + 1] = src[i + 1] * gain;
-        out[i + 2] = src[i + 2] * gain;
-        out[i + 3] = src[i + 3];
+        for (int c = 0; c < oclgain::gainmaths::kColourChannels; ++c) {
+            out[i + c] = oclgain::gainmaths::colour(src[i + c], gain);
+        }
+        out[i + 3] = oclgain::gainmaths::alpha(src[i + 3]);
     }
     return out;
 }
@@ -290,6 +292,21 @@ int main(int argc, char** argv)
           "the device frame is the source times two, bit for bit (max delta " +
               std::to_string(fullDelta.inside) + ")");
     check(alphaUnchanged(device, src), "alpha is untouched by the gain (Buffers handover)");
+
+    // Row 135: the plugin's OpenCL source is generated from GainMaths.h, so this
+    // is the parity assertion before the generator is widened to more shapes or
+    // templates. The expected frame is `scale`, now itself a lowering of the same
+    // GainMaths.h the generator reads.
+    std::printf("[4b/9] the generated kernel matches the CPU maths\n");
+    const std::string generated = ocl::gainKernelSource();
+    check(generated.find("pixel.xyz = pixel.xyz * gain;") != std::string::npos,
+          "the generator emitted the shared RGB multiply");
+    check(generated.find("pixel.w = pixel.w;") != std::string::npos,
+          "the generator emitted the unchanged alpha");
+    const Delta mathsDelta = compare(device, scale(src, 2.0f), kWidth, kHeight, full);
+    check(mathsDelta.inside == 0.0,
+          "the generated kernel matches the CPU maths (max delta " +
+              std::to_string(mathsDelta.inside) + ")");
 
     std::printf("[5/9] a render window smaller than the frame\n");
     check(host.setParam("gain", "3.0"), "the host set gain to 3.0");

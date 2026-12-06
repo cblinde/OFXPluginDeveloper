@@ -42,6 +42,7 @@
 #include "ClDevice.h"
 #include "ClRuntime.h"
 #include "Environment.h"
+#include "GainMaths.h"
 #include "PathDecision.h"
 
 namespace {
@@ -59,7 +60,7 @@ const char* const kParamDevice = "device";
 #endif
 constexpr double kDefaultGain = OPENCL_GAIN_DEFAULT;
 
-constexpr int kComponents = 4;
+constexpr int kComponents = oclgain::gainmaths::kComponents;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Which path renders this frame
@@ -151,10 +152,11 @@ public:
                 // RGB only; alpha is copied. A gain is a colour operation, and
                 // scaling alpha too would change coverage instead of colour -
                 // references/colour-and-alpha.md section 2.
-                for (int c = 0; c < kComponents - 1; ++c) {
-                    dstRow[c] = srcRow[c] * _gain;
+                for (int c = 0; c < oclgain::gainmaths::kColourChannels; ++c) {
+                    dstRow[c] = oclgain::gainmaths::colour(srcRow[c], _gain);
                 }
-                dstRow[kComponents - 1] = srcRow[kComponents - 1];
+                dstRow[kComponents - 1] =
+                    oclgain::gainmaths::alpha(srcRow[kComponents - 1]);
             }
         }
     }

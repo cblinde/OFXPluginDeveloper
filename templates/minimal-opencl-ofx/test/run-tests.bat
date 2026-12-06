@@ -157,8 +157,9 @@ set "SUITE_OBJ=%BUILD%\suite-obj"
 if not exist "%SUITE_OBJ%" mkdir "%SUITE_OBJ%" || exit /b 1
 pushd "%SUITE_OBJ%"
 cl /nologo /std:c++17 /O2 /EHsc /W3 /D_CRT_SECURE_NO_WARNINGS ^
-  /I "%ROOT%\testkit" /I "!OFX_DIR!\include" /I "!OFX_DIR!" ^
-  "%HERE%opencl_suite.cpp" "%ROOT%\testkit\fake_host.cpp" ^
+  /I "%ROOT%\testkit" /I "%TPL%\src" /I "!OFX_DIR!\include" /I "!OFX_DIR!" ^
+  "%HERE%opencl_suite.cpp" "%TPL%\src\GainKernelGenerator.cpp" ^
+  "%ROOT%\testkit\fake_host.cpp" ^
   /Fe:"%SUITE%" /link /SUBSYSTEM:CONSOLE
 set "CL_STATUS=%ERRORLEVEL%"
 popd

@@ -571,8 +571,9 @@ bool Runtime::prepare(void* queue, bool images, std::string* why)
         impl->device = device;
     }
 
-    return images ? impl->build(impl->images, kGainImageKernelSource, kGainImageKernelName, why)
-                  : impl->build(impl->buffers, kGainKernelSource, kGainKernelName, why);
+    const std::string& source = images ? gainImageKernelSource() : gainKernelSource();
+    return images ? impl->build(impl->images, source.c_str(), kGainImageKernelName, why)
+                  : impl->build(impl->buffers, source.c_str(), kGainKernelName, why);
 }
 
 bool Runtime::enqueueGain(void* queue, void* srcBuffer, void* dstBuffer, int width, int height,

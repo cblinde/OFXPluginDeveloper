@@ -156,7 +156,8 @@ set(OFX_SUPPORT_SOURCES ${_ofx_support_sources})
 set(OFXPLUGIN_OWN_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/src/Plugin.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/ClDevice.cpp"
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/ClRuntime.cpp")
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/ClRuntime.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/GainKernelGenerator.cpp")
 add_library(${PLUGIN_TARGET} MODULE
   ${OFXPLUGIN_OWN_SOURCES}
   ${OFX_SUPPORT_SOURCES})

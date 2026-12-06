@@ -1,0 +1,736 @@
+[1/7] building the OpenCL plug-in (and verifying the artifact)
+[build] generator: Visual Studio 18 2026
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26300.
+-- OpenFX SDK: ab779510b265 from 'Z:/Tools-DEV/OFXPluginDeveloper_Local/.ofx-ref'
+-- Default gain: 1.0
+-- OFX plugin : OpenCLGain
+-- Bundle     : Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-opencl-ofx/build/bundle/OpenCLGain.ofx.bundle
+-- Path test  : Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-opencl-ofx/build/self-test/opencl_path_test
+-- Configuring done (0.1s)
+-- Generating done (0.1s)
+-- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-opencl-ofx/build
+MSBuild-Version 18.4.0+6e61e96ac für .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-opencl-ofx/CMakeLists.txt
+  Plugin.cpp
+  ClRuntime.cpp
+  GainKernelGenerator.cpp
+  Code wird generiert...
+  ofxsImageEffect-guarded.cpp
+     Bibliothek "Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-opencl-ofx/build/Release/OpenCLGain.lib" und Objekt "Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-opencl-ofx/build/Release/OpenCLGain.exp" werden erstellt.
+  OpenCLGain.vcxproj -> Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\build\bundle\OpenCLGain.ofx.bundle\Contents\Win64\OpenCLGain.ofx
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-opencl-ofx/CMakeLists.txt
+  opencl_path_test.vcxproj -> Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\build\self-test\opencl_path_test.exe
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-opencl-ofx/CMakeLists.txt
+
+Bundle: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\build\bundle\OpenCLGain.ofx.bundle
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\build\bundle\OpenCLGain.ofx.bundle\Contents\Win64\OpenCLGain.ofx
+  OpenCL comes from the driver at run time: no SDK, no import library.
+  layout: OpenCLGain.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents (allowed: KERNEL32.dll MSVCP140*.dll VCRUNTIME140*.dll api-ms-win-*.dll ucrtbase.dll onnxruntime*.dll cudart64_*.dll nvinfer*.dll cublas*.dll cudnn*.dll cufft*.dll):
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-filesystem-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+
+[3/7] compiling the shared contract harness
+Der Befehl "vswhere.exe" ist entweder falsch geschrieben oder
+konnte nicht gefunden werden.
+fake_host.cpp
+contract_main.cpp
+Code wird generiert...
+Der Befehl "vswhere.exe" ist entweder falsch geschrieben oder
+konnte nicht gefunden werden.
+
+
+[2/7] the path decision (six gates, no device needed)
+PathDecision: the gates and the handover, no device needed
+  OFXPLUGIN_OPENCL_MODE unset reads as auto            ok   AUTO
+  an empty string reads as auto                        ok   AUTO
+  "auto" reads as auto                                 ok   AUTO
+  "cpu" forces the CPU path                            ok   CPU_ONLY
+  "opencl" asks for the device                         ok   OPENCL_ONLY
+  "gpu" is the same request as "opencl"                ok   OPENCL_ONLY
+  an uppercase "CPU" is unrecognised, not cpu          ok   AUTO
+  "cl" is unrecognised                                 ok   AUTO
+  OFXPLUGIN_OPENCL_MODE=cpu demotes a host that offers OpenCL ok   CPU
+  the forced-CPU reason names the override             ok   OFXPLUGIN_OPENCL_MODE=cpu was set
+  a host without OpenCL uses the plug-in's own device  ok   OPENCL
+  the reason names the plug-in's own device            ok   the plug-in's own OpenCL device
+  a machine with no device at all renders on the CPU   ok   CPU
+  the reason says this machine has no device           ok   the host did not enable OpenCL and this machine has no OpenCL device
+  OFXPLUGIN_OPENCL_MODE=opencl with no device is refused ok   OFXPLUGIN_OPENCL_MODE=opencl was set, but this machine has no OpenCL device
+  OFXPLUGIN_OPENCL_MODE=opencl is met by the plug-in's own device ok   OPENCL
+  a host that offers OpenCL takes it                   ok   OPENCL
+  the reason names the host's queue                    ok   the host's OpenCL queue
+  the device request and the host agree                ok   OPENCL
+  the reason names the override                        ok   OFXPLUGIN_OPENCL_MODE=opencl was set
+  a missing queue does not demote to a path that cannot read cl_mem ok   OPENCL
+  the reason names the missing queue                   ok   the host enabled OpenCL but handed no command queue
+  a queue, a pitch and two cl_mem are usable           ok
+  no queue is a fault, not a demotion                  ok   the host enabled OpenCL but handed no kOfxImageEffectPropOpenCLCommandQueue
+  a negative pitch is refused                          ok   the row pitch is not a positive multiple of 4 bytes, or differs between the two images
+  a pitch that differs between the images is refused   ok   the row pitch is not a positive multiple of 4 bytes, or differs between the two images
+  a pitch that is not a multiple of 4 bytes is refused ok   the row pitch is not a positive multiple of 4 bytes, or differs between the two images
+  different bounds origins are refused                 ok   the source and destination bounds start at different pixels
+  an empty kOfxImagePropData is refused                ok   kOfxImagePropData holds no cl_mem in OpenCL Buffers mode
+  an image handover needs no row pitch                 ok
+  one image with the property and one without is refused ok   only one of the two images carries kOfxImageEffectPropOpenCLImage
+opencl_path_test: 31 checks, 0 failed
+
+[4/7] the host protocol, on the CPU path (3 profiles)
+  host profile: nuke
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\build\bundle\OpenCLGain.ofx.bundle\Contents\Win64\OpenCLGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.openclgain
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - clip 'Source' declared
+ok 24 - clip 'Output' declared
+ok 25 - kOfxActionCreateInstance
+ok 26 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 27 - kOfxImageEffectActionRender
+ok 28 - descriptor declares CPURenderSupported
+ok 29 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 30 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 31 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 32 - a second instance can be created
+ok 33 - two instances are live at the same time
+ok 34 - instance 0 accepts its own gain
+ok 35 - instance 1 accepts a different gain
+ok 36 - render instance 0 while instance 1 is alive
+ok 37 - render instance 1 with its own settings
+ok 38 - instance 0 used its own value, not its neighbour's
+ok 39 - instance 1 used its own value, not its neighbour's
+ok 40 - instance for parallel worker 2
+ok 41 - instance for parallel worker 3
+ok 42 - set gain on the instance of parallel worker 0
+ok 43 - set gain on the instance of parallel worker 1
+ok 44 - set gain on the instance of parallel worker 2
+ok 45 - set gain on the instance of parallel worker 3
+ok 46 - concurrent renders produced every record
+ok 47 - every concurrent render returned kOfxStatOK
+ok 48 - every concurrent render produced a readable destination
+ok 49 - concurrent instances kept their own parameter values
+ok 50 - destroy instance 3
+ok 51 - destroy instance 2
+ok 52 - destroy instance 1
+[stage] byte destination
+ok 53 - render rejects a byte image
+ok 54 - baseline render before the rejected window
+ok 55 - render rejects a window outside the source bounds
+ok 56 - destination is unchanged after the rejected render
+ok 57 - baseline render inside the destination bounds
+ok 58 - render rejects a window outside the destination bounds
+ok 59 - destination is unchanged after the rejected render
+ok 60 - kOfxActionDestroyInstance
+[stage] unload
+ok 61 - kOfxActionUnload
+ok 62 - unload cycle completed
+ok 63 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\build\bundle\OpenCLGain.ofx.bundle\Contents\Win64\OpenCLGain.ofx)
+ok 64 - OfxGetNumberOfPlugins is exported
+ok 65 - OfxGetPlugin is exported
+ok 66 - OfxGetNumberOfPlugins() >= 1
+ok 67 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 68 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.openclgain
+ok 69 - OfxGetPlugin(0) returns a plug-in
+ok 70 - pluginApi
+ok 71 - apiVersion
+ok 72 - pluginIdentifier is non-empty
+ok 73 - pluginIdentifier
+ok 74 - pluginIdentifier stable across loads
+ok 75 - pluginVersion
+ok 76 - setHost is non-null
+ok 77 - mainEntry is non-null
+ok 78 - kOfxActionLoad
+ok 79 - kOfxActionDescribe
+ok 80 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 81 - descriptor lists the requested context
+ok 82 - descriptor sets a legal render thread safety
+ok 83 - param 'gain' declared
+ok 84 - param 'gain' type
+ok 85 - clip 'Source' declared
+ok 86 - clip 'Output' declared
+ok 87 - kOfxActionCreateInstance
+ok 88 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 89 - kOfxImageEffectActionRender
+ok 90 - descriptor declares CPURenderSupported
+ok 91 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 92 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 93 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 94 - a second instance can be created
+ok 95 - two instances are live at the same time
+ok 96 - instance 0 accepts its own gain
+ok 97 - instance 1 accepts a different gain
+ok 98 - render instance 0 while instance 1 is alive
+ok 99 - render instance 1 with its own settings
+ok 100 - instance 0 used its own value, not its neighbour's
+ok 101 - instance 1 used its own value, not its neighbour's
+ok 102 - instance for parallel worker 2
+ok 103 - instance for parallel worker 3
+ok 104 - set gain on the instance of parallel worker 0
+ok 105 - set gain on the instance of parallel worker 1
+ok 106 - set gain on the instance of parallel worker 2
+ok 107 - set gain on the instance of parallel worker 3
+ok 108 - concurrent renders produced every record
+ok 109 - every concurrent render returned kOfxStatOK
+ok 110 - every concurrent render produced a readable destination
+ok 111 - concurrent instances kept their own parameter values
+ok 112 - destroy instance 3
+ok 113 - destroy instance 2
+ok 114 - destroy instance 1
+[stage] byte destination
+ok 115 - render rejects a byte image
+ok 116 - baseline render before the rejected window
+ok 117 - render rejects a window outside the source bounds
+ok 118 - destination is unchanged after the rejected render
+ok 119 - baseline render inside the destination bounds
+ok 120 - render rejects a window outside the destination bounds
+ok 121 - destination is unchanged after the rejected render
+ok 122 - kOfxActionDestroyInstance
+[stage] unload
+ok 123 - kOfxActionUnload
+ok 124 - unload cycle completed
+contract_test: 124 checks, 0 skipped, 0 failed
+  host profile: resolve
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\build\bundle\OpenCLGain.ofx.bundle\Contents\Win64\OpenCLGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.openclgain
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - clip 'Source' declared
+ok 24 - clip 'Output' declared
+ok 25 - kOfxActionCreateInstance
+ok 26 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 27 - kOfxImageEffectActionRender
+ok 28 - descriptor declares CPURenderSupported
+ok 29 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 30 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 31 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 32 - a second instance can be created
+ok 33 - two instances are live at the same time
+ok 34 - instance 0 accepts its own gain
+ok 35 - instance 1 accepts a different gain
+ok 36 - render instance 0 while instance 1 is alive
+ok 37 - render instance 1 with its own settings
+ok 38 - instance 0 used its own value, not its neighbour's
+ok 39 - instance 1 used its own value, not its neighbour's
+ok 40 - instance for parallel worker 2
+ok 41 - instance for parallel worker 3
+ok 42 - set gain on the instance of parallel worker 0
+ok 43 - set gain on the instance of parallel worker 1
+ok 44 - set gain on the instance of parallel worker 2
+ok 45 - set gain on the instance of parallel worker 3
+ok 46 - concurrent renders produced every record
+ok 47 - every concurrent render returned kOfxStatOK
+ok 48 - every concurrent render produced a readable destination
+ok 49 - concurrent instances kept their own parameter values
+ok 50 - destroy instance 3
+ok 51 - destroy instance 2
+ok 52 - destroy instance 1
+[stage] byte destination
+ok 53 - render rejects a byte image
+ok 54 - baseline render before the rejected window
+ok 55 - render rejects a window outside the source bounds
+ok 56 - destination is unchanged after the rejected render
+ok 57 - baseline render inside the destination bounds
+ok 58 - render rejects a window outside the destination bounds
+ok 59 - destination is unchanged after the rejected render
+ok 60 - kOfxActionDestroyInstance
+[stage] unload
+ok 61 - kOfxActionUnload
+ok 62 - unload cycle completed
+ok 63 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\build\bundle\OpenCLGain.ofx.bundle\Contents\Win64\OpenCLGain.ofx)
+ok 64 - OfxGetNumberOfPlugins is exported
+ok 65 - OfxGetPlugin is exported
+ok 66 - OfxGetNumberOfPlugins() >= 1
+ok 67 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 68 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.openclgain
+ok 69 - OfxGetPlugin(0) returns a plug-in
+ok 70 - pluginApi
+ok 71 - apiVersion
+ok 72 - pluginIdentifier is non-empty
+ok 73 - pluginIdentifier
+ok 74 - pluginIdentifier stable across loads
+ok 75 - pluginVersion
+ok 76 - setHost is non-null
+ok 77 - mainEntry is non-null
+ok 78 - kOfxActionLoad
+ok 79 - kOfxActionDescribe
+ok 80 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 81 - descriptor lists the requested context
+ok 82 - descriptor sets a legal render thread safety
+ok 83 - param 'gain' declared
+ok 84 - param 'gain' type
+ok 85 - clip 'Source' declared
+ok 86 - clip 'Output' declared
+ok 87 - kOfxActionCreateInstance
+ok 88 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 89 - kOfxImageEffectActionRender
+ok 90 - descriptor declares CPURenderSupported
+ok 91 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 92 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 93 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 94 - a second instance can be created
+ok 95 - two instances are live at the same time
+ok 96 - instance 0 accepts its own gain
+ok 97 - instance 1 accepts a different gain
+ok 98 - render instance 0 while instance 1 is alive
+ok 99 - render instance 1 with its own settings
+ok 100 - instance 0 used its own value, not its neighbour's
+ok 101 - instance 1 used its own value, not its neighbour's
+ok 102 - instance for parallel worker 2
+ok 103 - instance for parallel worker 3
+ok 104 - set gain on the instance of parallel worker 0
+ok 105 - set gain on the instance of parallel worker 1
+ok 106 - set gain on the instance of parallel worker 2
+ok 107 - set gain on the instance of parallel worker 3
+ok 108 - concurrent renders produced every record
+ok 109 - every concurrent render returned kOfxStatOK
+ok 110 - every concurrent render produced a readable destination
+ok 111 - concurrent instances kept their own parameter values
+ok 112 - destroy instance 3
+ok 113 - destroy instance 2
+ok 114 - destroy instance 1
+[stage] byte destination
+ok 115 - render rejects a byte image
+ok 116 - baseline render before the rejected window
+ok 117 - render rejects a window outside the source bounds
+ok 118 - destination is unchanged after the rejected render
+ok 119 - baseline render inside the destination bounds
+ok 120 - render rejects a window outside the destination bounds
+ok 121 - destination is unchanged after the rejected render
+ok 122 - kOfxActionDestroyInstance
+[stage] unload
+ok 123 - kOfxActionUnload
+ok 124 - unload cycle completed
+contract_test: 124 checks, 0 skipped, 0 failed
+  host profile: natron
+- host profile: Testkit Fake Host (natron: tiles, background renderer) (natron)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\build\bundle\OpenCLGain.ofx.bundle\Contents\Win64\OpenCLGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.openclgain
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - clip 'Source' declared
+ok 24 - clip 'Output' declared
+ok 25 - kOfxActionCreateInstance
+ok 26 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 27 - kOfxImageEffectActionRender
+ok 28 - descriptor declares CPURenderSupported
+ok 29 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 30 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 31 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 32 - a second instance can be created
+ok 33 - two instances are live at the same time
+ok 34 - instance 0 accepts its own gain
+ok 35 - instance 1 accepts a different gain
+ok 36 - render instance 0 while instance 1 is alive
+ok 37 - render instance 1 with its own settings
+ok 38 - instance 0 used its own value, not its neighbour's
+ok 39 - instance 1 used its own value, not its neighbour's
+ok 40 - instance for parallel worker 2
+ok 41 - instance for parallel worker 3
+ok 42 - set gain on the instance of parallel worker 0
+ok 43 - set gain on the instance of parallel worker 1
+ok 44 - set gain on the instance of parallel worker 2
+ok 45 - set gain on the instance of parallel worker 3
+ok 46 - concurrent renders produced every record
+ok 47 - every concurrent render returned kOfxStatOK
+ok 48 - every concurrent render produced a readable destination
+ok 49 - concurrent instances kept their own parameter values
+ok 50 - destroy instance 3
+ok 51 - destroy instance 2
+ok 52 - destroy instance 1
+[stage] byte destination
+ok 53 - render rejects a byte image
+ok 54 - baseline render before the rejected window
+ok 55 - render rejects a window outside the source bounds
+ok 56 - destination is unchanged after the rejected render
+ok 57 - baseline render inside the destination bounds
+ok 58 - render rejects a window outside the destination bounds
+ok 59 - destination is unchanged after the rejected render
+ok 60 - kOfxActionDestroyInstance
+[stage] unload
+ok 61 - kOfxActionUnload
+ok 62 - unload cycle completed
+ok 63 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\build\bundle\OpenCLGain.ofx.bundle\Contents\Win64\OpenCLGain.ofx)
+ok 64 - OfxGetNumberOfPlugins is exported
+ok 65 - OfxGetPlugin is exported
+ok 66 - OfxGetNumberOfPlugins() >= 1
+ok 67 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 68 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.openclgain
+ok 69 - OfxGetPlugin(0) returns a plug-in
+ok 70 - pluginApi
+ok 71 - apiVersion
+ok 72 - pluginIdentifier is non-empty
+ok 73 - pluginIdentifier
+ok 74 - pluginIdentifier stable across loads
+ok 75 - pluginVersion
+ok 76 - setHost is non-null
+ok 77 - mainEntry is non-null
+ok 78 - kOfxActionLoad
+ok 79 - kOfxActionDescribe
+ok 80 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 81 - descriptor lists the requested context
+ok 82 - descriptor sets a legal render thread safety
+ok 83 - param 'gain' declared
+ok 84 - param 'gain' type
+ok 85 - clip 'Source' declared
+ok 86 - clip 'Output' declared
+ok 87 - kOfxActionCreateInstance
+ok 88 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 89 - kOfxImageEffectActionRender
+ok 90 - descriptor declares CPURenderSupported
+ok 91 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 92 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 93 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 94 - a second instance can be created
+ok 95 - two instances are live at the same time
+ok 96 - instance 0 accepts its own gain
+ok 97 - instance 1 accepts a different gain
+ok 98 - render instance 0 while instance 1 is alive
+ok 99 - render instance 1 with its own settings
+ok 100 - instance 0 used its own value, not its neighbour's
+ok 101 - instance 1 used its own value, not its neighbour's
+ok 102 - instance for parallel worker 2
+ok 103 - instance for parallel worker 3
+ok 104 - set gain on the instance of parallel worker 0
+ok 105 - set gain on the instance of parallel worker 1
+ok 106 - set gain on the instance of parallel worker 2
+ok 107 - set gain on the instance of parallel worker 3
+ok 108 - concurrent renders produced every record
+ok 109 - every concurrent render returned kOfxStatOK
+ok 110 - every concurrent render produced a readable destination
+ok 111 - concurrent instances kept their own parameter values
+ok 112 - destroy instance 3
+ok 113 - destroy instance 2
+ok 114 - destroy instance 1
+[stage] byte destination
+ok 115 - render rejects a byte image
+ok 116 - baseline render before the rejected window
+ok 117 - render rejects a window outside the source bounds
+ok 118 - destination is unchanged after the rejected render
+ok 119 - baseline render inside the destination bounds
+ok 120 - render rejects a window outside the destination bounds
+ok 121 - destination is unchanged after the rejected render
+ok 122 - kOfxActionDestroyInstance
+[stage] unload
+ok 123 - kOfxActionUnload
+ok 124 - unload cycle completed
+contract_test: 124 checks, 0 skipped, 0 failed
+  host profile: resolve, OFXPLUGIN_OPENCL_MODE=cpu (forced CPU path)
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\build\bundle\OpenCLGain.ofx.bundle\Contents\Win64\OpenCLGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.openclgain
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - clip 'Source' declared
+ok 24 - clip 'Output' declared
+ok 25 - kOfxActionCreateInstance
+ok 26 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 27 - kOfxImageEffectActionRender
+ok 28 - descriptor declares CPURenderSupported
+ok 29 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 30 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 31 - thumbnail render produces the same frame as a full render
+ok 32 - label parameter 'device' = "CPU - OFXPLUGIN_OPENCL_MODE=cpu was set"
+ok 33 - label parameter 'device' contains "CPU - OFXPLUGIN_OPENCL_MODE=cpu was set"
+[stage] concurrency
+ok 34 - a second instance can be created
+ok 35 - two instances are live at the same time
+ok 36 - render instance 0 while instance 1 is alive
+ok 37 - render instance 1 with its own settings
+ok 38 - two instances with identical settings produce identical pixels
+ok 39 - instance for parallel worker 2
+ok 40 - instance for parallel worker 3
+ok 41 - concurrent renders produced every record
+ok 42 - every concurrent render returned kOfxStatOK
+ok 43 - every concurrent render produced a readable destination
+ok 44 - concurrent renders with identical settings are identical
+ok 45 - destroy instance 3
+ok 46 - destroy instance 2
+ok 47 - destroy instance 1
+ok 48 - kOfxActionDestroyInstance
+[stage] unload
+ok 49 - kOfxActionUnload
+ok 50 - unload cycle completed
+ok 51 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\build\bundle\OpenCLGain.ofx.bundle\Contents\Win64\OpenCLGain.ofx)
+ok 52 - OfxGetNumberOfPlugins is exported
+ok 53 - OfxGetPlugin is exported
+ok 54 - OfxGetNumberOfPlugins() >= 1
+ok 55 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 56 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.openclgain
+ok 57 - OfxGetPlugin(0) returns a plug-in
+ok 58 - pluginApi
+ok 59 - apiVersion
+ok 60 - pluginIdentifier is non-empty
+ok 61 - pluginIdentifier
+ok 62 - pluginIdentifier stable across loads
+ok 63 - pluginVersion
+ok 64 - setHost is non-null
+ok 65 - mainEntry is non-null
+ok 66 - kOfxActionLoad
+ok 67 - kOfxActionDescribe
+ok 68 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 69 - descriptor lists the requested context
+ok 70 - descriptor sets a legal render thread safety
+ok 71 - param 'gain' declared
+ok 72 - param 'gain' type
+ok 73 - clip 'Source' declared
+ok 74 - clip 'Output' declared
+ok 75 - kOfxActionCreateInstance
+ok 76 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 77 - kOfxImageEffectActionRender
+ok 78 - descriptor declares CPURenderSupported
+ok 79 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 80 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 81 - thumbnail render produces the same frame as a full render
+ok 82 - label parameter 'device' = "CPU - OFXPLUGIN_OPENCL_MODE=cpu was set"
+ok 83 - label parameter 'device' contains "CPU - OFXPLUGIN_OPENCL_MODE=cpu was set"
+[stage] concurrency
+ok 84 - a second instance can be created
+ok 85 - two instances are live at the same time
+ok 86 - render instance 0 while instance 1 is alive
+ok 87 - render instance 1 with its own settings
+ok 88 - two instances with identical settings produce identical pixels
+ok 89 - instance for parallel worker 2
+ok 90 - instance for parallel worker 3
+ok 91 - concurrent renders produced every record
+ok 92 - every concurrent render returned kOfxStatOK
+ok 93 - every concurrent render produced a readable destination
+ok 94 - concurrent renders with identical settings are identical
+ok 95 - destroy instance 3
+ok 96 - destroy instance 2
+ok 97 - destroy instance 1
+ok 98 - kOfxActionDestroyInstance
+[stage] unload
+ok 99 - kOfxActionUnload
+ok 100 - unload cycle completed
+contract_test: 100 checks, 0 skipped, 0 failed
+
+[5/7] compiling the suite against the shared fake host
+opencl_suite.cpp
+GainKernelGenerator.cpp
+fake_host.cpp
+Code wird generiert...
+
+[6/7] running the OpenCL suite against Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\build\bundle\OpenCLGain.ofx.bundle\Contents\Win64\OpenCLGain.ofx
+  loader :  (default OpenCL.dll from the driver)
+[1/9] loading Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\build\bundle\OpenCLGain.ofx.bundle\Contents\Win64\OpenCLGain.ofx
+  ok 1 - OfxGetNumberOfPlugins() is 1
+  ok 2 - the module identifies itself as com.ofxplugindeveloper.openclgain
+[2/9] opening an OpenCL device for the host to hand over
+  platform: NVIDIA CUDA
+  device  : NVIDIA GeForce RTX 3060 (OpenCL 3.0 CUDA)
+  ok 3 - load answered kOfxStatOK
+  ok 4 - describe answered kOfxStatOK
+  ok 5 - the descriptor advertises OpenCL Buffers render
+  ok 6 - the descriptor advertises OpenCL Images render
+  ok 7 - the descriptor keeps the CPU path advertised
+  ok 8 - describeInContext answered kOfxStatOK
+  ok 9 - createInstance answered a handle
+  ok 10 - the host set gain to 2.0
+[3/9] the plug-in's own device, with the host offering no queue
+  ok 11 - render answered kOfxStatOK without a host queue (got 0)
+  ok 12 - the own-device frame is the source times two, bit for bit
+  ok 13 - the host's cl_mem stayed untouched: the plug-in used buffers of its own
+  ok 14 - the Device label names the plug-in's own device (OpenCL - the plug-in's own OpenCL device (NVIDIA CUDA / NVIDIA GeForce RTX 3060 (OpenCL 3.0 CUDA)))
+[4/9] the same render with the device enabled
+  ok 15 - the host re-opened the device
+  ok 16 - render answered kOfxStatOK with OpenCL enabled (got 0)
+  ok 17 - the plug-in wrote through the cl_mem it was handed, not a host pointer
+  ok 18 - the device frame is the source times two, bit for bit (max delta 0.000000)
+  ok 19 - alpha is untouched by the gain (Buffers handover)
+[4b/9] the generated kernel matches the CPU maths
+  ok 20 - the generator emitted the shared RGB multiply
+  ok 21 - the generator emitted the unchanged alpha
+  ok 22 - the generated kernel matches the CPU maths (max delta 0.000000)
+[5/9] a render window smaller than the frame
+  ok 23 - the host set gain to 3.0
+  ok 24 - render answered kOfxStatOK for the window
+  ok 25 - inside the window the frame is the source times three
+  ok 26 - outside the window the previous frame is untouched (the kernel wrote no padding)
+[5b/9] the plug-in's own device, with a render window
+  ok 27 - the host set gain to 2.0 for the own-device window
+  ok 28 - the own device rendered the full frame before the window
+  ok 29 - the host set gain to 3.0 for the own-device window
+  ok 30 - the own device answered kOfxStatOK for a window
+  ok 31 - own device: inside the window the frame is the source times three
+  ok 32 - own device: outside the window the previous frame is untouched
+  ok 33 - the own-device window label names the plug-in's own device (OpenCL - the plug-in's own OpenCL device (NVIDIA CUDA / NVIDIA GeForce RTX 3060 (OpenCL 3.0 CUDA)))
+[5c/9] the own device, a source with its own pitch and origin
+  ok 34 - the host set gain to 2.0 for the inset source
+  ok 35 - the inset source rendered its declared bounds
+  ok 36 - the host set gain to 3.0 for the inset window
+  ok 37 - the inset source answered kOfxStatOK for a window
+  ok 38 - the frame is the source times three inside the window
+  ok 39 - the inset source keeps everything outside the window
+  ok 40 - the differing pitch demoted to the CPU loop (CPU - the plug-in's own device cannot take this buffer: the source and destination bounds start at different pixels)
+  ok 41 - the host re-opened the device after the own-device windows
+[6/9] the Images handover: image2d_t in kOfxImageEffectPropOpenCLImage
+  ok 42 - the host set gain to 2.0 for the Images pass
+  ok 43 - render answered kOfxStatOK over image2d_t
+  ok 44 - the plug-in wrote through the image it was handed
+  ok 45 - the image frame is the source times two, bit for bit (max delta 0.000000)
+  ok 46 - alpha is untouched by the gain (Images handover)
+  ok 47 - the host set gain to 3.0 for the image window
+  ok 48 - render answered kOfxStatOK for an image window
+  ok 49 - inside the image window the frame is the source times three
+  ok 50 - alpha is untouched inside and outside the image window
+  ok 51 - outside the image window the previous frame is untouched
+  ok 52 - the host set gain back to 2.0
+  ok 53 - the buffers handover still renders after the image one
+[7/9] a negative row pitch is refused, not walked backwards
+  ok 54 - render refused a negative row pitch on an OpenCL buffer
+  ok 55 - the refusal wrote nothing into the device buffer
+[7b/9] padded rows, then a negative pitch at a nonzero bounds origin
+  ok 56 - the host set gain to 2.0 for the padded rows
+  ok 57 - padded rows rendered on the device (got 0)
+  ok 58 - the padded-row render wrote through the host's cl_mem
+  ok 59 - padded rows address by rowBytes, not width (max delta 0.000000)
+  ok 60 - padded rows, a negative pitch and a nonzero bounds origin are refused
+  ok 61 - the refused host shape wrote nothing into the device buffer
+[7c/9] a build or enqueue failure is named, and no black frame
+  ok 62 - the host set gain to 2.0 for the baseline
+  ok 63 - the baseline rendered before faulting
+  ok 64 - the baseline is a coloured frame, so a black result is distinguishable
+  ok 65 - the suite set the build failure switch
+  ok 66 - the host set gain to 3.0 for the failed build
+  ok 67 - a kernel build failure is reported, not swallowed
+  ok 68 - the build failure names the injected clBuildProgram error (OpenCL - failed: injected clBuildProgram failure)
+  ok 69 - a failed build leaves the previous frame, not black (max delta 0.000000)
+  ok 70 - a failed build did not publish an all-black frame
+  ok 71 - the suite set the enqueue failure switch
+  ok 72 - the host set gain to 4.0 for the failed enqueue
+  ok 73 - a kernel enqueue failure is reported, not swallowed
+  ok 74 - the enqueue failure names the injected clEnqueueNDRangeKernel error (OpenCL - failed: injected clEnqueueNDRangeKernel failure)
+  ok 75 - a failed enqueue leaves the previous frame, not black (max delta 0.000000)
+  ok 76 - the suite cleared the injected failure switch
+  ok 77 - the host set gain back to 2.0
+  ok 78 - the same instance renders after clearing the injected fault
+[8/9] the two handovers at 1080p, timed
+  buffers  120 frames, 13.619 ms/frame, 4.9 GB/s (33.2 MB read + 33.2 MB written)
+  images   120 frames, 14.256 ms/frame, 4.7 GB/s (33.2 MB read + 33.2 MB written)
+  device   63.3 MiB in 2 cl_mem(s), clGetMemObjectInfo CL_MEM_SIZE (the host's two frames; the plug-in allocates none)
+[9/9] the host destroys the instance and unloads the plug-in
+  ok 79 - kOfxActionDestroyInstance answered kOfxStatOK
+  ok 80 - kOfxActionUnload answered kOfxStatOK
+opencl_suite: 80 checks, 0 failed
+
+[7/7] valgrind memcheck
+  skipped: no valgrind on Windows. The POSIX script runs both binaries under
+  memcheck; this run does not, and says so instead of implying it did.
+
+OK: the OpenCL template passed on this machine

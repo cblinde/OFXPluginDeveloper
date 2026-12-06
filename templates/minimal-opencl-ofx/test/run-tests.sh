@@ -110,8 +110,9 @@ OFXPLUGIN_OPENCL_MODE=cpu "${HARNESS}" "${OFX_FILE}" --host-profile resolve \
 
 echo "[5/7] compiling the suite against the shared fake host"
 "${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror \
-  -I "${ROOT}/testkit" -I "${OFX_DIR}/include" \
-  "${HERE}/opencl_suite.cpp" "${ROOT}/testkit/fake_host.cpp" \
+  -I "${ROOT}/testkit" -I "${TPL}/src" -I "${OFX_DIR}/include" \
+  "${HERE}/opencl_suite.cpp" "${TPL}/src/GainKernelGenerator.cpp" \
+  "${ROOT}/testkit/fake_host.cpp" \
   -o "${SUITE}" -ldl
 
 echo "  finding the OpenCL loader"
