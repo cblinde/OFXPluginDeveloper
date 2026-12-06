@@ -1,0 +1,12 @@
+== [1/5] configure with CUDA unavailable ==
+== [2/5] assert no CUDA source, header or define in the build graph ==
+  no Kernel.cu, cuda_runtime.h, cuda_fp16.h or OFXPLUGIN_WITH_CUDA
+== [3/5] build ==
+== [4/5] assert no CUDA import, symbol or advertisement ==
+  dependents: no cudart, nvcuda or cuda*.dll
+  symbols: no LaunchGain launcher
+== [5/5] render one CPU frame and assert the Device label ==
+
+OK: CMAKE_CUDA_COMPILER was NOTFOUND, the configure printed CUDA OFF, the
+    artifact has no CUDA import or launcher, and one CPU frame rendered as
+    CPU_ONLY.

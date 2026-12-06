@@ -32,7 +32,11 @@ option(OFXPLUGIN_REQUIRE_ALL
 
 # One place for the choice, so a caller reading a log sees the same sentence from
 # every template that uses it.
-function(ofx_component_missing text)
+function(ofx_component_missing)
+  # Every argument belongs in the message. Taking one parameter silently dropped
+  # the fallback sentence the CUDA-missing call passes as a second argument, so
+  # the warning said what was missing but not what the configure did next.
+  string(JOIN " " text ${ARGN})
   if(OFXPLUGIN_REQUIRE_ALL)
     message(FATAL_ERROR
       "${text}\n"
@@ -272,8 +276,8 @@ if(OFXPLUGIN_ENABLE_CUDA)
     endif()
   else()
     ofx_component_missing(
-      "OFXPLUGIN_ENABLE_CUDA=ON but no CUDA compiler was found. "
-      "Building the CPU-only render path; the plugin will not advertise CUDA.")
+      "OFXPLUGIN_ENABLE_CUDA=ON but no CUDA compiler was found."
+      "Building the CPU-only render path and the plugin will not advertise CUDA.")
     set(OFXPLUGIN_ENABLE_CUDA OFF)
   endif()
 endif()

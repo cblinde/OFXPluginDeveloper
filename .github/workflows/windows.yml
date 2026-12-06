@@ -96,6 +96,15 @@ jobs:
           templates\minimal-cuda-ofx\build.bat || exit /b 1
           templates\minimal-cuda-ofx\test\run-tests.bat Release nobuild || exit /b 1
 
+      - name: CUDA template, CPU-only configure with no CUDA compiler
+        # Row 130: ask for the CUDA path but hide the compiler. The gate uses
+        # its own build directory, so the CUDA build above cannot make it look
+        # clean, and it asserts no CUDA source/import/launcher in the result.
+        shell: cmd
+        run: |
+          where ninja >nul 2>&1 || python -m pip install --quiet ninja
+          templates\minimal-cuda-ofx\test\run-cpu-only.bat || exit /b 1
+
       - name: CUDA toolkit
         # windows-latest ships no CUDA toolkit, which is why the step above only
         # reaches the CPU shim. `network` fetches the sub-packages named here

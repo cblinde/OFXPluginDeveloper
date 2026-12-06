@@ -1,0 +1,27 @@
+-- The CXX compiler identification is MSVC 19.50.35726.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/VC/Tools/MSVC/14.50.35717/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- OpenFX SDK: ab779510b265 from 'Z:/Tools-DEV/OFXPluginDeveloper_Local/.ofx-ref'
+CMake Warning at CMakeLists.txt:48 (message):
+  OFXPLUGIN_ENABLE_CUDA=ON but no CUDA compiler was found.  Building the
+  CPU-only render path and the plugin will not advertise CUDA.
+Call Stack (most recent call first):
+  CMakeLists.txt:278 (ofx_component_missing)
+
+
+-- Default gain: 2.0
+-- Analysis default: 0
+-- OFX plugin : MinimalCudaGain (CUDA OFF)
+-- Bundle     : Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cpu-only-gate/bundle/MinimalCudaGain.ofx.bundle
+-- Configuring done (1.5s)
+-- Generating done (0.1s)
+CMake Warning (unused-cli):
+  Manually-specified variables were not used by the project:
+
+    CUDAToolkit_ROOT
+
+
+-- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cpu-only-gate
