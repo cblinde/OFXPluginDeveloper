@@ -199,6 +199,25 @@ public:
   // kOfxStatOK, i.e. when the plug-in actually set a region. A plug-in that
   // leaves the region alone answers kOfxStatReplyDefault and is visible as such.
   OfxStatus getRegionsOfInterest(double time, const OfxRectD& requested, OfxRectD* sourceRoi);
+
+  struct FrameRangeRequest {
+    double start = 0.0;
+    double end = 0.0;
+  };
+  struct FramesNeeded {
+    // kOfxStatOK when the plug-in set a range, kOfxStatReplyDefault when it
+    // left the initialized current-frame range alone, or an error status.
+    OfxStatus status = kOfxStatErrBadHandle;
+    // The outArgs ranges in the order the plug-in wrote them, defaulted to
+    // time..time before the call exactly as the SDK requires.
+    std::vector<FrameRangeRequest> ranges;
+  };
+  // Sends kOfxImageEffectActionGetFramesNeeded for `clip` and records what the
+  // plug-in asks for. The outArgs property is initialized to the current frame
+  // (time..time) before the call, which is the SDK's required default, so a
+  // plug-in that answers default still leaves an observable request.
+  FramesNeeded getFramesNeeded(double time,
+                               const std::string& clip = kOfxImageEffectSimpleSourceClipName);
   OfxStatus destroyInstance();
   OfxStatus unload();
 

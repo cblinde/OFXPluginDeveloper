@@ -2250,6 +2250,32 @@ OfxStatus FakeHost::getRegionsOfInterest(double time, const OfxRectD& requested,
   return st;
 }
 
+FakeHost::FramesNeeded FakeHost::getFramesNeeded(double time, const std::string& clip) {
+  FramesNeeded answer;
+  PropSet inArgs;
+  PropSet outArgs;
+  setDouble(&inArgs, kOfxPropTime, 0, time);
+  // The SDK requires every frame range in outArgs to start at the current frame:
+  // a plug-in that answers kOfxStatReplyDefault is then asking for exactly it.
+  const std::string prop = std::string("OfxImageClipPropFrameRange_") + clip;
+  setDouble(&outArgs, prop.c_str(), 0, time);
+  setDouble(&outArgs, prop.c_str(), 1, time);
+  answer.status = mainEntry(kOfxImageEffectActionGetFramesNeeded, &outArgs, &inArgs);
+  int dimension = 0;
+  if (propGetDimensionFn(reinterpret_cast<OfxPropertySetHandle>(&outArgs), prop.c_str(),
+                          &dimension) != kOfxStatOK ||
+      dimension < 2) {
+    return answer;
+  }
+  for (int i = 0; i + 1 < dimension; i += 2) {
+    FrameRangeRequest range;
+    getDouble(&outArgs, prop.c_str(), i, &range.start);
+    getDouble(&outArgs, prop.c_str(), i + 1, &range.end);
+    answer.ranges.push_back(range);
+  }
+  return answer;
+}
+
 OfxStatus FakeHost::destroyInstance() {
   for (int i = 0; i < instanceCount(); ++i) {
     if (impl_->instances[static_cast<size_t>(i)] == impl_->current) return destroyInstanceAt(i);

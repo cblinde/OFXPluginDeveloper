@@ -1,0 +1,122 @@
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle/Contents/Win64/ReferenceGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.referencegain
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - clip 'Source' declared
+ok 24 - clip 'Output' declared
+ok 25 - kOfxActionCreateInstance
+ok 26 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 27 - kOfxImageEffectActionRender
+ok 28 - descriptor declares CPURenderSupported
+ok 29 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 30 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 31 - thumbnail render produces the same frame as a full render
+[stage] sequence
+ok 32 - sequence: descriptor declares no temporal access
+ok 33 - sequence: 'gain' starts at 1
+ok 34 - sequence: the host keys 'gain' at 0, 1 and 2
+ok 35 - sequence: getFramesNeeded at time 0.000000 answered
+ok 36 - sequence: the temporal-off plug-in asks only for the current frame at time 0.000000
+ok 37 - sequence: render at time 0.000000
+ok 38 - sequence: the frame at time 0.000000 is the source times the gain read at that time
+ok 39 - sequence: getFramesNeeded at time 1.000000 answered
+ok 40 - sequence: the temporal-off plug-in asks only for the current frame at time 1.000000
+ok 41 - sequence: render at time 1.000000
+ok 42 - sequence: the frame at time 1.000000 differs from the frame at time 0.000000
+ok 43 - sequence: the frame at time 1.000000 is the source times the gain read at that time
+ok 44 - sequence: getFramesNeeded at time 2.000000 answered
+ok 45 - sequence: the temporal-off plug-in asks only for the current frame at time 2.000000
+ok 46 - sequence: render at time 2.000000
+ok 47 - sequence: the frame at time 2.000000 differs from the frame at time 1.000000
+ok 48 - sequence: the frame at time 2.000000 is the source times the gain read at that time
+ok 49 - sequence: 'gain' reads 1.5 at time 0.5
+ok 50 - sequence: render at time 0.5
+ok 51 - sequence: the frame at time 0.5 is the source times 1.5
+skip 1 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 52 - kOfxActionDestroyInstance
+[stage] unload
+ok 53 - kOfxActionUnload
+ok 54 - unload cycle completed
+ok 55 - dlopen(templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle/Contents/Win64/ReferenceGain.ofx)
+ok 56 - OfxGetNumberOfPlugins is exported
+ok 57 - OfxGetPlugin is exported
+ok 58 - OfxGetNumberOfPlugins() >= 1
+ok 59 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 60 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.referencegain
+ok 61 - OfxGetPlugin(0) returns a plug-in
+ok 62 - pluginApi
+ok 63 - apiVersion
+ok 64 - pluginIdentifier is non-empty
+ok 65 - pluginIdentifier
+ok 66 - pluginIdentifier stable across loads
+ok 67 - pluginVersion
+ok 68 - setHost is non-null
+ok 69 - mainEntry is non-null
+ok 70 - kOfxActionLoad
+ok 71 - kOfxActionDescribe
+ok 72 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 73 - descriptor lists the requested context
+ok 74 - descriptor sets a legal render thread safety
+ok 75 - param 'gain' declared
+ok 76 - param 'gain' type
+ok 77 - clip 'Source' declared
+ok 78 - clip 'Output' declared
+ok 79 - kOfxActionCreateInstance
+ok 80 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 81 - kOfxImageEffectActionRender
+ok 82 - descriptor declares CPURenderSupported
+ok 83 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 84 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 85 - thumbnail render produces the same frame as a full render
+[stage] sequence
+ok 86 - sequence: descriptor declares no temporal access
+ok 87 - sequence: 'gain' starts at 1
+ok 88 - sequence: the host keys 'gain' at 0, 1 and 2
+ok 89 - sequence: getFramesNeeded at time 0.000000 answered
+ok 90 - sequence: the temporal-off plug-in asks only for the current frame at time 0.000000
+ok 91 - sequence: render at time 0.000000
+ok 92 - sequence: the frame at time 0.000000 is the source times the gain read at that time
+ok 93 - sequence: getFramesNeeded at time 1.000000 answered
+ok 94 - sequence: the temporal-off plug-in asks only for the current frame at time 1.000000
+ok 95 - sequence: render at time 1.000000
+ok 96 - sequence: the frame at time 1.000000 differs from the frame at time 0.000000
+ok 97 - sequence: the frame at time 1.000000 is the source times the gain read at that time
+ok 98 - sequence: getFramesNeeded at time 2.000000 answered
+ok 99 - sequence: the temporal-off plug-in asks only for the current frame at time 2.000000
+ok 100 - sequence: render at time 2.000000
+ok 101 - sequence: the frame at time 2.000000 differs from the frame at time 1.000000
+ok 102 - sequence: the frame at time 2.000000 is the source times the gain read at that time
+ok 103 - sequence: 'gain' reads 1.5 at time 0.5
+ok 104 - sequence: render at time 0.5
+ok 105 - sequence: the frame at time 0.5 is the source times 1.5
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 106 - kOfxActionDestroyInstance
+[stage] unload
+ok 107 - kOfxActionUnload
+ok 108 - unload cycle completed
+contract_test: 108 checks, 2 skipped, 0 failed

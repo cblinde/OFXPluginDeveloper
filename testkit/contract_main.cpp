@@ -1588,6 +1588,11 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     // animation, so the parameter is keyed here and the render loop steps the
     // time. The comparison assumes a gain-like parameter, exactly as the --set
     // check above does, and is only reached when a run asks for --sequence.
+    const std::string temporal = host.descriptorString(kOfxImageEffectPropTemporalClipAccess);
+    if (!check("sequence: descriptor declares no temporal access", temporal != "true",
+               "\"" + temporal + "\"")) {
+      return failCycle(host);
+    }
     const std::vector<double> times{0.0, 1.0, 2.0};
     const std::vector<double> values{1.0, 2.0, 3.0};
     // The value the animation starts from, set the way a host sets it, so the
@@ -1604,6 +1609,28 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     std::vector<float> previous;
     for (size_t frame = 0; frame < times.size(); ++frame) {
       const std::string at = " at time " + std::to_string(times[frame]);
+      const testkit::FakeHost::FramesNeeded requested =
+          host.getFramesNeeded(times[frame], kOfxImageEffectSimpleSourceClipName);
+      if (!check("sequence: getFramesNeeded" + at + " answered",
+                 requested.status == kOfxStatOK ||
+                     requested.status == kOfxStatReplyDefault,
+                 statusName(requested.status))) {
+        return failCycle(host);
+      }
+      const bool onlyCurrent = requested.ranges.size() == 1 &&
+                               requested.ranges[0].start == times[frame] &&
+                               requested.ranges[0].end == times[frame];
+      std::string requestedText;
+      for (size_t i = 0; i < requested.ranges.size(); ++i) {
+        if (i != 0) requestedText += ", ";
+        requestedText += std::to_string(requested.ranges[i].start) + ".." +
+                          std::to_string(requested.ranges[i].end);
+      }
+      if (!check("sequence: the temporal-off plug-in asks only for the current frame" + at,
+                 onlyCurrent,
+                 requestedText.empty() ? "no range" : requestedText)) {
+        return failCycle(host);
+      }
       const OfxStatus status = host.render(times[frame], window);
       if (!check("sequence: render" + at, status == kOfxStatOK, statusName(status))) {
         return failCycle(host);
