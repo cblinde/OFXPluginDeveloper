@@ -236,7 +236,10 @@ rem (or a CPU-only configure) reports NOT VERIFIED instead of a green step.
 echo == [6/6] device suite (Vulkan vs CPU) ==
 set "SELFTEST=%BUILD_DIR%\self-test\vulkan_suite.exe"
 if not exist "%SELFTEST%" goto :selftest_absent
-"%SELFTEST%"
+rem The parity frames for the step after the label: the suite writes the CPU
+rem loop and the device frame, and the directory is the runner's to make.
+if not exist "%BUILD_DIR%\parity" mkdir "%BUILD_DIR%\parity"
+"%SELFTEST%" --parity-out "%BUILD_DIR%\parity"
 set "SELFTEST_STATUS=%ERRORLEVEL%"
 if "%SELFTEST_STATUS%"=="0" goto :selftest_label
 if "%SELFTEST_STATUS%"=="2" goto :selftest_nodevice
@@ -264,6 +267,32 @@ echo   device label
     --clip Output ^
     --label-param device ^
     --label-contains "device=%DEVICE_LABEL%" || goto :error
+
+rem Backlog row 131: the two frames the suite just wrote, compared by
+rem tools\check-parity.py against the declared vulkan-float bound. The suite's
+rem own comparison already passed; this one is made by a program that does not
+rem share its tolerance, so the bound is proved by two programs, not one.
+echo   CPU vs device parity (tolerance vulkan-float)
+rem ROOT is this template here, not the repository: the tool and the venv live
+rem two directories up, which is why the path is spelled out and not guessed.
+set "REPO=%ROOT%\..\.."
+set "PARITY_PY="
+if exist "%REPO%\.venv\Scripts\python.exe" set "PARITY_PY=%REPO%\.venv\Scripts\python.exe"
+if not defined PARITY_PY for /f "delims=" %%P in ('where python 2^>nul') do if not defined PARITY_PY set "PARITY_PY=%%P"
+if not defined PARITY_PY (
+  echo     NOT RUN: no Python interpreter, so tools\check-parity.py did not run
+  goto :parity_done
+)
+if not exist "%BUILD_DIR%\parity\vulkan-cpu.frame" (
+  echo     NOT RUN: the suite wrote no parity frames
+  goto :parity_done
+)
+"%PARITY_PY%" "%REPO%\tools\check-parity.py" ^
+  --cpu "%BUILD_DIR%\parity\vulkan-cpu.frame" ^
+  --device "%BUILD_DIR%\parity\vulkan-device.frame" ^
+  --tolerance vulkan-float ^
+  --json "%BUILD_DIR%\parity\vulkan-parity.json" || goto :error
+:parity_done
 
 rem The same suite under the Khronos validation layer, when this machine has it.
 rem Every barrier in VulkanGain.cpp is hand-written and the layer is the only

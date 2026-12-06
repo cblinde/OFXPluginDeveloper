@@ -101,6 +101,25 @@ const char *modeName(Memory mode)
     return mode == Memory::DeviceLocal ? "device-local" : "host-visible";
 }
 
+// Backlog row 131: where the two frames of the first passing case go, for
+// tools/check-parity.py --tolerance vulkan-float. Empty unless --parity-out is
+// given, and written once, because every case would write the same shape.
+std::string gParityDir;
+bool gParityWritten = false;
+
+// Two header lines, then little-endian float32: the format
+// tests/resolve/parity.py reads, so the CPU loop and the dispatch are compared
+// by a program that is not this suite's own comparison.
+bool writeFrame(const std::string &path, const std::vector<float> &rgba, unsigned int count)
+{
+    std::FILE *file = std::fopen(path.c_str(), "wb");
+    if (file == nullptr) return false;
+    std::fprintf(file, "PFRAME 1\n%u 1 4 float32\n", count);
+    const bool wrote = std::fwrite(rgba.data(), sizeof(float), rgba.size(), file) == rgba.size();
+    std::fclose(file);
+    return wrote;
+}
+
 /// One frame through the engine and through the CPU loop, channel by channel.
 void compareCase(vkgain::Engine &engine, Memory mode, const char *name, unsigned int count,
                  float gain, unsigned int seed, unsigned int passes = 1,
@@ -156,6 +175,19 @@ void compareCase(vkgain::Engine &engine, Memory mode, const char *name, unsigned
     std::snprintf(detail, sizeof(detail), "%zu channels, worst %.3g, alpha kept", gpu.size(),
                   (double)worst);
     report(true, name, detail);
+    // A 1080p frame, not the 1-pixel case the suite starts with: a parity
+    // claim about one sample says almost nothing about a render.
+    if (!gParityDir.empty() && !gParityWritten && count >= 1920u * 1080u) {
+        const std::string cpuPath = gParityDir + "/vulkan-cpu.frame";
+        const std::string devicePath = gParityDir + "/vulkan-device.frame";
+        if (writeFrame(cpuPath, cpu, count) && writeFrame(devicePath, gpu, count)) {
+            gParityWritten = true;
+            std::printf("       parity frames: %s, %s (tolerance vulkan-float)\n",
+                        cpuPath.c_str(), devicePath.c_str());
+        } else {
+            std::printf("       parity frames NOT WRITTEN under %s\n", gParityDir.c_str());
+        }
+    }
 }
 
 } // namespace
@@ -180,6 +212,10 @@ int main(int argc, char **argv)
         const std::string argument = argv[index];
         if (argument == "--frames" && index + 1 < argc) {
             frames = std::atoi(argv[++index]);
+        } else if (argument == "--parity-out" && index + 1 < argc) {
+            // The directory the runner made: the CPU and device frames of the
+            // first passing case, for tools/check-parity.py.
+            gParityDir = argv[++index];
         } else if (argument == "--passes" && index + 1 < argc) {
             passCounts.clear();
             const char *list = argv[++index];
@@ -199,7 +235,8 @@ int main(int argc, char **argv)
                 return 3;
             }
         } else {
-            std::fprintf(stderr, "usage: vulkan_suite [--frames N] [--passes k[,k...]]\n");
+            std::fprintf(stderr, "usage: vulkan_suite [--frames N] [--passes k[,k...]] "
+                                 "[--parity-out DIR]\n");
             // 3, not 2: 2 is the suite's "no Vulkan device" and the runners
             // turn it into NOT VERIFIED. A bad argument is a failure, not a
             // missing device.

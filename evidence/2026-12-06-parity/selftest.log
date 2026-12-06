@@ -1,0 +1,6 @@
+parity self-test: 23 cases, 0 failed
+
+self-test: JUnit and HTML writers pass; a failure is counted
+self-test: CPU/GPU parity accepts 1 code value, rejects 2 (tolerance max pixel 1, mae 0.05)
+self-test: a channel swap fails the CPU/GPU bound, and R and B are the channels it names
+parity self-test: 23 cases, 0 failed

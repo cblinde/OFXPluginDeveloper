@@ -182,6 +182,22 @@ bool sameBits(const std::vector<float>& a, const std::vector<float>& b)
     return std::memcmp(a.data(), b.data(), a.size() * sizeof(float)) == 0;
 }
 
+// Backlog row 131: the two frames, for tools/check-parity.py. The in-memory
+// checks above already compare them exactly; this writes them down so the
+// declared `opencl-float` tolerance is applied to the same bytes by a check
+// that is not this file's own comparison, and so a machine can compare a frame
+// it did not compile this suite for. Two header lines, then little-endian
+// float32 (x86 and x64 on both platforms this template builds on).
+bool writeFrame(const std::string& path, const std::vector<float>& rgba, int width, int height)
+{
+    std::FILE* file = std::fopen(path.c_str(), "wb");
+    if (file == nullptr) return false;
+    std::fprintf(file, "PFRAME 1\n%d %d 4 float32\n", width, height);
+    const bool wrote = std::fwrite(rgba.data(), sizeof(float), rgba.size(), file) == rgba.size();
+    std::fclose(file);
+    return wrote;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -199,9 +215,19 @@ int main(int argc, char** argv)
     // fraction of a second on any device this suite runs on, and the argument
     // exists so a machine can ask for more without a rebuild.
     int benchFrames = 120;
+    const char* parityDir = nullptr;
+    bool parityWritten = false;
     for (int i = 2; i < argc; ++i) {
         if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc) {
             benchFrames = std::atoi(argv[++i]);
+        } else if (std::strcmp(argv[i], "--parity-out") == 0 && i + 1 < argc) {
+            // The directory the runner made: the CPU and device frames of the
+            // [4/9] render, for tools/check-parity.py --tolerance opencl-float.
+            parityDir = argv[++i];
+        } else {
+            std::fprintf(stderr, "unknown option '%s' (try --frames N, --parity-out DIR)\n",
+                         argv[i]);
+            return 64;
         }
     }
 
@@ -539,7 +565,8 @@ int main(int argc, char** argv)
         const double moved =
             2.0 * kBenchWidth * kBenchHeight * 4 * static_cast<double>(sizeof(float));
         host.setParam("gain", "2.0");
-        host.setSourcePixels(gradient(kBenchWidth, kBenchHeight), kBenchWidth, kBenchHeight);
+        const std::vector<float> benchSource = gradient(kBenchWidth, kBenchHeight);
+        host.setSourcePixels(benchSource, kBenchWidth, kBenchHeight);
 
         auto bench = [&](testkit::OpenCLHandover handover, const char* label) {
             host.setOpenCLHandover(handover);
@@ -549,6 +576,20 @@ int main(int argc, char** argv)
                 std::printf("  NOT RUN: the %s handover refused a %dx%d frame\n", label,
                             kBenchWidth, kBenchHeight);
                 return;
+            }
+            // Backlog row 131: the parity frames come from this 1080p render,
+            // the same geometry the Resolve matrix compares, not from the
+            // 64x48 frame at [4/9]. Written once, after the warm-up render
+            // and before the timed loop, so the clock is not touched.
+            if (parityDir != nullptr && !parityWritten &&
+                handover == testkit::OpenCLHandover::Buffers) {
+                const std::string cpuPath = std::string(parityDir) + "/opencl-cpu.frame";
+                const std::string devicePath = std::string(parityDir) + "/opencl-device.frame";
+                check(writeFrame(cpuPath, scale(benchSource, 2.0f), kBenchWidth, kBenchHeight),
+                      "the CPU frame was written for check-parity.py (" + cpuPath + ")");
+                check(writeFrame(devicePath, host.destination(), kBenchWidth, kBenchHeight),
+                      "the device frame was written for check-parity.py (" + devicePath + ")");
+                parityWritten = true;
             }
             const auto start = std::chrono::steady_clock::now();
             for (int i = 0; i < benchFrames; ++i) host.render(static_cast<double>(i), benchRect);

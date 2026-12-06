@@ -264,8 +264,11 @@ run_device_suite() {
     echo "  FAIL: ${suite} exists but is not executable" >&2
     return 1
   fi
+  # The parity frames for the step after the label: the suite writes the CPU
+  # loop and the device frame, and the directory is the runner's to make.
+  mkdir -p "${TPL}/build/parity"
   local status=0
-  "${suite}" || status=$?
+  "${suite}" --parity-out "${TPL}/build/parity" || status=$?
   case "${status}" in
     0)
       # The device path's own label, the direction the forced run in step 4
@@ -283,6 +286,26 @@ run_device_suite() {
              --label-param device --label-contains "device=${label}"; then
         echo "  FAIL: the device path did not name its device in the label" >&2
         return 1
+      fi
+      # Backlog row 131: the two frames the suite wrote, compared against the
+      # declared vulkan-float bound by a program that does not share the
+      # suite's comparison. No interpreter means NOT RUN, not a green step.
+      echo "  CPU vs device parity (tolerance vulkan-float)"
+      if ! command -v python3 >/dev/null 2>&1 && ! command -v python >/dev/null 2>&1; then
+        echo "    NOT RUN: no Python interpreter, so tools/check-parity.py did not run"
+      elif [[ ! -e "${TPL}/build/parity/vulkan-cpu.frame" ]]; then
+        echo "    NOT RUN: the suite wrote no parity frames"
+      else
+        local parity_python
+        parity_python="$(command -v python3 || command -v python)"
+        if ! "${parity_python}" "${ROOT}/tools/check-parity.py" \
+               --cpu "${TPL}/build/parity/vulkan-cpu.frame" \
+               --device "${TPL}/build/parity/vulkan-device.frame" \
+               --tolerance vulkan-float \
+               --json "${TPL}/build/parity/vulkan-parity.json"; then
+          echo "  FAIL: the CPU and device frames are outside the vulkan-float tolerance" >&2
+          return 1
+        fi
       fi
       return 0
       ;;

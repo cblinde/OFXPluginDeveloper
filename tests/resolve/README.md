@@ -344,6 +344,42 @@ Two bugs only this test could find, both state a killed run leaves behind: the
 **project** (cleared by `new_project` on the next run) and the **partial frame**
 (a second run into the same directory now counts an overwritten file as written).
 
+## CPU/device parity
+
+`parity.py` is the one tolerance table (backlog row 131). The matrix's
+`CPU_GPU_TOLERANCE` is its `host-byte` row rather than a second constant, and
+every backend with a device path has a row of its own:
+
+| Tolerance | Unit | Bound | What it compares |
+|---|---|---|---|
+| `host-byte` | 0..255 codes | 1 code value, mae 0.05 | reference CPU vs CUDA, two 8-bit PNGs |
+| `cuda-float` | 0..1 floats | 1e-6 | the CUDA suite's CPU maths vs its device frame |
+| `opencl-float` | 0..1 floats | 1e-6 | the OpenCL suite's CPU maths vs its device frame |
+| `vulkan-float` | 0..1 floats | 1e-6 | Vulkan's CPU loop vs its device frame |
+| `onnx-float` | 0..1 floats | 1e-5 | the inference template's existing CPU/CUDA bound |
+
+The comparison is per channel, alpha included, so a failure names R, G, B or A.
+A channel swap, a NaN, a size or channel mismatch, an undeclared tolerance and
+a frame compared against the other unit's tolerance are failures by name; none of
+them is clamped into the bound. The tool reads `.frame` files (two header lines,
+then little-endian float32 - what the OpenCL and Vulkan suites write with
+`--parity-out`) and 8-bit binary PPM/PGM; a 16-bit PPM is refused because a
+code frame is 8-bit.
+
+```bash
+python tools/check-parity.py --selftest
+python tools/check-parity.py \
+    --cpu templates/minimal-opencl-ofx/build/parity/opencl-cpu.frame \
+    --device templates/minimal-opencl-ofx/build/parity/opencl-device.frame \
+    --tolerance opencl-float --json build/parity/opencl.json
+```
+
+The self-test is 23 cases with synthetic frames and no host: both directions
+of every bound, the NaN and the channel swap included. The template runners
+call the tool after their own device suite (`[7/8]` in the OpenCL `.bat`, the
+step after the label in the Vulkan one), so a pass on the suite and a pass on
+the bound are two statements, not one.
+
 ## The regression matrix
 
 `matrix.py` is the suite backlog row 24 asked for (closed 2026-12-05), built on

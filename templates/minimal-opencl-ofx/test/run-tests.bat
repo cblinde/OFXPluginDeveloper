@@ -35,7 +35,7 @@ set "ROOT=%TPL%\..\.."
 set "BUILD=%TPL%\build"
 set "FAILED=0"
 
-echo [1/7] building the OpenCL plug-in (and verifying the artifact)
+echo [1/8] building the OpenCL plug-in (and verifying the artifact)
 call "%TPL%\build.bat" || exit /b 1
 
 set "OFX_FILE="
@@ -61,7 +61,7 @@ set "HARNESS=%BUILD%\contract_test.exe"
 set "SUITE=%BUILD%\opencl_suite.exe"
 
 echo.
-echo [3/7] compiling the shared contract harness
+echo [3/8] compiling the shared contract harness
 call "%ROOT%\testkit\build-contract-test.bat" "%HARNESS%" "%OFX_DIR%" || exit /b 1
 
 rem ---- MSVC environment, needed for the suite's own compile ------------------
@@ -84,7 +84,7 @@ call "%VCVARS%" >nul || exit /b 1
 
 echo.
 echo.
-echo [2/7] the path decision (six gates, no device needed)
+echo [2/8] the path decision (six gates, no device needed)
 rem PathDecision.h decides between the host's queue and the CPU loop, and this is
 rem the only caller that needs no device: the binary links the header, not the
 rem plug-in, so it runs on a machine with no driver, no loader and no SDK. Without
@@ -102,7 +102,7 @@ if errorlevel 1 (
 )
 
 echo.
-echo [4/7] the host protocol, on the CPU path (3 profiles)
+echo [4/8] the host protocol, on the CPU path (3 profiles)
 rem SUITE_THREADS=random picks a different concurrent-render count per run, the
 rem way FATE's threads=randomN does: not for determinism, but so that a race has
 rem to show up in some run instead of in the one configuration someone hard-coded.
@@ -149,7 +149,7 @@ if not "%FORCED_STATUS%"=="0" (
 )
 
 echo.
-echo [5/7] compiling the suite against the shared fake host
+echo [5/8] compiling the suite against the shared fake host
 rem /D_CRT_SECURE_NO_WARNINGS: the shared fake host parses with sscanf, which MSVC
 rem flags as C4996. The suite and the harness are the same binary shape the other
 rem templates build, so the flag travels with them.
@@ -170,9 +170,13 @@ if not "%CL_STATUS%"=="0" (
 )
 
 echo.
-echo [6/7] running the OpenCL suite against %OFX_FILE%
+echo [6/8] running the OpenCL suite against %OFX_FILE%
 echo   loader : %OPENCL_LOADER_LIB% (default OpenCL.dll from the driver)
-"%SUITE%" "%OFX_FILE%"
+rem The parity frames for [7/8]: the suite writes the CPU maths and the device
+rem frame, and the directory is the runner's to make - the suite only opens the
+rem files it is told to write.
+if not exist "%BUILD%\parity" mkdir "%BUILD%\parity" || exit /b 1
+"%SUITE%" "%OFX_FILE%" --parity-out "%BUILD%\parity"
 set "SUITE_STATUS=%ERRORLEVEL%"
 if "%SUITE_STATUS%"=="77" (
   echo no OpenCL device on this machine: the suite did not run ^(not a pass, 77^)
@@ -183,7 +187,35 @@ if not "%SUITE_STATUS%"=="0" if not "%SUITE_STATUS%"=="77" (
 )
 
 echo.
-echo [7/7] valgrind memcheck
+echo [7/8] CPU vs device parity (tolerance opencl-float)
+rem Backlog row 131: the two frames the suite just wrote, compared by
+rem tools\check-parity.py against the bound declared in tests\resolve\parity.py.
+rem A machine with no interpreter says so instead of skipping silently; a
+rem machine with one is held to the bound, because that is the check.
+if not "%SUITE_STATUS%"=="0" (
+  echo   skipped: the suite did not run, so there are no two frames to compare
+  goto :valgrind
+)
+set "PARITY_PY="
+if exist "%ROOT%\.venv\Scripts\python.exe" set "PARITY_PY=%ROOT%\.venv\Scripts\python.exe"
+if not defined PARITY_PY for /f "delims=" %%P in ('where python 2^>nul') do if not defined PARITY_PY set "PARITY_PY=%%P"
+if not defined PARITY_PY (
+  echo   NOT RUN: no Python interpreter, so tools\check-parity.py did not run
+  goto :valgrind
+)
+"%PARITY_PY%" "%ROOT%\tools\check-parity.py" ^
+  --cpu "%BUILD%\parity\opencl-cpu.frame" ^
+  --device "%BUILD%\parity\opencl-device.frame" ^
+  --tolerance opencl-float ^
+  --json "%BUILD%\parity\opencl-parity.json"
+if errorlevel 1 (
+  echo error: the CPU and device frames are outside the opencl-float tolerance
+  exit /b 1
+)
+
+:valgrind
+echo.
+echo [8/8] valgrind memcheck
 echo   skipped: no valgrind on Windows. The POSIX script runs both binaries under
 echo   memcheck; this run does not, and says so instead of implying it did.
 

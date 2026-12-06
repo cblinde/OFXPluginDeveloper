@@ -132,13 +132,34 @@ fi
 echo "  loader : ${OPENCL_LOADER_LIB:-<libOpenCL.so.1 by name>}"
 echo "  ICD    : ${OCL_ICD_VENDORS:-<loader default>}"
 
-echo "[6/7] running the OpenCL suite against ${OFX_FILE}"
+echo "[6/8] running the OpenCL suite against ${OFX_FILE}"
+# The parity frames for [7/8]: the suite writes the CPU maths and the device
+# frame, and the directory is the runner's to make.
+mkdir -p "${TPL}/build/parity"
 set +e
-"${SUITE}" "${OFX_FILE}"
+"${SUITE}" "${OFX_FILE}" --parity-out "${TPL}/build/parity"
 status=$?
 set -e
 if [[ "${status}" == "77" ]]; then
   echo "no OpenCL device on this machine: the suite did not run (not a pass)" >&2
+fi
+
+echo "[7/8] CPU vs device parity (tolerance opencl-float)"
+# Backlog row 131: the two frames the suite just wrote, compared against the
+# bound declared in tests/resolve/parity.py by a program that does not share
+# the suite's comparison. A machine with no interpreter says so; a machine with
+# one is held to the bound, because that is the check.
+if [[ "${status}" != "0" ]]; then
+  echo "  skipped: the suite did not run, so there are no two frames to compare"
+elif ! command -v python3 >/dev/null 2>&1 && ! command -v python >/dev/null 2>&1; then
+  echo "  NOT RUN: no Python interpreter, so tools/check-parity.py did not run"
+else
+  PARITY_PYTHON="$(command -v python3 || command -v python)"
+  "${PARITY_PYTHON}" "${ROOT}/tools/check-parity.py" \
+    --cpu "${TPL}/build/parity/opencl-cpu.frame" \
+    --device "${TPL}/build/parity/opencl-device.frame" \
+    --tolerance opencl-float \
+    --json "${TPL}/build/parity/opencl-parity.json"
 fi
 
 # The suite drives a driver, so it is the interesting pass under memcheck: the
@@ -146,7 +167,7 @@ fi
 # contract harness runs here too, on the CPU path, because that is the pass the
 # other templates record and this plug-in keeps that path for hosts without a
 # device.
-echo "[7/7] valgrind memcheck"
+echo "[8/8] valgrind memcheck"
 WANT="${RUN_VALGRIND:-auto}"
 if [[ "${WANT}" == "0" ]]; then
   echo "  skipped: RUN_VALGRIND=0"

@@ -1,0 +1,39 @@
+{
+  "result": "pass",
+  "cpu": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\templates\\minimal-opencl-ofx\\test\\..\\build\\parity\\opencl-cpu.frame",
+  "device": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\templates\\minimal-opencl-ofx\\test\\..\\build\\parity\\opencl-device.frame",
+  "stats": {
+    "tolerance": "opencl-float",
+    "unit": "float",
+    "max": 0.0,
+    "mae": 0.0,
+    "compared_samples": 8294400,
+    "channels": [
+      {
+        "channel": "R",
+        "max": 0.0,
+        "mae": 0.0,
+        "samples": 2073600
+      },
+      {
+        "channel": "G",
+        "max": 0.0,
+        "mae": 0.0,
+        "samples": 2073600
+      },
+      {
+        "channel": "B",
+        "max": 0.0,
+        "mae": 0.0,
+        "samples": 2073600
+      },
+      {
+        "channel": "A",
+        "max": 0.0,
+        "mae": 0.0,
+        "samples": 2073600
+      }
+    ]
+  },
+  "problems": []
+}

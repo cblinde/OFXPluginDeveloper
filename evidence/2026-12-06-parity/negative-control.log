@@ -1,0 +1,17 @@
+wrote bad: one R sample at the CPU value + 2e-06
+wrote near: one R sample at the CPU value + 1e-06
+--- at the bound: must pass ---
+parity: pass (tolerance opencl-float: max delta 1e-06; 1920x1080x4 float, max 1.000e-06)
+  R  max 1.000e-06  mae 4.823e-13  (2073600 sample(s))
+  G  max 0.000e+00  mae 0.000e+00  (2073600 sample(s))
+  B  max 0.000e+00  mae 0.000e+00  (2073600 sample(s))
+  A  max 0.000e+00  mae 0.000e+00  (2073600 sample(s))
+near exit=0
+--- beyond the bound: must fail ---
+parity: fail (tolerance opencl-float: max delta 1e-06; 1920x1080x4 float, max 2.000e-06)
+  R  max 2.000e-06  mae 9.645e-13  (2073600 sample(s))
+  G  max 0.000e+00  mae 0.000e+00  (2073600 sample(s))
+  B  max 0.000e+00  mae 0.000e+00  (2073600 sample(s))
+  A  max 0.000e+00  mae 0.000e+00  (2073600 sample(s))
+  FAIL channel R: max 2e-06 > 1e-06 (tolerance opencl-float)
+bad exit=1
