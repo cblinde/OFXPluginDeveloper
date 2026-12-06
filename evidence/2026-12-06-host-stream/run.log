@@ -1,0 +1,1142 @@
+== [0/5] build (Release) ==
+[build] CUDA toolkit: C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.0
+[build] generator: Ninja (no NVIDIA build customisations for the installed Visual Studio)
+Microsoft (R) C/C++-Optimierungscompiler Version 19.44.35224 fÅr x64
+-- OpenFX SDK: ab779510b265 from 'Z:/Tools-DEV/OFXPluginDeveloper_Local/.ofx-ref'
+-- The CUDA compiler identification is NVIDIA 13.0.48 with host compiler MSVC 19.44.35224.0
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.0/bin/nvcc.exe - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.0/include;C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.0/include/cccl (found version "13.0.48")
+-- CUDA architectures: 75;80;86;89;90;100;120 (default list)
+-- Default gain: 1.0
+-- Analysis default: 0
+-- OFX plugin : MinimalCudaGain (CUDA ON)
+-- Bundle     : Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams/bundle/MinimalCudaGain.ofx.bundle
+-- Configuring done (7.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams
+[0/2] Re-checking globbed directories...
+[1/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsLog.cpp.obj
+[2/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsMultiThread.cpp.obj
+[3/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsCore.cpp.obj
+[4/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsPropertyValidation.cpp.obj
+[5/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsProperty.cpp.obj
+[6/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsInteract.cpp.obj
+[7/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsParams.cpp.obj
+[8/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\src\Plugin.cpp.obj
+[9/11] Building CUDA object CMakeFiles\MinimalCudaGain.dir\src\Kernel.cu.obj
+Kernel.cu
+tmpxft_000013f8_00000000-7_Kernel.compute_120.cudafe1.cpp
+[10/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\ofx-entry\ofxsImageEffect-guarded.cpp.obj
+[11/11] Linking CXX shared module bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx
+
+Bundle: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams\bundle\MinimalCudaGain.ofx.bundle
+MinimalCudaGain.ofx
+  CUDA path: compiled in (device code is in the image; see the imports below)
+  layout: MinimalCudaGain.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.44.35207\bin\HostX64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents (allowed: KERNEL32.dll MSVCP140*.dll VCRUNTIME140*.dll api-ms-win-*.dll ucrtbase.dll onnxruntime*.dll cudart64_*.dll nvinfer*.dll cublas*.dll cudnn*.dll cufft*.dll):
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-filesystem-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-math-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+  cuobjdump: C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.0\bin\cuobjdump.exe
+  device code: 7 cubin(s)
+
+== [1/5] artifact (exports, dependents, device code) ==
+  layout: MinimalCudaGain.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents (allowed: KERNEL32.dll MSVCP140*.dll VCRUNTIME140*.dll api-ms-win-*.dll ucrtbase.dll onnxruntime*.dll cudart64_*.dll nvinfer*.dll cublas*.dll cudnn*.dll cufft*.dll):
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-filesystem-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-math-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+  cuobjdump: C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.0\bin\cuobjdump.exe
+  device code: 7 cubin(s)
+
+Microsoft (R) C/C++-Optimierungscompiler Version 19.44.35224 fÅr x64
+== [2/5] GPU harness (real device code, not emulated) ==
+gpu-kernel-test.cu
+tmpxft_0000263c_00000000-7_gpu-kernel-test.cudafe1.cpp
+== the minimal-cuda-ofx kernels on real hardware ==
+device 0: NVIDIA GeForce RTX 3060, compute capability 8.6, 28 SMs, 12287 MiB
+runtime : CUDA 13.5 (13050), unified addressing yes, host-mapped yes
+[1/6] geometry, pitch and routing through the launcher
+[2/6] stream semantics
+  200 queued launches on one non-blocking stream, one sync: ok
+[2b/6] host stream: the launcher returns with work still pending
+  ok host stream: work is still pending when the launcher returns
+  ok host stream: the synchronising negative control was caught
+[3/6] concurrent launches from host threads
+  8 threads, 0 failing
+[4/6] zero-copy on host-mapped memory
+  128x64 on pinned mapped memory, no device allocation: ok
+[5/6] the kernels launched directly (32F vec4/scalar, 16F)
+  vec4 (direct)  333x101 exact match
+  scalar (direct) 333x101 exact match
+  16F (direct)   63x2 gain 1.1 exact match
+  16F (direct)   63x2 gain 1.3/0.7/2.7/1.05 exact match
+[6/6] throughput: the kernel, the CPU loop it replaces, and a copy
+  1080p 1920x1080 (pitch 30720, pad 0): 2.1 MPix, 33.2 MB per buffer
+    vec4      0.226 ms/frame    293.1 GB/s effective
+    scalar    0.212 ms/frame    312.3 GB/s effective
+    CPU       3.900 ms/frame     17.2x slower than vec4
+    copy      7.495 ms/frame      8.9 GB/s over PCIe (H2D+D2H, pageable)
+  4K 3840x2160 (pitch 61440, pad 0): 8.3 MPix, 132.7 MB per buffer
+    vec4      0.832 ms/frame    319.0 GB/s effective
+    scalar    0.847 ms/frame    313.4 GB/s effective
+    CPU      14.720 ms/frame     17.7x slower than vec4
+    copy     32.405 ms/frame      8.2 GB/s over PCIe (H2D+D2H, pageable)
+  8K 7680x4320 (pitch 122880, pad 0): 33.2 MPix, 530.8 MB per buffer
+    vec4      3.713 ms/frame    285.9 GB/s effective
+    scalar    3.534 ms/frame    300.5 GB/s effective
+    CPU      67.057 ms/frame     18.1x slower than vec4
+    copy    132.665 ms/frame      8.0 GB/s over PCIe (H2D+D2H, pageable)
+  1919x1081 1919x1081 (pitch 30704, pad 0): 2.1 MPix, 33.2 MB per buffer
+    vec4      0.218 ms/frame    304.9 GB/s effective
+    scalar    0.212 ms/frame    312.8 GB/s effective
+    CPU       3.946 ms/frame     18.1x slower than vec4
+    copy      7.560 ms/frame      8.8 GB/s over PCIe (H2D+D2H, pageable)
+  1919+64 1919x1081 (pitch 30768, pad 64): 2.1 MPix, 33.3 MB per buffer
+    vec4      3.187 ms/frame     20.9 GB/s effective
+    scalar    3.434 ms/frame     19.4 GB/s effective
+    CPU       4.005 ms/frame      1.3x slower than vec4
+    copy      7.879 ms/frame      8.4 GB/s over PCIe (H2D+D2H, pageable)
+  1x1 1x1 (pitch 16, pad 0): 0.0 MPix, 0.0 MB per buffer
+    vec4      0.020 ms/frame      0.0 GB/s effective
+    scalar    0.008 ms/frame      0.0 GB/s effective
+    CPU       0.000 ms/frame      0.0x slower than vec4
+    copy      0.037 ms/frame      0.0 GB/s over PCIe (H2D+D2H, pageable)
+  63x1 63x1 (pitch 1008, pad 0): 0.0 MPix, 0.0 MB per buffer
+    vec4      0.008 ms/frame      0.3 GB/s effective
+    scalar    0.007 ms/frame      0.3 GB/s effective
+    CPU       0.000 ms/frame      0.0x slower than vec4
+    copy      0.033 ms/frame      0.1 GB/s over PCIe (H2D+D2H, pageable)
+
+gpu_kernel_test: 28 cases, 1400200 components, 4983 launches, 0 failed
+PASS: hardware matches the CPU reference bit for bit
+
+== [3/5] host contract (LoadLibraryExW + fake host) ==
+Der Befehl "vswhere.exe" ist entweder falsch geschrieben oder
+konnte nicht gefunden werden.
+  cuda: C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.0\bin\..
+fake_host.cpp
+contract_main.cpp
+Code wird generiert...
+  host profile: nuke
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 1 - dlopen(Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.minimalcudagain
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - param 'gainAlpha' declared
+ok 24 - param 'gainAlpha' type
+ok 25 - clip 'Source' declared
+ok 26 - clip 'Output' declared
+ok 27 - kOfxActionCreateInstance
+ok 28 - host publishes the properties a probing plug-in reads
+ok 29 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 30 - identity clip is the source clip
+ok 31 - set param 'gain'
+ok 32 - isIdentity is false once a setting changes the output
+[stage] render
+ok 33 - kOfxImageEffectActionRender
+ok 34 - render diagnostics: the record names the path this run took
+ok 35 - render diagnostics: the record covers the window the host asked for
+ok 36 - render diagnostics: one kernel launch per CUDA render, none on the CPU
+ok 37 - render diagnostics: the plug-in stages no copy and no upload
+ok 38 - render diagnostics: one tile, and no pixel rendered twice
+ok 39 - render diagnostics: the source copy is the window or nothing
+ok 40 - render diagnostics: only the analysis pass allocates on a render
+[stage] host stream
+ok 41 - host stream: the probe render succeeds
+ok 42 - host stream: the render returned without waiting on it
+ok 43 - descriptor declares CPURenderSupported
+ok 44 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 45 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 46 - thumbnail render produces the same frame as a full render
+ok 47 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+ok 48 - label parameter 'device' contains "CUDA_ONLY"
+[stage] compare parameter
+ok 49 - destination is readable
+ok 50 - render applied the parameter value
+ok 51 - alpha is unchanged
+[stage] concurrency
+ok 52 - a second instance can be created
+ok 53 - two instances are live at the same time
+ok 54 - baseline gain on instance 0
+ok 55 - baseline gain on instance 1
+ok 56 - instance 0 accepts its own gain
+ok 57 - instance 1 accepts a different gain
+ok 58 - render instance 0 while instance 1 is alive
+ok 59 - render instance 1 with its own settings
+ok 60 - instance 0 used its own value, not its neighbour's
+ok 61 - instance 1 used its own value, not its neighbour's
+ok 62 - instance for parallel worker 2
+ok 63 - baseline gain on instance 2
+ok 64 - instance for parallel worker 3
+ok 65 - baseline gain on instance 3
+ok 66 - set gain on the instance of parallel worker 0
+ok 67 - set gain on the instance of parallel worker 1
+ok 68 - set gain on the instance of parallel worker 2
+ok 69 - set gain on the instance of parallel worker 3
+ok 70 - concurrent renders produced every record
+ok 71 - every concurrent render returned kOfxStatOK
+ok 72 - every concurrent render produced a readable destination
+ok 73 - concurrent instances kept their own parameter values
+ok 74 - destroy instance 3
+ok 75 - destroy instance 2
+ok 76 - destroy instance 1
+[stage] render at half
+ok 77 - descriptor declares RGBA16F
+ok 78 - set gain for the half pass
+ok 79 - render accepts an RGBA16F image
+ok 80 - destination is readable at half
+ok 81 - the RGBA16F frame is the source times the gain at that depth
+[stage] render at byte
+ok 82 - descriptor declares RGBA8
+ok 83 - set gain for the byte pass
+ok 84 - render accepts an RGBA8 image
+ok 85 - destination is readable at byte
+ok 86 - the RGBA8 frame is the source times the gain at that depth
+ok 87 - baseline render before the rejected window
+ok 88 - render rejects a window outside the source bounds
+ok 89 - destination is unchanged after the rejected render
+ok 90 - baseline render inside the destination bounds
+ok 91 - render rejects a window outside the destination bounds
+ok 92 - destination is unchanged after the rejected render
+ok 93 - kOfxActionDestroyInstance
+[stage] unload
+ok 94 - kOfxActionUnload
+ok 95 - unload cycle completed
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 96 - dlopen(Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 97 - OfxGetNumberOfPlugins is exported
+ok 98 - OfxGetPlugin is exported
+ok 99 - OfxGetNumberOfPlugins() >= 1
+ok 100 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 101 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.minimalcudagain
+ok 102 - OfxGetPlugin(0) returns a plug-in
+ok 103 - pluginApi
+ok 104 - apiVersion
+ok 105 - pluginIdentifier is non-empty
+ok 106 - pluginIdentifier
+ok 107 - pluginIdentifier stable across loads
+ok 108 - pluginVersion
+ok 109 - setHost is non-null
+ok 110 - mainEntry is non-null
+ok 111 - kOfxActionLoad
+ok 112 - kOfxActionDescribe
+ok 113 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 114 - descriptor lists the requested context
+ok 115 - descriptor sets a legal render thread safety
+ok 116 - param 'gain' declared
+ok 117 - param 'gain' type
+ok 118 - param 'gainAlpha' declared
+ok 119 - param 'gainAlpha' type
+ok 120 - clip 'Source' declared
+ok 121 - clip 'Output' declared
+ok 122 - kOfxActionCreateInstance
+ok 123 - host publishes the properties a probing plug-in reads
+ok 124 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 125 - identity clip is the source clip
+ok 126 - set param 'gain'
+ok 127 - isIdentity is false once a setting changes the output
+[stage] render
+ok 128 - kOfxImageEffectActionRender
+ok 129 - render diagnostics: the record names the path this run took
+ok 130 - render diagnostics: the record covers the window the host asked for
+ok 131 - render diagnostics: one kernel launch per CUDA render, none on the CPU
+ok 132 - render diagnostics: the plug-in stages no copy and no upload
+ok 133 - render diagnostics: one tile, and no pixel rendered twice
+ok 134 - render diagnostics: the source copy is the window or nothing
+ok 135 - render diagnostics: only the analysis pass allocates on a render
+[stage] host stream
+ok 136 - host stream: the probe render succeeds
+ok 137 - host stream: the render returned without waiting on it
+ok 138 - descriptor declares CPURenderSupported
+ok 139 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 140 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 141 - thumbnail render produces the same frame as a full render
+ok 142 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+ok 143 - label parameter 'device' contains "CUDA_ONLY"
+[stage] compare parameter
+ok 144 - destination is readable
+ok 145 - render applied the parameter value
+ok 146 - alpha is unchanged
+[stage] concurrency
+ok 147 - a second instance can be created
+ok 148 - two instances are live at the same time
+ok 149 - baseline gain on instance 0
+ok 150 - baseline gain on instance 1
+ok 151 - instance 0 accepts its own gain
+ok 152 - instance 1 accepts a different gain
+ok 153 - render instance 0 while instance 1 is alive
+ok 154 - render instance 1 with its own settings
+ok 155 - instance 0 used its own value, not its neighbour's
+ok 156 - instance 1 used its own value, not its neighbour's
+ok 157 - instance for parallel worker 2
+ok 158 - baseline gain on instance 2
+ok 159 - instance for parallel worker 3
+ok 160 - baseline gain on instance 3
+ok 161 - set gain on the instance of parallel worker 0
+ok 162 - set gain on the instance of parallel worker 1
+ok 163 - set gain on the instance of parallel worker 2
+ok 164 - set gain on the instance of parallel worker 3
+ok 165 - concurrent renders produced every record
+ok 166 - every concurrent render returned kOfxStatOK
+ok 167 - every concurrent render produced a readable destination
+ok 168 - concurrent instances kept their own parameter values
+ok 169 - destroy instance 3
+ok 170 - destroy instance 2
+ok 171 - destroy instance 1
+[stage] render at half
+ok 172 - descriptor declares RGBA16F
+ok 173 - set gain for the half pass
+ok 174 - render accepts an RGBA16F image
+ok 175 - destination is readable at half
+ok 176 - the RGBA16F frame is the source times the gain at that depth
+[stage] render at byte
+ok 177 - descriptor declares RGBA8
+ok 178 - set gain for the byte pass
+ok 179 - render accepts an RGBA8 image
+ok 180 - destination is readable at byte
+ok 181 - the RGBA8 frame is the source times the gain at that depth
+ok 182 - baseline render before the rejected window
+ok 183 - render rejects a window outside the source bounds
+ok 184 - destination is unchanged after the rejected render
+ok 185 - baseline render inside the destination bounds
+ok 186 - render rejects a window outside the destination bounds
+ok 187 - destination is unchanged after the rejected render
+ok 188 - kOfxActionDestroyInstance
+[stage] unload
+ok 189 - kOfxActionUnload
+ok 190 - unload cycle completed
+contract_test: 190 checks, 0 skipped, 0 failed
+  host profile: resolve
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 1 - dlopen(Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.minimalcudagain
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - param 'gainAlpha' declared
+ok 24 - param 'gainAlpha' type
+ok 25 - clip 'Source' declared
+ok 26 - clip 'Output' declared
+ok 27 - kOfxActionCreateInstance
+ok 28 - host publishes the properties a probing plug-in reads
+ok 29 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 30 - identity clip is the source clip
+ok 31 - set param 'gain'
+ok 32 - isIdentity is false once a setting changes the output
+[stage] render
+ok 33 - kOfxImageEffectActionRender
+ok 34 - render diagnostics: the record names the path this run took
+ok 35 - render diagnostics: the record covers the window the host asked for
+ok 36 - render diagnostics: one kernel launch per CUDA render, none on the CPU
+ok 37 - render diagnostics: the plug-in stages no copy and no upload
+ok 38 - render diagnostics: one tile, and no pixel rendered twice
+ok 39 - render diagnostics: the source copy is the window or nothing
+ok 40 - render diagnostics: only the analysis pass allocates on a render
+[stage] host stream
+ok 41 - host stream: the probe render succeeds
+ok 42 - host stream: the render returned without waiting on it
+ok 43 - descriptor declares CPURenderSupported
+ok 44 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 45 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 46 - thumbnail render produces the same frame as a full render
+ok 47 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+ok 48 - label parameter 'device' contains "CUDA_ONLY"
+[stage] compare parameter
+ok 49 - destination is readable
+ok 50 - render applied the parameter value
+ok 51 - alpha is unchanged
+[stage] concurrency
+ok 52 - a second instance can be created
+ok 53 - two instances are live at the same time
+ok 54 - baseline gain on instance 0
+ok 55 - baseline gain on instance 1
+ok 56 - instance 0 accepts its own gain
+ok 57 - instance 1 accepts a different gain
+ok 58 - render instance 0 while instance 1 is alive
+ok 59 - render instance 1 with its own settings
+ok 60 - instance 0 used its own value, not its neighbour's
+ok 61 - instance 1 used its own value, not its neighbour's
+ok 62 - instance for parallel worker 2
+ok 63 - baseline gain on instance 2
+ok 64 - instance for parallel worker 3
+ok 65 - baseline gain on instance 3
+ok 66 - set gain on the instance of parallel worker 0
+ok 67 - set gain on the instance of parallel worker 1
+ok 68 - set gain on the instance of parallel worker 2
+ok 69 - set gain on the instance of parallel worker 3
+ok 70 - concurrent renders produced every record
+ok 71 - every concurrent render returned kOfxStatOK
+ok 72 - every concurrent render produced a readable destination
+ok 73 - concurrent instances kept their own parameter values
+ok 74 - destroy instance 3
+ok 75 - destroy instance 2
+ok 76 - destroy instance 1
+[stage] render at half
+ok 77 - descriptor declares RGBA16F
+ok 78 - set gain for the half pass
+ok 79 - render accepts an RGBA16F image
+ok 80 - destination is readable at half
+ok 81 - the RGBA16F frame is the source times the gain at that depth
+[stage] render at byte
+ok 82 - descriptor declares RGBA8
+ok 83 - set gain for the byte pass
+ok 84 - render accepts an RGBA8 image
+ok 85 - destination is readable at byte
+ok 86 - the RGBA8 frame is the source times the gain at that depth
+ok 87 - baseline render before the rejected window
+ok 88 - render rejects a window outside the source bounds
+ok 89 - destination is unchanged after the rejected render
+ok 90 - baseline render inside the destination bounds
+ok 91 - render rejects a window outside the destination bounds
+ok 92 - destination is unchanged after the rejected render
+ok 93 - kOfxActionDestroyInstance
+[stage] unload
+ok 94 - kOfxActionUnload
+ok 95 - unload cycle completed
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 96 - dlopen(Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 97 - OfxGetNumberOfPlugins is exported
+ok 98 - OfxGetPlugin is exported
+ok 99 - OfxGetNumberOfPlugins() >= 1
+ok 100 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 101 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.minimalcudagain
+ok 102 - OfxGetPlugin(0) returns a plug-in
+ok 103 - pluginApi
+ok 104 - apiVersion
+ok 105 - pluginIdentifier is non-empty
+ok 106 - pluginIdentifier
+ok 107 - pluginIdentifier stable across loads
+ok 108 - pluginVersion
+ok 109 - setHost is non-null
+ok 110 - mainEntry is non-null
+ok 111 - kOfxActionLoad
+ok 112 - kOfxActionDescribe
+ok 113 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 114 - descriptor lists the requested context
+ok 115 - descriptor sets a legal render thread safety
+ok 116 - param 'gain' declared
+ok 117 - param 'gain' type
+ok 118 - param 'gainAlpha' declared
+ok 119 - param 'gainAlpha' type
+ok 120 - clip 'Source' declared
+ok 121 - clip 'Output' declared
+ok 122 - kOfxActionCreateInstance
+ok 123 - host publishes the properties a probing plug-in reads
+ok 124 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 125 - identity clip is the source clip
+ok 126 - set param 'gain'
+ok 127 - isIdentity is false once a setting changes the output
+[stage] render
+ok 128 - kOfxImageEffectActionRender
+ok 129 - render diagnostics: the record names the path this run took
+ok 130 - render diagnostics: the record covers the window the host asked for
+ok 131 - render diagnostics: one kernel launch per CUDA render, none on the CPU
+ok 132 - render diagnostics: the plug-in stages no copy and no upload
+ok 133 - render diagnostics: one tile, and no pixel rendered twice
+ok 134 - render diagnostics: the source copy is the window or nothing
+ok 135 - render diagnostics: only the analysis pass allocates on a render
+[stage] host stream
+ok 136 - host stream: the probe render succeeds
+ok 137 - host stream: the render returned without waiting on it
+ok 138 - descriptor declares CPURenderSupported
+ok 139 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 140 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 141 - thumbnail render produces the same frame as a full render
+ok 142 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+ok 143 - label parameter 'device' contains "CUDA_ONLY"
+[stage] compare parameter
+ok 144 - destination is readable
+ok 145 - render applied the parameter value
+ok 146 - alpha is unchanged
+[stage] concurrency
+ok 147 - a second instance can be created
+ok 148 - two instances are live at the same time
+ok 149 - baseline gain on instance 0
+ok 150 - baseline gain on instance 1
+ok 151 - instance 0 accepts its own gain
+ok 152 - instance 1 accepts a different gain
+ok 153 - render instance 0 while instance 1 is alive
+ok 154 - render instance 1 with its own settings
+ok 155 - instance 0 used its own value, not its neighbour's
+ok 156 - instance 1 used its own value, not its neighbour's
+ok 157 - instance for parallel worker 2
+ok 158 - baseline gain on instance 2
+ok 159 - instance for parallel worker 3
+ok 160 - baseline gain on instance 3
+ok 161 - set gain on the instance of parallel worker 0
+ok 162 - set gain on the instance of parallel worker 1
+ok 163 - set gain on the instance of parallel worker 2
+ok 164 - set gain on the instance of parallel worker 3
+ok 165 - concurrent renders produced every record
+ok 166 - every concurrent render returned kOfxStatOK
+ok 167 - every concurrent render produced a readable destination
+ok 168 - concurrent instances kept their own parameter values
+ok 169 - destroy instance 3
+ok 170 - destroy instance 2
+ok 171 - destroy instance 1
+[stage] render at half
+ok 172 - descriptor declares RGBA16F
+ok 173 - set gain for the half pass
+ok 174 - render accepts an RGBA16F image
+ok 175 - destination is readable at half
+ok 176 - the RGBA16F frame is the source times the gain at that depth
+[stage] render at byte
+ok 177 - descriptor declares RGBA8
+ok 178 - set gain for the byte pass
+ok 179 - render accepts an RGBA8 image
+ok 180 - destination is readable at byte
+ok 181 - the RGBA8 frame is the source times the gain at that depth
+ok 182 - baseline render before the rejected window
+ok 183 - render rejects a window outside the source bounds
+ok 184 - destination is unchanged after the rejected render
+ok 185 - baseline render inside the destination bounds
+ok 186 - render rejects a window outside the destination bounds
+ok 187 - destination is unchanged after the rejected render
+ok 188 - kOfxActionDestroyInstance
+[stage] unload
+ok 189 - kOfxActionUnload
+ok 190 - unload cycle completed
+contract_test: 190 checks, 0 skipped, 0 failed
+  host profile: natron
+- host profile: Testkit Fake Host (natron: tiles, background renderer) (natron)
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 1 - dlopen(Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.minimalcudagain
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - param 'gainAlpha' declared
+ok 24 - param 'gainAlpha' type
+ok 25 - clip 'Source' declared
+ok 26 - clip 'Output' declared
+ok 27 - kOfxActionCreateInstance
+ok 28 - host publishes the properties a probing plug-in reads
+ok 29 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 30 - identity clip is the source clip
+ok 31 - set param 'gain'
+ok 32 - isIdentity is false once a setting changes the output
+[stage] render
+ok 33 - kOfxImageEffectActionRender
+ok 34 - render diagnostics: the record names the path this run took
+ok 35 - render diagnostics: the record covers the window the host asked for
+ok 36 - render diagnostics: one kernel launch per CUDA render, none on the CPU
+ok 37 - render diagnostics: the plug-in stages no copy and no upload
+ok 38 - render diagnostics: one tile, and no pixel rendered twice
+ok 39 - render diagnostics: the source copy is the window or nothing
+ok 40 - render diagnostics: only the analysis pass allocates on a render
+[stage] host stream
+ok 41 - host stream: the probe render succeeds
+ok 42 - host stream: the render returned without waiting on it
+ok 43 - descriptor declares CPURenderSupported
+ok 44 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 45 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 46 - thumbnail render produces the same frame as a full render
+ok 47 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+ok 48 - label parameter 'device' contains "CUDA_ONLY"
+[stage] compare parameter
+ok 49 - destination is readable
+ok 50 - render applied the parameter value
+ok 51 - alpha is unchanged
+[stage] concurrency
+ok 52 - a second instance can be created
+ok 53 - two instances are live at the same time
+ok 54 - baseline gain on instance 0
+ok 55 - baseline gain on instance 1
+ok 56 - instance 0 accepts its own gain
+ok 57 - instance 1 accepts a different gain
+ok 58 - render instance 0 while instance 1 is alive
+ok 59 - render instance 1 with its own settings
+ok 60 - instance 0 used its own value, not its neighbour's
+ok 61 - instance 1 used its own value, not its neighbour's
+ok 62 - instance for parallel worker 2
+ok 63 - baseline gain on instance 2
+ok 64 - instance for parallel worker 3
+ok 65 - baseline gain on instance 3
+ok 66 - set gain on the instance of parallel worker 0
+ok 67 - set gain on the instance of parallel worker 1
+ok 68 - set gain on the instance of parallel worker 2
+ok 69 - set gain on the instance of parallel worker 3
+ok 70 - concurrent renders produced every record
+ok 71 - every concurrent render returned kOfxStatOK
+ok 72 - every concurrent render produced a readable destination
+ok 73 - concurrent instances kept their own parameter values
+ok 74 - destroy instance 3
+ok 75 - destroy instance 2
+ok 76 - destroy instance 1
+[stage] render at half
+ok 77 - descriptor declares RGBA16F
+ok 78 - set gain for the half pass
+ok 79 - render accepts an RGBA16F image
+ok 80 - destination is readable at half
+ok 81 - the RGBA16F frame is the source times the gain at that depth
+[stage] render at byte
+ok 82 - descriptor declares RGBA8
+ok 83 - set gain for the byte pass
+ok 84 - render accepts an RGBA8 image
+ok 85 - destination is readable at byte
+ok 86 - the RGBA8 frame is the source times the gain at that depth
+ok 87 - baseline render before the rejected window
+ok 88 - render rejects a window outside the source bounds
+ok 89 - destination is unchanged after the rejected render
+ok 90 - baseline render inside the destination bounds
+ok 91 - render rejects a window outside the destination bounds
+ok 92 - destination is unchanged after the rejected render
+ok 93 - kOfxActionDestroyInstance
+[stage] unload
+ok 94 - kOfxActionUnload
+ok 95 - unload cycle completed
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 96 - dlopen(Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 97 - OfxGetNumberOfPlugins is exported
+ok 98 - OfxGetPlugin is exported
+ok 99 - OfxGetNumberOfPlugins() >= 1
+ok 100 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 101 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.minimalcudagain
+ok 102 - OfxGetPlugin(0) returns a plug-in
+ok 103 - pluginApi
+ok 104 - apiVersion
+ok 105 - pluginIdentifier is non-empty
+ok 106 - pluginIdentifier
+ok 107 - pluginIdentifier stable across loads
+ok 108 - pluginVersion
+ok 109 - setHost is non-null
+ok 110 - mainEntry is non-null
+ok 111 - kOfxActionLoad
+ok 112 - kOfxActionDescribe
+ok 113 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 114 - descriptor lists the requested context
+ok 115 - descriptor sets a legal render thread safety
+ok 116 - param 'gain' declared
+ok 117 - param 'gain' type
+ok 118 - param 'gainAlpha' declared
+ok 119 - param 'gainAlpha' type
+ok 120 - clip 'Source' declared
+ok 121 - clip 'Output' declared
+ok 122 - kOfxActionCreateInstance
+ok 123 - host publishes the properties a probing plug-in reads
+ok 124 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 125 - identity clip is the source clip
+ok 126 - set param 'gain'
+ok 127 - isIdentity is false once a setting changes the output
+[stage] render
+ok 128 - kOfxImageEffectActionRender
+ok 129 - render diagnostics: the record names the path this run took
+ok 130 - render diagnostics: the record covers the window the host asked for
+ok 131 - render diagnostics: one kernel launch per CUDA render, none on the CPU
+ok 132 - render diagnostics: the plug-in stages no copy and no upload
+ok 133 - render diagnostics: one tile, and no pixel rendered twice
+ok 134 - render diagnostics: the source copy is the window or nothing
+ok 135 - render diagnostics: only the analysis pass allocates on a render
+[stage] host stream
+ok 136 - host stream: the probe render succeeds
+ok 137 - host stream: the render returned without waiting on it
+ok 138 - descriptor declares CPURenderSupported
+ok 139 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 140 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 141 - thumbnail render produces the same frame as a full render
+ok 142 - label parameter 'device' = "CUDA_ONLY - no independent CPU work to overlap"
+ok 143 - label parameter 'device' contains "CUDA_ONLY"
+[stage] compare parameter
+ok 144 - destination is readable
+ok 145 - render applied the parameter value
+ok 146 - alpha is unchanged
+[stage] concurrency
+ok 147 - a second instance can be created
+ok 148 - two instances are live at the same time
+ok 149 - baseline gain on instance 0
+ok 150 - baseline gain on instance 1
+ok 151 - instance 0 accepts its own gain
+ok 152 - instance 1 accepts a different gain
+ok 153 - render instance 0 while instance 1 is alive
+ok 154 - render instance 1 with its own settings
+ok 155 - instance 0 used its own value, not its neighbour's
+ok 156 - instance 1 used its own value, not its neighbour's
+ok 157 - instance for parallel worker 2
+ok 158 - baseline gain on instance 2
+ok 159 - instance for parallel worker 3
+ok 160 - baseline gain on instance 3
+ok 161 - set gain on the instance of parallel worker 0
+ok 162 - set gain on the instance of parallel worker 1
+ok 163 - set gain on the instance of parallel worker 2
+ok 164 - set gain on the instance of parallel worker 3
+ok 165 - concurrent renders produced every record
+ok 166 - every concurrent render returned kOfxStatOK
+ok 167 - every concurrent render produced a readable destination
+ok 168 - concurrent instances kept their own parameter values
+ok 169 - destroy instance 3
+ok 170 - destroy instance 2
+ok 171 - destroy instance 1
+[stage] render at half
+ok 172 - descriptor declares RGBA16F
+ok 173 - set gain for the half pass
+ok 174 - render accepts an RGBA16F image
+ok 175 - destination is readable at half
+ok 176 - the RGBA16F frame is the source times the gain at that depth
+[stage] render at byte
+ok 177 - descriptor declares RGBA8
+ok 178 - set gain for the byte pass
+ok 179 - render accepts an RGBA8 image
+ok 180 - destination is readable at byte
+ok 181 - the RGBA8 frame is the source times the gain at that depth
+ok 182 - baseline render before the rejected window
+ok 183 - render rejects a window outside the source bounds
+ok 184 - destination is unchanged after the rejected render
+ok 185 - baseline render inside the destination bounds
+ok 186 - render rejects a window outside the destination bounds
+ok 187 - destination is unchanged after the rejected render
+ok 188 - kOfxActionDestroyInstance
+[stage] unload
+ok 189 - kOfxActionUnload
+ok 190 - unload cycle completed
+contract_test: 190 checks, 0 skipped, 0 failed
+  hybrid: auto, analysis pass on (1920x1080, --set analyse=1)
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 1 - dlopen(Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.minimalcudagain
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - param 'gainAlpha' declared
+ok 24 - param 'gainAlpha' type
+ok 25 - param 'analyse' declared
+ok 26 - param 'analyse' type
+ok 27 - clip 'Source' declared
+ok 28 - clip 'Output' declared
+ok 29 - kOfxActionCreateInstance
+ok 30 - host publishes the properties a probing plug-in reads
+ok 31 - set param 'gain'
+ok 32 - set param 'analyse'
+[stage] render
+ok 33 - kOfxImageEffectActionRender
+ok 34 - render diagnostics: the record names the path this run took
+ok 35 - render diagnostics: the record covers the window the host asked for
+ok 36 - render diagnostics: one kernel launch per CUDA render, none on the CPU
+ok 37 - render diagnostics: the plug-in stages no copy and no upload
+ok 38 - render diagnostics: one tile, and no pixel rendered twice
+ok 39 - render diagnostics: the source copy is the window or nothing
+ok 40 - render diagnostics: only the analysis pass allocates on a render
+[stage] buffer reuse
+ok 41 - buffer reuse: the second render succeeds
+ok 42 - buffer reuse: the second render made no new allocation
+ok 43 - buffer reuse: the second render still launched the kernel
+ok 44 - buffer reuse: the second render produced the same frame
+skip 1 - host stream: the probe (NOT RUN: the analysis pass orders its copy after the host's queued work)
+ok 45 - descriptor declares CPURenderSupported
+ok 46 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 47 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 48 - thumbnail render produces the same frame as a full render
+ok 49 - label parameter 'device' = "CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 10.4 ms, mean 0.250 0.500 0.750 1.000, min 0.250, max 0.250, 2073600 p..."
+ok 50 - label parameter 'device' contains "CPU_CUDA_HYBRID"
+[stage] concurrency
+ok 51 - a second instance can be created
+ok 52 - two instances are live at the same time
+ok 53 - baseline gain on instance 0
+ok 54 - baseline analyse on instance 0
+ok 55 - baseline gain on instance 1
+ok 56 - baseline analyse on instance 1
+ok 57 - render instance 0 while instance 1 is alive
+ok 58 - render instance 1 with its own settings
+ok 59 - two instances with identical settings produce identical pixels
+ok 60 - instance for parallel worker 2
+ok 61 - baseline gain on instance 2
+ok 62 - baseline analyse on instance 2
+ok 63 - instance for parallel worker 3
+ok 64 - baseline gain on instance 3
+ok 65 - baseline analyse on instance 3
+ok 66 - concurrent renders produced every record
+ok 67 - every concurrent render returned kOfxStatOK
+ok 68 - every concurrent render produced a readable destination
+ok 69 - concurrent renders with identical settings are identical
+ok 70 - destroy instance 3
+ok 71 - destroy instance 2
+ok 72 - destroy instance 1
+ok 73 - kOfxActionDestroyInstance
+[stage] unload
+ok 74 - kOfxActionUnload
+ok 75 - unload cycle completed
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 76 - dlopen(Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 77 - OfxGetNumberOfPlugins is exported
+ok 78 - OfxGetPlugin is exported
+ok 79 - OfxGetNumberOfPlugins() >= 1
+ok 80 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 81 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.minimalcudagain
+ok 82 - OfxGetPlugin(0) returns a plug-in
+ok 83 - pluginApi
+ok 84 - apiVersion
+ok 85 - pluginIdentifier is non-empty
+ok 86 - pluginIdentifier
+ok 87 - pluginIdentifier stable across loads
+ok 88 - pluginVersion
+ok 89 - setHost is non-null
+ok 90 - mainEntry is non-null
+ok 91 - kOfxActionLoad
+ok 92 - kOfxActionDescribe
+ok 93 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 94 - descriptor lists the requested context
+ok 95 - descriptor sets a legal render thread safety
+ok 96 - param 'gain' declared
+ok 97 - param 'gain' type
+ok 98 - param 'gainAlpha' declared
+ok 99 - param 'gainAlpha' type
+ok 100 - param 'analyse' declared
+ok 101 - param 'analyse' type
+ok 102 - clip 'Source' declared
+ok 103 - clip 'Output' declared
+ok 104 - kOfxActionCreateInstance
+ok 105 - host publishes the properties a probing plug-in reads
+ok 106 - set param 'gain'
+ok 107 - set param 'analyse'
+[stage] render
+ok 108 - kOfxImageEffectActionRender
+ok 109 - render diagnostics: the record names the path this run took
+ok 110 - render diagnostics: the record covers the window the host asked for
+ok 111 - render diagnostics: one kernel launch per CUDA render, none on the CPU
+ok 112 - render diagnostics: the plug-in stages no copy and no upload
+ok 113 - render diagnostics: one tile, and no pixel rendered twice
+ok 114 - render diagnostics: the source copy is the window or nothing
+ok 115 - render diagnostics: only the analysis pass allocates on a render
+[stage] buffer reuse
+ok 116 - buffer reuse: the second render succeeds
+ok 117 - buffer reuse: the second render made no new allocation
+ok 118 - buffer reuse: the second render still launched the kernel
+ok 119 - buffer reuse: the second render produced the same frame
+skip 2 - host stream: the probe (NOT RUN: the analysis pass orders its copy after the host's queued work)
+ok 120 - descriptor declares CPURenderSupported
+ok 121 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 122 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 123 - thumbnail render produces the same frame as a full render
+ok 124 - label parameter 'device' = "CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 11.0 ms, mean 0.250 0.500 0.750 1.000, min 0.250, max 0.250, 2073600 p..."
+ok 125 - label parameter 'device' contains "CPU_CUDA_HYBRID"
+[stage] concurrency
+ok 126 - a second instance can be created
+ok 127 - two instances are live at the same time
+ok 128 - baseline gain on instance 0
+ok 129 - baseline analyse on instance 0
+ok 130 - baseline gain on instance 1
+ok 131 - baseline analyse on instance 1
+ok 132 - render instance 0 while instance 1 is alive
+ok 133 - render instance 1 with its own settings
+ok 134 - two instances with identical settings produce identical pixels
+ok 135 - instance for parallel worker 2
+ok 136 - baseline gain on instance 2
+ok 137 - baseline analyse on instance 2
+ok 138 - instance for parallel worker 3
+ok 139 - baseline gain on instance 3
+ok 140 - baseline analyse on instance 3
+ok 141 - concurrent renders produced every record
+ok 142 - every concurrent render returned kOfxStatOK
+ok 143 - every concurrent render produced a readable destination
+ok 144 - concurrent renders with identical settings are identical
+ok 145 - destroy instance 3
+ok 146 - destroy instance 2
+ok 147 - destroy instance 1
+ok 148 - kOfxActionDestroyInstance
+[stage] unload
+ok 149 - kOfxActionUnload
+ok 150 - unload cycle completed
+contract_test: 150 checks, 2 skipped, 0 failed
+  host profile: resolve, OFXPLUGIN_GPU_MODE=gpux (unrecognised)
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.minimalcudagain
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - param 'gainAlpha' declared
+ok 24 - param 'gainAlpha' type
+ok 25 - clip 'Source' declared
+ok 26 - clip 'Output' declared
+ok 27 - kOfxActionCreateInstance
+ok 28 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 29 - kOfxImageEffectActionRender
+ok 30 - render diagnostics: the record names the path this run took
+ok 31 - render diagnostics: the record covers the window the host asked for
+ok 32 - render diagnostics: one kernel launch per CUDA render, none on the CPU
+ok 33 - render diagnostics: the plug-in stages no copy and no upload
+ok 34 - render diagnostics: one tile, and no pixel rendered twice
+ok 35 - render diagnostics: the source copy is the window or nothing
+ok 36 - render diagnostics: only the analysis pass allocates on a render
+ok 37 - descriptor declares CPURenderSupported
+ok 38 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 39 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 40 - thumbnail render produces the same frame as a full render
+ok 41 - label parameter 'device' = "CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers; OFXPLUGIN_GPU_MODE='gpux' is not auto|cpu|cuda|hybrid"
+ok 42 - label parameter 'device' contains "OFXPLUGIN_GPU_MODE='gpux' is not auto|cpu|cuda|hybrid"
+[stage] concurrency
+ok 43 - a second instance can be created
+ok 44 - two instances are live at the same time
+ok 45 - render instance 0 while instance 1 is alive
+ok 46 - render instance 1 with its own settings
+ok 47 - two instances with identical settings produce identical pixels
+ok 48 - instance for parallel worker 2
+ok 49 - instance for parallel worker 3
+ok 50 - concurrent renders produced every record
+ok 51 - every concurrent render returned kOfxStatOK
+ok 52 - every concurrent render produced a readable destination
+ok 53 - concurrent renders with identical settings are identical
+ok 54 - destroy instance 3
+ok 55 - destroy instance 2
+ok 56 - destroy instance 1
+ok 57 - kOfxActionDestroyInstance
+[stage] unload
+ok 58 - kOfxActionUnload
+ok 59 - unload cycle completed
+ok 60 - dlopen(Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 61 - OfxGetNumberOfPlugins is exported
+ok 62 - OfxGetPlugin is exported
+ok 63 - OfxGetNumberOfPlugins() >= 1
+ok 64 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 65 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.minimalcudagain
+ok 66 - OfxGetPlugin(0) returns a plug-in
+ok 67 - pluginApi
+ok 68 - apiVersion
+ok 69 - pluginIdentifier is non-empty
+ok 70 - pluginIdentifier
+ok 71 - pluginIdentifier stable across loads
+ok 72 - pluginVersion
+ok 73 - setHost is non-null
+ok 74 - mainEntry is non-null
+ok 75 - kOfxActionLoad
+ok 76 - kOfxActionDescribe
+ok 77 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 78 - descriptor lists the requested context
+ok 79 - descriptor sets a legal render thread safety
+ok 80 - param 'gain' declared
+ok 81 - param 'gain' type
+ok 82 - param 'gainAlpha' declared
+ok 83 - param 'gainAlpha' type
+ok 84 - clip 'Source' declared
+ok 85 - clip 'Output' declared
+ok 86 - kOfxActionCreateInstance
+ok 87 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 88 - kOfxImageEffectActionRender
+ok 89 - render diagnostics: the record names the path this run took
+ok 90 - render diagnostics: the record covers the window the host asked for
+ok 91 - render diagnostics: one kernel launch per CUDA render, none on the CPU
+ok 92 - render diagnostics: the plug-in stages no copy and no upload
+ok 93 - render diagnostics: one tile, and no pixel rendered twice
+ok 94 - render diagnostics: the source copy is the window or nothing
+ok 95 - render diagnostics: only the analysis pass allocates on a render
+ok 96 - descriptor declares CPURenderSupported
+ok 97 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 98 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 99 - thumbnail render produces the same frame as a full render
+ok 100 - label parameter 'device' = "CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers; OFXPLUGIN_GPU_MODE='gpux' is not auto|cpu|cuda|hybrid"
+ok 101 - label parameter 'device' contains "OFXPLUGIN_GPU_MODE='gpux' is not auto|cpu|cuda|hybrid"
+[stage] concurrency
+ok 102 - a second instance can be created
+ok 103 - two instances are live at the same time
+ok 104 - render instance 0 while instance 1 is alive
+ok 105 - render instance 1 with its own settings
+ok 106 - two instances with identical settings produce identical pixels
+ok 107 - instance for parallel worker 2
+ok 108 - instance for parallel worker 3
+ok 109 - concurrent renders produced every record
+ok 110 - every concurrent render returned kOfxStatOK
+ok 111 - every concurrent render produced a readable destination
+ok 112 - concurrent renders with identical settings are identical
+ok 113 - destroy instance 3
+ok 114 - destroy instance 2
+ok 115 - destroy instance 1
+ok 116 - kOfxActionDestroyInstance
+[stage] unload
+ok 117 - kOfxActionUnload
+ok 118 - unload cycle completed
+contract_test: 118 checks, 0 skipped, 0 failed
+
+== [4/5] host-stream negative control (the twin that waits) ==
+[build] CUDA toolkit: C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.0
+[build] generator: Ninja (no NVIDIA build customisations for the installed Visual Studio)
+Microsoft (R) C/C++-Optimierungscompiler Version 19.44.35224 fÅr x64
+-- OpenFX SDK: ab779510b265 from 'Z:/Tools-DEV/OFXPluginDeveloper_Local/.ofx-ref'
+-- CUDA architectures: 75;80;86;89;90;100;120 (default list)
+-- Default gain: 1.0
+-- Analysis default: 0
+-- OFX plugin : MinimalCudaGain (CUDA ON)
+-- Bundle     : Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams-sync-twin/bundle/MinimalCudaGain.ofx.bundle
+-- Configuring done (2.8s)
+-- Generating done (0.1s)
+-- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams-sync-twin
+[0/2] Re-checking globbed directories...
+[1/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsLog.cpp.obj
+[2/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsMultiThread.cpp.obj
+[3/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsPropertyValidation.cpp.obj
+[4/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsCore.cpp.obj
+[5/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsProperty.cpp.obj
+[6/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsInteract.cpp.obj
+[7/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\src\Plugin.cpp.obj
+[8/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\Z_\Tools-DEV\OFXPluginDeveloper_Local\.ofx-ref\Support\Library\ofxsParams.cpp.obj
+[9/11] Building CUDA object CMakeFiles\MinimalCudaGain.dir\src\Kernel.cu.obj
+Kernel.cu
+tmpxft_00006408_00000000-7_Kernel.compute_120.cudafe1.cpp
+[10/11] Building CXX object CMakeFiles\MinimalCudaGain.dir\ofx-entry\ofxsImageEffect-guarded.cpp.obj
+[11/11] Linking CXX shared module bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx
+
+Bundle: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams-sync-twin\bundle\MinimalCudaGain.ofx.bundle
+MinimalCudaGain.ofx
+  CUDA path: compiled in (device code is in the image; see the imports below)
+  layout: MinimalCudaGain.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.44.35207\bin\HostX64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents (allowed: KERNEL32.dll MSVCP140*.dll VCRUNTIME140*.dll api-ms-win-*.dll ucrtbase.dll onnxruntime*.dll cudart64_*.dll nvinfer*.dll cublas*.dll cudnn*.dll cufft*.dll):
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-filesystem-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-math-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+  cuobjdump: C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.0\bin\cuobjdump.exe
+  device code: 7 cubin(s)
+  twin caught: the probe failed a render that waits on the host's stream
+
+
+== [5/5] execution-mode gates (no GPU needed) ==
+  label: CUDA_ONLY - CUDA_ONLY requested
+  label: CUDA_ONLY - no independent CPU work to overlap
+  label: CPU_ONLY - the host did not set kOfxImageEffectPropCudaEnabled, so the pixels are host pointers
+  label: CUDA_ONLY - CUDA_ONLY requested; OFXPLUGIN_GPU_MODE='gpux' is not auto|cpu|cuda|hybrid
+execution_mode_test: 38 cases, 0 failed
+all Windows checks passed

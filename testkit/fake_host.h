@@ -303,6 +303,24 @@ public:
   // Also supply kOfxImageEffectPropCudaStream, so the "host stream vs own
   // stream" half of the stream contract has a run behind it. Needs setCuda.
   bool setCudaStream(bool on);
+  // The half of the stream contract a host cannot read from the pixels (backlog
+  // row 129): with a stream supplied, a render that waits on it - a stream, a
+  // device or an event synchronisation - is a violation, and the frame is correct
+  // either way. armStreamSyncProbe() queues device work on that stream that takes
+  // milliseconds, before every render that follows it, and render() samples
+  // right after the plug-in returns whether the work had already completed.
+  // hostStreamSynchronised() answers true when it had, which is the only way a
+  // returning render can see that work done. False when there is no stream or no
+  // device memory for the probe, so a harness reports that it did not run
+  // instead of counting it as a pass.
+  bool armStreamSyncProbe();
+  bool hostStreamSyncProbeArmed() const;
+  bool hostStreamSynchronised() const;
+  int hostStreamSyncProbeQueued() const;
+  // The CUDA status of the sample, and how long the render took, for a failing
+  // check that names both.
+  int hostStreamSyncProbeQuery() const;
+  double hostStreamSyncProbeMs() const;
   // The device the harness is using, for the log line a run prints.
   const char* cudaDeviceName() const;
   // Hands every device buffer and the stream back. releaseDeviceMemory() is

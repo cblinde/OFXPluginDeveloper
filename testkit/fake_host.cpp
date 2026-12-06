@@ -16,6 +16,8 @@
 
 #include "cl_host.h"
 
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -537,6 +539,17 @@ struct Impl {
   // pixel is read: one event, reused, because a host that renders in a loop would
   // otherwise create one per frame.
   void* cudaWaitEvent = nullptr;
+  // The host-stream probe (backlog row 129). streamProbeOn is set once and the
+  // work is re-queued before every render, because the host's own readback drains
+  // the stream after each one. The scratch buffer carries that work - no pixel is
+  // read from it and none is written into the frame.
+  bool streamProbeOn = false;
+  bool streamProbeChecked = false;
+  std::atomic<bool> streamProbeWaited{false};
+  int streamProbeQueued = 0;
+  int streamProbeQuery = -1;
+  double streamProbeMs = 0.0;
+  void* streamProbeScratch = nullptr;
 
   std::vector<std::string> messages;
 
@@ -618,6 +631,11 @@ void releaseDeviceMirrors(Impl* impl) {
     cudaStreamDestroy(static_cast<cudaStream_t>(impl->cudaStream));
     impl->cudaStream = nullptr;
   }
+  if (impl->streamProbeScratch != nullptr) {
+    cudaFree(impl->streamProbeScratch);
+    impl->streamProbeScratch = nullptr;
+  }
+  impl->streamProbeOn = false;
 #endif
   releaseCudaMirror(impl->srcImage);
   releaseCudaMirror(impl->dstImage);
@@ -2051,6 +2069,36 @@ OfxStatus FakeHost::isIdentity(double time, const OfxRectI& window, std::string*
   return st;
 }
 
+#if defined(OFXPLUGIN_WITH_CUDA)
+namespace {
+/// 256 MiB written 32 times: 8 GiB of queued device traffic, about 26 ms at the
+/// write rate the 3060 answers with (references/cuda-streams-and-memory.md section
+/// 4) against a warm render of a 1080p frame, which is well under a millisecond.
+/// The harness renders once before arming the probe, so the margin is against that
+/// warm render and not against the first launch, which initialises the context and
+/// loads the module: measured at 428 ms, and the reason 4 GiB queued before a
+/// first render was already drained when it returned.
+constexpr std::size_t kStreamProbeBytes = 256u * 1024u * 1024u;
+constexpr int kStreamProbeWrites = 32;
+
+/// Queues the probe's work on the host's stream, behind everything the host
+/// already queued there and in front of the kernel the plug-in is about to launch.
+/// A plug-in that waits on the stream then has to wait for this as well.
+int enqueueStreamProbeWork(Impl* impl) {
+  if (impl->cudaStream == nullptr || impl->streamProbeScratch == nullptr) return 0;
+  cudaStream_t stream = static_cast<cudaStream_t>(impl->cudaStream);
+  int queued = 0;
+  for (int i = 0; i < kStreamProbeWrites; ++i) {
+    if (cudaMemsetAsync(impl->streamProbeScratch, i, kStreamProbeBytes, stream) != cudaSuccess) {
+      break;
+    }
+    ++queued;
+  }
+  return queued;
+}
+} // namespace
+#endif
+
 OfxStatus FakeHost::render(double time, const OfxRectI& window) {
   PropSet inArgs;
   PropSet outArgs;
@@ -2072,7 +2120,29 @@ OfxStatus FakeHost::render(double time, const OfxRectI& window) {
   tlsClDstWritten = false;
   fillTimeArgs(&inArgs, time, window);
   setInt(&inArgs, kOfxPropIsInteractive, 0, 0);
+#if defined(OFXPLUGIN_WITH_CUDA)
+  // The probe is queued, not sampled, before the call: the work it leaves on the
+  // host's stream is what an early return is measured against (row 129). One
+  // render per arming carries it, and the harness arms the probe only after a
+  // render, so the context and the module are already warm.
+  const bool probeThisRender = impl_->streamProbeOn && !impl_->streamProbeChecked;
+  if (probeThisRender) impl_->streamProbeQueued = enqueueStreamProbeWork(impl_);
+  const auto probeStart = std::chrono::steady_clock::now();
+#endif
   const OfxStatus st = mainEntry(kOfxImageEffectActionRender, &outArgs, &inArgs);
+#if defined(OFXPLUGIN_WITH_CUDA)
+  // Sampled here, before readBackCuda() drains the stream: a plug-in that waited
+  // on the host's stream itself has already completed the probe's 8 GiB by now.
+  if (probeThisRender) {
+    const cudaError_t query = cudaStreamQuery(static_cast<cudaStream_t>(impl_->cudaStream));
+    impl_->streamProbeWaited = query == cudaSuccess;
+    impl_->streamProbeQuery = static_cast<int>(query);
+    impl_->streamProbeMs = std::chrono::duration<double, std::milli>(
+                               std::chrono::steady_clock::now() - probeStart)
+                               .count();
+    impl_->streamProbeChecked = true;
+  }
+#endif
   if (impl_->cudaOn) readBackCuda();
   if (impl_->clOn) readBackOpenCL();
   // After every render, before any check reads the pixels: a write past the
@@ -2399,6 +2469,30 @@ bool FakeHost::setCudaStream(bool on) {
   return true;
 }
 
+bool FakeHost::armStreamSyncProbe() {
+  if (impl_->cudaStream == nullptr) return false;
+  if (impl_->streamProbeScratch == nullptr) {
+    void* scratch = nullptr;
+    if (cudaMalloc(&scratch, kStreamProbeBytes) != cudaSuccess) return false;
+    impl_->streamProbeScratch = scratch;
+  }
+  impl_->streamProbeOn = true;
+  impl_->streamProbeChecked = false;
+  impl_->streamProbeWaited = false;
+  impl_->streamProbeQueued = 0;
+  return true;
+}
+
+bool FakeHost::hostStreamSyncProbeArmed() const { return impl_->streamProbeOn; }
+
+int FakeHost::hostStreamSyncProbeQueued() const { return impl_->streamProbeQueued; }
+
+int FakeHost::hostStreamSyncProbeQuery() const { return impl_->streamProbeQuery; }
+
+double FakeHost::hostStreamSyncProbeMs() const { return impl_->streamProbeMs; }
+
+bool FakeHost::hostStreamSynchronised() const { return impl_->streamProbeWaited; }
+
 const char* FakeHost::cudaDeviceName() const {
   // A fixed buffer, so the caller can print it after this object is gone from the
   // stack frame: the name belongs to the device, not to this host.
@@ -2416,6 +2510,12 @@ const char* FakeHost::cudaDeviceName() const {
 bool FakeHost::setCuda(bool) { return false; }
 bool FakeHost::cudaEnabled() const { return false; }
 bool FakeHost::setCudaStream(bool) { return false; }
+bool FakeHost::armStreamSyncProbe() { return false; }
+bool FakeHost::hostStreamSyncProbeArmed() const { return false; }
+int FakeHost::hostStreamSyncProbeQueued() const { return 0; }
+int FakeHost::hostStreamSyncProbeQuery() const { return -1; }
+double FakeHost::hostStreamSyncProbeMs() const { return 0.0; }
+bool FakeHost::hostStreamSynchronised() const { return false; }
 const char* FakeHost::cudaDeviceName() const { return "no CUDA in this build"; }
 #endif
 

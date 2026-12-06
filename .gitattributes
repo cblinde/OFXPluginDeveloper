@@ -2,3 +2,8 @@
 # packaging-and-install.md section 2). A CRLF checkout would change it, so this
 # text keeps LF everywhere and the number stays reproducible.
 templates/onnx-inference-ofx/licenses/LICENSE text eol=lf
+
+# Batch files are checked out with CRLF, and build.bat is committed with it too.
+# Without this, git's whitespace check reads that CR as trailing whitespace and
+# every edit to a .bat file fails `git diff --check` for its line endings.
+*.bat whitespace=cr-at-eol

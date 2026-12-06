@@ -157,6 +157,11 @@ rem toolset for the .cu compile: a job that called cmake itself would lose that 
 rem (see the MSVC version guard in CMakeLists.txt). Unset means OFF, which is the
 rem developer default.
 if defined OFXPLUGIN_REQUIRE_ALL set "EXTRA=%EXTRA% -DOFXPLUGIN_REQUIRE_ALL=%OFXPLUGIN_REQUIRE_ALL%"
+rem The row-129 negative control, forwarded like REQUIRE_ALL: the twin is this
+rem template compiled with render() waiting on the host's stream, so the contract
+rem probe has something to catch. Unset means OFF, which is the developer default
+rem and the bundle a host is meant to load.
+if defined OFXPLUGIN_SYNC_HOST_STREAM set "EXTRA=%EXTRA% -DOFXPLUGIN_SYNC_HOST_STREAM=%OFXPLUGIN_SYNC_HOST_STREAM%"
 
 rem ---- pick a toolchain that can actually compile a .cu ----------------------
 rem A Visual Studio generator compiles CUDA only through NVIDIA's MSBuild build

@@ -119,6 +119,38 @@ With a host stream, your kernel is ordered after everything the host enqueued on
 that stream before the render call, and the host's later reads are ordered after
 your kernel. You may **not** assume anything about work on *other* streams.
 
+### 2026-12-06: how "returned without waiting" is checked
+
+A host cannot see a `cudaStreamSynchronize` in the pixels: a render that waits
+produces the same frame as one that does not, only later. The contract harness
+therefore hands the plug-in work it could not have finished by returning:
+`FakeHost::armStreamSyncProbe()` queues 8 GiB of device writes on the host's
+stream before the next render, and `FakeHost::render` samples
+`cudaStreamQuery` right after the plug-in returns and before the harness drains
+the stream. Work complete at that point means the plug-in waited.
+
+Three details decide whether that reading is the contract or a coincidence:
+
+- **It is the second render on the instance.** The first launch initialises the
+  context and loads the module - measured here at **428 ms** - against which the
+  queued work completes on its own.
+- **The probe is armed once per cycle, and one render carries it.** The harness's
+  own readback drains the stream after every render, so a probe re-armed per
+  render would compare against work the previous drain already finished.
+- **A hybrid run is not probed.** The analysis copy is ordered after the host's
+  queued work through an event, so the plug-in waits for that work by design; the
+  run reports a `skip` by name rather than reading its own design as a fault.
+
+The failing twin is this same template compiled with
+`-DOFXPLUGIN_SYNC_HOST_STREAM=ON`, whose `render` calls `WaitForHostStream()`:
+`test/run-tests.bat`'s `[4/5]` builds it into `build-sync-twin` and requires the
+probe to fail it. Recorded runs: **190 checks, 0 skipped, 0 failed** per host
+profile, hybrid **150 checks, 2 skipped**, the twin caught after 32 queued writes
+([`run.log`](../evidence/2026-12-06-host-stream/run.log),
+[`twin.log`](../evidence/2026-12-06-host-stream/twin.log)).
+`test/gpu-kernel-test.cu`'s `[2b/6]` checks the same contract one layer down, at
+the launcher.
+
 ### NVTX, so the profiler can see you
 
 Wrap the launch in an NVTX range so the render shows up as a named band in Nsight

@@ -7,6 +7,11 @@ set(PLUGIN_BUNDLE "${PLUGIN_TARGET}.ofx.bundle")
 
 option(OFXPLUGIN_ENABLE_CUDA "Compile the CUDA render path (requires the CUDA Toolkit)" ON)
 option(OFXPLUGIN_CUDA_STATIC_RUNTIME "Link cudart statically instead of dynamically" OFF)
+# The failing twin of backlog row 129: a build whose render() waits on the host's
+# stream, which the spec forbids and the contract harness's probe must catch. It is
+# not a shipping configuration - the default build has no such line compiled in.
+option(OFXPLUGIN_SYNC_HOST_STREAM
+  "Negative control: make render() wait on the host's stream, so the contract probe must catch it" OFF)
 
 # ---------------------------------------------------------------------------
 # Release builds: fail instead of skipping
@@ -430,6 +435,9 @@ file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/bundle/${PLUGIN_BUNDLE}/Contents/Resour
 if(OFXPLUGIN_ENABLE_CUDA)
   target_sources(${PLUGIN_TARGET} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/Kernel.cu")
   target_compile_definitions(${PLUGIN_TARGET} PRIVATE OFXPLUGIN_WITH_CUDA=1)
+  if(OFXPLUGIN_SYNC_HOST_STREAM)
+    target_compile_definitions(${PLUGIN_TARGET} PRIVATE OFXPLUGIN_SYNC_HOST_STREAM=1)
+  endif()
   # CUDA::cudart_static carries its own interface link dependencies (dl, rt,
   # pthread on Linux), so no manual -lpthread is needed here. Static linking is
   # opt-in because it duplicates the runtime the host already ships, which is

@@ -1,0 +1,45 @@
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+host: device pointers on a stream the host created (NVIDIA GeForce RTX 3060)
+ok 1 - dlopen(Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-cuda-streams-sync-twin\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.minimalcudagain
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - param 'gainAlpha' declared
+ok 24 - param 'gainAlpha' type
+ok 25 - clip 'Source' declared
+ok 26 - clip 'Output' declared
+ok 27 - kOfxActionCreateInstance
+ok 28 - host publishes the properties a probing plug-in reads
+ok 29 - set param 'gain'
+[stage] render
+ok 30 - kOfxImageEffectActionRender
+ok 31 - render diagnostics: the record names the path this run took
+ok 32 - render diagnostics: the record covers the window the host asked for
+ok 33 - render diagnostics: one kernel launch per CUDA render, none on the CPU
+ok 34 - render diagnostics: the plug-in stages no copy and no upload
+ok 35 - render diagnostics: one tile, and no pixel rendered twice
+ok 36 - render diagnostics: the source copy is the window or nothing
+ok 37 - render diagnostics: only the analysis pass allocates on a render
+[stage] host stream
+ok 38 - host stream: the probe render succeeds
+FAIL host stream: the render returned without waiting on it: the render synchronised the host's stream after 32 queued write(s), query status 0 after 33.220700 ms
+contract_test: 39 checks, 0 skipped, 1 failed
