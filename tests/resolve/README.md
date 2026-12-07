@@ -386,12 +386,13 @@ the bound are two statements, not one.
 the three paths that were already measured: a case is a bundle, an effect and one
 frame - exactly what `poc.py` renders - and the matrix adds a list of cases, a run
 per case, a comparison between two renders, and results a machine can read. The
-two cases are in `cases.json`:
+three cases are in `cases.json`:
 
 | Case | Bundle | Effect |
 |---|---|---|
 | `reference-cpu` | `templates/minimal-ofx` at gain 2.0 | `Reference Gain` |
 | `cuda-gpu` | `templates/minimal-cuda-ofx` at gain 2.0, `sm_86` | `Minimal CUDA Gain` |
+| `opencl-own-device` | `templates/minimal-opencl-ofx` at gain 2.0 | `OpenCL Gain` |
 
 The CPU/GPU comparison is byte-based and carries a written bound in
 `matrix.py`: `CPU_GPU_TOLERANCE` allows a maximum pixel difference of **1** code
@@ -447,6 +448,23 @@ Exit 0, four test cases in `junit.xml` with no failure. Evidence:
 [`index.html`](../../evidence/2026-12-05-windows/resolve-21.2.1.7/matrix/index.html),
 and the run's own log
 ([`matrix-run.log`](../../evidence/2026-12-05-windows/resolve-21.2.1.7/matrix-run.log)).
+
+**Run, 2026-12-07.** The same host, re-run after `parity.py` became the one
+tolerance table (row 131), with all three cases: `reference-cpu` passed in 73.2 s,
+`cuda-gpu` in 68.8 s and `opencl-own-device` in 58.3 s (209.3 s in all), and each
+device case was compared with `reference-cpu` under `host-byte` - `mae 0.0`,
+`max 0` in R, G, B and A over 8,294,400 bytes, and the same against the source
+times two. All nine renders of each case declared their path (CUDA on the host's
+stream; OpenCL `opencl=0 queue=null` on the plug-in's own device; one `288x162`
+analysis window among eight 1920x1080 frames). Five test cases in `junit.xml`
+with no failure, exit 0. The cases now carry `"gui": true`: `-nogui` stopped
+answering on this machine between attempts (the host log's `Failed to connect to
+script server`), and the UI start this README already documents connected at
+once. Evidence: [`matrix-run.log`](../../evidence/2026-12-07-matrix/matrix-run.log),
+[`matrix.json`](../../evidence/2026-12-07-matrix/matrix.json),
+[`junit.xml`](../../evidence/2026-12-07-matrix/junit.xml),
+[`index.html`](../../evidence/2026-12-07-matrix/index.html), and each case's
+`report.json`, `path.log`, `run.log` and frame in `matrix/cases/<id>/`.
 
 ## What is not here yet
 

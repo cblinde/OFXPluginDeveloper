@@ -6,7 +6,8 @@
     "effect": "Reference Gain",
     "expect_gain": 2.0,
     "expect": "1920x1080",
-    "path_log": false
+    "path_log": false,
+    "gui": true
   },
   {
     "id": "cuda-gpu",
@@ -15,7 +16,8 @@
     "effect": "Minimal CUDA Gain",
     "expect_gain": 2.0,
     "expect": "1920x1080",
-    "path_log": true
+    "path_log": true,
+    "gui": true
   },
   {
     "id": "opencl-own-device",
@@ -24,6 +26,7 @@
     "effect": "OpenCL Gain",
     "expect_gain": 2.0,
     "expect": "1920x1080",
-    "path_log": true
+    "path_log": true,
+    "gui": true
   }
 ]

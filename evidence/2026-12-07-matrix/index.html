@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: BSD-3-Clause -->
+<html lang="en"><head><meta charset="utf-8"><title>Resolve matrix</title>
+<style>body{font-family:system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:.4rem;text-align:left}
+.pass{color:#075}.fail{color:#b00}</style></head><body>
+<h1>Resolve regression matrix</h1>
+<p>2026-12-07T16:24:16+00:00, 209.3 s, 5 case(s).</p>
+<p><strong>CPU vs device:</strong> pass - tolerance max pixel 1 / mae 0.05, channel by channel; no problems</p><ul><li><strong>cuda-gpu</strong> pass - max 0.0 / mae 0.0 against the CPU frame; 0 against the source times 2.0; no problems</li><ul><li>R: max 0, mae 0</li><li>G: max 0, mae 0</li><li>B: max 0, mae 0</li><li>A: max 0, mae 0</li></ul><li><strong>opencl-own-device</strong> pass - max 0.0 / mae 0.0 against the CPU frame; 0 against the source times 2.0; no problems</li><ul><li>R: max 0, mae 0</li><li>G: max 0, mae 0</li><li>B: max 0, mae 0</li><li>A: max 0, mae 0</li></ul></ul>
+<table><thead><tr><th>Case</th><th>Mode</th><th>Result</th><th>Check</th></tr></thead>
+<tbody><tr><td>checks</td><td>local</td><td class="pass">PASS</td><td></td></tr>
+<tr><td>test_stale_file</td><td>local</td><td class="pass">PASS</td><td></td></tr>
+<tr><td>reference-cpu</td><td>CPU</td><td class="pass">PASS</td><td>1920x1080 via ffmpeg, x2 mae 0.0 max 0</td></tr>
+<tr><td>cuda-gpu</td><td>GPU</td><td class="pass">PASS</td><td>1920x1080 via ffmpeg, x2 mae 0.0 max 0</td></tr>
+<tr><td>opencl-own-device</td><td>OpenCL</td><td class="pass">PASS</td><td>1920x1080 via ffmpeg, x2 mae 0.0 max 0</td></tr></tbody></table>
+<p>Raw reports are beside each case in <code>cases/&lt;id&gt;/report.json</code>; the JUnit
+result is <code>junit.xml</code>.</p></body></html>

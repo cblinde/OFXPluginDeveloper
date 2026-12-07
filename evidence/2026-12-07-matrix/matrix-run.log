@@ -1,0 +1,21 @@
+case reference-cpu ...
+  pass     exit 0 evidence\2026-12-07-matrix\cases\reference-cpu\frames\poc00108000.png
+case cuda-gpu ...
+  pass     exit 0 evidence\2026-12-07-matrix\cases\cuda-gpu\frames\poc00108000.png
+case opencl-own-device ...
+  pass     exit 0 evidence\2026-12-07-matrix\cases\opencl-own-device\frames\poc00108000.png
+  cpu-vs-device pass tolerance max pixel 1 / mae 0.05, 2 case(s)
+    cuda-gpu         pass max 0.0 mae 0.0 against the source times 2.0
+  R: max 0, mae 0
+  G: max 0, mae 0
+  B: max 0, mae 0
+  A: max 0, mae 0
+    opencl-own-device pass max 0.0 mae 0.0 against the source times 2.0
+  R: max 0, mae 0
+  G: max 0, mae 0
+  B: max 0, mae 0
+  A: max 0, mae 0
+matrix: evidence\2026-12-07-matrix\matrix.json
+junit: evidence\2026-12-07-matrix\junit.xml
+html: evidence\2026-12-07-matrix\index.html
+exit=0

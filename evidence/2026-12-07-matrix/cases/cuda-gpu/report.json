@@ -1,0 +1,115 @@
+{
+  "started": "2026-12-07T16:25:30+00:00",
+  "mode": "run",
+  "steps": [
+    {
+      "name": "validate",
+      "status": "pass",
+      "detail": "1 .ofx, decoders ['ffmpeg']",
+      "seconds": 0.03
+    },
+    {
+      "name": "install",
+      "status": "pass",
+      "detail": "E:\\Program Files\\Common Files\\OFX\\Plugins\\MinimalCudaGain.ofx.bundle",
+      "seconds": 0.0
+    },
+    {
+      "name": "launch",
+      "status": "pass",
+      "detail": "pid 25652"
+    },
+    {
+      "name": "connect",
+      "status": "pass",
+      "detail": "DaVinci Resolve Studio 21.2.1.7",
+      "seconds": 35.22
+    },
+    {
+      "name": "gpu",
+      "status": "pass",
+      "detail": "2026-12-07 17:25:30,747 | Compute API set to automatic, defaulting to CUDA.; 2026-12-07 17:25:30,747 | Selected compute API: CUDA",
+      "seconds": 0.02
+    },
+    {
+      "name": "build",
+      "status": "pass",
+      "detail": "cuda-gpu: Minimal CUDA Gain on source.png",
+      "seconds": 4.25
+    },
+    {
+      "name": "render",
+      "status": "pass",
+      "detail": "poc00108000.png",
+      "seconds": 8.45
+    },
+    {
+      "name": "check",
+      "status": "pass",
+      "detail": "1920x1080 via ffmpeg, x2 mae 0.0 max 0",
+      "seconds": 4.03
+    },
+    {
+      "name": "path",
+      "status": "pass",
+      "detail": "CUDA 1920x1080 stream=000001D8D5EEF560; CUDA 1920x1080 stream=000001D8D5EEF560; CUDA 288x162 stream=000001D8D5EEF560; CUDA 1920x1080 stream=000001D8D5EEF560; CUDA 1920x1080 stream=000001D8D5EEF560; CUDA 1920x1080 stream=000001D8D5EEF560; CUDA 1920x1080 stream=000001D8D5EEF560; CUDA 1920x1080 stream=000001D8D5EEF560; CUDA 1920x1080 stream=000001D8D5EEF560"
+    },
+    {
+      "name": "quit",
+      "status": "pass",
+      "detail": "API quit, then the recorded PID",
+      "seconds": 16.64
+    }
+  ],
+  "facts": {
+    "ofx": [
+      "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\templates\\minimal-cuda-ofx\\build\\bundle\\MinimalCudaGain.ofx.bundle\\Contents\\Win64\\MinimalCudaGain.ofx"
+    ],
+    "source": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\resolve\\source.png",
+    "effect": "Minimal CUDA Gain",
+    "upstream_effect": null,
+    "decoders": [
+      "ffmpeg"
+    ],
+    "ofx_dir": "E:\\Program Files\\Common Files\\OFX\\Plugins",
+    "reference": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\resolve\\source.png",
+    "resolve": "E:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\Resolve.exe"
+  },
+  "gpu": {
+    "compute_api_automatic": true,
+    "lines": [
+      "2026-12-07 17:25:30,747 | Compute API set to automatic, defaulting to CUDA.",
+      "2026-12-07 17:25:30,747 | Selected compute API: CUDA"
+    ]
+  },
+  "effect": {
+    "id": "Open FX/OFX Plugin Developer/Minimal CUDA Gain",
+    "applied": "Minimal CUDA Gain",
+    "upstream": null,
+    "on_item": 1,
+    "timeline": "cuda-gpu"
+  },
+  "image": {
+    "width": 1920,
+    "height": 1080,
+    "channels": 4,
+    "decoder": "ffmpeg",
+    "source_format": "rgb24",
+    "gain": 2.0,
+    "mae": 0.0,
+    "max_pixel": 0,
+    "compared_bytes": 8294400
+  },
+  "declared_paths": [
+    "CUDA 1920x1080 stream=000001D8D5EEF560",
+    "CUDA 1920x1080 stream=000001D8D5EEF560",
+    "CUDA 288x162 stream=000001D8D5EEF560",
+    "CUDA 1920x1080 stream=000001D8D5EEF560",
+    "CUDA 1920x1080 stream=000001D8D5EEF560",
+    "CUDA 1920x1080 stream=000001D8D5EEF560",
+    "CUDA 1920x1080 stream=000001D8D5EEF560",
+    "CUDA 1920x1080 stream=000001D8D5EEF560",
+    "CUDA 1920x1080 stream=000001D8D5EEF560"
+  ],
+  "result": "pass"
+}

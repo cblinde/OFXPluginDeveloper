@@ -21,10 +21,11 @@ and both say what did not run.
         --out build/resolve/matrix
 
 A case must name `bundle`, `effect` and its `bundle` build. The bundles are
-build outputs, not committed; build the two templates first, at gain 2.0:
+build outputs, not committed; build the three templates first, at gain 2.0:
 
     REFERENCE_GAIN_DEFAULT=2.0 templates/minimal-ofx/build.sh
     CUDA_ARCHS=86 GAIN_DEFAULT=2.0 .\\templates\\minimal-cuda-ofx\\build.bat
+    OPENCL_GAIN_DEFAULT=2.0 .\\templates\\minimal-opencl-ofx\\build.bat Release
 """
 
 import argparse
