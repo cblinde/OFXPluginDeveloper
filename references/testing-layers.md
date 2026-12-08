@@ -958,7 +958,10 @@ origin and crop name. Four suites run there - `layout` (a 1028-byte row in and
 1032 out, an origin of (-8,-8), a 16x16 render window, an input cropped to the
 RoI), `sequence` (frames 0..8 on one thread and on four), `timers` (a per-action
 table) and `messages` (a message answered `OK`, then `Failed`) - and the fifth,
-`gpu`, needs a CUDA toolkit, so it is a Windows step: measured 2026-12-08 at
+`gpu`, needs a device: `windows.yml` builds that host with `--features cuda` on
+every push, against the toolkit it installs (`CUDA_PATH` is how `cust` finds
+it), and runs the case on any runner whose `nvidia-smi` answers - `windows-latest`
+has no device, so there the compile is the coverage. Measured 2026-12-08 at
 `mae 0`, with the path log reading `CUDA 64x64 stream=none`.
 
 Measured 2026-12-08: twelve cases, every one `mae 0, max 0, alpha max 0`

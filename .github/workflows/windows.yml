@@ -4,12 +4,14 @@ name: windows
 # The MSVC half of this repository: build.bat, the .bat suites, the contract
 # harness, the ONNX template's CPU session, and a CUDA toolkit so that the
 # CUDA template is compiled by nvcc here instead of only through its CPU shim.
-# No step needs a device, and windows-latest has none - so the GPU rows are not
-# silently skipped, the last step says they are not run.
+# One step wants a device: the third-party host's GPU case. It is compiled here
+# on every push and runs where `nvidia-smi` answers, so on windows-latest - which
+# has no device - the compile is the whole of it and the last step says so.
 #
 # What this job cannot prove, and must not be read as proving: that a CUDA
-# kernel ran, any host render, the sanitizer builds (clang-cl ASan is not
-# wired), or valgrind (Linux only). Those keep their own rows and evidence.
+# kernel ran on this runner, any host render on this runner, the sanitizer
+# builds (clang-cl ASan is not wired), or valgrind (Linux only). Those keep
+# their own rows and evidence.
 #
 # Before the first CI run this file was checked locally on 2026-11-26 with
 # actionlint: clean, and the steps as they stood that day run as written - the three
@@ -184,6 +186,82 @@ jobs:
           templates\minimal-cuda-ofx\build.bat || exit /b 1
           testkit\check-ofx-artifact.bat templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx --cuda --strict || exit /b 1
 
+      - name: The host's CUDA build, and the toolkit level it reads
+        # tests/openfx-runner drives a third-party host whose GPU path is behind
+        # a build-time feature, so it takes a second cargo build that the CPU
+        # host does not. `cust` links cudart and locates the toolkit through
+        # CUDA_PATH, which the toolkit step above sets to
+        # C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.9 on this image;
+        # on another machine set CUDA_PATH to the toolkit root that holds
+        # include\cuda_runtime.h and lib\x64\cudart.lib (the step falls back to
+        # the root beside `where nvcc` when the variable is unset). This is the
+        # part that runs on every push: it compiles the path, and prints the
+        # binary the case below drives.
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f "${HOME}/.cargo/env" ]]; then . "${HOME}/.cargo/env"; fi
+          command -v cargo >/dev/null 2>&1 || {
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+              | sh -s -- -y --profile minimal --default-toolchain stable \
+                --default-host x86_64-pc-windows-msvc
+            if [[ -f "${HOME}/.cargo/env" ]]; then
+              . "${HOME}/.cargo/env"
+            else
+              export PATH="${HOME}/.cargo/bin:${PATH}"
+            fi
+          }
+          python -m pip install --quiet --disable-pip-version-check \
+            opencv-python-headless
+          if [[ -z "${CUDA_PATH:-}" ]]; then
+            nvcc_path="$(command -v nvcc || true)"
+            if [[ -n "${nvcc_path}" ]]; then
+              export CUDA_PATH="$(cygpath -w "$(dirname "$(dirname "${nvcc_path}")")")"
+            fi
+          fi
+          echo "CUDA_PATH=${CUDA_PATH:-unset}"
+          tests/openfx-runner/build-runner.sh --features cuda
+
+      - name: The GPU case, on a runner that has a device
+        # `gpu` is the one case in tests/openfx-runner/run.py that needs a
+        # device: the host copies each input into a `cust` buffer and the CUDA
+        # template renders from it. windows-latest is hosted and has none, so
+        # here the step above is the coverage and this one says why it stopped;
+        # a runner whose `nvidia-smi -L` answers runs the case, and the job fails
+        # unless the frame matches the same golden as the CPU suites (`mae 0`,
+        # `max 0`, `alpha max 0` on 2026-12-08 --
+        # evidence/2026-12-08-openfx-runner/report.json).
+        #
+        # --runner and --bundle repeat --cuda-runner and --cuda-bundle: the gpu
+        # case names its own bundle, and the harness still requires the two named
+        # defaults, which for a gpu-only run are the same two files.
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f "${HOME}/.cargo/env" ]]; then . "${HOME}/.cargo/env"; fi
+          host="$(tests/openfx-runner/build-runner.sh --features cuda)"
+          test -x "$host" || { echo "::error::no CUDA host at $host"; exit 1; }
+          if ! nvidia-smi -L 2>/dev/null | grep -q '^GPU'; then
+            echo "::notice title=No CUDA device on this runner::$host built with --features cuda; the gpu case needs a device, and the measured run is evidence/2026-12-08-openfx-runner/report.json"
+            exit 0
+          fi
+          python tests/openfx-runner/run.py \
+            --runner "$host" \
+            --cuda-runner "$host" \
+            --bundle templates/minimal-cuda-ofx/build/bundle/MinimalCudaGain.ofx.bundle \
+            --cuda-bundle templates/minimal-cuda-ofx/build/bundle/MinimalCudaGain.ofx.bundle \
+            --suite gpu \
+            --out "$RUNNER_TEMP/openfx-runner-gpu" \
+            --json openfx-runner-gpu.json
+          python - <<'EOF'
+          import json, sys
+          report = json.load(open("openfx-runner-gpu.json", encoding="utf-8"))
+          case = report["cases"][0]
+          print("openfx-runner gpu:", case["result"], "mae", case.get("mae"),
+                "max", case.get("max"), "alpha max", case.get("alpha_max"))
+          sys.exit(0 if case["result"] == "PASS" else 1)
+          EOF
+
       - name: ONNX template, CPU session
         shell: cmd
         run: templates\onnx-inference-ofx\test\test.bat Release || exit /b 1
@@ -261,7 +339,7 @@ jobs:
         shell: cmd
         run: testkit\run-negative-controls.bat || exit /b 1
 
-      - name: GPU rows are not run in this job
+      - name: What this job did not run
         shell: bash
         run: |
-          echo "::notice title=No GPU on windows-latest::the CUDA kernel suite, the CUDA execution provider suite and every host render keep their own evidence rows; this job proves the MSVC and nvcc compiles, the contract harness and the CPU paths only - it ran no kernel and loaded no host."
+          echo "::notice title=GPU rows on a hosted runner::the CUDA kernel suite and the CUDA execution provider suite ran no kernel - windows-latest has no device. The third-party host is the exception: its CUDA build is compiled here on every push and its gpu case runs wherever nvidia-smi answers (this runner does not), so the numbers stay those of evidence/2026-12-08-openfx-runner/report.json."

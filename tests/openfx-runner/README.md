@@ -50,12 +50,13 @@ every channel. The bound is `--threshold`, which defaults to `max_abs` in
 The GPU suite builds its own host, because the feature is a compile-time one:
 
 ```bash
-CUDA_PATH=/path/to/CUDA cargo build --release --features cuda \
-    --manifest-path build/openfx-runner/Cargo.toml \
-    --target-dir build/openfx-runner/target-cuda
+tests/openfx-runner/build-runner.sh --features cuda
+# build/openfx-runner/target-cuda/release/openfx-runner, which --cuda-runner takes
 ```
 
-The 2026-12-08 build's tail is
+`cust` finds the toolkit through `CUDA_PATH` - `C:\Program Files\NVIDIA GPU
+Computing Toolkit\CUDA\v13.0` on the machine that measured this, `...\v12.9` in
+CI, where the toolkit step installs that version. The 2026-12-08 build's tail is
 [`gpu-build.log`](../../evidence/2026-12-08-openfx-runner/gpu-build.log), and the
 binary it wrote is the one `--cuda-runner` names.
 
@@ -211,7 +212,14 @@ unchanged.
 `host.patch` applies to a clean checkout of `d245541` (`git apply --check`),
 and `build-runner.sh` applies it after checking out the pinned commit.
 
-The CI job for this test is `openfx-runner` in
-[`.github/workflows/linux.yml`](../../.github/workflows/linux.yml): it runs the
-layout, sequence, timers and message suites on the CPU, and the GPU suite is a
-Windows-only step here because that is the only machine with a CUDA toolkit.
+The CI jobs for this test are `openfx-runner` in
+[`.github/workflows/linux.yml`](../../.github/workflows/linux.yml), which runs
+the layout, sequence, timers and message suites on the CPU, and two steps in
+[`windows.yml`](../../.github/workflows/windows.yml): one builds the host with
+`--features cuda` against the toolkit that job installs - `CUDA_PATH` is
+`C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.9` on `windows-latest`,
+and the step names it because `cust` finds the toolkit through that variable -
+and the other runs `--suite gpu` on any runner whose `nvidia-smi -L` answers.
+`windows-latest` has no device, so there the compile is the coverage and the
+step says why it stopped; the frame numbers on this page are the 2026-12-08 run
+on the machine with an RTX 3060, not a CI measurement.
