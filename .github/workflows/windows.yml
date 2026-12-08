@@ -192,33 +192,19 @@ jobs:
         # host does not. `cust` links cudart and locates the toolkit through
         # CUDA_PATH, which the toolkit step above sets to
         # C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.9 on this image;
-        # on another machine set CUDA_PATH to the toolkit root that holds
-        # include\cuda_runtime.h and lib\x64\cudart.lib (the step falls back to
-        # the root beside `where nvcc` when the variable is unset). This is the
-        # part that runs on every push: it compiles the path, and prints the
-        # binary the case below drives.
+        # a runner that has no toolkit action ahead of this step must set
+        # CUDA_PATH itself to the root that holds include\cuda_runtime.h and
+        # lib\x64\cudart.lib. Both `cargo` (windows-latest ships Rust) and
+        # CUDA_PATH (the step above sets it) are taken as given here, and the
+        # build fails by name when either is missing. This is the part that
+        # runs on every push: it compiles the path, and prints the binary the
+        # case below drives.
         shell: bash
         run: |
           set -euo pipefail
           if [[ -f "${HOME}/.cargo/env" ]]; then . "${HOME}/.cargo/env"; fi
-          command -v cargo >/dev/null 2>&1 || {
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-              | sh -s -- -y --profile minimal --default-toolchain stable \
-                --default-host x86_64-pc-windows-msvc
-            if [[ -f "${HOME}/.cargo/env" ]]; then
-              . "${HOME}/.cargo/env"
-            else
-              export PATH="${HOME}/.cargo/bin:${PATH}"
-            fi
-          }
           python -m pip install --quiet --disable-pip-version-check \
             opencv-python-headless
-          if [[ -z "${CUDA_PATH:-}" ]]; then
-            nvcc_path="$(command -v nvcc || true)"
-            if [[ -n "${nvcc_path}" ]]; then
-              export CUDA_PATH="$(cygpath -w "$(dirname "$(dirname "${nvcc_path}")")")"
-            fi
-          fi
           echo "CUDA_PATH=${CUDA_PATH:-unset}"
           tests/openfx-runner/build-runner.sh --features cuda
 
