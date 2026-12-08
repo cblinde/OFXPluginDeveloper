@@ -1,0 +1,15 @@
+  base          PASS     1 frame(s)  mae 0, max 0, alpha max 0
+  rowbytes      PASS     1 frame(s)  mae 0, max 0, alpha max 0
+  origin        PASS     1 frame(s)  mae 0, max 0, alpha max 0
+  window        PASS     1 frame(s)  mae 0, max 0, alpha max 0
+  roi           PASS     1 frame(s)  mae 0, max 0, alpha max 0
+  sequence-1    PASS     9 frame(s)  mae 0, max 0, alpha max 0
+  sequence-4    PASS     9 frame(s)  mae 0, max 0, alpha max 0
+  sequence-time PASS     9 frame(s)  mae 0, max 0, alpha max 0, times 0..8
+  timers        PASS     1 frame(s)  mae 0, max 0, alpha max 0
+  gpu           PASS     1 frame(s)  mae 0, max 0, alpha max 0
+  message-ok    PASS     1 frame(s)  mae 0, max 0, alpha max 0
+  message-failedPASS     1 frame(s)  mae 0, max 0, alpha max 0
+  12 case(s), pass
+report: evidence\2026-12-08-openfx-runner\report.json
+exit=0

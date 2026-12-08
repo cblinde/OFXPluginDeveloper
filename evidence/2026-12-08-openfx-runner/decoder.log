@@ -1,0 +1,9 @@
+# Why run.py decodes EXRs with OpenEXR and not ffmpeg (measured 2026-12-08).
+# Input: a 64x64 frame holding ONE white pixel at (0,0), written by ffmpeg:
+$ ffmpeg -v error -y -f lavfi -i color=black:size=64x64 -frames:v 1 -vf "drawbox=x=0:y=0:w=1:h=1:color=white:t=fill" -pix_fmt gbrapf32le build/corners.exr
+ffmpeg gbrapf32le: 4096 pixels, 1027 bright, first at [(0, 0), (0, 16), (0, 32), (0, 48)]
+OpenEXR via cv2  : 4096 pixels, 1 bright, at [[0, 0]]
+# The file is a tiled EXR (the exr crate tiles every frame at 64x64). ffmpeg 7.1's tiled-EXR
+# decoder reassembles it wrong: one white pixel reads back as 1027 of 4096 samples, the last
+# 16-row tile filled edge to edge. A comparison that decodes two files the same way still
+# agrees, so the old form of this test passed without reading the samples it claimed to compare.

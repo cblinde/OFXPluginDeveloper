@@ -120,6 +120,18 @@ instance **[V]**. Two caveats that measurement produced:
    as well. A clean functional run with an uninstrumented binary proves behaviour,
    never the absence of races.
 
+A frame range is a third, cheaper exercise of the same declaration.
+`openfx-runner` splits `Render`'s `frame_range` into chunks over
+`Processing::MultiThread(n)` and renders them against **one** instance, so `n`
+threads call `render()` on the same object: nine frames on one thread and nine on
+four both equalled the golden, `mae 0`
+([`report.json`](../evidence/2026-12-08-openfx-runner/report.json)). That puts
+`kOfxImageEffectRenderInstanceSafe` under a host's own chunking rather than the
+fake host's per-instance loop - a functional pass, not a race detector. The same
+run read `kOfxPropTime` from inside a probe plug-in and got 0.000 through 8.000,
+one per frame, so a host that hands a sequence to one instance does set the time
+for each render **[V]**.
+
 ---
 
 ## 3. The GPU negotiation handshake

@@ -153,15 +153,20 @@ OFX variadic calls; optional `metal` and `cuda` features **[B]**.
 |---|---|---|
 | Does the plug-in survive the action sequence? | yes, with assertions per action | yes, as a side effect of rendering |
 | Does a **third-party** host load and render it? | no - ours, written to our expectations | yes, for the Filter context and float RGBA/Alpha |
-| Does the host hand over a GPU queue or stream? | yes, modelled, and it is the only place they are modelled | no documented GPU handover; the `cuda`/`metal` features are build options, not a test of our stream contract |
-| Image correctness against a golden? | yes, bit-exact and thresholded, whole frame and tiled | yes, decoded float RGBA against a committed source-times-two golden, `mae 0`, `max 0`, `alpha max 0` at 64x64 (2026-12-05) |
-| What it cannot do | - | Filter context only (the other five contexts are advertised but the README says Filter "works"); **float depth only**, RGBA/Alpha; the plugin-facing multithread suite is unimplemented (`panic!` in `suite_impls.rs`); conformance checking is explicitly not a goal **[B]** |
+| Does the host hand over a GPU queue or stream? | yes, modelled, and it is the only place they are modelled | **device memory, and no stream.** With `--features cuda` it requires `kOfxImageEffectPropCudaRenderSupported` (the CUDA template sets it), copies each input into a `cust` device buffer and allocates the output device-side, and it does not set `kOfxImageEffectPropCudaStream`: the render is the plug-in's own-stream branch. Rendered through it 2026-12-08, the frame is `mae 0, max 0, alpha max 0` and the path log reads `CUDA 64x64 stream=none` **[V]** |
+| Image correctness against a golden? | yes, bit-exact and thresholded, whole frame and tiled | yes, decoded float RGBA against a committed source-times-two golden: twelve cases 2026-12-08, each `mae 0`, `max 0`, `alpha max 0` - a padded row, a buffer whose origin is (-8,-8), a 16x16 render window, an input cropped to the RoI, nine frames on one thread and on four, and both message answers **[V]** |
+| What it cannot do | - | Filter context only (the other five contexts are advertised but the README says Filter "works"); **float depth only**, RGBA/Alpha; one instance's handles per run; the plugin-facing multithread suite is a stub that calls the function on the caller's thread, while `Render`'s own `MultiThread(n)` chunking is real; no host stream; conformance checking is explicitly not a goal **[B]** |
 
 So it is **not** a replacement for Resolve or Natron - it is a second,
 independent host that can run in CI without a GUI, which is exactly the gap
 [`testing-layers.md`](testing-layers.md) §10 leaves between our fake host and the
 host acceptance script. That is row 114, with the limitations above as its
-acceptance criteria rather than as fine print.
+acceptance criteria rather than as fine print. Rows 137-141 then asked what the
+2026-12-05 run could not: a padded row, an origin that is not zero, a render
+window smaller than the project, a frame range split over threads, per-action
+timers, a message the host is allowed to refuse, and the CUDA path. Each is a
+case in `tests/openfx-runner/run.py`, and each closed with a frame equal to its
+golden rather than a description of what should happen.
 
 ### 5.3 Which layer proves which property
 
@@ -169,7 +174,7 @@ acceptance criteria rather than as fine print.
 |---|---|---|
 | Unit tests (L0 in [`testing-layers.md`](testing-layers.md) §2) | the maths, portably and fast | anything about OFX |
 | Contract harness + fake host (L3, §5) | the action sequence, pitch arithmetic, RoI and windows, buffers and streams, error codes, **our** stream contract | that a host that is not ours behaves the same |
-| A headless third-party host (§5.1, row 114) | a host written from the specification loads, describes and renders; EXR round-trip | the contexts, depths and threading it does not implement; GPU handover |
+| A headless third-party host (§5.1, row 114) | a host written from the specification loads, describes and renders; EXR round-trip; a padded row, a non-zero origin, a sub-window, a frame range and a refused message (**[V]**, rows 137-141) | the contexts and depths it does not implement; a host stream, which it does not set; a tiled frame |
 | NatronRenderer (L8) | one real host's one-frame CPU path | a GPU queue, and every other host's quirks |
 | Resolve (L8, `tests/resolve/`) | the target host: apply, render, GPU buffers and streams, crash behaviour | other hosts, and only what a row in [`verification-matrix.tsv`](verification-matrix.tsv) records |
 
@@ -186,9 +191,14 @@ crates.io packages, `time 0.3.26` fails `E0282` on rustc 1.100.1, and
 worked around in `tests/openfx-runner/host.patch` and committed beside the
 test, not to a floating checkout: the patch also answers an optional OFX 1.4
 MessageSuite v2 with null instead of asserting, reports dimension 0 for a
-missing property instead of `ErrUnknown`, replaces the panicking memory and
-multi-thread stubs, and gives every image a unique identifier. The host is
-still Filter-context, float RGBA/Alpha, single-thread and still-image only.
+missing property instead of `ErrUnknown`, replaces the panicking memory,
+multi-thread and mutex stubs, gives every image a unique identifier, and - the
+hunk the 2026-12-08 GPU run added - keeps the CUDA path's host copy alive:
+`as_pixels` returned a slice into a `Vec` that was dropped before the render
+read it, so a device frame read freed memory and measured values up to `5e34`
+and NaN. The host is still Filter-context, float RGBA/Alpha and one instance's
+handles per run; its frame range and `MultiThread(n)` chunking are real, and
+nine frames on one thread and on four matched the golden in both runs.
 
 ## 6. The AE methodology page: the process, not the API
 
@@ -274,7 +284,7 @@ carry.
 |---|---|---|---|
 | `boilerplate_openfx` | <https://github.com/ssoj13/boilerplate_openfx> | the 404 from the API, the web page and the `LICENSE` path; the author's index entry at <https://joss13.net/category/projects> | everything else - there is no tree to read |
 | OpenFX SDK | <https://github.com/AcademySoftwareFoundation/openfx> | `LICENSE.md`, `Support/README`, the `Support/include` and `Support/Library` listings, the `Support/Plugins` and `Examples` listings, `install.md`, the 1.5.1 release notes | the programming guide in full; no source was built here (the tag is already vendored by the templates) |
-| `openfx-runner` | <https://github.com/nweston/openfx-runner> | `README`, `LICENSE`, `Cargo.toml`, `build.rs`, the `src/` listing (`lib.rs`, `commands.rs`, `suite_impls.rs`, `variadic_functions.c`), the `test/` listing, the commit page | the source in full, a build at the pinned commit, and one Filter render compared to a golden (§5.3); not its other contexts, depths or threading |
+| `openfx-runner` | <https://github.com/nweston/openfx-runner> | `README`, `LICENSE`, `Cargo.toml`, `build.rs`, the `src/` listing (`lib.rs`, `commands.rs`, `suite_impls.rs`, `variadic_functions.c`), the `test/` listing, the commit page | a build at the pinned commit and twelve renders compared to a golden (§5.3: pitch, origin, window, sequence, timers, messages, CUDA); not its other contexts or depths |
 | AE methodology | <https://emlcpfx.github.io/ae-sdk-docs/guides/plugin-development-methodology/> | the page's headings and its workflow sections, including the "For OFX Plugins" subsection | its AE-specific API sections, which were read only to say what does not transfer |
 
 ## 11. What this analysis does not establish
@@ -282,10 +292,10 @@ carry.
 - It does not establish that `boilerplate_openfx` has nothing to teach: it
   establishes that nothing about it can be read today. If it returns, §7's table
   is the comparison to redo.
-- It ran `openfx-runner` once at a pinned commit, so that one Filter render
-  is **[V]**; its other contexts, depths and threading remain its own
-  documentation **[B]**. The host needed seven patches to load a
-  support-library bundle, and those are named rather than treated as
-  another host's behaviour.
+- It ran `openfx-runner` at a pinned commit through twelve cases, and those
+  renders are **[V]**; its other contexts and depths remain its own
+  documentation **[B]**. The host needed its own patch to load a
+  support-library bundle and to read a device frame back, and every hunk is
+  named rather than treated as another host's behaviour.
 - It is not a licence review. It reports the licence files; whether a BSD-3
   tree may copy a given file is a question for whoever ships it.

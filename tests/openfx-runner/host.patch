@@ -682,6 +682,62 @@ index cd95929..1fe58c7 100644
 +[patch.crates-io]
 +openfx-rs = { git = "https://github.com/nweston/openfx-rs" }
 +openfx-sys = { git = "https://codeberg.org/nweston/openfx-sys" }
+diff --git a/src/cuda.rs b/src/cuda.rs
+index efdd7da..7662123 100644
+--- a/src/cuda.rs
++++ b/src/cuda.rs
+@@ -3,6 +3,7 @@ use cust::context::Context as CudaContext;
+ use cust::memory::DeviceBuffer;
+ use cust::quick_init;
+ use std::ffi::c_void;
++use std::sync::Mutex;
+ 
+ #[derive(Clone, Debug)]
+ pub struct GpuContext {
+@@ -34,6 +35,12 @@ struct CudaStorage {
+     format: ImageFormat,
+     buffer: DeviceBuffer<u8>,
+     pixel_count: usize,
++    // The host-side copy `as_pixels` hands out. It lives in the storage
++    // because the slice it returns must outlive the call: the previous version
++    // built the slice from a temporary `as_host_vec()` and returned a pointer
++    // into freed memory, so a GPU frame was whatever had been written there
++    // (2026-12-08, row 137 - values up to 5e34 and a NaN).
++    host: Mutex<Vec<u8>>,
+ }
+ 
+ impl CudaStorage {
+@@ -46,6 +53,7 @@ impl CudaStorage {
+             format,
+             buffer,
+             pixel_count,
++            host: Mutex::new(Vec::new()),
+         }
+     }
+ 
+@@ -64,6 +72,7 @@ impl CudaStorage {
+             format: image.data.format(),
+             buffer,
+             pixel_count,
++            host: Mutex::new(Vec::new()),
+         }
+     }
+ }
+@@ -86,8 +95,12 @@ impl PixelStorage for CudaStorage {
+     }
+ 
+     fn as_pixels(&self) -> ImagePixels<'_> {
+-        let host_data = self.buffer.as_host_vec().unwrap();
+-        let ptr = host_data.as_ptr();
++        // CPU pixels of a device frame, copied into the storage's own buffer so
++        // the returned slice is valid for as long as the image is.
++        let copy = self.buffer.as_host_vec().unwrap();
++        let mut host = self.host.lock().unwrap();
++        *host = copy;
++        let ptr = host.as_ptr();
+         unsafe {
+             match self.format {
+                 ImageFormat::Rgba => ImagePixels::Rgba(std::slice::from_raw_parts(
 diff --git a/src/lib.rs b/src/lib.rs
 index 74d7170..1850e12 100644
 --- a/src/lib.rs

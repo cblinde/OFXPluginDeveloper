@@ -589,32 +589,35 @@ jobs:
           echo "not built here: templates/minimal-vulkan-ofx/ - this job installs neither Vulkan headers nor glslang; the vulkan job builds it against lavapipe, windows.yml builds its CPU-only shell."
 
   openfx-runner:
-    # Row 114: a third-party host, not ours and not a Resolve seat.
-    # `openfx-runner` at a pinned commit loads a support-library bundle,
-    # creates a Filter instance, sets gain, renders one EXR, and the test
-    # decodes that frame and the committed golden to float and compares
-    # them. The host is built from `tests/openfx-runner/host.patch`
-    # because its pinned commit does not load a bundle built on the C++
-    # support library; see that test's README for every hunk and for the
-    # Filter-only, float-only, single-thread, still-image limits that the
-    # job notice repeats.
+    # Row 114, and rows 137-141 with it: a third-party host, not ours and not
+    # a Resolve seat. `openfx-runner` at a pinned commit loads a
+    # support-library bundle, creates a Filter instance, sets gain and renders
+    # frames the test decodes with OpenEXR and compares to a committed golden.
+    # Four suites run here - pitch and origin arithmetic, nine frames on one
+    # and four threads with the host's kOfxPropTime read from a probe, a
+    # per-action timer table, and a message answered OK then Failed. The host
+    # is built from `tests/openfx-runner/host.patch` because its pinned commit
+    # does not load a bundle built on the C++ support library; see that test's
+    # README for every hunk and for the Filter-only, float-only, one-instance
+    # limits that remain, and for the GPU suite this runner cannot run.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
-      - name: ffmpeg
-        # ubuntu-26.04 does not ship ffmpeg (2026-12-05: "ffmpeg:
-        # command not found", exit 127); the test decodes both EXRs with it.
-        # Installing it is a harness fix, not a host refusal.
+      - name: The decoder
+        # run.py decodes EXRs with OpenEXR through OpenCV, not ffmpeg: ffmpeg
+        # 7.1 misassembles the host's tiled output, so a pixel at (0,0) reads
+        # back as 1027 of 4096 samples and a comparison of two such decodes
+        # passes without reading the samples it claims to compare
+        # (evidence/2026-12-08-openfx-runner/decoder.log).
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          python3 -m pip install --quiet --disable-pip-version-check \
+            opencv-python-headless
 
       - name: The host and its toolchain
         run: |
           set -euo pipefail
-          ffmpeg -version
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
             | sh -s -- -y --profile minimal --default-toolchain stable
           . "$HOME/.cargo/env"
@@ -627,7 +630,13 @@ jobs:
           REFERENCE_GAIN_DEFAULT: "2.0"
         run: templates/minimal-ofx/build.sh
 
-      - name: Reference gain through the host
+      - name: Reference gain through the host, four CPU suites
+        # layout (pitch, origin, a smaller window, a cropped input), sequence
+        # (nine frames on one thread, on four, and the time the host passed),
+        # timers (a per-action table) and messages (the probe's message
+        # answered OK, then answered Failed). `base` is inside `layout`. The
+        # GPU suite needs a toolkit this runner does not have; the 2026-12-08
+        # Windows run is what records it.
         run: |
           set -euo pipefail
           python3 tests/openfx-runner/run.py --selftest
@@ -635,11 +644,15 @@ jobs:
           python3 tests/openfx-runner/run.py \
             --runner "$runner" \
             --bundle templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle \
+            --suite layout,sequence,timers,messages \
+            --out "${RUNNER_TEMP}/openfx-runner-frames" \
             --json openfx-runner-report.json
           python3 - <<'EOF'
           import json
           report = json.load(open("openfx-runner-report.json", encoding="utf-8"))
-          print("openfx-runner:", report["result"], "mae", report["mae"],
-          "max", report["max"], "alpha max", report["alpha_max"])
+          for record in report["cases"]:
+              print(" ", record["name"], record["result"],
+                    len(record["frames"]), "frame(s)")
+          print("openfx-runner:", report["result"])
           raise SystemExit(0 if report["result"] == "PASS" else 1)
           EOF

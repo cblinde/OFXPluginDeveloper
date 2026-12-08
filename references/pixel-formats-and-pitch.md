@@ -36,6 +36,14 @@ allows a flipped image to be represented by pointing at the last row and using
 have no row bytes at all). Signed 64-bit arithmetic handles it; `size_t` does
 not.
 
+Measured through a host that is not ours (2026-12-08): `openfx-runner` rendered
+the reference filter with 4 bytes of padding on the input's 1024-byte row and 8
+on the output's, from a buffer whose first pixel sat at (-8,-8) in a 56x56
+project, and the frame equalled the golden's matching rectangle exactly - `mae
+0`, `max 0` ([`report.json`](../evidence/2026-12-08-openfx-runner/report.json)).
+That is both assumptions this page warns about, from the other side: a host
+wrote the padded rows and the offset origin, and the plug-in read them.
+
 ### Component and depth matrix
 
 | Depth | Constant | Bytes/component | Notes |

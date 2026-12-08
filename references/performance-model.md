@@ -100,6 +100,21 @@ OpenCL and Vulkan rows are absent from the job and stay hand-measured. A
 regression in a *small* row is also invisible while its ratio stays under the
 tolerance - the matrix bounds the shape, not every constant.
 
+**Per action, not only per frame.** A frame time hides what `describe`,
+`describeInContext`, `createInstance` or an instance change cost, and on a small
+frame those are a large fraction of the run. `openfx-runner`'s
+`EnableTimers`/`FinishTimers` accumulates one duration per action name and prints
+the table; on the 2026-12-08 run one 64x64 frame through the reference filter
+cost `OfxImageEffectActionRender` 100.4 µs, `OfxActionLoad` 66.4 µs,
+`OfxImageEffectActionDescribeInContext` 49.1 µs, `OfxActionDescribe` 25.9 µs,
+`OfxActionCreateInstance` 14.1 µs, `OfxImageEffectActionGetRegionOfDefinition`
+12.2 µs, `OfxActionUnload` 10.9 µs and `OfxActionDestroyInstance` 8.9 µs
+([`report.json`](../evidence/2026-12-08-openfx-runner/report.json)) - the one-off
+actions together cost more than the render, which is exactly the part a frame
+timer cannot see. These are one host's clock around a plug-in that does one
+multiply: an attribution, not a benchmark, and no Resolve or Natron per-action
+timing exists here.
+
 ---
 
 ## 2. Host-side practices

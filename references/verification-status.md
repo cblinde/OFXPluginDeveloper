@@ -74,17 +74,22 @@ OpenFX `OFX_Release_1.5.1`):
 - **No colour-managed test.** The colour-management paragraph in `ofx-api-constants.md` is read from
   `ofxColour.h` and Blackmagic's release note; no host and no config were
   exercised **[I]** for the plug-in side.
-- **A third-party host rendered it (2026-12-05).** `openfx-runner` at pinned
-  commit `d245541` loaded `ReferenceGain.ofx.bundle` built at gain 2.0,
-  created a Filter instance, set the parameter, rendered one 64x64 EXR, and
-  exited 0. Decoded with ffmpeg, the frame is `mae 0.0`, `max 0.0` and
-  `alpha max 0.0` against `tests/openfx-runner/fixtures/golden.exr`
-  ([`report.json`](../evidence/2026-12-05-windows/openfx-runner/report.json)).
-  The host is Filter-context, float RGBA/Alpha, single-thread and
-  still-image only: those are its README's limits, and the seven host bugs
-  that had to be patched to load a support-library bundle are committed in
-  `tests/openfx-runner/host.patch`, not claimed as another host's
-  behaviour.
+- **A third-party host rendered it, twelve cases (2026-12-05, extended
+  2026-12-08).** `openfx-runner` at pinned commit `d245541` loaded
+  `ReferenceGain.ofx.bundle` built at gain 2.0, created a Filter instance, set
+  the parameter, rendered and exited 0. The 2026-12-08 run covers twelve cases -
+  a padded row, an origin of (-8,-8), a 16x16 render window, an input cropped to
+  the RoI, frames 0..8 on one thread and on four, a per-action timer table, a
+  message answered `OK` and then `Failed`, and the CUDA template through the
+  host's GPU path - and every frame is `mae 0.0`, `max 0.0`, `alpha max 0.0`
+  against the matching rectangle of `tests/openfx-runner/fixtures/golden.exr`,
+  decoded with OpenEXR
+  ([`report.json`](../evidence/2026-12-08-openfx-runner/report.json)). The GPU
+  case's path log reads `CUDA 64x64 stream=none`: device memory, no host stream.
+  The host is Filter-context, float RGBA/Alpha and one instance's handles per
+  run - those are its limits - and the bugs that had to be patched to load a
+  support-library bundle and to read a device frame back are committed in
+  `tests/openfx-runner/host.patch`, not claimed as another host's behaviour.
 
 - **One host, two cases, one command (2026-12-05).** `tests/resolve/matrix.py`
   ran `tests/resolve/cases.json` against Resolve Studio 21.2.1.7: the reference

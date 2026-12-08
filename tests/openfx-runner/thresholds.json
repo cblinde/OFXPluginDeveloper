@@ -7,5 +7,5 @@
     "alpha_mae": 0.0,
     "alpha_max": 0.0
   },
-  "note": "The golden is ffmpeg's colorchannelmixer source x 2, clipped to [0, 1] like the host's own frame. Measured exact on 2026-12-05 at 64x64; the bound is written so a later float difference fails by name rather than passing quietly."
+  "note": "The golden is ffmpeg's colorchannelmixer source x 2, clipped to [0, 1] like the host's own frame. Measured exact on all twelve cases of the 2026-12-08 run (layout, sequence, timers, messages, gpu); the bound is written so a later float difference fails by name rather than passing quietly, and run.py reads max_abs from this file."
 }

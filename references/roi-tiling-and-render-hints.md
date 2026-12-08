@@ -48,6 +48,17 @@ the *render window* rather than the *fetched image bounds*. The image you get ba
 may be larger than the window (that is the point of RoI), and its origin will
 differ.
 
+Measured (2026-12-08): a 16x16 render window at (8,8) inside a 64x64 project,
+rendered through `openfx-runner`, matched the golden's 16x16 rectangle exactly
+twice - once with the host fetching the whole input (bounds 64x64, origin (0,0))
+and once with its `crop_inputs_to_roi` on (bounds equal to the window) - `mae 0`,
+`max 0` in both
+([`report.json`](../evidence/2026-12-08-openfx-runner/report.json)). Both are
+cases because they fail differently: a plug-in that took the fetched image's
+origin to be the render window's passes the cropped run and fails the full one,
+and one that reads the window's own pixels as if they were the image's fails the
+cropped run alone.
+
 ---
 
 ## 2. Region of interest, and the 1.5.1 render hints

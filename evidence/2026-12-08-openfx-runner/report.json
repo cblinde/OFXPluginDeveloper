@@ -1,0 +1,1681 @@
+{
+  "host": "openfx-runner",
+  "runner": "build/openfx-runner/target/release/openfx-runner.exe",
+  "bundle": "templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle",
+  "source": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\source.exr",
+  "golden": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\golden.exr",
+  "threshold": 1e-06,
+  "suites": [
+    "base",
+    "layout",
+    "sequence",
+    "timers",
+    "gpu",
+    "messages"
+  ],
+  "started": "2026-12-08T20:31:52",
+  "cases": [
+    {
+      "name": "base",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.041,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "commands": [
+        {
+          "type": "CreatePlugin",
+          "bundle_name": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\base\\bundle\\ReferenceGain",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        },
+        {
+          "type": "CreateInstance",
+          "plugin_name": "com.ofxplugindeveloper.referencegain",
+          "instance_name": "gain",
+          "context": "Filter"
+        },
+        {
+          "type": "SetParams",
+          "instance_name": "gain",
+          "values": [
+            [
+              "gain",
+              {
+                "type": "Double",
+                "v": 2.0
+              }
+            ]
+          ],
+          "call_instance_changed": false
+        },
+        {
+          "type": "Render",
+          "instance_name": "gain",
+          "inputs": {
+            "Source": {
+              "filename": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\source.exr"
+            }
+          },
+          "output_directory": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\base",
+          "layout": {
+            "project_dims": [
+              64.0,
+              64.0
+            ]
+          },
+          "frame_range": [
+            0,
+            1
+          ],
+          "processing": {
+            "MultiThread": 1
+          }
+        },
+        {
+          "type": "DestroyInstance",
+          "instance_name": "gain"
+        },
+        {
+          "type": "UnloadPlugin",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        }
+      ],
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0
+    },
+    {
+      "name": "rowbytes",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.037,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "commands": [
+        {
+          "type": "CreatePlugin",
+          "bundle_name": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\rowbytes\\bundle\\ReferenceGain",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        },
+        {
+          "type": "CreateInstance",
+          "plugin_name": "com.ofxplugindeveloper.referencegain",
+          "instance_name": "gain",
+          "context": "Filter"
+        },
+        {
+          "type": "SetParams",
+          "instance_name": "gain",
+          "values": [
+            [
+              "gain",
+              {
+                "type": "Double",
+                "v": 2.0
+              }
+            ]
+          ],
+          "call_instance_changed": false
+        },
+        {
+          "type": "Render",
+          "instance_name": "gain",
+          "inputs": {
+            "Source": {
+              "filename": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\source.exr",
+              "rowbytes": 1028
+            }
+          },
+          "output_directory": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\rowbytes",
+          "layout": {
+            "project_dims": [
+              64.0,
+              64.0
+            ],
+            "rowbytes": 1032
+          },
+          "frame_range": [
+            0,
+            1
+          ],
+          "processing": {
+            "MultiThread": 1
+          }
+        },
+        {
+          "type": "DestroyInstance",
+          "instance_name": "gain"
+        },
+        {
+          "type": "UnloadPlugin",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        }
+      ],
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0
+    },
+    {
+      "name": "origin",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "window": [
+            0,
+            0,
+            56,
+            56
+          ],
+          "origin": [
+            -8,
+            -8
+          ],
+          "values": 12544,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.035,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "commands": [
+        {
+          "type": "CreatePlugin",
+          "bundle_name": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\origin\\bundle\\ReferenceGain",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        },
+        {
+          "type": "CreateInstance",
+          "plugin_name": "com.ofxplugindeveloper.referencegain",
+          "instance_name": "gain",
+          "context": "Filter"
+        },
+        {
+          "type": "SetParams",
+          "instance_name": "gain",
+          "values": [
+            [
+              "gain",
+              {
+                "type": "Double",
+                "v": 2.0
+              }
+            ]
+          ],
+          "call_instance_changed": false
+        },
+        {
+          "type": "Render",
+          "instance_name": "gain",
+          "inputs": {
+            "Source": {
+              "filename": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\source.exr",
+              "origin": [
+                -8,
+                -8
+              ]
+            }
+          },
+          "output_directory": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\origin",
+          "layout": {
+            "project_dims": [
+              56.0,
+              56.0
+            ],
+            "render_window": [
+              0,
+              0,
+              56,
+              56
+            ]
+          },
+          "frame_range": [
+            0,
+            1
+          ],
+          "processing": {
+            "MultiThread": 1
+          }
+        },
+        {
+          "type": "DestroyInstance",
+          "instance_name": "gain"
+        },
+        {
+          "type": "UnloadPlugin",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        }
+      ],
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0
+    },
+    {
+      "name": "window",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "window": [
+            8,
+            8,
+            24,
+            24
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 1024,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.034,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "commands": [
+        {
+          "type": "CreatePlugin",
+          "bundle_name": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\window\\bundle\\ReferenceGain",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        },
+        {
+          "type": "CreateInstance",
+          "plugin_name": "com.ofxplugindeveloper.referencegain",
+          "instance_name": "gain",
+          "context": "Filter"
+        },
+        {
+          "type": "SetParams",
+          "instance_name": "gain",
+          "values": [
+            [
+              "gain",
+              {
+                "type": "Double",
+                "v": 2.0
+              }
+            ]
+          ],
+          "call_instance_changed": false
+        },
+        {
+          "type": "Render",
+          "instance_name": "gain",
+          "inputs": {
+            "Source": {
+              "filename": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\source.exr"
+            }
+          },
+          "output_directory": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\window",
+          "layout": {
+            "project_dims": [
+              64.0,
+              64.0
+            ],
+            "render_window": [
+              8,
+              8,
+              24,
+              24
+            ]
+          },
+          "frame_range": [
+            0,
+            1
+          ],
+          "processing": {
+            "MultiThread": 1
+          }
+        },
+        {
+          "type": "DestroyInstance",
+          "instance_name": "gain"
+        },
+        {
+          "type": "UnloadPlugin",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        }
+      ],
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0
+    },
+    {
+      "name": "roi",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "window": [
+            8,
+            8,
+            24,
+            24
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 1024,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.034,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "commands": [
+        {
+          "type": "CreatePlugin",
+          "bundle_name": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\roi\\bundle\\ReferenceGain",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        },
+        {
+          "type": "CreateInstance",
+          "plugin_name": "com.ofxplugindeveloper.referencegain",
+          "instance_name": "gain",
+          "context": "Filter"
+        },
+        {
+          "type": "SetParams",
+          "instance_name": "gain",
+          "values": [
+            [
+              "gain",
+              {
+                "type": "Double",
+                "v": 2.0
+              }
+            ]
+          ],
+          "call_instance_changed": false
+        },
+        {
+          "type": "Render",
+          "instance_name": "gain",
+          "inputs": {
+            "Source": {
+              "filename": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\source.exr"
+            }
+          },
+          "output_directory": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\roi",
+          "layout": {
+            "project_dims": [
+              64.0,
+              64.0
+            ],
+            "render_window": [
+              8,
+              8,
+              24,
+              24
+            ],
+            "crop_inputs_to_roi": true
+          },
+          "frame_range": [
+            0,
+            1
+          ],
+          "processing": {
+            "MultiThread": 1
+          }
+        },
+        {
+          "type": "DestroyInstance",
+          "instance_name": "gain"
+        },
+        {
+          "type": "UnloadPlugin",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        }
+      ],
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0
+    },
+    {
+      "name": "sequence-1",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "1.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "2.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "3.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "4.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "5.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "6.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "7.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "8.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.049,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "commands": [
+        {
+          "type": "CreatePlugin",
+          "bundle_name": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\sequence-1\\bundle\\ReferenceGain",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        },
+        {
+          "type": "CreateInstance",
+          "plugin_name": "com.ofxplugindeveloper.referencegain",
+          "instance_name": "gain",
+          "context": "Filter"
+        },
+        {
+          "type": "SetParams",
+          "instance_name": "gain",
+          "values": [
+            [
+              "gain",
+              {
+                "type": "Double",
+                "v": 2.0
+              }
+            ]
+          ],
+          "call_instance_changed": false
+        },
+        {
+          "type": "Render",
+          "instance_name": "gain",
+          "inputs": {
+            "Source": {
+              "filename": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\source.exr"
+            }
+          },
+          "output_directory": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\sequence-1",
+          "layout": {
+            "project_dims": [
+              64.0,
+              64.0
+            ]
+          },
+          "frame_range": [
+            0,
+            9
+          ],
+          "processing": {
+            "MultiThread": 1
+          }
+        },
+        {
+          "type": "DestroyInstance",
+          "instance_name": "gain"
+        },
+        {
+          "type": "UnloadPlugin",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        }
+      ],
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0
+    },
+    {
+      "name": "sequence-4",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "1.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "2.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "3.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "4.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "5.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "6.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "7.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "8.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.054,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "commands": [
+        {
+          "type": "CreatePlugin",
+          "bundle_name": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\sequence-4\\bundle\\ReferenceGain",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        },
+        {
+          "type": "CreateInstance",
+          "plugin_name": "com.ofxplugindeveloper.referencegain",
+          "instance_name": "gain",
+          "context": "Filter"
+        },
+        {
+          "type": "SetParams",
+          "instance_name": "gain",
+          "values": [
+            [
+              "gain",
+              {
+                "type": "Double",
+                "v": 2.0
+              }
+            ]
+          ],
+          "call_instance_changed": false
+        },
+        {
+          "type": "Render",
+          "instance_name": "gain",
+          "inputs": {
+            "Source": {
+              "filename": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\source.exr"
+            }
+          },
+          "output_directory": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\sequence-4",
+          "layout": {
+            "project_dims": [
+              64.0,
+              64.0
+            ]
+          },
+          "frame_range": [
+            0,
+            9
+          ],
+          "processing": {
+            "MultiThread": 4
+          }
+        },
+        {
+          "type": "DestroyInstance",
+          "instance_name": "gain"
+        },
+        {
+          "type": "UnloadPlugin",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        }
+      ],
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0
+    },
+    {
+      "name": "sequence-time",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "1.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "2.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "3.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "4.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "5.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "6.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "7.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        },
+        {
+          "file": "8.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.052,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "commands": [
+        {
+          "type": "CreatePlugin",
+          "bundle_name": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\sequence-time\\bundle\\MessageProbe",
+          "plugin_name": "com.ofxplugindeveloper.messageprobe"
+        },
+        {
+          "type": "CreateInstance",
+          "plugin_name": "com.ofxplugindeveloper.messageprobe",
+          "instance_name": "gain",
+          "context": "Filter"
+        },
+        {
+          "type": "SetParams",
+          "instance_name": "gain",
+          "values": [
+            [
+              "gain",
+              {
+                "type": "Double",
+                "v": 2.0
+              }
+            ]
+          ],
+          "call_instance_changed": false
+        },
+        {
+          "type": "Render",
+          "instance_name": "gain",
+          "inputs": {
+            "Source": {
+              "filename": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\source.exr"
+            }
+          },
+          "output_directory": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\sequence-time",
+          "layout": {
+            "project_dims": [
+              64.0,
+              64.0
+            ],
+            "render_window": [
+              0,
+              0,
+              64,
+              64
+            ]
+          },
+          "frame_range": [
+            0,
+            9
+          ],
+          "processing": {
+            "MultiThread": 1
+          }
+        },
+        {
+          "type": "DestroyInstance",
+          "instance_name": "gain"
+        },
+        {
+          "type": "UnloadPlugin",
+          "plugin_name": "com.ofxplugindeveloper.messageprobe"
+        }
+      ],
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0,
+      "probe": [
+        "render time=0.000 window=0,0,64,64",
+        "bounds srcb=0,0,64,64 srcrb=1024 dstb=0,0,64,64 dstrb=1024",
+        "render time=1.000 window=0,0,64,64",
+        "bounds srcb=0,0,64,64 srcrb=1024 dstb=0,0,64,64 dstrb=1024",
+        "render time=2.000 window=0,0,64,64",
+        "bounds srcb=0,0,64,64 srcrb=1024 dstb=0,0,64,64 dstrb=1024",
+        "render time=3.000 window=0,0,64,64",
+        "bounds srcb=0,0,64,64 srcrb=1024 dstb=0,0,64,64 dstrb=1024",
+        "render time=4.000 window=0,0,64,64",
+        "bounds srcb=0,0,64,64 srcrb=1024 dstb=0,0,64,64 dstrb=1024",
+        "render time=5.000 window=0,0,64,64",
+        "bounds srcb=0,0,64,64 srcrb=1024 dstb=0,0,64,64 dstrb=1024",
+        "render time=6.000 window=0,0,64,64",
+        "bounds srcb=0,0,64,64 srcrb=1024 dstb=0,0,64,64 dstrb=1024",
+        "render time=7.000 window=0,0,64,64",
+        "bounds srcb=0,0,64,64 srcrb=1024 dstb=0,0,64,64 dstrb=1024",
+        "render time=8.000 window=0,0,64,64",
+        "bounds srcb=0,0,64,64 srcrb=1024 dstb=0,0,64,64 dstrb=1024"
+      ],
+      "times": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+        7.0,
+        8.0
+      ]
+    },
+    {
+      "name": "timers",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.035,
+      "exit_code": 0,
+      "stdout": "{\"timer\":\"gain\",\"durations\":{\"OfxActionDestroyInstance\":{\"secs\":0,\"nanos\":9400},\"OfxActionLoad\":{\"secs\":0,\"nanos\":62200},\"OfxActionCreateInstance\":{\"secs\":0,\"nanos\":18700},\"OfxImageEffectActionGetRegionOfDefinition\":{\"secs\":0,\"nanos\":11600},\"OfxActionDescribe\":{\"secs\":0,\"nanos\":25700},\"OfxImageEffectActionDescribeInContext\":{\"secs\":0,\"nanos\":51200},\"OfxImageEffectActionRender\":{\"secs\":0,\"nanos\":85000},\"OfxActionUnload\":{\"secs\":0,\"nanos\":6100}}}\n",
+      "stderr": "",
+      "commands": [
+        {
+          "type": "EnableTimers",
+          "name": "gain"
+        },
+        {
+          "type": "CreatePlugin",
+          "bundle_name": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\timers\\bundle\\ReferenceGain",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        },
+        {
+          "type": "CreateInstance",
+          "plugin_name": "com.ofxplugindeveloper.referencegain",
+          "instance_name": "gain",
+          "context": "Filter"
+        },
+        {
+          "type": "SetParams",
+          "instance_name": "gain",
+          "values": [
+            [
+              "gain",
+              {
+                "type": "Double",
+                "v": 2.0
+              }
+            ]
+          ],
+          "call_instance_changed": false
+        },
+        {
+          "type": "Render",
+          "instance_name": "gain",
+          "inputs": {
+            "Source": {
+              "filename": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\source.exr"
+            }
+          },
+          "output_directory": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\timers",
+          "layout": {
+            "project_dims": [
+              64.0,
+              64.0
+            ]
+          },
+          "frame_range": [
+            0,
+            1
+          ],
+          "processing": {
+            "MultiThread": 1
+          }
+        },
+        {
+          "type": "DestroyInstance",
+          "instance_name": "gain"
+        },
+        {
+          "type": "UnloadPlugin",
+          "plugin_name": "com.ofxplugindeveloper.referencegain"
+        },
+        {
+          "type": "FinishTimers"
+        }
+      ],
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0,
+      "actions": {
+        "OfxActionDestroyInstance": 9.4e-06,
+        "OfxActionLoad": 6.22e-05,
+        "OfxActionCreateInstance": 1.87e-05,
+        "OfxImageEffectActionGetRegionOfDefinition": 1.16e-05,
+        "OfxActionDescribe": 2.57e-05,
+        "OfxImageEffectActionDescribeInContext": 5.12e-05,
+        "OfxImageEffectActionRender": 8.5e-05,
+        "OfxActionUnload": 6.1e-06
+      }
+    },
+    {
+      "name": "gpu",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.657,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "commands": [
+        {
+          "type": "CreatePlugin",
+          "bundle_name": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\gpu\\bundle\\MinimalCudaGain",
+          "plugin_name": "com.ofxplugindeveloper.minimalcudagain"
+        },
+        {
+          "type": "CreateInstance",
+          "plugin_name": "com.ofxplugindeveloper.minimalcudagain",
+          "instance_name": "gain",
+          "context": "Filter"
+        },
+        {
+          "type": "SetParams",
+          "instance_name": "gain",
+          "values": [
+            [
+              "gain",
+              {
+                "type": "Double",
+                "v": 2.0
+              }
+            ]
+          ],
+          "call_instance_changed": false
+        },
+        {
+          "type": "Render",
+          "instance_name": "gain",
+          "inputs": {
+            "Source": {
+              "filename": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\source.exr"
+            }
+          },
+          "output_directory": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\gpu",
+          "layout": {
+            "project_dims": [
+              64.0,
+              64.0
+            ],
+            "render_window": [
+              0,
+              0,
+              64,
+              64
+            ]
+          },
+          "frame_range": [
+            0,
+            1
+          ],
+          "processing": "Gpu"
+        },
+        {
+          "type": "DestroyInstance",
+          "instance_name": "gain"
+        },
+        {
+          "type": "UnloadPlugin",
+          "plugin_name": "com.ofxplugindeveloper.minimalcudagain"
+        }
+      ],
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0,
+      "path_log": [
+        "CUDA 64x64 stream=none"
+      ]
+    },
+    {
+      "name": "message-ok",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.031,
+      "exit_code": 0,
+      "stdout": "{\"message\":\"openfx-runner message probe: the host may refuse this\",\"message_type\":\"OfxMessageLog\",\"message_id\":\"message-probe\"}\n",
+      "stderr": "",
+      "commands": [
+        {
+          "type": "CreatePlugin",
+          "bundle_name": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\message-ok\\bundle\\MessageProbe",
+          "plugin_name": "com.ofxplugindeveloper.messageprobe"
+        },
+        {
+          "type": "CreateInstance",
+          "plugin_name": "com.ofxplugindeveloper.messageprobe",
+          "instance_name": "gain",
+          "context": "Filter"
+        },
+        {
+          "type": "SetParams",
+          "instance_name": "gain",
+          "values": [
+            [
+              "gain",
+              {
+                "type": "Double",
+                "v": 2.0
+              }
+            ]
+          ],
+          "call_instance_changed": false
+        },
+        {
+          "type": "ConfigureMessageSuiteResponses",
+          "instance_name": "gain",
+          "responses": [
+            "OK"
+          ]
+        },
+        {
+          "type": "Render",
+          "instance_name": "gain",
+          "inputs": {
+            "Source": {
+              "filename": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\source.exr"
+            }
+          },
+          "output_directory": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\message-ok",
+          "layout": {
+            "project_dims": [
+              64.0,
+              64.0
+            ],
+            "render_window": [
+              0,
+              0,
+              64,
+              64
+            ]
+          },
+          "frame_range": [
+            0,
+            1
+          ],
+          "processing": {
+            "MultiThread": 1
+          }
+        },
+        {
+          "type": "DestroyInstance",
+          "instance_name": "gain"
+        },
+        {
+          "type": "UnloadPlugin",
+          "plugin_name": "com.ofxplugindeveloper.messageprobe"
+        }
+      ],
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0,
+      "probe": [
+        "render time=0.000 window=0,0,64,64 message=ok status=0",
+        "bounds srcb=0,0,64,64 srcrb=1024 dstb=0,0,64,64 dstrb=1024"
+      ]
+    },
+    {
+      "name": "message-failed",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "window": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "origin": [
+            0,
+            0
+          ],
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.03,
+      "exit_code": 0,
+      "stdout": "{\"message\":\"openfx-runner message probe: the host may refuse this\",\"message_id\":\"message-probe\",\"message_type\":\"OfxMessageLog\"}\n",
+      "stderr": "",
+      "commands": [
+        {
+          "type": "CreatePlugin",
+          "bundle_name": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\message-failed\\bundle\\MessageProbe",
+          "plugin_name": "com.ofxplugindeveloper.messageprobe"
+        },
+        {
+          "type": "CreateInstance",
+          "plugin_name": "com.ofxplugindeveloper.messageprobe",
+          "instance_name": "gain",
+          "context": "Filter"
+        },
+        {
+          "type": "SetParams",
+          "instance_name": "gain",
+          "values": [
+            [
+              "gain",
+              {
+                "type": "Double",
+                "v": 2.0
+              }
+            ]
+          ],
+          "call_instance_changed": false
+        },
+        {
+          "type": "ConfigureMessageSuiteResponses",
+          "instance_name": "gain",
+          "responses": [
+            "Failed"
+          ]
+        },
+        {
+          "type": "Render",
+          "instance_name": "gain",
+          "inputs": {
+            "Source": {
+              "filename": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tests\\openfx-runner\\fixtures\\source.exr"
+            }
+          },
+          "output_directory": "Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\build\\openfx-runner-evidence\\message-failed",
+          "layout": {
+            "project_dims": [
+              64.0,
+              64.0
+            ],
+            "render_window": [
+              0,
+              0,
+              64,
+              64
+            ]
+          },
+          "frame_range": [
+            0,
+            1
+          ],
+          "processing": {
+            "MultiThread": 1
+          }
+        },
+        {
+          "type": "DestroyInstance",
+          "instance_name": "gain"
+        },
+        {
+          "type": "UnloadPlugin",
+          "plugin_name": "com.ofxplugindeveloper.messageprobe"
+        }
+      ],
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0,
+      "probe": [
+        "render time=0.000 window=0,0,64,64 message=failed status=1",
+        "bounds srcb=0,0,64,64 srcrb=1024 dstb=0,0,64,64 dstrb=1024"
+      ]
+    }
+  ],
+  "result": "PASS",
+  "file": "build\\openfx-runner-evidence\\base\\0.exr",
+  "mae": 0.0,
+  "max": 0.0,
+  "alpha_mae": 0.0,
+  "alpha_max": 0.0
+}

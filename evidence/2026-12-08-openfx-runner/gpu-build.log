@@ -1,0 +1,5 @@
+$ cargo build --release --features cuda --manifest-path build/openfx-runner/Cargo.toml --target-dir build/openfx-runner/target-cuda
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `openfx-runner` (bin "openfx-runner") generated 1 warning
+    Finished `release` profile [optimized] target(s) in 0.18s

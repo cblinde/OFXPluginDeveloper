@@ -946,19 +946,35 @@ Add host-specific rows from [`host-resolve.md`](host-resolve.md)
 for the hosts you actually support.
 
 A third-party host is a different row, not another acceptance session.
-`openfx-runner` (row 114, now closed) is a scriptable Rust host that loads a
-bundle, creates a Filter instance, renders an EXR and exits - and nothing in
-this repository wrote it, so it can disagree with our assumptions. Its job is
-`openfx-runner` in [`.github/workflows/linux.yml`](../.github/workflows/linux.yml):
-the reference bundle at gain 2.0 is rendered at 64x64, the frame is decoded with
-ffmpeg and compared to `tests/openfx-runner/fixtures/golden.exr` (source times
-two, clipped like the host's own frame). Measured `mae 0, max 0, alpha max 0`; the
-bound is written as `1e-6` in `tests/openfx-runner/thresholds.json`. What the
+`openfx-runner` (rows 114 and 137-141, closed) is a scriptable Rust host that
+loads a bundle, creates a Filter instance, renders a frame range and exits - and
+nothing in this repository wrote it, so it can disagree with our assumptions.
+Its job is `openfx-runner` in
+[`.github/workflows/linux.yml`](../.github/workflows/linux.yml): the reference
+bundle at gain 2.0 is rendered at 64x64 and the frames are decoded with OpenEXR
+and compared to `tests/openfx-runner/fixtures/golden.exr` (source times two,
+clipped like the host's own frame), each case against the rectangle its window,
+origin and crop name. Four suites run there - `layout` (a 1028-byte row in and
+1032 out, an origin of (-8,-8), a 16x16 render window, an input cropped to the
+RoI), `sequence` (frames 0..8 on one thread and on four), `timers` (a per-action
+table) and `messages` (a message answered `OK`, then `Failed`) - and the fifth,
+`gpu`, needs a CUDA toolkit, so it is a Windows step: measured 2026-12-08 at
+`mae 0`, with the path log reading `CUDA 64x64 stream=none`.
+
+Measured 2026-12-08: twelve cases, every one `mae 0, max 0, alpha max 0`
+([`report.json`](../evidence/2026-12-08-openfx-runner/report.json)); the bound is
+`max_abs` in `tests/openfx-runner/thresholds.json`, which `run.py` reads. The
+decoder is part of the finding: ffmpeg 7.1 misassembles this host's tiled EXRs -
+a 64x64 frame with one white pixel decodes as 1027 of 4096 bright samples - so
+the first version of this test compared two equally wrong frames and passed
+([`decoder.log`](../evidence/2026-12-08-openfx-runner/decoder.log)). Reading the
+samples with OpenEXR instead showed the host had been right all along. What the
 run does **not** say is in that test's README: Filter context only, float RGBA/
-Alpha only, a single thread, one still image, no conformance checking - and the
-host needed seven patches of its own before it loaded a support-library bundle;
-those are committed in `tests/openfx-runner/host.patch`, not claimed as Resolve
-or Natron behaviour.
+Alpha only, one instance's handles per run, no host stream, no conformance
+checking - and the host needed patches of its own before it loaded a
+support-library bundle and before its CUDA path read a frame it had just
+written; those are committed in `tests/openfx-runner/host.patch`, not claimed as
+Resolve or Natron behaviour.
 
 ---
 
@@ -1025,6 +1041,13 @@ failure was named and every passing half passed ([Windows after
 run](../evidence/2026-12-04-failure-controls/after.log), [the state before
 them](../evidence/2026-12-04-failure-controls/before.log)).
 
+A fourth injected failure is a host that refuses: `tests/openfx-runner/probe/`
+is a C plug-in that posts one message per render and writes the answer down,
+and `openfx-runner` queues one response per call. One run answers `OK`
+(`message=ok status=0`), the next `Failed` (`message=failed status=1`), and in
+both the frame still equals the golden - so "the host said no and the plug-in
+carried on" is a run rather than a row in the table above
+([`report.json`](../evidence/2026-12-08-openfx-runner/report.json)).
 
 ---
 
@@ -1137,11 +1160,13 @@ cd templates/onnx-inference-ofx && ONNXRUNTIME_ROOT=/path/to/ort \
 testkit/run-negative-controls.sh
 cmd //c testkit/run-negative-controls.bat      # the same controls, Windows
 
-# The third-party host, not ours and not a Resolve seat (row 114). The first
-# command builds a pinned checkout at build/openfx-runner; the second proves the
-# comparator without a host or a decoder.
+# The third-party host, not ours and not a Resolve seat (rows 114, 137-141). The
+# first command builds a pinned checkout at build/openfx-runner; the second
+# proves the comparator without a host or a decoder; the third runs the CPU
+# suites (add --cuda-runner and --cuda-bundle for `gpu`, or --suite all).
 tests/openfx-runner/build-runner.sh
 python3 tests/openfx-runner/run.py --selftest
+python3 tests/openfx-runner/run.py --runner "$(tests/openfx-runner/build-runner.sh)"     --bundle templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle     --suite layout,sequence,timers,messages
 
 # The regression matrix (row 24, closed 2026-12-05): two cases through the
 # host, compared with each other and with the source, written as JSON, JUnit and
