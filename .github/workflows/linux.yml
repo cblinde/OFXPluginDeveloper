@@ -523,7 +523,9 @@ jobs:
         # stops existing would otherwise just shorten the log. The reference suite
         # runs memcheck once per host profile, so it owes three clean summaries;
         # the inference suite covers the whole-frame and the tiled render, so it
-        # owes two.
+        # owes two. The stage numbers here are the scripts' own, and they moved
+        # when each script grew a step: the inference suite's memcheck is [7/7]
+        # and the OpenCL one's [8/8], where this step still read [6/6] and [7/7].
         shell: bash
         run: |
           set -o pipefail
@@ -538,8 +540,11 @@ jobs:
           grep -qF '== [5/5] valgrind memcheck' memcheck-cuda.log
           ( cd templates/onnx-inference-ofx && ./build.sh )
           CPU_ONLY=1 RUN_VALGRIND=1 ./templates/onnx-inference-ofx/test/run-tests.sh 2>&1 | tee memcheck-inference.log
-          grep -qF '== [6/6] valgrind memcheck' memcheck-inference.log
-          grep -qF 'contract_test: 88 checks, 2 skipped, 0 failed' memcheck-inference.log
+          grep -qF '== [7/7] valgrind memcheck' memcheck-inference.log
+          # Four named skips, not a stage that stopped happening: the tiled pass
+          # renders without the multi-instance block (--concurrency-threads 0) and
+          # the plug-in declares no $MCOFX_RENDER_LOG record, twice each.
+          grep -qF 'contract_test: 88 checks, 4 skipped, 0 failed' memcheck-inference.log
           test "$(grep -c 'ERROR SUMMARY: 0 errors from 0 contexts' memcheck-inference.log)" = 2
           # The fourth suite: its no-device exit code (77) is the suite's word for
           # "this machine has nothing to run it on". The contract half still goes
@@ -551,7 +556,7 @@ jobs:
           RUN_VALGRIND=1 ./templates/minimal-opencl-ofx/test/run-tests.sh \
             > memcheck-opencl.log 2>&1 || opencl_status=$?
           cat memcheck-opencl.log
-          grep -qF '[7/7] valgrind memcheck' memcheck-opencl.log
+          grep -qF '[8/8] valgrind memcheck' memcheck-opencl.log
           grep -qF 'ERROR SUMMARY: 0 errors from 0 contexts' memcheck-opencl.log
           if [[ "${opencl_status}" == 77 ]]; then
             echo "NOT RUN: minimal-opencl-ofx - the OpenCL suite needs a device"
