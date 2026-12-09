@@ -298,7 +298,7 @@ require_gpu_label "${TMP}/shipped.log" "shipped model"
 
 echo
 echo "== [4/7] CPU vs CUDA frame parity (tools/check-parity.py, tolerance onnx-float) =="
-# The parity bound of references/testing-layers.md §6: `onnx-float` was declared and unapplied,
+# The parity bound declared in tests/resolve/parity.py (policy: references/testing-layers.md §6): `onnx-float` was declared and unapplied,
 # because a CPU-only package has no device frame and a CPU-only suite pass was
 # never the same statement as the device frame. The two frames here come from
 # the same bundle and the same model: the CPU copy is the built bundle with

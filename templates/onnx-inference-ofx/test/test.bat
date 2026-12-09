@@ -323,7 +323,7 @@ if errorlevel 1 goto :contractfailure
 rmdir /S /Q "%SHIPPED%"
 
 rem ---- [5] CPU vs CUDA parity -----------------------------------------------
-rem The parity bound of references/testing-layers.md §6: `onnx-float` was declared and unapplied,
+rem The parity bound declared in tests/resolve/parity.py (policy: references/testing-layers.md §6): `onnx-float` was declared and unapplied,
 rem because a CPU-only package has no device frame and a CPU-only suite pass was
 rem never the same statement as the device frame. The two frames here come from
 rem the same bundle and the same model: the CPU copy is the built bundle with

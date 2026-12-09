@@ -44,7 +44,7 @@ __asm__(".symver dlerror,dlerror@GLIBC_2.2.5");
 namespace ocl {
 namespace {
 
-/// The test-only fault switch references/opencl-backend.md §5 uses. It is read by name on every
+/// The test-only fault switch behind the `[7c/9]` injection of references/opencl-backend.md §5.
 /// prepare/enqueue so a control can set it in the same process; a value the
 /// plug-in does not recognise means no injection, exactly like an unset variable.
 bool failureInjected(const char* stage)

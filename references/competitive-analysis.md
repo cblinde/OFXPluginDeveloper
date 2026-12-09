@@ -258,7 +258,7 @@ carry.
 | Sanitizers, memcheck, TSan, cppcheck, shellcheck in CI | `linux.yml`, `testkit/tsan.supp` | an agent's "tests pass" cannot mean "compiled" |
 | Resolve automation + host record | `tests/resolve/`, [`resolve-automation.md`](resolve-automation.md), `verification-matrix.tsv` | host evidence has one authority; row 117 feeds it |
 | Artifact and glibc gates | `scripts/check-artifact.sh`, `tools/check-glibc.sh` | release work (`packaging-and-install.md` §3) starts from checks that exist |
-| Benchmark scripts and their tables | `tools/bench-frames.py`, [`performance-model.md`](performance-model.md) | `testing-layers.md` §9 adds a matrix and a threshold, not a harness |
+| Benchmark scripts and their tables | `tools/bench-frames.py`, [`performance-model.md`](performance-model.md) | `testing-layers.md` §9 adds a matrix and a threshold to `linux.yml`, not a harness; the ratios and their tolerance are `performance-model.md` §1 |
 | Per-instance comparison for mask outputs | `tools/compare-instances.py` | an instance comparison has its gate; a real model's does too, since `ai_pipeline_test --model` |
 | Sky-box of documented limits | [`verification-status.md`](verification-status.md), [`field-evidence.md`](field-evidence.md) | a factory must read them before promising anything |
 

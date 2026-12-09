@@ -56,7 +56,7 @@ DEFAULT_CASES = HERE / "cases.json"
 #
 # The bound is not a number of this file's own: it is the `host-byte` row of
 # `parity.TOLERANCES`, the one table the OpenCL, Vulkan and inference paths
-# also read, so a second bound cannot drift from it (`testing-layers.md` §6).
+# also read, so a second bound cannot drift from it (`tests/resolve/parity.py`).
 CPU_GPU_TOLERANCE = {"max_mae": parity.TOLERANCES["host-byte"]["max_mae"],
                      "max_pixel": parity.TOLERANCES["host-byte"]["max_pixel"]}
 

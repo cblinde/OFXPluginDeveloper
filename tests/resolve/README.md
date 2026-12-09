@@ -346,7 +346,7 @@ Two bugs only this test could find, both state a killed run leaves behind: the
 
 ## CPU/device parity
 
-`parity.py` is the one tolerance table ([`testing-layers.md`](../../references/testing-layers.md) §6). The matrix's
+`parity.py` is the one tolerance table, under the policy of [`testing-layers.md`](../../references/testing-layers.md) §6. The matrix's
 `CPU_GPU_TOLERANCE` is its `host-byte` row rather than a second constant, and
 every backend with a device path has a row of its own:
 
@@ -450,7 +450,7 @@ and the run's own log
 ([`matrix-run.log`](../../evidence/2026-12-05-windows/resolve-21.2.1.7/matrix-run.log)).
 
 **Run, 2026-12-07.** The same host, re-run after `parity.py` became the one
-tolerance table ([`testing-layers.md`](../../references/testing-layers.md) §6), with all three cases: `reference-cpu` passed in 73.2 s,
+tolerance table (`tests/resolve/parity.py`, policy: [`testing-layers.md`](../../references/testing-layers.md) §6), with all three cases: `reference-cpu` passed in 73.2 s,
 `cuda-gpu` in 68.8 s and `opencl-own-device` in 58.3 s (209.3 s in all), and each
 device case was compared with `reference-cpu` under `host-byte` - `mae 0.0`,
 `max 0` in R, G, B and A over 8,294,400 bytes, and the same against the source
