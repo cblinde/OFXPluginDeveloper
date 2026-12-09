@@ -58,7 +58,10 @@ crash with no stack trace.
    the call. The gate for this rule is `templates/minimal-cuda-ofx/test/run-tests.bat`
    step `[4/5]`: it builds this template again with
    `OFXPLUGIN_SYNC_HOST_STREAM=ON`, whose render waits on any stream the host
-   supplies, and requires the contract probe to fail that build.
+   supplies, and requires the contract probe to fail that build. The twin needs a
+   device, so with `CPU_ONLY=1` - which is how `windows.yml` runs the ladder - the
+   step prints `skipped: CPU_ONLY=1 (a wait on the stream needs the device)` and
+   the refusal is only proven on a machine that has one.
 5. **Never destroy, reset or free anything the host owns** — stream, command
    queue, context, or image buffers. You may only free what you allocated.
 6. **Never switch devices without restoring the previous one.** RAII immediately
