@@ -55,7 +55,10 @@ crash with no stack trace.
    another thread, and destroys the host's pipelining. It is a SHOULD NOT, not a
    prohibition — if you conclude a case needs it, name the property the host does
    not set, say why a stream sync cannot replace it, and write that down beside
-   the call.
+   the call. The gate for this rule is `templates/minimal-cuda-ofx/test/run-tests.bat`
+   step `[4/5]`: it builds this template again with
+   `OFXPLUGIN_SYNC_HOST_STREAM=ON`, whose render waits on any stream the host
+   supplies, and requires the contract probe to fail that build.
 5. **Never destroy, reset or free anything the host owns** — stream, command
    queue, context, or image buffers. You may only free what you allocated.
 6. **Never switch devices without restoring the previous one.** RAII immediately
@@ -273,6 +276,18 @@ the build: `-fvisibility=hidden` alone still exports five weak `std::` helpers
 `templates/minimal-ofx/exports.map` removes those too, to 2. A count of 5 `T`
 means `CUDA_VISIBILITY_PRESET` is missing (`references/cmake-and-linking.md` §3.5).
 
+Then prove the fallback still builds where no toolkit exists:
+
+```bash
+templates/minimal-cuda-ofx/test/run-cpu-only.bat
+```
+
+It asks for the CUDA path with `CMAKE_CUDA_COMPILER=NOTFOUND`, so a configure
+that finds a compiler is not the one under test. It fails on a `.cu` file in the
+build graph, a CUDA import or launcher symbol, or a Device label other than
+`CPU_ONLY`, then renders one CPU frame. `windows.yml` runs it before the toolkit
+is installed.
+
 ### Phase 7 — Install and smoke test
 
 Copy the bundle into the host's plugin directory (`references/packaging-and-install.md`
@@ -290,6 +305,13 @@ Copy the bundle into the host's plugin directory (`references/packaging-and-inst
 `references/debugging-and-symptoms.md` §1. The host-visible channel is
 `setPersistentMessage`, not `printf` and not
 `OFX::Log::print` (which writes a file only in a `DEBUG` build).
+
+For what a render actually did, set `MCOFX_RENDER_LOG` and read one record per
+render: path, window, `passes`, `srcCopied`, `dstCopied`, `uploaded`, `tiles`,
+`overlap`, `allocs`. `templates/minimal-cuda-ofx` writes it, and
+`testkit/contract_main.cpp` compares the last record with the frame it asked for;
+`--selftest-render-log` covers the parser, and a plug-in that declares no record
+is skipped by name.
 
 ---
 
@@ -318,15 +340,19 @@ stride"); verify before pushing, not after. Types: `feat`, `fix`, `build`, `docs
 The full ledger - what is **V**erified, by which command, and what is not - is
 `references/verification-status.md`. The short version, so it is not skipped:
 
-- Compiled and run here: the reference and CUDA templates, the contract harness,
-  the GPU kernel harness on an RTX 3060 (bit-exact), `compute-sanitizer` clean.
-- Rendered by real hosts: one headless `NatronRenderer` frame with its pixels
-  checked, and Resolve Studio 21.2 twice - identity at the default gain, and the
-  source ×2 at a build default of 2.0, so `render()` ran there too.
-- Rendered in a host's GPU processing mode too: one Resolve session declared CUDA
-  for every render (`references/verification-matrix.tsv`, 2026-11-26).
-- Not verified: Nuke and SCRATCH; a CUDA execution provider's arithmetic (the
-  provider loads and passed one frame through, but no ledger row has it); OpenCL
-  through a host's queue; Linux; a second GPU; multi-GPU and MIG.
+- Compiled and run here: the five templates, the contract harness and its
+  negative controls, the GPU kernel harness on an RTX 3060 (bit-exact),
+  `compute-sanitizer` clean, and the CPU-only configure gate that hides the CUDA
+  compiler.
+- Rendered by real hosts: `NatronRenderer` and Resolve Studio 21.2 in CPU, CUDA,
+  host-stream, OpenCL-mode and inference sessions, and `openfx-runner` through a
+  third host's Filter path - padded rows, a window smaller than the frame and a
+  CUDA render with no host stream included. `references/verification-matrix.tsv`
+  is the per-run record.
+- The five template ladders, the tools' self-tests and the docs gate run in
+  `.github/workflows/`, so a change that breaks the pattern fails there too.
+- Not verified: Nuke and SCRATCH; a CUDA execution provider's arithmetic at a
+  host's frame; OpenCL through a host's queue; Linux; a second GPU, multi-GPU and
+  MIG; a tiled host; a colour-managed session.
 
 State which of those you exercised whenever you report a result.
