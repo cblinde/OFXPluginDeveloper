@@ -241,7 +241,7 @@ carry.
 | Host coverage | Resolve 21.2.0.5 and NatronRenderer rows in [`verification-matrix.tsv`](verification-matrix.tsv); no Nuke, no SCRATCH | the prompt's list | **row 117**, still open: it needs commercial installs - a user decision |
 | GPU failure paths | shapes and pitches over 162 and 164 cases; `-depth`, bounds insets, negative pitch; allocation failure, two factories and an unloadable runtime are controls since 2026-12-04 (`testing-layers.md` §11), while a device loss inside a render still has no test **[V]** | - | **done** (`testing-layers.md` §11) |
 | Benchmarks | `tools/bench-frames.py`, `bench_ep.py`, `measure-halo.sh`, `sweep-vram.sh`, numbers in [`performance-model.md`](performance-model.md) and [`runtime-comparison.md`](runtime-comparison.md); nothing runs in CI | - | **done** (`testing-layers.md` §9): a ratio matrix and a committed baseline, CPU-only where CI has no GPU |
-| Release engineering | `package.yml` builds and uploads the bundles with `OFXPLUGIN_REQUIRE_ALL=ON`; `check-artifact.sh`, `check-glibc.sh`; no checksums, no manifest, no SBOM in the job **[V]** | - | **done** (`packaging-and-install.md` §3) |
+| Release engineering | `package.yml` builds and uploads the bundles with `OFXPLUGIN_REQUIRE_ALL=ON`; `check-artifact.sh`, `check-glibc.sh`; since 2026-12-03 the job also writes and verifies a per-file manifest with SHA-256 sums and the licence ledger, and no separate SBOM file is produced **[V]** | - | **done** (`packaging-and-install.md` §3) |
 | Agent-level quality | a fixed task set and a score file (`tools/agent-benchmark.py`) | the AE page's process | **done** (`ai-plugin-factory.md` §13) |
 | Shared C++ layer | the Support library (§4.1) | - | **rejected** (§9) |
 

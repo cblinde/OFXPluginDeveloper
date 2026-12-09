@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """CPU/GPU parity: one tolerance table, one comparison, every backend.
 
-This table is the one `testing-layers.md` §6 records. The Resolve matrix compared the reference CPU bundle with the
+This table applies the tolerance policy of `testing-layers.md` §6. The Resolve matrix compared the reference CPU bundle with the
 CUDA bundle, for one gain case, against a byte bound written in `matrix.py`.
 A CPU-only suite pass was never the same statement: the OpenCL, Vulkan and
 inference templates each checked their own bound, in their own units, in their

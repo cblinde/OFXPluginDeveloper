@@ -18,7 +18,7 @@ DLL says - only in its export table - whether it can be registered as a plugin
 EP. ONNX Runtime 1.20.1 is `ORT_API_VERSION 20` with one provider export
 (`OrtGetApiBase`); 1.32.0 is 32 with three, including `CreateEpFactories` and
 `ReleaseEpFactory`. A migration written from documentation alone got that wrong
-in this repository once already (see references/onnx-and-tensorrt.md §3).
+in this repository once already (see references/onnx-and-tensorrt.md §7).
 
 The third fact is the one a host reports as `Error 1114` and nothing else: which
 CUDA major a provider expects. Its import names carry it (`cublas64_13.dll`,

@@ -736,7 +736,7 @@ bool ParseSize(const char* text, int& width, int& height)
     return true;
 }
 
-/// references/onnx-and-tensorrt.md §5: one real model, on this machine's device.
+/// references/onnx-and-tensorrt.md §4: one real model, on this machine's device.
 ///
 /// The fixture in the repository is 611 bytes. It proves the plumbing and says
 /// nothing about a model whose weights are gigabytes: a session that loads and

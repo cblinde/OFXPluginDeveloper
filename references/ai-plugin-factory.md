@@ -47,10 +47,10 @@ templates, the fake host, the contract harness, the test ladder, the sanitizers,
 | 11 | Deploy to an isolated location | install log | `.validation/` convention, `tools/stage-bundle.ps1` | - |
 | 12 | Execute host tests | host log | `tests/resolve/`, `testkit/official-host`, Natron | headless rendering host: **`testing-layers.md` §13**; Nuke/SCRATCH: **row 117** |
 | 13 | Render test sequences | frames | Resolve automation | temporal model: **`testing-layers.md` §11** |
-| 14 | Analyse the results | `metrics.json` | MAE/max-pixel, byte-exact comparisons, IoU, and the harness's PSNR/SSIM with ten committed fixtures and measured floors (`testing-layers.md` §6, done 2026-12-04) | - |
+| 14 | Analyse the results | `metrics.json` | MAE/max-pixel, byte-exact comparisons, IoU, and the harness's PSNR/SSIM with ten committed fixtures and measured floors (`testing-layers.md` §5 and §6, done 2026-12-04) | - |
 | 15 | Repair | diff + a re-run of the failing stage, never a re-run of the whole ladder | - | the loop below |
 | 16 | Repeat verification | the same stage, fresh evidence | - | - |
-| 17 | Package and report | bundle + `report.html` + manifest | `package.yml` uploads bundles | **`packaging-and-install.md` §3** adds the manifest, checksums and SBOM |
+| 17 | Package and report | bundle + `report.html` + manifest | `package.yml` uploads bundles | **`packaging-and-install.md` §3** adds the manifest, its SHA-256 sums and the licence ledger (no separate SBOM file) |
 
 Stages 8-12 already exist as CI jobs and scripts; the factory's contribution is
 the **order and the refusal**: an agent may not skip 9-10 because 8 passed, and
@@ -170,11 +170,13 @@ The factory's build is reproducible only if it pins what the tree pins:
    [Verifier] -> report.json + report.html, then a human decides to ship
 ```
 
-Every box here is now a job, a script or a tool: the generator
-(`cmake-and-linking.md` §4), the headless rendering host and the metrics
-(`testing-layers.md` §13 and §6), the manifest (`packaging-and-install.md` §3)
-and the agent benchmark that scores the whole loop (§13). The generator's own
-build-and-verify run is [`verify.log`](../evidence/2026-12-04-new-template/verify.log).
+Every box here is now a job, a script or a tool, except two: the host renders,
+which need a Resolve seat (row 117), and the human's decision to ship. Those
+that exist are the generator (`cmake-and-linking.md` §4), the headless rendering
+host and the metrics (`testing-layers.md` §13 and §6), the manifest
+(`packaging-and-install.md` §3) and the agent benchmark that scores the whole
+loop (§13). The generator's own build-and-verify run is
+[`verify.log`](../evidence/2026-12-04-new-template/verify.log).
 
 ## 8. Choosing an architecture and a context
 

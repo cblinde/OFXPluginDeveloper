@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """Compare per-instance masks against a per-instance golden.
 
-Why this exists (testing-layers.md §6): a harness that compares the *union* of every
+Why this exists (testing-layers.md §5): a harness that compares the *union* of every
 instance against a golden answers a different question from the one a segmentation
 model is asked. The feedback that produced this row had a matte covering 99.8 % of
 every frame - a union that agreed with the golden almost perfectly - while the
