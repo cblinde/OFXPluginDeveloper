@@ -493,12 +493,12 @@ def host_matrix_rows(root, report):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         parts = [field.strip() for field in line.split("\t")]
-        if len(parts) < 6:
+        if len(parts) < 9:
             report.error("references/verification-matrix.tsv", number,
-                         "row needs at least six tab-separated fields: host, template, path, "
-                         "date, label, evidence")
+                         "row needs at least nine tab-separated fields: host, template, "
+                         "path, date, label, gpu, driver, arch, evidence")
             continue
-        evidence = parts[5]
+        evidence = parts[8]
         if not os.path.exists(os.path.normpath(os.path.join(root, evidence))):
             report.error("references/verification-matrix.tsv", number,
                          f"evidence `{evidence}` does not exist")
@@ -2115,7 +2115,8 @@ def selftest():
                 handle.write(text)
         return base
 
-    matrix = "Host X\treference\tGPU\t2026-11-26\tV\tevidence/run.json\n"
+    matrix = ("Host X\treference\tGPU\t2026-11-26\tV\tunrecorded\tunrecorded\tWin64\t"
+              "evidence/run.json\n")
     record = ("### What ran in a host\n\n"
               "| Host | template | path | date | evidence |\n"
               "|---|---|---|---|---|\n"

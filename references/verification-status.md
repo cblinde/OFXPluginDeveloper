@@ -132,7 +132,13 @@ One row per run, and the same rows as
 [`verification-matrix.tsv`](verification-matrix.tsv) - `tools/check-docs.py` compares
 the two in both directions, so a run added to the matrix has to be reported here and
 a run reported here has to be in the matrix. Evidence is the report the run wrote,
-not the console transcript.
+not the console transcript. Each matrix row also carries the GPU, the driver and the
+bundle architecture the run recorded - `NVIDIA GeForce RTX 3060` / `621.40` on the
+2026-12-02 rows, because `nvidia-smi` answered it in that day's
+[`backlog-blockers.log`](../evidence/2026-12-02-windows/backlog-blockers.log), and
+`unrecorded` where the run left no machine line. Two frames from different machines
+are comparable only when those three agree, so an empty field there is the gap and
+not a default; `tools/check-docs.py` refuses a matrix row that does not carry them.
 
 | Host | Template | Path | Date | Evidence |
 |---|---|---|---|---|
