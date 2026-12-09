@@ -104,6 +104,11 @@ def decode_float(path):
     this test passed on frames whose samples it had not actually read - and the
     replication means a difference the decoder drops would pass too. OpenCV's
     OpenEXR reader returns the samples the file holds.
+
+    OpenCV is not the codec on every platform: the Linux wheels of
+    `opencv-python-headless` carry no OpenEXR support, so `cv2.imread` answers
+    None there for a file the Windows wheel reads. The `OpenEXR` module is the
+    codec itself, so it is the fallback - and the decoder a CI runner installs.
     """
     global _OPENCV
     if _OPENCV is None:
@@ -111,19 +116,56 @@ def decode_float(path):
         os.environ.setdefault("OPENCV_IO_ENABLE_OPENEXR", "1")
         try:
             import cv2
-        except ImportError as error:
+        except ImportError:
+            _OPENCV = False
+        else:
+            _OPENCV = cv2
+    if _OPENCV is not False:
+        image = _OPENCV.imread(str(path), _OPENCV.IMREAD_UNCHANGED)
+        if image is not None:
+            if image.ndim != 3 or image.shape[2] != 4:
+                raise RuntimeError(f"{path} is {image.shape}, not RGBA")
+            height, width, _ = image.shape
+            # OpenCV reads BGRA; these comparisons name R, G, B and A.
+            pixels = image[:, :, [2, 1, 0, 3]].astype("float32").reshape(-1)
+            return width, height, pixels.tolist()
+    decoded = _decode_openexr(path)
+    if decoded is None:
+        if _OPENCV is False:
             raise NotRun("no EXR decoder; pip install opencv-python-headless "
-                         f"({error})")
-        _OPENCV = cv2
-    image = _OPENCV.imread(str(path), _OPENCV.IMREAD_UNCHANGED)
-    if image is None:
+                         "or OpenEXR")
         raise RuntimeError(f"OpenEXR could not read {path}")
-    if image.ndim != 3 or image.shape[2] != 4:
-        raise RuntimeError(f"{path} is {image.shape}, not RGBA")
-    height, width, _ = image.shape
-    # OpenCV reads BGRA; these comparisons name R, G, B and A.
-    pixels = image[:, :, [2, 1, 0, 3]].astype("float32").reshape(-1)
-    return width, height, pixels.tolist()
+    return decoded
+
+
+def _decode_openexr(path):
+    """The same frame read by the OpenEXR module, or None when it is absent.
+
+    The modern binding groups a file's R, G, B and A channels into one entry
+    whose `pixels` is (height, width, 4) in RGBA order, which is the order this
+    comparison names. A file with no alpha is extended with 1.0, the same value
+    the host writes when an input has no alpha.
+    """
+    try:
+        import numpy
+        import OpenEXR
+    except ImportError:
+        return None
+    try:
+        groups = OpenEXR.File(str(path)).channels()
+    except Exception as error:                # the module, not the file, is old
+        raise RuntimeError(f"OpenEXR could not read {path} ({error})")
+    for group in groups.values():
+        planes = numpy.asarray(group.pixels, dtype="float32")
+        if planes.ndim != 3 or planes.shape[2] not in (3, 4):
+            continue
+        height, width = planes.shape[:2]
+        if planes.shape[2] == 3:
+            alpha = numpy.ones((height, width, 1), dtype="float32")
+            planes = numpy.concatenate([planes, alpha], axis=2)
+        return width, height, planes.reshape(-1).tolist()
+    raise RuntimeError(
+        f"{path} has no RGB or RGBA channels ({sorted(groups)} in the file)")
 
 
 def compare(reference, rendered):

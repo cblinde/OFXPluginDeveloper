@@ -529,7 +529,10 @@ jobs:
           set -o pipefail
           RUN_VALGRIND=1 ./templates/minimal-ofx/test/run-tests.sh 2>&1 | tee memcheck-reference.log
           grep -qF '== [5/5] valgrind memcheck' memcheck-reference.log
-          grep -qF 'contract_test: 124 checks, 0 skipped, 0 failed' memcheck-reference.log
+          # 124 checks ran and none failed; the two skips are named, not missing:
+          # the render-diagnostics checks report `skip` for a plug-in that declares
+          # no $MCOFX_RENDER_LOG record (row 133), and minimal-ofx declares none.
+          grep -qF 'contract_test: 124 checks, 2 skipped, 0 failed' memcheck-reference.log
           test "$(grep -c 'ERROR SUMMARY: 0 errors from 0 contexts' memcheck-reference.log)" = 3
           CPU_ONLY=1 RUN_VALGRIND=1 ./templates/minimal-cuda-ofx/test/run-tests.sh 2>&1 | tee memcheck-cuda.log
           grep -qF '== [5/5] valgrind memcheck' memcheck-cuda.log
@@ -611,9 +614,15 @@ jobs:
         # back as 1027 of 4096 samples and a comparison of two such decodes
         # passes without reading the samples it claims to compare
         # (evidence/2026-12-08-openfx-runner/decoder.log).
+        #
+        # OpenCV reads EXR on Windows and not on Linux - its Linux wheels carry
+        # no OpenEXR codec, so `cv2.imread` answered None and the job stopped on
+        # "OpenEXR could not read .../golden.exr" (run 48153955581). The OpenEXR
+        # module is the codec itself and run.py falls back to it, so both
+        # platforms install one.
         run: |
           python3 -m pip install --quiet --disable-pip-version-check \
-            opencv-python-headless
+            opencv-python-headless OpenEXR
 
       - name: The host and its toolchain
         run: |

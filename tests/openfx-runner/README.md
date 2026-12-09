@@ -47,6 +47,11 @@ every channel. The bound is `--threshold`, which defaults to `max_abs` in
 `thresholds.json` (`1e-6`), and the golden is exact float arithmetic, not an
 8-bit round trip.
 
+`run.py` decodes through OpenCV and falls back to the `OpenEXR` module. The
+fallback is not decoration: OpenCV's Linux wheels carry no OpenEXR codec, so
+`cv2.imread` answers None for the golden on Ubuntu while the Windows wheel reads
+it (CI run 48153955581 stopped exactly there), and the CI job installs both.
+
 The GPU suite builds its own host, because the feature is a compile-time one:
 
 ```bash
