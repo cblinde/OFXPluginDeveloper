@@ -27,7 +27,7 @@ What each row answers, and what it cannot:
   the process's whole allocation sampled from outside, and a `*` marks the
   machine-wide delta, which can include another application.
 * host stream vs own stream - NOT measured: the fake host supplies no
-  kOfxImageEffectPropCudaStream (backlog row 107).
+  kOfxImageEffectPropCudaStream (cuda-streams-and-memory.md §2).
 
 Exit status: 0 at least one bundle rendered, 1 none did, 2 bad usage or a build
 that failed.
@@ -173,7 +173,7 @@ def run_one(bench, bundle, size, frames, warmup, extra, opencl, cuda=False):
     # [per-process MiB, machine-wide delta MiB, machine-wide max seen]
     # The third slot is the running maximum of the delta; with only two slots the
     # sampler raised IndexError in its thread and the machine-wide fallback never
-    # reported a number (row 108).
+    # reported a number (performance-model.md §1).
     peak = [0, 0, 0]
     stop = threading.Event()
     started = time.monotonic()

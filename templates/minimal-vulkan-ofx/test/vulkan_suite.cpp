@@ -101,7 +101,7 @@ const char *modeName(Memory mode)
     return mode == Memory::DeviceLocal ? "device-local" : "host-visible";
 }
 
-// Backlog row 131: where the two frames of the first passing case go, for
+// references/testing-layers.md §6: where the two frames of the first passing case go, for
 // tools/check-parity.py --tolerance vulkan-float. Empty unless --parity-out is
 // given, and written once, because every case would write the same shape.
 std::string gParityDir;

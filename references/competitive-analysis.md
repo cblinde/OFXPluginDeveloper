@@ -1,6 +1,7 @@
 # Competitive analysis: four sources, what to take, what to leave
 
-The analysis behind backlog rows 114-123 and the architecture in
+The analysis behind the factory's ten proposals, every one of them since closed
+into a document, and the architecture in
 [`ai-plugin-factory.md`](ai-plugin-factory.md). Four sources were named for
 review on 2026-12-03; this document says what each one actually is, what this
 repository already has, and which gap is worth a row. Where a source could not
@@ -20,12 +21,14 @@ built or run in this tree. Nothing here is a claim about this code.
 | `ssoj13/boilerplate_openfx` | the repository answers **404** through the GitHub API and the web page; the author's own project index names a project by that title and links the same URL - no source, no licence, no history readable | **unknown** - no `LICENSE` to read | nothing | everything: there is no accessible code to compare, and "the idea must be in the file names" is not evidence |
 | `AcademySoftwareFoundation/openfx` | the standard: headers, the C++ Support library, ten Support example plug-ins and twelve raw-C examples; latest release `OFX_Release_1.5.1` (2025-11-20) | BSD-3-Clause (`LICENSE.md`; `Support/README` says the same) | the SDK is already the spine of this tree - the gaps are contexts and examples it ships that this tree never exercises | nothing, but see §4.1: it is not a test harness, a host or a packaging recipe |
 | `nweston/openfx-runner` | a Rust **scriptable host** for automated OFX testing: JSON command files, EXR in and out, one render per command | MIT | a row (114): a headless rendering host beside the fake host, driven by a command file | its claim to replace host testing; its contexts beyond Filter are advertised but not implemented |
-| `emlcpfx/ae-sdk-docs` plugin-development-methodology | a community After Effects/OFX page on AI-assisted plug-in development: features, PRD, test-per-feature loop | not a code source | the process half of row 122: spec before code, one feature at a time, a test that can fail per feature | every AE API mechanic on the page; OFX is a different contract |
+| `emlcpfx/ae-sdk-docs` plugin-development-methodology | a community After Effects/OFX page on AI-assisted plug-in development: features, PRD, test-per-feature loop | not a code source | the process half of the factory (`ai-plugin-factory.md` §2): spec before code, one feature at a time, a test that can fail per feature | every AE API mechanic on the page; OFX is a different contract |
 
 ### The ten rows by kind, and why no row is P0
 
-The rows are 114-123 in [`improvement-backlog.md`](improvement-backlog.md), each
-tagged **P1**, **P2** or **P3**. **No row is P0**, and that is a statement about
+Each of them became a row in
+[`improvement-backlog.md`](improvement-backlog.md) while it was open, and each
+has since closed into a document; the list now holds only the open points. Each
+row was tagged **P1**, **P2** or **P3**. **No row is P0**, and that is a statement about
 the tree rather than modesty: the foundation a P0 would name - the five
 templates, the fake host, the contract harness, the sanitizers, the artifact
 gates, the host record - is here and green ([`testing-layers.md`](testing-layers.md)
@@ -72,7 +75,7 @@ What can be said without the source:
   five buildable plug-ins that share one CMake shape, one bundle layout, one
   test ladder ([`testing-layers.md`](testing-layers.md) §1) and one Support-library
   entry point. A sixth scaffold would have to beat that, and the way to prove it
-  is a generated template that passes the same ladder (row 121), not a parallel
+  is a generated template that passes the same ladder (`cmake-and-linking.md` §4), not a parallel
   base class.
 - **The licence is the first question, not the last.** A boilerplate is code a
   reader copies; without a `LICENSE` file nothing in it could be copied into a
@@ -133,7 +136,8 @@ this tree builds carries exactly one. The bundle and export checks
 strong exports** - or three with the optional `OfxSetHost` - not for two registered
 plug-ins, so the multi-plugin case would
 pass the artifact check while the loader saw one id. Cheap to close with a
-negative-control-style stub (row 118 lists it with the other artifact cases).
+negative-control-style stub (`testing-layers.md` §11 lists it with the other
+artifact cases).
 
 ## 5. `openfx-runner`: a headless rendering host, and what it cannot be
 
@@ -160,9 +164,9 @@ OFX variadic calls; optional `metal` and `cuda` features **[B]**.
 So it is **not** a replacement for Resolve or Natron - it is a second,
 independent host that can run in CI without a GUI, which is exactly the gap
 [`testing-layers.md`](testing-layers.md) §10 leaves between our fake host and the
-host acceptance script. That is row 114, with the limitations above as its
-acceptance criteria rather than as fine print. Rows 137-141 then asked what the
-2026-12-05 run could not: a padded row, an origin that is not zero, a render
+host acceptance script. That is the headless case in `testing-layers.md` §13,
+with the limitations above as its acceptance criteria rather than as fine print.
+The twelve cases of §5.2 then asked what the 2026-12-05 run could not: a padded row, an origin that is not zero, a render
 window smaller than the project, a frame range split over threads, per-action
 timers, a message the host is allowed to refuse, and the CUDA path. Each is a
 case in `tests/openfx-runner/run.py`, and each closed with a frame equal to its
@@ -174,7 +178,7 @@ golden rather than a description of what should happen.
 |---|---|---|
 | Unit tests (L0 in [`testing-layers.md`](testing-layers.md) §2) | the maths, portably and fast | anything about OFX |
 | Contract harness + fake host (L3, §5) | the action sequence, pitch arithmetic, RoI and windows, buffers and streams, error codes, **our** stream contract | that a host that is not ours behaves the same |
-| A headless third-party host (§5.1, row 114) | a host written from the specification loads, describes and renders; EXR round-trip; a padded row, a non-zero origin, a sub-window, a frame range and a refused message (**[V]**, rows 137-141) | the contexts and depths it does not implement; a host stream, which it does not set; a tiled frame |
+| A headless third-party host (§5.1) | a host written from the specification loads, describes and renders; EXR round-trip; a padded row, a non-zero origin, a sub-window, a frame range and a refused message (**[V]**, the twelve cases in §5.2) | the contexts and depths it does not implement; a host stream, which it does not set; a tiled frame |
 | NatronRenderer (L8) | one real host's one-frame CPU path | a GPU queue, and every other host's quirks |
 | Resolve (L8, `tests/resolve/`) | the target host: apply, render, GPU buffers and streams, crash behaviour | other hosts, and only what a row in [`verification-matrix.tsv`](verification-matrix.tsv) records |
 
@@ -214,7 +218,7 @@ Transferable, and already half-present here:
 | Practice | Where this tree already has it | What is missing |
 |---|---|---|
 | Requirements before code | [`checklists.md`](checklists.md) §1's pre-flight questions, the five-seam skeleton | nothing that turns a natural-language spec into those answers, which is stage 1-2 of the factory |
-| One feature, one test, run it | the test ladder and the negative controls | a per-feature test template the generator emits (row 121) |
+| One feature, one test, run it | the test ladder and the negative controls | a per-feature test template the generator emits (`cmake-and-linking.md` §4) |
 | Document data flow, coordinates, memory, threading, edge cases | [`ofx-lifecycle-and-threads.md`](ofx-lifecycle-and-threads.md), [`pixel-formats-and-pitch.md`](pixel-formats-and-pitch.md) | the agent is not made to answer those five questions before it writes code |
 | A test that can fail | negative controls (`testkit/negative-controls/`) | applying the same discipline to generated plug-ins |
 
@@ -229,16 +233,16 @@ carry.
 
 | Capability | This tree today (evidence) | Where the external source is ahead | Verdict |
 |---|---|---|---|
-| Scaffolding a new plug-in | `tools/new-template.py` emits a template from a JSON spec, reproduces the reference template byte for byte, refuses a leftover parent identity, and `--verify` builds the emitted plug-in, runs its ladder and rejects a GPU import in a CPU-only bundle **[V]** | the boilerplate's premise (unverifiable) | **row 121, done 2026-12-04**: the generator emits, verifies and reproduces |
-| Headless host for rendering | fake host (ours), `testkit/official-host` (the SDK's own `cacheDemo`, load/describe only), Resolve/Natron by hand | `openfx-runner`: scripted render + EXR | **adopt as row 114**, with its limits named |
-| Image metrics | MAE and max-pixel against a golden (`tests/resolve/checks.py`), byte-exact contract harness, per-instance IoU (`tools/compare-instances.py`), and since 2026-12-04 PSNR/SSIM with ten committed fixtures and measured floors (`tools/check-fixtures.py`) | - (the prompt's metric list is broader than any of the four sources) | adopted as row 115 and done 2026-12-04; not because a source has it |
-| Temporal behaviour | one sequence, in the fake host: a keyed parameter is read at `kOfxPropTime`, the second frame must differ from the first, and a time-blind control must fail (`--sequence`) **[V]**; no host application has rendered more than one frame | - | **row 116, done**: the harness models time; a host-side sequence still has no case in `tests/resolve/matrix.py`, which renders one frame per case since 2026-12-05 |
+| Scaffolding a new plug-in | `tools/new-template.py` emits a template from a JSON spec, reproduces the reference template byte for byte, refuses a leftover parent identity, and `--verify` builds the emitted plug-in, runs its ladder and rejects a GPU import in a CPU-only bundle **[V]** | the boilerplate's premise (unverifiable) | **done 2026-12-04** (`cmake-and-linking.md` §4): the generator emits, verifies and reproduces |
+| Headless host for rendering | fake host (ours), `testkit/official-host` (the SDK's own `cacheDemo`, load/describe only), Resolve/Natron by hand | `openfx-runner`: scripted render + EXR | **adopted** (`testing-layers.md` §13), with its limits named |
+| Image metrics | MAE and max-pixel against a golden (`tests/resolve/checks.py`), byte-exact contract harness, per-instance IoU (`tools/compare-instances.py`), and since 2026-12-04 PSNR/SSIM with ten committed fixtures and measured floors (`tools/check-fixtures.py`) | - (the prompt's metric list is broader than any of the four sources) | adopted and done 2026-12-04 (`testing-layers.md` §6); not because a source has it |
+| Temporal behaviour | one sequence, in the fake host: a keyed parameter is read at `kOfxPropTime`, the second frame must differ from the first, and a time-blind control must fail (`--sequence`) **[V]**; no host application has rendered more than one frame | - | **done** (`testing-layers.md` §6): the harness models time; a host-side sequence still has no case in `tests/resolve/matrix.py`, which renders one frame per case since 2026-12-05 |
 | Contexts beyond Filter | none exercised (§4.2) | SDK examples | **no row**: a second context is a template's decision, taken when someone needs it |
-| Host coverage | Resolve 21.2.0.5 and NatronRenderer rows in [`verification-matrix.tsv`](verification-matrix.tsv); no Nuke, no SCRATCH | the prompt's list | **row 117**, which needs commercial installs - a user decision |
-| GPU failure paths | shapes and pitches over 162 and 164 cases; `-depth`, bounds insets, negative pitch; no device-loss or allocation-failure injection (`grep` finds the guard, not a test) **[V]** | - | **row 118**, as concrete cases |
-| Benchmarks | `tools/bench-frames.py`, `bench_ep.py`, `measure-halo.sh`, `sweep-vram.sh`, numbers in [`performance-model.md`](performance-model.md) and [`runtime-comparison.md`](runtime-comparison.md); nothing runs in CI | - | **row 119**: a matrix and a regression threshold, CPU-only where CI has no GPU |
-| Release engineering | `package.yml` builds and uploads the bundles with `OFXPLUGIN_REQUIRE_ALL=ON`; `check-artifact.sh`, `check-glibc.sh`; no checksums, no manifest, no SBOM in the job **[V]** | - | **row 120** |
-| Agent-level quality | nothing: no fixed task set, no scoring | the AE page's process; nothing measures an agent | **row 123** |
+| Host coverage | Resolve 21.2.0.5 and NatronRenderer rows in [`verification-matrix.tsv`](verification-matrix.tsv); no Nuke, no SCRATCH | the prompt's list | **row 117**, still open: it needs commercial installs - a user decision |
+| GPU failure paths | shapes and pitches over 162 and 164 cases; `-depth`, bounds insets, negative pitch; allocation failure, two factories and an unloadable runtime are controls since 2026-12-04 (`testing-layers.md` §11), while a device loss inside a render still has no test **[V]** | - | **done** (`testing-layers.md` §11) |
+| Benchmarks | `tools/bench-frames.py`, `bench_ep.py`, `measure-halo.sh`, `sweep-vram.sh`, numbers in [`performance-model.md`](performance-model.md) and [`runtime-comparison.md`](runtime-comparison.md); nothing runs in CI | - | **done** (`testing-layers.md` §9): a ratio matrix and a committed baseline, CPU-only where CI has no GPU |
+| Release engineering | `package.yml` builds and uploads the bundles with `OFXPLUGIN_REQUIRE_ALL=ON`; `check-artifact.sh`, `check-glibc.sh`; no checksums, no manifest, no SBOM in the job **[V]** | - | **done** (`packaging-and-install.md` §3) |
+| Agent-level quality | a fixed task set and a score file (`tools/agent-benchmark.py`) | the AE page's process | **done** (`ai-plugin-factory.md` §13) |
 | Shared C++ layer | the Support library (§4.1) | - | **rejected** (§9) |
 
 ## 8. What this repository already has, so no row rebuilds it
@@ -249,12 +253,12 @@ carry.
 | Fake host with actions, GPU queues, streams | `testkit/fake_host.cpp` | the runner is a second host, not a better one |
 | The SDK's own host demo built unmodified | `testkit/official-host` | "a third-party host loads it" is half-answered already - it loads and describes |
 | Contract harness with tiled/whole, bounds insets, depths | `testkit/contract_main.cpp` | metrics attach to an existing comparison, not a new runner |
-| Golden fixtures and their generator | `templates/onnx-inference-ofx/models/`, `tools/make-testmodels.py` | the fixture matrix (row 115, done 2026-12-04: `tests/fixtures/` + `tools/make-fixtures.py`) extends this pattern |
+| Golden fixtures and their generator | `templates/onnx-inference-ofx/models/`, `tools/make-testmodels.py` | the fixture matrix (`testing-layers.md` §6, done 2026-12-04: `tests/fixtures/` + `tools/make-fixtures.py`) extends this pattern |
 | Negative controls | `testkit/negative-controls/` | the "test that can fail" rule is already enforced |
 | Sanitizers, memcheck, TSan, cppcheck, shellcheck in CI | `linux.yml`, `testkit/tsan.supp` | an agent's "tests pass" cannot mean "compiled" |
-| Resolve automation + host record | `tests/resolve/`, [`resolve-automation.md`](resolve-automation.md), `verification-matrix.tsv` | host evidence has one authority; rows 117 feed it |
-| Artifact and glibc gates | `scripts/check-artifact.sh`, `tools/check-glibc.sh` | release work (row 120) starts from checks that exist |
-| Benchmark scripts and their tables | `tools/bench-frames.py`, [`performance-model.md`](performance-model.md) | row 119 adds a matrix and a threshold, not a harness |
+| Resolve automation + host record | `tests/resolve/`, [`resolve-automation.md`](resolve-automation.md), `verification-matrix.tsv` | host evidence has one authority; row 117 feeds it |
+| Artifact and glibc gates | `scripts/check-artifact.sh`, `tools/check-glibc.sh` | release work (`packaging-and-install.md` §3) starts from checks that exist |
+| Benchmark scripts and their tables | `tools/bench-frames.py`, [`performance-model.md`](performance-model.md) | `testing-layers.md` §9 adds a matrix and a threshold, not a harness |
 | Per-instance comparison for mask outputs | `tools/compare-instances.py` | an instance comparison has its gate; a real model's does too, since `ai_pipeline_test --model` |
 | Sky-box of documented limits | [`verification-status.md`](verification-status.md), [`field-evidence.md`](field-evidence.md) | a factory must read them before promising anything |
 

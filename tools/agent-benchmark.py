@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-3-Clause
-"""Score an agent on the factory's ten tasks (improvement-backlog.md row 123).
+"""Score an agent on the factory's ten tasks (ai-plugin-factory.md §13).
 
 The repository's other checks measure the artifacts an agent produced. This one
 scores the agent loop itself on a fixed task set that is not answered anywhere
 in `evidence/` or in a committed log: every task is run through `tools/factory.py`
-(rows 121-122), and the score records what a first pass costs - build, test,
+(ai-plugin-factory.md §2), and the score records what a first pass costs - build, test,
 repair count, runtime, visual correctness and human intervention - next to the
 outcome the task asks for. A benchmark in which every task is passable measures
 the harness, not the agent, so the set includes a task whose context this tree

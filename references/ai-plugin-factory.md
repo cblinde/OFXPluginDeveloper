@@ -1,7 +1,9 @@
 # The AI plugin factory: stages, gates, and what it may not claim
 
-The target architecture behind backlog rows 121-123, and the process the
-backlog's open work packages were sorted into. The analysis of the four external
+The target architecture behind the generator, the factory runner and the agent
+benchmark - `cmake-and-linking.md` §4 for the generator, §12 and §13 here for
+the other two - and the process the backlog's open work packages were sorted
+into. The analysis of the four external
 sources is in [`competitive-analysis.md`](competitive-analysis.md); this document
 is the plan that came out of it.
 
@@ -36,19 +38,19 @@ templates, the fake host, the contract harness, the test ladder, the sanitizers,
 | 2 | Extract functional and technical requirements | `requirements.md` - effects, depths, contexts, host, performance budget | [`checklists.md`](checklists.md) §1 asks the same questions of a person | no template that makes the answers mandatory |
 | 3 | Choose the context | `decision.md` | Filter is all five templates register (§8) | a second context needs its own template |
 | 4 | Choose CPU, CUDA, OpenCL, Vulkan or ONNX | `decision.md`, one paragraph per rejected option | [`ai-architectures-and-runtimes.md`](ai-architectures-and-runtimes.md) §2's four architectures | the decision is prose, not a rule an agent can be held to |
-| 5 | Choose or generate the template | `templates/<name>/` | copy one of five | **row 121**: a generator that emits and proves it |
+| 5 | Choose or generate the template | `templates/<name>/` | copy one of five, or emit one | **`cmake-and-linking.md` §4**: a generator that emits and proves it |
 | 6 | Implement | source + `CMakeLists.txt` | - | - |
 | 7 | Generate tests | `test/` with a test that can fail per feature | the ladder in [`testing-layers.md`](testing-layers.md) §1 | no per-feature test template |
 | 8 | Build | `.ofx.bundle` | `templates/*/build.sh`, `windows.yml`, `package.yml` | - |
 | 9 | Static analysis | `analysis.log` | cppcheck + shellcheck, in `static-analysis` | - |
 | 10 | Validate the bundle | artifact report | `scripts/check-artifact.sh`, `tools/check-glibc.sh`, `testkit/verify-bundle.bat` | - |
 | 11 | Deploy to an isolated location | install log | `.validation/` convention, `tools/stage-bundle.ps1` | - |
-| 12 | Execute host tests | host log | `tests/resolve/`, `testkit/official-host`, Natron | headless rendering host: **row 114**; Nuke/SCRATCH: **row 117** |
-| 13 | Render test sequences | frames | Resolve automation | temporal model: **row 116** |
-| 14 | Analyse the results | `metrics.json` | MAE/max-pixel, byte-exact comparisons, IoU, and the harness's PSNR/SSIM with ten committed fixtures and measured floors (row 115, done 2026-12-04) | - |
+| 12 | Execute host tests | host log | `tests/resolve/`, `testkit/official-host`, Natron | headless rendering host: **`testing-layers.md` §13**; Nuke/SCRATCH: **row 117** |
+| 13 | Render test sequences | frames | Resolve automation | temporal model: **`testing-layers.md` §6** |
+| 14 | Analyse the results | `metrics.json` | MAE/max-pixel, byte-exact comparisons, IoU, and the harness's PSNR/SSIM with ten committed fixtures and measured floors (`testing-layers.md` §6, done 2026-12-04) | - |
 | 15 | Repair | diff + a re-run of the failing stage, never a re-run of the whole ladder | - | the loop below |
 | 16 | Repeat verification | the same stage, fresh evidence | - | - |
-| 17 | Package and report | bundle + `report.html` + manifest | `package.yml` uploads bundles | **row 120** adds the manifest, checksums and SBOM |
+| 17 | Package and report | bundle + `report.html` + manifest | `package.yml` uploads bundles | **`packaging-and-install.md` §3** adds the manifest, checksums and SBOM |
 
 Stages 8-12 already exist as CI jobs and scripts; the factory's contribution is
 the **order and the refusal**: an agent may not skip 9-10 because 8 passed, and
@@ -148,7 +150,7 @@ The factory's build is reproducible only if it pins what the tree pins:
         |
    [Architect]    -> decision.md: context, architecture, template
         |
-   [Implementer]  -> templates/<name>/  (row 121's generator, five starting points)
+   [Implementer]  -> templates/<name>/  (the generator of `cmake-and-linking.md` §4, five starting points)
         |
    +----v------------------ build -------------------------+
    |  build.sh / CMake        -> .ofx.bundle              |  G3
@@ -157,9 +159,9 @@ The factory's build is reproducible only if it pins what the tree pins:
    |  contract harness        -> checks, negative control |  G6
    |  ASan/UBSan/memcheck/TSan-> sanitizer logs            |  G7
    |  fake host / official-host (loads, describes)         |
-   |  openfx-runner (renders) -> frames/  (row 114)        |  G8 (headless)
+   |  openfx-runner (renders) -> frames/  (`testing-layers.md` §13) |  G8 (headless)
    |  Resolve / Natron        -> host.log                 |  G8 (host)
-   |  metrics + fixtures      -> metrics.json (row 115)   |  G9
+   |  metrics + fixtures      -> metrics.json (`testing-layers.md` §6) |  G9
    |  package.yml             -> bundle + manifest        |  G10
    +----+--------------------------------------------------+
         |
@@ -168,10 +170,11 @@ The factory's build is reproducible only if it pins what the tree pins:
    [Verifier] -> report.json + report.html, then a human decides to ship
 ```
 
-The two boxes that do not exist yet are named with their rows: the generator
-(121), the headless rendering host (114), the metrics (115), the manifest (120)
-and the agent benchmark that scores the whole loop (123). Everything else is a
-job or a script in this tree today.
+Every box here is now a job, a script or a tool: the generator
+(`cmake-and-linking.md` §4), the headless rendering host and the metrics
+(`testing-layers.md` §13 and §6), the manifest (`packaging-and-install.md` §3)
+and the agent benchmark that scores the whole loop (§13). The generator's own
+build-and-verify run is [`verify.log`](../evidence/2026-12-04-new-template/verify.log).
 
 ## 8. Choosing an architecture and a context
 
@@ -189,7 +192,8 @@ list**, the cases where the answer is "not this tree":
   [`opencl-backend.md`](opencl-backend.md)), so a specification that needs the
   host's *own* queue is a host test first.
 - **Vulkan** when the host offers a device; CI has lavapipe, which proves barriers
-  and policy, not vendor behaviour (row 76).
+  and policy, not vendor behaviour - `vulkan-compute.md` §10 says what a
+  software device cannot prove.
 - **ONNX** when a model exists; a specification with no model is not an inference
   plug-in, and the shipped model is a fixture, not a product.
 
@@ -208,64 +212,69 @@ agent inventing a transition's source-clip semantics.
 document names):
 
 1. **A `--json` mode for the contract harness.** The factory's `metrics.json`
-   needs machine-readable check counts; the harness prints them today and a
-   parser in the factory would break on the first wording change. Row 115.
+   needs machine-readable check counts; a parser over the printed log would break
+   on the first wording change. It exists as `--json` (`testing-layers.md` §6).
 2. **Regenerate `llms.txt` and the routing tables from the tree** - already a
    check (`--write-llms`), so a generated document cannot drift.
 3. **A fixture directory with the ten image classes the prompt lists**
    (gradient, high frequency, sharp edge, transparent, premultiplied, HDR
    highlight, wide gamut, extreme values, noise, odd dimensions) as committed
-   inputs with a generator, the way `models/` already works. Row 115.
+   inputs with a generator, the way `models/` already works (`testing-layers.md`
+  §6).
 4. **A second-template negative control for `MultiBundle`** - two factories in
    one module is the SDK's one packaging lesson this tree does not test
-   ([`competitive-analysis.md`](competitive-analysis.md) §4.4). Row 118.
+   ([`competitive-analysis.md`](competitive-analysis.md) §4.4); it is a control
+  now (`testing-layers.md` §11).
 5. **Version stamps in `report.json`** - the compiler, cppcheck, shellcheck,
    valgrind and host versions are already printed by the jobs; collecting them is
-   a script, not a platform. Row 119.
+   a script, not a platform (`testing-layers.md` §9).
 
 **Research, in order of decreasing confidence:**
 
 - **PSNR/SSIM as fixtures-specific gates.** The metrics are standard and cheap to
   compute; what is unproven is which threshold means "regression" for which
-  fixture. Row 115 starts with MAE and adds SSIM where it discriminates; a gate
-  needs a measured distribution, not a round number.
+  fixture. The fixture matrix starts with MAE and adds SSIM where it
+  discriminates (`testing-layers.md` §6); a gate needs a measured distribution,
+  not a round number.
 - **LPIPS.** Needs a PyTorch stack, and its threshold cannot be argued from
   first principles. Research item only; not a CI gate
   ([`competitive-analysis.md`](competitive-analysis.md) §9).
 - **Temporal consistency metrics.** Frame-to-frame difference and flicker are
-  computable, but the harness does not model time yet (row 116), so any number
-  today would be measured at one `time` value.
-- **An agent benchmark with a fixed task set.** Row 123. The scoring is the easy
-  half; the hard half is a task set whose answer is not memorised by whoever
-  writes the next prompt.
-- **A GPU CI runner.** Row 73, and it gates rows 10, 45, 62. Hardware, not
-  research, but it is the same decision: what a machine may spend.
+  computable, and the fake host now honours `time` (`testing-layers.md` §6), but
+  no host application has rendered a sequence, so any number today is measured
+  against the fake host rather than a host's own frames.
+- **An agent benchmark with a fixed task set.** It exists (§13). The scoring is
+  the easy half; the hard half is a task set whose answer is not memorised by
+  whoever writes the next prompt.
+- **A GPU CI runner.** Row 73, still open, and it gates the second-GPU row 10 as
+  well. Hardware, not research, but it is the same decision: what a machine may
+  spend.
 
 ## 10. Dependency graph
 
 ```
-row 121 generator ──────────────┐
-                                ├─> row 122 factory orchestrator ─> row 123 agent benchmark
-row 114 headless host ──────────┤
-row 115 metrics + fixtures ─────┤
-row 120 release manifest ───────┘
+generator (cmake-and-linking.md §4) ────────┐
+                                            ├─> factory runner (§12) ─> agent benchmark (§13)
+headless host (testing-layers.md §13) ──────┤
+metrics + fixtures (testing-layers.md §6) ──┤
+release manifest (packaging-and-install.md §3) ┘
 
-row 116 temporal harness ── needs row 114 (a host that renders frames) and a
-                              fake host that honours `time`
-row 118 artifact/GPU failure cases ── independent, closes G5/G7's edges
-row 119 benchmark matrix ── needs a runner that repeats (row 73 for the GPU half)
-row 117 Nuke/SCRATCH rows ── needs commercial installs (user decision)
+temporal harness (testing-layers.md §6) ── the fake host honours `time`; no host sequence yet
+artifact/GPU failure controls (testing-layers.md §11) ── independent, closes G5/G7's edges
+benchmark matrix (testing-layers.md §9) ── needs a runner that repeats (row 73 for the GPU half)
+row 117 Nuke/SCRATCH ── still open: commercial installs (user decision)
 ```
 
-Read it as: **122 is the sum of four rows and cannot start before two of them
-exist**; 114 and 115 are the two that also stand alone (a headless host and a
-fixture set are useful without an agent); 116, 117, 118 and 119 are parallel;
-123 needs a working 122 to score anything.
+Read it as: **the factory runner is the sum of four parts**; the host and the
+fixture set also stand alone (a headless host and a fixture set are useful
+without an agent); the failure controls and the benchmark matrix are parallel;
+and the benchmark scores the runner as it stands. The one row left in this chain
+is 117, and it needs a seat this tree does not have.
 
 ## 11. What this plan does not solve
 
 - **It cannot make a host appear.** G8 stops at "NOT RUN" on a machine without
-  Resolve, Natron or a GPU, which is the same wall rows 10, 45, 117 and 73 hit.
+  Resolve, Natron or a GPU, which is the same wall rows 10, 73 and 117 hit.
 - **It cannot judge taste.** "Looks right" is a metric or a person (§1).
 - **It cannot make an agent's code review itself.** The Verifier reads
   artifacts; whether the artifact set is the right one is a human decision that
@@ -275,8 +284,8 @@ the first version's failures are named, counted and re-run - not absent.
 
 ## 12. The runner
 
-`tools/factory.py` is row 122's implementation: it takes a JSON specification,
-runs the stages in order and writes the report from the artifacts.
+`tools/factory.py` runs the seventeen stages of §2: it takes a JSON
+specification, runs them in order and writes the report from the artifacts.
 
 ```bash
 python3 tools/factory.py --spec tools/factory-specs/reference-gain.json
@@ -306,10 +315,17 @@ claiming one. Exit status: 0 the run completed, 1 a gate failed, 3 the run
 stopped where the specification could not answer a gate, 2 an unusable
 specification.
 
+The runs behind this section are [`report.json`](../evidence/2026-12-04-factory/report.json)
+and [`run.log`](../evidence/2026-12-04-factory/run.log); the two refusals are
+[`g1-stop.log`](../evidence/2026-12-04-factory/g1-stop.log) for the blank
+requirement and [`g8-stop.log`](../evidence/2026-12-04-factory/g8-stop.log) for
+the host with no evidence, whose report is
+[`report-host.json`](../evidence/2026-12-04-factory/report-host.json).
+
 ## 13. Scoring the agents
 
-`tools/agent-benchmark.py` is row 123's implementation. The repository's other
-checks measure the artifacts an agent produced; this one scores the agent loop
+`tools/agent-benchmark.py` is the scoring this section describes. The
+repository's other checks measure the artifacts an agent produced; this one scores the agent loop
 itself, which is what the factory ranks work on. The task set is
 `tools/agent-tasks/`, ten specifications whose answers are in no committed log
 or evidence file, and it is deliberately mixed:
@@ -339,7 +355,10 @@ python3 tools/agent-benchmark.py --list
 python3 tools/agent-benchmark.py --selftest
 ```
 
-Exit status: 0 every outcome matched, 1 an outcome did not, 2 usage.
+Exit status: 0 every outcome matched, 1 an outcome did not, 2 usage. The run
+behind it is [`run.log`](../evidence/2026-12-04-agent-benchmark/run.log), the
+score file [`score.json`](../evidence/2026-12-04-agent-benchmark/score.json) and
+the task set listing [`tasks.log`](../evidence/2026-12-04-agent-benchmark/tasks.log).
 
 What it still does not do: ten tasks are a floor rather than a population -
 a score from ten tasks has a wide interval, and the set is one effect on one

@@ -5,7 +5,7 @@
 // Until this file existed the template had no platform, device, context or
 // queue of its own: every render went through the host's queue, and a host in
 // CUDA mode (Resolve) hands over none, so the OpenCL path there could never
-// run (references/improvement-backlog.md, row 82). This is the backend half:
+// run (`references/opencl-backend.md` §1). This is the backend half:
 // the plug-in enumerates the loader's platforms, picks a device, and creates
 // one context and one in-order queue, which the kernel build in ClRuntime.cpp
 // then uses exactly as it used the host's queue.

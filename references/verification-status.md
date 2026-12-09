@@ -388,7 +388,8 @@ Not run there, and therefore not claimed: any GPU execution (no device, no
 nothing spoke to Resolve, Nuke or Natron. valgrind and cppcheck *were* run in the
 end, from packages unpacked into the workspace and pointed at a writable path
 where the compiled-in directory would be; both were clean, and what that leaves
-unproven is the CI job itself, not the tools (row 25 is closed on that, §13).
+unproven is the CI job itself, not the tools - that part is
+`testing-layers.md` §13.
 
 ## 5. The 2026-12-05 Windows run of the OpenCL template
 

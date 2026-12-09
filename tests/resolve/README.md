@@ -49,7 +49,7 @@ skipped the render at a non-default gain.
 ## The host dump probe
 
 `host-dump/` is the throwaway plug-in of
-[`improvement-backlog.md` row 56](../../references/improvement-backlog.md): a
+[`host-resolve.md`](../../references/host-resolve.md) §2.10: a
 Filter-context effect written in C against the C API (no C++ Support copy, no
 generated entry points) that logs what the host offers and hands over, and renders
 the source through unchanged. It is built the way a template is - a MODULE named
@@ -84,7 +84,7 @@ python tests/resolve/poc.py \
 ```
 
 The provider bundle was moved out of `C:/Program Files/Common Files/OFX/Plugins`
-for those sessions and restored after them (row 13's symptom: with it installed the
+for those sessions and restored after them (the [`onnx-and-tensorrt.md`](../../references/onnx-and-tensorrt.md) §3 symptom: with it installed the
 script server refused its client). Eight sessions ran and none rendered: General
 alone was not listed at all, Filter and General together made the host exit before
 its scripting API answered (twice), and Filter alone - with and without
@@ -100,7 +100,7 @@ the dump is
 
 ### The same probe through a Fusion page
 
-`tests/resolve/fusion_dump.py` is the second route into the same host (row 56):
+`tests/resolve/fusion_dump.py` is the second route into the same host ([`host-resolve.md`](../../references/host-resolve.md) §2.10):
 the one-clip timeline, then `item.AddFusionComp()` and
 `comp.AddTool("ofx.com.ofxplugindeveloper.hostdump")` - Fusion's RegID for an
 OFX plugin carries the `ofx.` prefix (Fusion's own `FusionToolReference.md`:
@@ -346,7 +346,7 @@ Two bugs only this test could find, both state a killed run leaves behind: the
 
 ## CPU/device parity
 
-`parity.py` is the one tolerance table (backlog row 131). The matrix's
+`parity.py` is the one tolerance table ([`testing-layers.md`](../../references/testing-layers.md) §6). The matrix's
 `CPU_GPU_TOLERANCE` is its `host-byte` row rather than a second constant, and
 every backend with a device path has a row of its own:
 
@@ -382,7 +382,7 @@ the bound are two statements, not one.
 
 ## The regression matrix
 
-`matrix.py` is the suite backlog row 24 asked for (closed 2026-12-05), built on
+`matrix.py` is the suite [`resolve-automation.md`](../../references/resolve-automation.md) §14 asked for (closed 2026-12-05), built on
 the three paths that were already measured: a case is a bundle, an effect and one
 frame - exactly what `poc.py` renders - and the matrix adds a list of cases, a run
 per case, a comparison between two renders, and results a machine can read. The
@@ -450,7 +450,7 @@ and the run's own log
 ([`matrix-run.log`](../../evidence/2026-12-05-windows/resolve-21.2.1.7/matrix-run.log)).
 
 **Run, 2026-12-07.** The same host, re-run after `parity.py` became the one
-tolerance table (row 131), with all three cases: `reference-cpu` passed in 73.2 s,
+tolerance table ([`testing-layers.md`](../../references/testing-layers.md) §6), with all three cases: `reference-cpu` passed in 73.2 s,
 `cuda-gpu` in 68.8 s and `opencl-own-device` in 58.3 s (209.3 s in all), and each
 device case was compared with `reference-cpu` under `host-byte` - `mae 0.0`,
 `max 0` in R, G, B and A over 8,294,400 bytes, and the same against the source

@@ -998,7 +998,7 @@ target_link_libraries(ai_pipeline_test PRIVATE ${CMAKE_DL_LIBS})
 # A GPU root carries the provider next to its runtime, and the harness is only
 # a CUDA session when that DLL is beside the module: ModelRunner preloads the
 # provider from its own folder, not from PATH, and a folder without one is the
-# silent CPU fallback the label then has to report (backlog row 46). Copy it
+# silent CPU fallback the label then has to report (references/onnx-and-tensorrt.md §5). Copy it
 # when the root has one; a CPU root has none, which is not an error - the
 # harness prints the CPU label and the CUDA mode refuses it.
 if(WIN32)

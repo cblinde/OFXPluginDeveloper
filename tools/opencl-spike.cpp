@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 //
-// Backlog row 34, the small half: can a plug-in reach a real OpenCL device from
+// opencl-backend.md, the small half: can a plug-in reach a real OpenCL device from
 // this checkout with no vendor SDK, no headers and no GPU?
 //
 // What it does, in the order a template would: open the ICD loader, pick the

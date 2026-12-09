@@ -74,7 +74,7 @@ Measured 2026-12-08 on Windows, every case `PASS` with `mae 0, max 0, alpha max
 
 | Case | Command the case adds | What it asks that `base` cannot |
 |---|---|---|
-| `base` | `Input` + `Render`, 64×64 at origin 0 | the row 114 render, still the default |
+| `base` | `Input` + `Render`, 64×64 at origin 0 | the first host render ([`testing-layers.md`](../../references/testing-layers.md) §13), still the default |
 | `rowbytes` | `Input.rowbytes: 1028`, `RenderLayout.rowbytes: 1032` | the plug-in's pitch arithmetic: 4 bytes of padding on the input's 1024-byte row and 8 on the output's, so a plug-in that assumes `stride == width` disagrees from row 1 |
 | `origin` | `Input.origin: [-8, -8]`, project 56×56, window `[0, 0, 56, 56]` | a buffer whose first pixel is not (0,0), and the window-to-buffer offset that follows: the expected frame is the golden's bottom-left 56×56 |
 | `window` | `RenderLayout.render_window: [8, 8, 24, 24]` | a render window smaller than the project: the plug-in must allocate and fill only 16×16 |

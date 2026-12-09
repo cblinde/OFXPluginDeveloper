@@ -268,7 +268,7 @@ echo   device label
     --label-param device ^
     --label-contains "device=%DEVICE_LABEL%" || goto :error
 
-rem Backlog row 131: the two frames the suite just wrote, compared by
+rem references/testing-layers.md §6: the two frames the suite just wrote, compared by
 rem tools\check-parity.py against the declared vulkan-float bound. The suite's
 rem own comparison already passed; this one is made by a program that does not
 rem share its tolerance, so the bound is proved by two programs, not one.

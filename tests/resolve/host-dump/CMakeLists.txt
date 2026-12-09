@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 # ---------------------------------------------------------------------------
-# The host-dump probe (backlog row 56).
+# The host-dump probe (host-resolve.md §2.10).
 #
 # A throwaway OFX plug-in whose only job is to write down what the host offers
 # and what it hands over: every suite name the installed SDK knows, the host
@@ -19,7 +19,7 @@ cmake_minimum_required(VERSION 3.21)
 #
 # The bundle is then `.../build/bundle/HostDump.ofx.bundle`.
 #
-# The Fusion page route (row 56) needs two more switches, both OFF by default:
+# The Fusion page route (the same dump, host-resolve.md §2.10) needs two more switches, both OFF by default:
 # `-DHOST_DUMP_GENERAL=ON` declares the General context a Fusion node is
 # created in instead of Filter, and `-DHOST_DUMP_NO_PARAM=ON` skips the gain
 # parameter the host refuses with kOfxStatErrUnsupported. Build them into a

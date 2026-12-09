@@ -145,7 +145,7 @@ if [[ "${status}" == "77" ]]; then
 fi
 
 echo "[7/8] CPU vs device parity (tolerance opencl-float)"
-# Backlog row 131: the two frames the suite just wrote, compared against the
+# references/testing-layers.md §6: the two frames the suite just wrote, compared against the
 # bound declared in tests/resolve/parity.py by a program that does not share
 # the suite's comparison. A machine with no interpreter says so; a machine with
 # one is held to the bound, because that is the check.

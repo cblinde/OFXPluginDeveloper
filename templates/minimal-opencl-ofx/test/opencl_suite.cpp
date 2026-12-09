@@ -182,7 +182,7 @@ bool sameBits(const std::vector<float>& a, const std::vector<float>& b)
     return std::memcmp(a.data(), b.data(), a.size() * sizeof(float)) == 0;
 }
 
-// Backlog row 131: the two frames, for tools/check-parity.py. The in-memory
+// references/testing-layers.md §6: the two frames, for tools/check-parity.py. The in-memory
 // checks above already compare them exactly; this writes them down so the
 // declared `opencl-float` tolerance is applied to the same bytes by a check
 // that is not this file's own comparison, and so a machine can compare a frame
@@ -284,7 +284,7 @@ int main(int argc, char** argv)
     host.setSourcePixels(src, kWidth, kHeight);
     const OfxRectI full{0, 0, kWidth, kHeight};
 
-    // The case row 82 is about: the host is in CUDA mode, so it enables no
+    // The case `references/opencl-backend.md` §1 is about: the host is in CUDA mode, so it enables no
     // OpenCL and hands no queue, and the plug-in still renders on a device -
     // the one it opens for itself. The label is the evidence that this branch
     // ran rather than the CPU loop: the frame alone cannot tell them apart,
@@ -577,7 +577,7 @@ int main(int argc, char** argv)
                             kBenchWidth, kBenchHeight);
                 return;
             }
-            // Backlog row 131: the parity frames come from this 1080p render,
+            // references/testing-layers.md §6: the parity frames come from this 1080p render,
             // the same geometry the Resolve matrix compares, not from the
             // 64x48 frame at [4/9]. Written once, after the warm-up render
             // and before the timed loop, so the clock is not touched.
@@ -613,7 +613,7 @@ int main(int argc, char** argv)
         // than from the frame arithmetic. clGetMemObjectInfo is the only
         // memory question OpenCL answers about an allocated object, and both
         // objects are the host's - the plug-in creates no cl_mem of its own
-        // (row 82), which is why this is the whole OpenCL footprint here.
+        // (§1 of that document), which is why this is the whole OpenCL footprint here.
         unsigned long long heldBytes = 0;
         int heldObjects = 0;
         if (host.openclBufferFootprint(&heldBytes, &heldObjects)) {

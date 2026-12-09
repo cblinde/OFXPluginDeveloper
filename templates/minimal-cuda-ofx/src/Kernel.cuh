@@ -196,7 +196,7 @@ extern "C" int AnalysisAllocationCount();
 extern "C" int WaitForDefaultStream();
 
 /// Blocks until the stream the host supplied is idle. This is the call the
-/// contract forbids, exposed here for the negative control of backlog row 129: a
+/// contract forbids, exposed here for the negative control of references/cuda-streams-and-memory.md §2: a
 /// build of the template with OFXPLUGIN_SYNC_HOST_STREAM=ON calls it in render(),
 /// and the harness's probe has to fail that build. No shipping path calls it.
 extern "C" int WaitForHostStream(void* hostStream);

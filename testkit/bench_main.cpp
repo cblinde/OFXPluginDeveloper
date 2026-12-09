@@ -38,7 +38,7 @@
 // cuMemGetInfo is asked before the plug-in creates anything and again after the
 // last frame, and the drop in free device memory is the footprint the CUDA path
 // holds. That number is a real query against the process's primary context, not
-// a sum of allocation sizes, and it is what row 108 of the backlog asked for. On
+// a sum of allocation sizes, and it is what references/performance-model.md §1 asks for. On
 // a CPU-only run nothing is allocated on a device, and the run says so instead of
 // printing a zero that would read like a measurement.
 //
@@ -564,7 +564,7 @@ int main(int argc, char** argv) {
     std::printf("  digest    0x%016llx over %zu component(s)\n", digestValue, digestComponents);
   }
 #ifdef _WIN32
-  // Peak working set of this process (backlog row 136): the two-frame case is
+  // Peak working set of this process (references/cuda-streams-and-memory.md §4): the two-frame case is
   // what a host pays at startup, and the pinned analysis buffer, the CUDA context
   // and the driver's own allocations are not visible to cuMemGetInfo above.
   {

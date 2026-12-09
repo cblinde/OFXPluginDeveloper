@@ -179,9 +179,9 @@ has: Resolve Studio 21.2.1.7 rendered the template on 2026-12-05 with `opencl=0`
 and a null `pOpenCLCmdQ`, `verification-status.md` section 6), that the own path is faster
 or slower than the host's (the two copies are unmeasured against a host queue),
 or that a driver other than NVIDIA's accepts the cached binary. The host run
-itself waits for row 24's repeatable framework, and row 74's two transports stay
-where they were: the queue is now the plug-in's to choose, which is what they
-needed.
+itself waits for a repeatable framework (`resolve-automation.md` §14), and the
+two transports stay where they were: the queue is now the plug-in's to choose,
+which is what they needed.
 
 ### 2026-12-06: the padded-row host shape
 

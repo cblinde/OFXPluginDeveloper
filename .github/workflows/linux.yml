@@ -533,7 +533,7 @@ jobs:
           grep -qF '== [5/5] valgrind memcheck' memcheck-reference.log
           # 124 checks ran and none failed; the two skips are named, not missing:
           # the render-diagnostics checks report `skip` for a plug-in that declares
-          # no $MCOFX_RENDER_LOG record (row 133), and minimal-ofx declares none.
+          # no $MCOFX_RENDER_LOG record (references/performance-model.md §1), and minimal-ofx declares none.
           grep -qF 'contract_test: 124 checks, 2 skipped, 0 failed' memcheck-reference.log
           test "$(grep -c 'ERROR SUMMARY: 0 errors from 0 contexts' memcheck-reference.log)" = 3
           CPU_ONLY=1 RUN_VALGRIND=1 ./templates/minimal-cuda-ofx/test/run-tests.sh 2>&1 | tee memcheck-cuda.log
@@ -597,8 +597,8 @@ jobs:
           echo "not built here: templates/minimal-vulkan-ofx/ - this job installs neither Vulkan headers nor glslang; the vulkan job builds it against lavapipe, windows.yml builds its CPU-only shell."
 
   openfx-runner:
-    # Row 114, and rows 137-141 with it: a third-party host, not ours and not
-    # a Resolve seat. `openfx-runner` at a pinned commit loads a
+    # references/competitive-analysis.md §5.2, and the host it names: a third-party
+    # host, not ours and not a Resolve seat. `openfx-runner` at a pinned commit loads a
     # support-library bundle, creates a Filter instance, sets gain and renders
     # frames the test decodes with OpenEXR and compares to a committed golden.
     # Four suites run here - pitch and origin arithmetic, nine frames on one

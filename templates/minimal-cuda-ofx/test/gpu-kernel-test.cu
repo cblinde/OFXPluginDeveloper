@@ -45,7 +45,7 @@ int g_cases = 0;
 // What the run did, not only how many scenarios it walked: one component
 // is one float compared against the CPU reference, one launch is one grid
 // submitted. The summary line prints both so a log can be compared with
-// the next run without reading every stage above it (backlog row 94).
+// the next run without reading every stage above it (references/cmake-and-linking.md §6).
 long long g_components = 0;
 long long g_launches = 0;
 

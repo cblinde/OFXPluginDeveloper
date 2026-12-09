@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 name: package
 
-# The build that ships - the job row 52 of references/improvement-backlog.md
-# wanted. The two templates whose components can silently go missing are
+# The build that ships - the job references/packaging-and-install.md §3 wanted. The two templates whose components can silently go missing are
 # configured with OFXPLUGIN_REQUIRE_ALL=ON, so a bundle that was asked for nvcc
 # (CUDA template) or for the CUDA provider (inference template) fails at the
 # configure instead of arriving smaller and greener.

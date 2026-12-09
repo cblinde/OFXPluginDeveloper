@@ -416,7 +416,7 @@ void TestTiling(aiofx::ModelRunner& runner, const std::vector<float>& planar,
     Check(refused, "Add rejects a core rect outside its data rect");
 }
 
-/// Backlog row 97: a model with two inputs - an image and a one-channel mask,
+/// references/onnx-and-tensorrt.md §4: a model with two inputs - an image and a one-channel mask,
 /// the shape a LaMa-style inpainting graph has. The plug-in derives the mask
 /// from the source's alpha (`1 - alpha`), and the fixture computes
 /// `image * (1 - mask)`, so an opaque frame asks for the image back and a
@@ -573,7 +573,7 @@ bool LabelAdmitsProvider(const std::string& label, const std::string& name)
     return !family.empty() && label.find(family) != std::string::npos;
 }
 
-/// Backlog row 102: a session that loads is not a session that runs.
+/// references/onnx-and-tensorrt.md §6: a session that loads is not a session that runs.
 ///
 /// The CUDA provider without cuDNN builds a session and fails on the first
 /// convolution, which in a host is a render that dies mid-frame; the same class
@@ -622,7 +622,7 @@ void TestWarmUp(const std::string& dir)
     }
 }
 
-/// Backlog row 99: the provider label is a claim about which engine ran the
+/// references/onnx-and-tensorrt.md §4: the provider label is a claim about which engine ran the
 /// nodes, and a session that silently fell back to the CPU EP renders the same
 /// pixels as one that did not - so nothing about the frame can falsify it. ORT's
 /// own profile trace can: every node event carries the provider that executed
@@ -736,7 +736,7 @@ bool ParseSize(const char* text, int& width, int& height)
     return true;
 }
 
-/// Backlog row 46: one real model, on this machine's device.
+/// references/onnx-and-tensorrt.md §5: one real model, on this machine's device.
 ///
 /// The fixture in the repository is 611 bytes. It proves the plumbing and says
 /// nothing about a model whose weights are gigabytes: a session that loads and
@@ -987,7 +987,7 @@ int main(int argc, char** argv)
         std::printf("          (CPU path: arena_extend_strategy is a CUDA option and was not requested)\n");
     }
 
-    // Backlog row 98: a second instance shares the first one's session, and the
+    // references/onnx-and-tensorrt.md §4: a second instance shares the first one's session, and the
     // session is freed when the last holder lets go - the other end of the same
     // policy, and the reason a host's memory is not released at the end of a
     // render while one instance of the node is alive.

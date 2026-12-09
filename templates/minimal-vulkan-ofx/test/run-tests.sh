@@ -287,7 +287,7 @@ run_device_suite() {
         echo "  FAIL: the device path did not name its device in the label" >&2
         return 1
       fi
-      # Backlog row 131: the two frames the suite wrote, compared against the
+      # references/testing-layers.md §6: the two frames the suite wrote, compared against the
       # declared vulkan-float bound by a program that does not share the
       # suite's comparison. No interpreter means NOT RUN, not a green step.
       echo "  CPU vs device parity (tolerance vulkan-float)"

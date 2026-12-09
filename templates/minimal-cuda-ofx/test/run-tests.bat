@@ -17,8 +17,8 @@ rem   [3/5] contract  testkit\build-contract-test.bat + LoadLibraryExW, the same
 rem                   checks as dlopen, against the built .ofx - with the host
 rem                   handing device pointers (--cuda --cuda-stream), so the
 rem                   plug-in's CUDA render runs here and not only in the policy
-rem                   test (backlog rows 91/107)
-rem   [4/5] stream    the host-stream negative control (backlog row 129): the
+rem                   test (references/cuda-streams-and-memory.md §2)
+rem   [4/5] stream    the host-stream negative control (references/cuda-streams-and-memory.md §2): the
 rem                   same template compiled with OFXPLUGIN_SYNC_HOST_STREAM=ON,
 rem                   so its render waits on any stream the host supplies and the
 rem                   contract probe in step 3 has to fail it - skipped by name
@@ -189,7 +189,7 @@ rem The host hands the plug-in device pointers, and the run asserts the label th
 rem plug-in writes back. Without this the CUDA branch of src/Plugin.cpp was only
 rem ever reached by the policy test in step 4 - a pure function over facts, no
 rem render, no pixels - and every contract render read host pointers with
-rem kOfxImageEffectPropCudaEnabled=0. That is backlog rows 91 and 107: a host
+rem kOfxImageEffectPropCudaEnabled=0. That is references/cuda-streams-and-memory.md §2: a host
 rem that can say "device pointers" and a run that proves the plug-in took them.
 rem CPU_ONLY=1 is a build without a CUDA toolchain, where the harness has no such
 rem flags to offer; the label then stays CPU_ONLY, which the runs here do not ask
@@ -231,7 +231,7 @@ rem The fourth shape: the same device render with the analysis pass on. Gate 4 o
 rem src/ExecutionMode.h needs independent CPU work and a kernel worth overlapping,
 rem and until 2026-12-01 the facts it read were hard-coded to "a gain has nothing
 rem else to compute" and to a zero kernel estimate - so auto answered CUDA_ONLY for
-rem every template and CPU_CUDA_HYBRID could not be reached at all (backlog row 61).
+rem every template and CPU_CUDA_HYBRID could not be reached at all (references/cuda-streams-and-memory.md §4).
 rem This run is the check that would have failed then, and it passes only if the
 rem plug-in really did the CPU work beside the kernel: the label carries the
 rem analysis pass's own duration and the component count it read.
@@ -271,7 +271,7 @@ set "TYPO_STATUS=%ERRORLEVEL%"
 set "OFXPLUGIN_GPU_MODE="
 if not "%TYPO_STATUS%"=="0" goto :error
 
-rem ---- [4] host-stream negative control (row 129) ---------------------------
+rem ---- [4] host-stream negative control (references/cuda-streams-and-memory.md section 2) ----
 rem Step 3 is the passing half: with --cuda-stream the probe queues 8 GiB of
 rem device work on the host's stream, and the plug-in has to return with that work
 rem still pending. This is the failing twin - the same source one compile

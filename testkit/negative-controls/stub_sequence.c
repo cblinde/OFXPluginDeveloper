@@ -7,7 +7,7 @@
  * settings, whatever time the host asked for.
  *
  * That is the whole point of the pair. A harness that drops the time - the
- * fake host itself did, `(void)time;` before backlog row 116 - makes both
+ * fake host itself did, `(void)time;` before references/testing-layers.md §6 - makes both
  * builds render the same frame at every time, and the time-aware build fails
  * the "the second frame differs from the first" check. A harness that honours
  * the time passes the aware build and fails the blind one, so the check is

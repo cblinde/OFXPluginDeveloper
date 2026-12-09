@@ -56,7 +56,7 @@ DEFAULT_CASES = HERE / "cases.json"
 #
 # The bound is not a number of this file's own: it is the `host-byte` row of
 # `parity.TOLERANCES`, the one table the OpenCL, Vulkan and inference paths
-# also read, so a second bound cannot drift from it. Backlog row 131.
+# also read, so a second bound cannot drift from it (`testing-layers.md` §6).
 CPU_GPU_TOLERANCE = {"max_mae": parity.TOLERANCES["host-byte"]["max_mae"],
                      "max_pixel": parity.TOLERANCES["host-byte"]["max_pixel"]}
 
@@ -179,7 +179,7 @@ def compare_parity(image, expected):
 def compare_cpu_gpu(entries, reference, cases=None):
     """Compare every host case against the reference CPU frame.
 
-    This is what backlog row 131 asked for: the comparison is not the CUDA case's
+    This is what `testing-layers.md` §6 asked for: the comparison is not the CUDA case's
     own. Every case in `cases.json` that rendered a frame is compared with
     `reference-cpu` on the same input and output geometry - CUDA, OpenCL, and
     whatever a case list adds later - and each is also compared with the source

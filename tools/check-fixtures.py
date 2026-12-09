@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-3-Clause
-"""Run the visual-regression fixture matrix (backlog row 115).
+"""Run the visual-regression fixture matrix (testing-layers.md §6).
 
 Two modes and a self-test:
 

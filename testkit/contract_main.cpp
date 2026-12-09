@@ -226,7 +226,7 @@ struct Spec {
   // --frame-out FILE: the rendered frame as a `.frame` file (little-endian
   // float32 RGBA), the format tools/check-parity.py reads. A suite uses it to
   // compare one bundle's frame with another's - the inference template's CPU and
-  // CUDA sessions (backlog row 131).
+  // CUDA sessions (references/testing-layers.md §6).
   std::string frameOut;
   // --fuzz NAME: read the bound from the reference's `<name>.<NAME>.fuzz` file.
   // A missing sidecar is a warning and an exact comparison, not a silent bound.
@@ -309,8 +309,8 @@ struct Spec {
   // and kOfxImagePropData pointing at a device block). --cuda-stream also
   // supplies kOfxImageEffectPropCudaStream, so the plug-in's "host stream" branch
   // is the one that runs. Without a device the run fails instead of quietly
-  // rendering on the CPU: a fallback that looks like a pass is what rows 91 and
-  // 107 were.
+  // rendering on the CPU: a fallback that looks like a pass is what
+  // references/cuda-streams-and-memory.md §2 is about.
   bool cuda = false;
   bool cudaStream = false;
   // --mark X,Y: the plug-in draws a mark at this image position. Asserted in
@@ -334,7 +334,7 @@ struct Spec {
   // 1, 2 and 3 and render each frame on the same instance. The check a still
   // cannot make: a plug-in (or host) that reads the parameter's current value
   // instead of its value at kOfxPropTime produces the same frame at every time,
-  // which is what the fake host itself did until row 116.
+  // which is what the fake host itself did until references/testing-layers.md §6.
   std::string sequenceParam;
 };
 
@@ -1358,7 +1358,7 @@ std::vector<RecordCheck> inspectRenderRecord(const RenderRecord& r, bool cudaPat
   return checks;
 }
 
-// Backlog row 133: what the render wrote into $MCOFX_RENDER_LOG has to
+// references/performance-model.md §1: what the render wrote into $MCOFX_RENDER_LOG has to
 // describe the frame the host asked for, and its counters have to be the ones
 // the path implies. A plug-in that declares no record is a skip by name, not a
 // pass: the other templates write no record, and an assertion about a record
@@ -1378,7 +1378,8 @@ bool checkRenderDiagnostics(const Spec& spec, const OfxRectI& window, bool* anal
   return true;
 }
 
-// The truth table of the record assertion (backlog rows 133 and 136). The writer
+// The truth table of the record assertion (references/performance-model.md §1 and
+// references/cuda-streams-and-memory.md §4). The writer
 // is recordDiagnostics in the CUDA template and the reader is
 // readLastRenderRecord above, in another binary, so the first case here is a
 // round trip in the exact format the writer produces; the rest change one field
@@ -1454,7 +1455,7 @@ int runRenderLogSelftest() {
   return failures == 0 ? 0 : 1;
 }
 
-// Backlog row 136: the analysis pass's pinned buffer, side stream and ordering
+// references/cuda-streams-and-memory.md §4: the analysis pass's pinned buffer, side stream and ordering
 // event are created once per render thread (src/Kernel.cu, BeginAnalysisFetch),
 // so a second render of the same window in the same process must create none
 // of them. The count is deterministic; two renders timed would only say the
@@ -1488,7 +1489,8 @@ bool checkBufferReuse(testkit::FakeHost& host, const OfxRectI& window) {
 }
 
 bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
-  // The plug-in's render records (backlog rows 133 and 136) go to a file in the
+  // The plug-in's render records (references/performance-model.md §1 and
+  // references/cuda-streams-and-memory.md §4) go to a file in the
   // temp directory, named by the environment before the module is loaded, and
   // truncated once per cycle so a check reads this cycle's record. A second
   // cycle reuses the path: the file is a channel, not evidence, and the
@@ -1735,7 +1737,7 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
   {
     // Properties the spec says the host owns and that this harness did not
     // publish, so a plug-in that probes one met a missing property here and a
-    // working value in a real host (backlog row 100). Read back through the
+    // working value in a real host (`references/testing-layers.md` §5). Read back through the
     // property suite, from the handle the plug-in was given.
     const bool handle = host.instancePointer(kOfxImageEffectPropPluginHandle) != nullptr;
     const double duration = host.instanceDouble(kOfxImageEffectInstancePropEffectDuration);
@@ -1820,7 +1822,7 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     return failCycle(host);
   }
 
-  // Backlog row 131: the frame this render produced, written down for a check
+  // references/testing-layers.md §6: the frame this render produced, written down for a check
   // that is not this binary's own comparison (tools/check-parity.py). Written
   // here, before any second render, so the file is the frame the checks above
   // compared - a copy of the same bundle without its provider gives the CPU
@@ -1836,7 +1838,8 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     }
   }
 
-  // Backlog rows 133 and 136: the record the render wrote, compared with the
+  // references/performance-model.md §1 and references/cuda-streams-and-memory.md §4:
+  // the record the render wrote, compared with the
   // frame this host asked for, and a second render that must not allocate again
   // when the first one did.
   bool analysisPass = false;
@@ -1848,7 +1851,7 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     }
   }
 
-  // Backlog row 129, the half the pixels cannot show: with a stream supplied,
+  // references/cuda-streams-and-memory.md §2, the half the pixels cannot show: with a stream supplied,
   // the plug-in must return without waiting on it. The probe queues 8 GiB on that
   // stream before this render, so work completed inside it means the plug-in
   // waited - a stream, a device or an event synchronisation.
@@ -2610,8 +2613,8 @@ int main(int argc, char** argv) {
       const std::string directory = (i + 1 < argc) ? argv[i + 1] : std::string();
       return runCompareSelftest(directory);
     }
-    // The truth table of the render record's assertion (backlog rows 133 and
-    // 136): a parser and a set of conditions have to refuse a record that
+    // The truth table of the render record's assertion (references/performance-model.md §1 and
+    // references/cuda-streams-and-memory.md §4): a parser and a set of conditions have to refuse a record that
     // describes another render, not only accept the one a run produced.
     if (std::string(argv[i]) == "--selftest-render-log") {
       return runRenderLogSelftest();

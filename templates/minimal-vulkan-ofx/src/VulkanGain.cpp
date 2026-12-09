@@ -131,7 +131,7 @@ struct Engine::Impl {
     PFN_vkGetPhysicalDeviceMemoryProperties memoryProperties = nullptr;
     PFN_vkGetPhysicalDeviceMemoryProperties2 memoryProperties2 = nullptr;
     // VK_EXT_memory_budget: the only query this device answers about what the
-    // buffers actually occupy (row 108). Enabled only when it is offered.
+    // buffers actually occupy (references/performance-model.md §1). Enabled only when offered.
     bool budgetExtension = false;
 
     PFN_vkGetDeviceQueue getQueue = nullptr;

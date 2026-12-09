@@ -10,7 +10,7 @@ rem [main-source] defaults to contract_main.cpp; pass bench_main.cpp to build th
 rem frame benchmark, which links the same fake host and times one render per frame.
 rem
 rem [cuda] adds the CUDA runtime API to the harness, so it can hand a plug-in
-rem device pointers (rows 91/107). Only the CUDA template's runner asks for it:
+rem device pointers (references/cuda-streams-and-memory.md §2). Only the CUDA template's runner asks for it:
 rem every other template would link a library this machine may not have, for a
 rem path none of them uses.
 rem

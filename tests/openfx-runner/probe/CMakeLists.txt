@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 # ---------------------------------------------------------------------------
-# The message probe (backlog rows 139 and 141).
+# The message probe (competitive-analysis.md §5.2).
 #
 # A throwaway plug-in whose only job is to ask the host something it may refuse
 # and to write down the time and status it was given. It is built the same way

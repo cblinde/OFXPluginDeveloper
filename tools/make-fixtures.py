@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-3-Clause
-"""Generate the committed visual-regression fixtures (backlog row 115).
+"""Generate the committed visual-regression fixtures (testing-layers.md §6).
 
 Ten content classes, each a planar RGB float32 image the contract harness
 already reads:  the same format `--src` and `--golden` take, so a fixture is a

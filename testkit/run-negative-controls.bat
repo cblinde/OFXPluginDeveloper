@@ -15,7 +15,7 @@ rem label that is never written and one that is, a mark in the four pointer
 rem layouts, a clip property that is re-read or cached, and one row written past
 rem the render window - the one fault only the destination's 0xa5 canary bytes
 rem can see, which is why this platform needs them most.
-rem Five more are the three failure-injection cases of row 118: a module registering two
+rem Five more are the three failure-injection cases of references/testing-layers.md §11: a module registering two
 rem plug-ins (the same two exports either way, so the host has to ask by index), a
 rem device allocation that fails (the answer is kOfxStatGPUOutOfMemory plus a line
 rem saying so, and the fault is silence with the wrong status), and a shipped library
@@ -120,7 +120,7 @@ call :stub roi_mark "/DDRAW_MARK" stub_roi_context.c || goto :bad_stub
 rem The canary control: one whole row past the render window. Nothing inside the
 rem buffer changes, so the guard bytes are the only check that can fail here.
 call :stub dst_past_window "/DPAST_WINDOW" stub_roi_context.c || goto :bad_stub
-rem The failure-injection stubs (backlog row 118).
+rem The failure-injection stubs (references/testing-layers.md §11).
 call :stub two_factories "/DTWO_FACTORIES" stub_sequence.c || goto :bad_stub
 call :stub cuda_alloc "" stub_cuda_alloc.c || goto :bad_stub
 call :stub cuda_silent "/DSILENT" stub_cuda_alloc.c || goto :bad_stub
@@ -208,7 +208,7 @@ set PAST="%TMPDIR%\dst_past_window.ofx" --id com.testkit.negative.pastwindow --c
 set ARGV=%PAST%
 call :control fail "a write one row past the render window" "destination canary broken"
 
-rem ---- the three failure-injection cases (backlog row 118) ------------------
+rem ---- the three failure-injection cases (references/testing-layers.md §11) ----
 set "FARGS=--param gain:double --clip Source --clip Output --concurrency-threads 0 --size 64x48"
 
 set ARGV="%TMPDIR%\two_factories.ofx" --plugin-index 1 --id com.testkit.control.second %FARGS%

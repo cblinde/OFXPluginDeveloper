@@ -243,7 +243,7 @@ struct ModelSource
 
 // The model path arrives from outside the parameter stack, once per instance: a
 // host applies this plug-in through AddEffect and has no way to set a parameter
-// (`improvement-backlog.md` row 19 measured that), so the value is the
+// (references/host-resolve.md §2 measured that), so the value is the
 // environment first, then the copy the bundle ships beside its binary.
 ModelSource ResolveModelPath()
 {
@@ -332,7 +332,7 @@ std::shared_ptr<ModelRunner> InferencePlugin::AcquireRunner(const std::string& p
     }
     try {
         // Shared, not per instance: a timeline with three copies of this node
-        // parses and allocates the model once (backlog row 98). The session lives
+        // parses and allocates the model once (references/onnx-and-tensorrt.md §4). The session lives
         // as long as any copy does, which is the price of sharing it.
         bool created = false;
         aiofx::SessionRequest request;
@@ -716,7 +716,7 @@ void InferencePluginFactory::describeInContext(OFX::ImageEffectDescriptor& desc,
     // What the user asks for, next to the label that says what was granted. The
     // two "CUDA"s this plug-in can mean - where the pixels are, and which
     // execution provider runs - are different questions, and only the label can
-    // answer the second (backlog row 102).
+    // answer the second (references/onnx-and-tensorrt.md §6).
     OFX::ChoiceParamDescriptor* deviceMode = desc.defineChoiceParam(kParamDeviceMode);
     deviceMode->setLabels("Device", "Device", "Device");
     deviceMode->setScriptName(kParamDeviceMode);

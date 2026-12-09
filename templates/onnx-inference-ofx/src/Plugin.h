@@ -61,7 +61,7 @@ private:
     OFX::StringParam* _provider;
     // Auto / CUDA / CPU, as the user chose it. This says what was *asked* for;
     // _provider says what the session was actually granted, and the two are
-    // different claims (backlog row 102).
+    // different claims (references/onnx-and-tensorrt.md §6).
     OFX::ChoiceParam* _deviceMode;
 
     std::mutex _runnerMutex;

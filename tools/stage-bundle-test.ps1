@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 #
 # The failure modes tools/stage-bundle.ps1 exists for, one fixture each
-# (backlog row 103). Every case runs the stager in a child PowerShell, so what is
+# (packaging-and-install.md). Every case runs the stager in a child PowerShell, so what is
 # asserted is the script's exit code and the state of the target afterwards - not
 # a function the test also wrote.
 #

@@ -188,7 +188,7 @@ if not "%SUITE_STATUS%"=="0" if not "%SUITE_STATUS%"=="77" (
 
 echo.
 echo [7/8] CPU vs device parity (tolerance opencl-float)
-rem Backlog row 131: the two frames the suite just wrote, compared by
+rem references/testing-layers.md §6: the two frames the suite just wrote, compared by
 rem tools\check-parity.py against the bound declared in tests\resolve\parity.py.
 rem A machine with no interpreter says so instead of skipping silently; a
 rem machine with one is held to the bound, because that is the check.

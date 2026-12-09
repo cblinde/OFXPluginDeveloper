@@ -4,7 +4,7 @@
 # source into <Target>.staging, verify every copy by SHA-256, then move the
 # staging directory into place in one rename. A failure at any point leaves the
 # previous target exactly as it was - a half-written bundle is a host that loads
-# half a runtime (backlog row 103).
+# half a runtime (packaging-and-install.md).
 #
 # Why a script and not a Copy-Item per file: the failure this exists for is the
 # one observed in the field, where a copy of a DLL list ran out of a source

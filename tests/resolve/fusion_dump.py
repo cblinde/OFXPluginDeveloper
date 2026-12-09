@@ -28,7 +28,7 @@ every call below goes through `call()` and records a missing attribute, a
 non-callable or an exception instead of ending the session on one.
 
 The provider bundle is moved out of the host's OFX directory for the session and
-restored afterwards, like the row 13 workaround: `ONNXLoader.ofx.bundle` is the
+restored afterwards, like the `onnx-and-tensorrt.md` §3 workaround: `ONNXLoader.ofx.bundle` is the
 one plugin that changes the host's startup, and a Fusion session is a host
 session like any other.
 

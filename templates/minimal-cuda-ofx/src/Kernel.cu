@@ -465,8 +465,8 @@ thread_local cudaEvent_t g_orderingEvent = nullptr;
 // How many analysis allocations this process has made: the pinned host buffer,
 // the side stream and the ordering event, each counted once when it is created.
 // A count and not a clock, because the claim is "a second render of the same
-// window creates nothing new" (references/cuda-streams-and-memory.md §4.2,
-// backlog row 136) and only a count can say that; a duration would say it only
+// window creates nothing new" (references/cuda-streams-and-memory.md §4.2)
+// and only a count can say that; a duration would say it only
 // after a measurement long enough to separate the two, which a 64x48 frame is not.
 std::atomic<int> g_analysisAllocations{0};
 

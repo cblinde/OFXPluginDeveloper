@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
- * The host-dump probe (improvement-backlog.md row 56).
+ * The host-dump probe (host-resolve.md §2.10).
  *
  * `host-resolve.md` section 2.10 describes the `resolve` host shape from a
  * Resolve Lite 16 dump in openfx-misc's README-hosts.txt - external evidence,
@@ -410,7 +410,7 @@ static void describe(OfxImageEffectHandle descriptor)
     status = gProp->propSetString(descriptorProps, kOfxPropLongLabel, 0, DUMP_NAME);
     dumpStatus("descriptor", kOfxPropLongLabel, status);
     status = gProp->propSetString(descriptorProps, kOfxPropPluginDescription, 0,
-                                  "Dumps what the host offers (backlog row 56)");
+                                  "Dumps what the host offers (host-resolve.md §2.10)");
     dumpStatus("descriptor", kOfxPropPluginDescription, status);
     /* Filter by default, like the reference bundle the host lists and adds (a
      * General-only descriptor is not listed at all; declaring both contexts

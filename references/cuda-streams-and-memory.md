@@ -216,14 +216,14 @@ one of them has ever been observed:
 The third row was the honest hole until 2026-12-01, and two of its three parts are
 now closed: the fake host allocates with `cudaMalloc`, hands the pointer and the
 stream, reads the frame back, and the plug-in's own label is what the run asserts
-(backlog rows 91 and 107). What is still open is what a harness cannot show. A
+(`testing-layers.md` §13 holds those runs). What is still open is what a harness cannot show. A
 host *application* has still not been observed: Resolve's script server refused
 every connection on 2026-11-28 (§`resolve-automation.md` 14.4) and Natron is not
 installed here, so "the harness sees CUDA_ONLY" is a statement about this
 repository's host, not about Resolve. The hybrid branch has no render either -
 this effect has no independent CPU work, so auto never selects it (§4.2). And the
 readback is a synchronous copy of the whole frame after the render; the
-overlapped analysis copy is backlog row 60 and is unmeasured.
+overlapped analysis copy is unmeasured.
 
 Three defects surfaced while building that stage, all in the harness and all
 fixed at the cause rather than by relaxing a check: the thumbnail render answered

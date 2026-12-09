@@ -7,7 +7,7 @@ set(PLUGIN_BUNDLE "${PLUGIN_TARGET}.ofx.bundle")
 
 option(OFXPLUGIN_ENABLE_CUDA "Compile the CUDA render path (requires the CUDA Toolkit)" ON)
 option(OFXPLUGIN_CUDA_STATIC_RUNTIME "Link cudart statically instead of dynamically" OFF)
-# The failing twin of backlog row 129: a build whose render() waits on the host's
+# The failing twin of references/cuda-streams-and-memory.md §2: a build whose render() waits on the host's
 # stream, which the spec forbids and the contract harness's probe must catch. It is
 # not a shipping configuration - the default build has no such line compiled in.
 option(OFXPLUGIN_SYNC_HOST_STREAM

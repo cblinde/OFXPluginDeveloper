@@ -702,7 +702,7 @@ index efdd7da..7662123 100644
 +    // because the slice it returns must outlive the call: the previous version
 +    // built the slice from a temporary `as_host_vec()` and returned a pointer
 +    // into freed memory, so a GPU frame was whatever had been written there
-+    // (2026-12-08, row 137 - values up to 5e34 and a NaN).
++    // (2026-12-08, competitive-analysis.md §5.2 - values up to 5e34 and a NaN).
 +    host: Mutex<Vec<u8>>,
  }
  
@@ -750,7 +750,7 @@ index 74d7170..1850e12 100644
 +                // wraps an image, and treats a missing property as a host
 +                // failure ("Caught OFX::Exception::PropertyUnknownToHost").
 +                // Real hosts set it; a runner that leaves it out cannot render
-+                // any plug-in built on that library (2026-12-05, row 114).
++                // any plug-in built on that library (2026-12-05, testing-layers.md §13).
 +                (
 +                    constants::ImagePropUniqueIdentifier,
 +                    "openfx-runner-image".into(),
@@ -816,7 +816,7 @@ index 77b812c..3501c95 100644
  ) -> OfxStatus {
 -    panic!("Not implemented!")
 +    // The support library asks the host for the memory of an image it fetches;
-+    // a suite that panics here aborts the first render (2026-12-05, row 114).
++    // a suite that panics here aborts the first render (2026-12-05, testing-layers.md §13).
 +    let ptr = unsafe { libc::malloc(nBytes) };
 +    if ptr.is_null() {
 +        return ofxstatus::ErrMemory;

@@ -13,7 +13,7 @@
 # the four pointer layouts, a clip property that is re-read or cached, and one
 # row written past the render window, which only the destination's canary bytes
 # can see.
-# Five more are the three failure-injection cases of row 118: a module registering two
+# Five more are the three failure-injection cases of references/testing-layers.md §11: a module registering two
 # plug-ins (the same two exports either way, so the host has to ask by index), a
 # device allocation that fails (the answer is kOfxStatGPUOutOfMemory plus a line
 # saying so, and the fault is silence with the wrong status), and a shipped library
@@ -106,7 +106,7 @@ cc -shared -fPIC -std=c99 -I "${INC}" \
 # way to check.
 cc -shared -fPIC -std=c99 -I "${INC}" \
    -o "${TMP}/dst_past_window.ofx" -DPAST_WINDOW "${HERE}/negative-controls/stub_roi_context.c"
-# The failure-injection stubs (row 118). The two-factory build is stub_sequence.c
+# The failure-injection stubs (references/testing-layers.md §11). The two-factory build is stub_sequence.c
 # with a second registration; the allocation pair is one source one decision
 # apart; the shipped library is a real shared object beside the module that is
 # replaced with a file that is not one.
@@ -309,7 +309,7 @@ run_control "a write one row past the render window" \
   "destination canary broken" \
   "${TMP}/dst_past_window.ofx" --id com.testkit.negative.pastwindow "${PAST_ARGS[@]}"
 
-# ---- the three failure-injection cases (backlog row 118) ---------------------
+# ---- the three failure-injection cases (references/testing-layers.md §11) -------
 FAILURE_ARGS=(--param gain:double --clip Source --clip Output --concurrency-threads 0
               --size 64x48)
 

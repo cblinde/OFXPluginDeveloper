@@ -124,7 +124,7 @@ struct ParamObj {
   // An animation curve for a double parameter, kept in time order: the value at
   // a time is linear between two keys and held outside them. Empty means the
   // parameter is not animated and every read is its current value, which is
-  // what every suite before row 116 relied on.
+  // what every suite before references/testing-layers.md §6 relied on.
   std::vector<std::pair<double, double>> keys;
 };
 
@@ -539,7 +539,7 @@ struct Impl {
   // pixel is read: one event, reused, because a host that renders in a loop would
   // otherwise create one per frame.
   void* cudaWaitEvent = nullptr;
-  // The host-stream probe (backlog row 129). streamProbeOn is set once and the
+  // The host-stream probe (references/cuda-streams-and-memory.md §2). streamProbeOn is set once and the
   // work is re-queued before every render, because the host's own readback drains
   // the stream after each one. The scratch buffer carries that work - no pixel is
   // read from it and none is written into the frame.
@@ -987,7 +987,7 @@ OfxStatus paramGetValueAtTimeFn(OfxParamHandle param, OfxTime time, ...) {
   va_start(ap, time);
   OfxStatus st = kOfxStatErrUnsupported;
   if (isType(p, kOfxParamTypeDouble)) {
-    // The one line row 116 was about: the time decides the answer for a keyed
+    // The one line references/testing-layers.md §6 was about: the time decides the answer for a keyed
     // parameter, and an unanimated one still reads as itself at every frame.
     *va_arg(ap, double*) = paramDoubleAt(p, time);
     st = kOfxStatOK;
@@ -1159,7 +1159,7 @@ OfxStatus paramGetKeyIndexFn(OfxParamHandle param, OfxTime time, int direction, 
 }
 // Deletion answers for the curve paramGetNumKeys now reports: a host that said
 // OK before removing anything would make "no keys left" a claim a plug-in could
-// not check, which is the same lie the read-at-time call had before row 116.
+// not check, which is the same lie the read-at-time call had before references/testing-layers.md §6.
 OfxStatus paramDeleteKeyFn(OfxParamHandle param, OfxTime time) {
   ParamObj* p = paramOf(param);
   if (!p) return kOfxStatErrBadHandle;
@@ -1738,7 +1738,7 @@ void initHostProps(PropSet* s, HostProfile profile) {
   setString(s, kOfxImageEffectPropSupportedComponents, 0, kOfxImageComponentRGBA);
   // The parameter-host half. A plug-in that probes these got a missing property
   // here and a working value in a real host, which is a difference the contract
-  // should not have (backlog row 100). The paged layout is one column, ten rows:
+  // should not have (`references/testing-layers.md` §5). The paged layout is one column, ten rows:
   // a shape a plug-in has to survive rather than the widest one.
   setHostInteger(s, kOfxParamHostPropSupportsStrChoice, 1);
   setHostInteger(s, kOfxParamHostPropSupportsStrChoiceAnimation, 1);
@@ -1957,7 +1957,7 @@ int FakeHost::createInstanceIndexed(const char* context) {
   // Both are plugin-instance properties the host owns: the handle is the same
   // for every instance of a plug-in, and the duration is the effect's length in
   // frames. A plug-in that reads either one at createInstance met a missing
-  // property before this line (backlog row 100).
+  // property before this line (`references/testing-layers.md` §5).
   setPointer(&effect->props, kOfxImageEffectPropPluginHandle, 0, &impl_->pluginDesc.props);
   setDouble(&effect->props, kOfxImageEffectInstancePropEffectDuration, 0, 1.0);
   impl_->instances.push_back(effect);
@@ -2058,7 +2058,7 @@ OfxStatus FakeHost::isIdentity(double time, const OfxRectI& window, std::string*
   setInt(&inArgs, kOfxImageEffectPropMetalEnabled, 0, 0);
   fillTimeArgs(&inArgs, time, window);
   // A full sequence render, not a GUI scrub: the property the spec puts in the
-  // action's inArgs and that a plug-in may branch on (backlog row 100).
+  // action's inArgs and that a plug-in may branch on (`references/testing-layers.md` §5).
   setInt(&inArgs, kOfxPropIsInteractive, 0, 0);
   OfxStatus st = mainEntry(kOfxImageEffectActionIsIdentity, &outArgs, &inArgs);
   if (st == kOfxStatOK && identityClip) {
@@ -2122,7 +2122,7 @@ OfxStatus FakeHost::render(double time, const OfxRectI& window) {
   setInt(&inArgs, kOfxPropIsInteractive, 0, 0);
 #if defined(OFXPLUGIN_WITH_CUDA)
   // The probe is queued, not sampled, before the call: the work it leaves on the
-  // host's stream is what an early return is measured against (row 129). One
+  // host's stream is what an early return is measured against (references/cuda-streams-and-memory.md §2). One
   // render per arming carries it, and the harness arms the probe only after a
   // render, so the context and the module are already warm.
   const bool probeThisRender = impl_->streamProbeOn && !impl_->streamProbeChecked;

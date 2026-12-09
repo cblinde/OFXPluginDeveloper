@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# Backlog row 34, the small half: build and run tools/opencl-spike.cpp against
+# opencl-backend.md, the small half: build and run tools/opencl-spike.cpp against
 # whatever OpenCL the machine has.
 #
 #   OPENCL_LOADER_LIB=/path/to/libOpenCL.so.1 ./tools/opencl-spike.sh

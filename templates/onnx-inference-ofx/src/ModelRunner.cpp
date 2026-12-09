@@ -855,7 +855,7 @@ bool AppendCudaProvider(Ort::SessionOptions& options, std::string* reason,
         const char* values[] = { "0", useTf32, "HEURISTIC", "0", "1", "kSameAsRequested" };
         const size_t keyCount = sizeof(keys) / sizeof(keys[0]);
 #if ORT_API_VERSION >= 22
-        // Backlog row 13: the registration API, only when asked for. A runtime
+        // references/onnx-and-tensorrt.md §3: the registration API, only when asked for. A runtime
         // whose provider has no `CreateEpFactories` cannot be registered at all,
         // which is why the default stays the built-in table.
         // MSVC marks getenv deprecated (C4996) and this template builds without

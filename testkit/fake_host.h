@@ -158,7 +158,7 @@ public:
   void selectInstance(int index);
   int instanceCount() const;
   // What the host wrote on the current instance's property set, read back
-  // through the property suite a plug-in uses (backlog row 100).
+  // through the property suite a plug-in uses (`references/testing-layers.md` §5).
   bool instanceHas(const char* property) const;
   std::string instanceString(const char* property, int index = 0) const;
   int instanceInt(const char* property, int index = 0) const;
@@ -295,7 +295,7 @@ public:
   // when no device answers, which a run has to treat as a failure rather than as
   // a CPU fallback - a plug-in that quietly renders on the CPU looks identical.
   //
-  // This is what rows 91 and 107 were about: until it existed, no contract run
+  // This is what references/cuda-streams-and-memory.md §2 is about: until it existed, no contract run
   // had ever written the CUDA branch of a plug-in, so the label could say
   // CUDA_ONLY in a policy test and never in a render.
   bool setCuda(bool on);
@@ -303,8 +303,8 @@ public:
   // Also supply kOfxImageEffectPropCudaStream, so the "host stream vs own
   // stream" half of the stream contract has a run behind it. Needs setCuda.
   bool setCudaStream(bool on);
-  // The half of the stream contract a host cannot read from the pixels (backlog
-  // row 129): with a stream supplied, a render that waits on it - a stream, a
+  // The half of the stream contract a host cannot read from the pixels
+  // (references/cuda-streams-and-memory.md §2): with a stream supplied, a render that waits on it - a stream, a
   // device or an event synchronisation - is a violation, and the frame is correct
   // either way. armStreamSyncProbe() queues device work on that stream that takes
   // milliseconds, before every render that follows it, and render() samples
@@ -351,7 +351,7 @@ public:
   // cl_mem of the last render (buffers, or their image2d_t counterparts).
   // False when no device is open or neither object exists. The plug-in
   // allocates no device memory of its own, so these two objects are the whole
-  // device footprint of an OpenCL render in this host (row 108).
+  // device footprint of an OpenCL render in this host (references/performance-model.md §1).
   bool openclBufferFootprint(unsigned long long* bytes, int* objects) const;
 
   // Destination read back tightly packed, top-down, RGBA float.
@@ -387,7 +387,7 @@ public:
 
   // Keys a numeric parameter on the current instance: `times` and `values` are
   // an animation curve, and paramGetValueAtTime answers piecewise-linearly
-  // between the keys and holds the first/last value outside them. Until row 116
+  // between the keys and holds the first/last value outside them. Until references/testing-layers.md §6
   // the suite's paramGetValueAtTime took the time and dropped it, so every frame
   // of a sequence read the same value and a flicker or a moving animation could
   // not be expressed, let alone detected. Only a double parameter can be keyed;
