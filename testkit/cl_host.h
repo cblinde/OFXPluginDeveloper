@@ -70,7 +70,7 @@ constexpr cl_mem_flags CL_MEM_READ_WRITE = 1ull << 0;
 constexpr cl_mem_flags CL_MEM_COPY_HOST_PTR = 1ull << 5;
 // clGetMemObjectInfo(.., CL_MEM_SIZE, ..): the bytes an object actually
 // occupies, which is the one memory question OpenCL can answer about a
-// device object (references/performance-model.md §1).
+// device object (references/performance-model.md §7).
 constexpr cl_uint CL_MEM_SIZE = 0x1102; // 0x1101 is CL_MEM_FLAGS, and asking for it
                                           // returns the flags, not a byte count
 constexpr cl_bool CL_TRUE = 1;

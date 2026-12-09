@@ -351,7 +351,7 @@ public:
   // cl_mem of the last render (buffers, or their image2d_t counterparts).
   // False when no device is open or neither object exists. The plug-in
   // allocates no device memory of its own, so these two objects are the whole
-  // device footprint of an OpenCL render in this host (references/performance-model.md §1).
+  // device footprint of an OpenCL render in this host (references/performance-model.md §7).
   bool openclBufferFootprint(unsigned long long* bytes, int* objects) const;
 
   // Destination read back tightly packed, top-down, RGBA float.
@@ -387,7 +387,7 @@ public:
 
   // Keys a numeric parameter on the current instance: `times` and `values` are
   // an animation curve, and paramGetValueAtTime answers piecewise-linearly
-  // between the keys and holds the first/last value outside them. Until references/testing-layers.md §6
+  // between the keys and holds the first/last value outside them. Until references/testing-layers.md §11
   // the suite's paramGetValueAtTime took the time and dropped it, so every frame
   // of a sequence read the same value and a flicker or a moving animation could
   // not be expressed, let alone detected. Only a double parameter can be keyed;

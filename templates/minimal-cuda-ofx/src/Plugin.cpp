@@ -173,7 +173,7 @@ void recordPath(const char* path, int width, int height, const void* stream, boo
 /// once per window, so its record is per window - one render, one window on every
 /// host this harness presents.
 ///
-/// Why it exists (references/performance-model.md §1): $MCOFX_PATH_LOG says which path produced
+/// Why it exists (references/performance-model.md §7): $MCOFX_PATH_LOG says which path produced
 /// the frame and $MCOFX_ANALYSIS_LOG says what the analysis copy read, and
 /// neither says what the render cost. These are the numbers a host run cannot
 /// ask the plug-in for afterwards: passes is the number of GPU kernel launches
@@ -501,7 +501,7 @@ void GainProcessor::processImagesCuda()
     const OfxRectI window = _renderWindow;
     const int width = window.x2 - window.x1;
     const int height = window.y2 - window.y1;
-    // references/performance-model.md §1 and references/cuda-streams-and-memory.md §4: what this render is about to do, so its own
+    // references/performance-model.md §7 and references/cuda-streams-and-memory.md §4: what this render is about to do, so its own
     // record can say it. The allocation count is read before anything is
     // enqueued, and the analysis bytes are set only if the copy was actually
     // enqueued below.
@@ -669,7 +669,7 @@ void GainProcessor::processImagesCuda()
                     _pCudaStream == nullptr ? "not supplied by the host" : "supplied by the host",
                     decision.reason);
     recordPath("CUDA", width, height, _pCudaStream, true);
-    // What the render did, beside the path that did it (references/performance-model.md §1): the
+    // What the render did, beside the path that did it (references/performance-model.md §7): the
     // two lines are read back by the contract harness, which compares them with
     // the frame it asked for - passes=1 on this path, no staged copies and no
     // upload, one tile, and the allocations this render made.
@@ -709,7 +709,7 @@ void GainProcessor::multiThreadProcessImages(OfxRectI window)
     // OFX::Log::print here - a tiled or multithreaded host would call this once
     // per window, and the file is the channel the harness can read.
     recordPath("CPU", window.x2 - window.x1, window.y2 - window.y1, nullptr, false);
-    // The CPU path's record (references/performance-model.md §1): no kernel launch, no copy, no
+    // The CPU path's record (references/performance-model.md §7): no kernel launch, no copy, no
     // upload, one tile, no overlap and no allocation. The harness asserts these
     // against the same frame the render was handed, so a label is not the only
     // thing that has to be honest about the path.

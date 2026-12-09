@@ -533,7 +533,7 @@ jobs:
           grep -qF '== [5/5] valgrind memcheck' memcheck-reference.log
           # 124 checks ran and none failed; the two skips are named, not missing:
           # the render-diagnostics checks report `skip` for a plug-in that declares
-          # no $MCOFX_RENDER_LOG record (references/performance-model.md §1), and minimal-ofx declares none.
+          # no $MCOFX_RENDER_LOG record (references/performance-model.md §7), and minimal-ofx declares none.
           grep -qF 'contract_test: 124 checks, 2 skipped, 0 failed' memcheck-reference.log
           test "$(grep -c 'ERROR SUMMARY: 0 errors from 0 contexts' memcheck-reference.log)" = 3
           CPU_ONLY=1 RUN_VALGRIND=1 ./templates/minimal-cuda-ofx/test/run-tests.sh 2>&1 | tee memcheck-cuda.log

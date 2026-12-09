@@ -334,7 +334,7 @@ struct Spec {
   // 1, 2 and 3 and render each frame on the same instance. The check a still
   // cannot make: a plug-in (or host) that reads the parameter's current value
   // instead of its value at kOfxPropTime produces the same frame at every time,
-  // which is what the fake host itself did until references/testing-layers.md §6.
+  // which is what the fake host itself did until references/testing-layers.md §11.
   std::string sequenceParam;
 };
 
@@ -1358,7 +1358,7 @@ std::vector<RecordCheck> inspectRenderRecord(const RenderRecord& r, bool cudaPat
   return checks;
 }
 
-// references/performance-model.md §1: what the render wrote into $MCOFX_RENDER_LOG has to
+// references/performance-model.md §7: what the render wrote into $MCOFX_RENDER_LOG has to
 // describe the frame the host asked for, and its counters have to be the ones
 // the path implies. A plug-in that declares no record is a skip by name, not a
 // pass: the other templates write no record, and an assertion about a record
@@ -1378,7 +1378,7 @@ bool checkRenderDiagnostics(const Spec& spec, const OfxRectI& window, bool* anal
   return true;
 }
 
-// The truth table of the record assertion (references/performance-model.md §1 and
+// The truth table of the record assertion (references/performance-model.md §7 and
 // references/cuda-streams-and-memory.md §4). The writer
 // is recordDiagnostics in the CUDA template and the reader is
 // readLastRenderRecord above, in another binary, so the first case here is a
@@ -1489,7 +1489,7 @@ bool checkBufferReuse(testkit::FakeHost& host, const OfxRectI& window) {
 }
 
 bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
-  // The plug-in's render records (references/performance-model.md §1 and
+  // The plug-in's render records (references/performance-model.md §7 and
   // references/cuda-streams-and-memory.md §4) go to a file in the
   // temp directory, named by the environment before the module is loaded, and
   // truncated once per cycle so a check reads this cycle's record. A second
@@ -1838,7 +1838,7 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     }
   }
 
-  // references/performance-model.md §1 and references/cuda-streams-and-memory.md §4:
+  // references/performance-model.md §7 and references/cuda-streams-and-memory.md §4:
   // the record the render wrote, compared with the
   // frame this host asked for, and a second render that must not allocate again
   // when the first one did.
@@ -2613,7 +2613,7 @@ int main(int argc, char** argv) {
       const std::string directory = (i + 1 < argc) ? argv[i + 1] : std::string();
       return runCompareSelftest(directory);
     }
-    // The truth table of the render record's assertion (references/performance-model.md §1 and
+    // The truth table of the render record's assertion (references/performance-model.md §7 and
     // references/cuda-streams-and-memory.md §4): a parser and a set of conditions have to refuse a record that
     // describes another render, not only accept the one a run produced.
     if (std::string(argv[i]) == "--selftest-render-log") {

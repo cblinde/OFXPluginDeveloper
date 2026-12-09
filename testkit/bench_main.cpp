@@ -38,7 +38,7 @@
 // cuMemGetInfo is asked before the plug-in creates anything and again after the
 // last frame, and the drop in free device memory is the footprint the CUDA path
 // holds. That number is a real query against the process's primary context, not
-// a sum of allocation sizes, and it is what references/performance-model.md §1 asks for. On
+// a sum of allocation sizes, and it is what references/performance-model.md §7 asks for. On
 // a CPU-only run nothing is allocated on a device, and the run says so instead of
 // printing a zero that would read like a measurement.
 //

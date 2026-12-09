@@ -124,7 +124,7 @@ struct ParamObj {
   // An animation curve for a double parameter, kept in time order: the value at
   // a time is linear between two keys and held outside them. Empty means the
   // parameter is not animated and every read is its current value, which is
-  // what every suite before references/testing-layers.md §6 relied on.
+  // what every suite before references/testing-layers.md §11 relied on.
   std::vector<std::pair<double, double>> keys;
 };
 
@@ -987,7 +987,7 @@ OfxStatus paramGetValueAtTimeFn(OfxParamHandle param, OfxTime time, ...) {
   va_start(ap, time);
   OfxStatus st = kOfxStatErrUnsupported;
   if (isType(p, kOfxParamTypeDouble)) {
-    // The one line references/testing-layers.md §6 was about: the time decides the answer for a keyed
+    // The one line references/testing-layers.md §11 was about: the time decides the answer for a keyed
     // parameter, and an unanimated one still reads as itself at every frame.
     *va_arg(ap, double*) = paramDoubleAt(p, time);
     st = kOfxStatOK;
@@ -1159,7 +1159,7 @@ OfxStatus paramGetKeyIndexFn(OfxParamHandle param, OfxTime time, int direction, 
 }
 // Deletion answers for the curve paramGetNumKeys now reports: a host that said
 // OK before removing anything would make "no keys left" a claim a plug-in could
-// not check, which is the same lie the read-at-time call had before references/testing-layers.md §6.
+// not check, which is the same lie the read-at-time call had before references/testing-layers.md §11.
 OfxStatus paramDeleteKeyFn(OfxParamHandle param, OfxTime time) {
   ParamObj* p = paramOf(param);
   if (!p) return kOfxStatErrBadHandle;

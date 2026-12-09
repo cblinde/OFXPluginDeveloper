@@ -46,7 +46,7 @@ templates, the fake host, the contract harness, the test ladder, the sanitizers,
 | 10 | Validate the bundle | artifact report | `scripts/check-artifact.sh`, `tools/check-glibc.sh`, `testkit/verify-bundle.bat` | - |
 | 11 | Deploy to an isolated location | install log | `.validation/` convention, `tools/stage-bundle.ps1` | - |
 | 12 | Execute host tests | host log | `tests/resolve/`, `testkit/official-host`, Natron | headless rendering host: **`testing-layers.md` §13**; Nuke/SCRATCH: **row 117** |
-| 13 | Render test sequences | frames | Resolve automation | temporal model: **`testing-layers.md` §6** |
+| 13 | Render test sequences | frames | Resolve automation | temporal model: **`testing-layers.md` §11** |
 | 14 | Analyse the results | `metrics.json` | MAE/max-pixel, byte-exact comparisons, IoU, and the harness's PSNR/SSIM with ten committed fixtures and measured floors (`testing-layers.md` §6, done 2026-12-04) | - |
 | 15 | Repair | diff + a re-run of the failing stage, never a re-run of the whole ladder | - | the loop below |
 | 16 | Repeat verification | the same stage, fresh evidence | - | - |
@@ -240,7 +240,7 @@ document names):
   first principles. Research item only; not a CI gate
   ([`competitive-analysis.md`](competitive-analysis.md) §9).
 - **Temporal consistency metrics.** Frame-to-frame difference and flicker are
-  computable, and the fake host now honours `time` (`testing-layers.md` §6), but
+  computable, and the fake host now honours `time` (`testing-layers.md` §11), but
   no host application has rendered a sequence, so any number today is measured
   against the fake host rather than a host's own frames.
 - **An agent benchmark with a fixed task set.** It exists (§13). The scoring is
@@ -259,7 +259,7 @@ headless host (testing-layers.md §13) ──────┤
 metrics + fixtures (testing-layers.md §6) ──┤
 release manifest (packaging-and-install.md §3) ┘
 
-temporal harness (testing-layers.md §6) ── the fake host honours `time`; no host sequence yet
+temporal harness (testing-layers.md §11) ── the fake host honours `time`; no host sequence yet
 artifact/GPU failure controls (testing-layers.md §11) ── independent, closes G5/G7's edges
 benchmark matrix (testing-layers.md §9) ── needs a runner that repeats (row 73 for the GPU half)
 row 117 Nuke/SCRATCH ── still open: commercial installs (user decision)
