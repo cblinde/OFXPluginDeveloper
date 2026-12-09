@@ -87,16 +87,24 @@ jobs:
           python tools/check-runtime.py --self-test
 
       - name: Reference template
+        # `call`, because a .bat invoked by name from a .bat transfers control
+        # instead of returning: build.bat ran and run-tests.bat never started, so
+        # this step was a build and the ladder behind it was unrun while the job
+        # read green (run 48335822799). The OpenCL step below had learned this
+        # and said so; every step that runs two batch files is now `call`.
         shell: cmd
         run: |
-          templates\minimal-ofx\build.bat || exit /b 1
-          templates\minimal-ofx\test\run-tests.bat Release nobuild || exit /b 1
+          call templates\minimal-ofx\build.bat || exit /b 1
+          call templates\minimal-ofx\test\run-tests.bat Release nobuild || exit /b 1
 
       - name: CUDA template through its CPU path
+        # `call` for the same reason as the step above: this is the ladder that
+        # holds the host-stream twin (`[4/5]`, SKILL.md rule 4), and a step that
+        # built and left was a green tick over a suite nobody ran.
         shell: cmd
         run: |
-          templates\minimal-cuda-ofx\build.bat || exit /b 1
-          templates\minimal-cuda-ofx\test\run-tests.bat Release nobuild || exit /b 1
+          call templates\minimal-cuda-ofx\build.bat || exit /b 1
+          call templates\minimal-cuda-ofx\test\run-tests.bat Release nobuild || exit /b 1
 
       - name: CUDA template, CPU-only configure with no CUDA compiler
         # Row 130: ask for the CUDA path but hide the compiler. The gate uses
@@ -183,8 +191,8 @@ jobs:
         run: |
           rmdir /s /q templates\minimal-cuda-ofx\build 2>nul
           where ninja >nul 2>&1 || python -m pip install --quiet ninja
-          templates\minimal-cuda-ofx\build.bat || exit /b 1
-          testkit\check-ofx-artifact.bat templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx --cuda --strict || exit /b 1
+          call templates\minimal-cuda-ofx\build.bat || exit /b 1
+          call testkit\check-ofx-artifact.bat templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx --cuda --strict || exit /b 1
 
       - name: The host's CUDA build, and the toolkit level it reads
         # tests/openfx-runner drives a third-party host whose GPU path is behind
