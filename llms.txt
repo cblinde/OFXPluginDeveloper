@@ -27,6 +27,7 @@
 - [Nuke, SCRATCH and Natron](references/host-nuke-scratch-natron.md)
 - [DaVinci Resolve: behaviour, quirks and blacklisting](references/host-resolve.md)
 - [Improvement backlog](references/improvement-backlog.md)
+- [Maintaining this skill: split, never delete](references/maintaining-this-skill.md)
 - [OFX API constants and verified header quirks](references/ofx-api-constants.md)
 - [OFX lifecycle, the layer contract and thread safety](references/ofx-lifecycle-and-threads.md)
 - [ONNX Runtime and TensorRT inside a plug-in](references/onnx-and-tensorrt.md)

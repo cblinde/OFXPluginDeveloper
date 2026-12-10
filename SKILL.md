@@ -105,6 +105,7 @@ crash with no stack trace.
     one owner document; every other document links to it instead of repeating it,
     and a change to the owner updates the links in the same pass. When the choice
     is between a shorter page and a lost sentence, keep the sentence and link it.
+    How to do it: `references/maintaining-this-skill.md`.
 
 ---
 
@@ -118,6 +119,7 @@ relative to this file.
 | A property string, a depth/support name, "which constant does X" | `references/ofx-api-constants.md` | host quirks, performance |
 | A frame with no source clip: a generator, a page, a layout, an optional or mask clip, an upside-down page | `references/generators.md` | pitch arithmetic (that file points at it) |
 | Which version is pinned where, which the machine supplies, what a run observed | `references/versions.md` | host quirks, performance |
+| Where a fact belongs, how to split a page without losing a sentence, what the docs gate does and does not prove | `references/maintaining-this-skill.md` | the subject documents themselves |
 | How fast each runtime is on the same frame, and what the whole suite costs | `references/runtime-comparison.md` | host quirks, colour |
 | Plugin/instance/render lifecycle, what may block, thread safety | `references/ofx-lifecycle-and-threads.md` | colour, packaging |
 | The stream contract, `cudaDeviceSynchronize`, zero-copy, who owns a GPU object | `references/cuda-streams-and-memory.md` | pitch arithmetic |
