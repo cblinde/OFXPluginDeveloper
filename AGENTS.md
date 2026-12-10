@@ -52,8 +52,7 @@ arguments, and the `ONNXRUNTIME_ROOT`, `CPU_ONLY` and `.venv/` rules:
 4. **Keep the docs passing `python3 tools/check-docs.py`.** It runs in
    `./run-tests.sh` and in CI, and checks links, anchors, count drift, duplicated
    measurements and provenance labels. A document is split, never shortened by
-   deletion: every fact keeps one owner document, and a copy elsewhere is a link
-   (`SKILL.md` rule 15).
+   deletion: one owner per fact, a copy elsewhere is a link (`SKILL.md` rule 15).
 5. **Never commit build output** (`build/`, `*.ofx`, `*.ptx`, `.ofx-ref/`).
 6. **No arbitrary sleeps; wait on a condition.** Poll with backoff and exit when the
    target is ready or gone (`resolve_api.poll_delay`, `connect(process=...)`); batch reads and checks.
