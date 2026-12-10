@@ -42,6 +42,20 @@ report are a row in
 Nuke and SCRATCH have run nothing. See
 [What has actually been verified](#what-has-actually-been-verified).
 
+**How it improves:** the rules here come from plug-ins built with it. A project
+that ships a plug-in writes a report - what worked, what cost time, replacement
+text - and the report stays unchanged under `evidence/<date>-feedback/`. Four
+projects have done it: two reports of 2026-11-30
+([`skill-feedback-lama.txt`](evidence/2026-11-30-feedback/skill-feedback-lama.txt),
+[`skill-feedback-sam3.txt`](evidence/2026-11-30-feedback/skill-feedback-sam3.txt))
+and two of 2026-12-10
+([`SKILL_FEEDBACK.md`](evidence/2026-12-10-feedback/SKILL_FEEDBACK.md),
+[`skill-feedback-wordmosaic.md`](evidence/2026-12-10-feedback/skill-feedback-wordmosaic.md)).
+[`references/improvement-backlog.md`](references/improvement-backlog.md) §1 says
+what each report changed, what the tree already covered, and what became a row. A
+report describes another project, not this tree, so nothing is copied in until
+it is checked here.
+
 ## Where everything lives
 
 | Path | What it is |
