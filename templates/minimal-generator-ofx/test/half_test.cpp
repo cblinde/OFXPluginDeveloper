@@ -289,7 +289,7 @@ void roundTrip(Report& r)
         uint16_t want = uint16_t(h);
         // -0 converts to -0 and the sign is checked by the comparison above.
         const uint16_t got = toHalf(f);
-        if (got != want && !(got == 0x8000u && want == 0x8000u)) {
+        if (got != want) {
             if (r.failed == 0) {
                 r.firstWhere = "round trip code";
                 r.firstValue = f;

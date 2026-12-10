@@ -133,8 +133,8 @@ Three things that decided the shape:
   `vulkan_mode_test`, `ai_pipeline_test`, the suites) are separate targets with
   their own rules. The GCC/Clang branch is **[U]** on this machine - no Linux,
   no container, and the WSL distribution is registered without its disk - so
-  `.github/workflows/linux.yml`, which builds all five, is where that half is
-  measured first.
+  `.github/workflows/linux.yml`, which builds five of the six (the generator is
+  Windows-only there), is where that half is measured first.
 
 ## 3. Compile-level requirements, with evidence
 
@@ -902,7 +902,7 @@ stops the configure when there is no `.git` to read (a release has to say which
 headers it was built against; a build directory copied without its checkout is
 exactly the case that option refuses). Without the option an unknown commit is a
 status line, not an error, because an offline build from `OFX_SOURCE_DIR` may be a
-header copy. Measured 2026-11-27: all five templates configure and print
+header copy. Measured 2026-11-27: the five templates in the tree then configure and print
 `ab779510b265` for `.ofx-ref`, the file holds `ab779510b265 <dir>`, and the same
 configure against a header-only copy with the option on stops with
 `OFXPLUGIN_REQUIRE_SDK_COMMIT=ON but ... has no .git to read a commit from`

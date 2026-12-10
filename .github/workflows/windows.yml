@@ -321,7 +321,7 @@ jobs:
           if not "%ERRORLEVEL%"=="0" exit /b 1
 
       - name: Vulkan template, CPU path (the device path needs an SDK this runner lacks)
-        # The fifth template: templates/minimal-vulkan-ofx. It needs vulkan/vulkan.h
+        # The Vulkan template: templates/minimal-vulkan-ofx. It needs vulkan/vulkan.h
         # and a shader compiler at configure time and windows-latest has neither,
         # so this builds the same OFX shell with -DOFXPLUGIN_VULKAN=OFF: artifact
         # check, contract suite and install step run, and the device self-test

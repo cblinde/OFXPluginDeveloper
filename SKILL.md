@@ -381,7 +381,7 @@ stride"); verify before pushing, not after. Types: `feat`, `fix`, `build`, `docs
 The full ledger - what is **V**erified, by which command, and what is not - is
 `references/verification-status.md`. The short version, so it is not skipped:
 
-- Compiled and run here: the five templates, the contract harness and its
+- Compiled and run here: the six templates, the contract harness and its
   negative controls, the GPU kernel harness on an RTX 3060 (bit-exact),
   `compute-sanitizer` clean, and the CPU-only configure gate that hides the CUDA
   compiler.
@@ -390,7 +390,7 @@ The full ledger - what is **V**erified, by which command, and what is not - is
   third host's Filter path - padded rows, a window smaller than the frame and a
   CUDA render with no host stream included. `references/verification-matrix.tsv`
   is the per-run record.
-- The five template ladders, the tools' self-tests and the docs gate run in
+- The template ladders, the tools' self-tests and the docs gate run in
   `.github/workflows/`, so a change that breaks the pattern fails there too.
 - Not verified: Nuke and SCRATCH; a CUDA execution provider's arithmetic at a
   host's frame; OpenCL through a host's queue; Linux; a second GPU, multi-GPU and

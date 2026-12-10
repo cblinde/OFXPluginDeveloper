@@ -1820,11 +1820,12 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     }
   }
 
-  // An unsupported mask is a refusal case, so the frame the plug-in must not write
-  // is compared with one it wrote without the mask: "no output in that state" is a
-  // measurement then, not a claim about a buffer nobody filled.
+  // Every mask run also renders the frame with the clip disconnected: the colour
+  // rule (all four channels scaled by the mask) is then a comparison with a frame
+  // this plug-in wrote, not with an assumption about the baseline, and the refusal
+  // case can say "no output in that state" as a measurement.
   std::vector<float> beforeRefusedMask;
-  if (spec.maskSpec == "rgb") {
+  if (!spec.maskSpec.empty()) {
     stage("render without the mask");
     host.setMaskConnected(false);
     const OfxStatus baseline = host.render(0.0, window);
@@ -2317,26 +2318,54 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
       return failCycle(host);
     }
     double insideWorst = 0.0, outsideWorst = 0.0;
-    std::string insideWhere, outsideWhere;
+    double insideColourWorst = 0.0, outsideColourWorst = 0.0;
+    std::string insideWhere, outsideWhere, insideColourWhere, outsideColourWhere;
     long long insideCount = 0, outsideCount = 0, markerHits = 0;
+    const bool haveBaseline = beforeRefusedMask.size() == pixels * 4;
     for (int y = 0; y < spec.height; ++y) {
       for (int x = 0; x < spec.width; ++x) {
-        const float got = dst[(static_cast<size_t>(y) * spec.width + x) * 4 + 3];
+        const size_t base = (static_cast<size_t>(y) * spec.width + x) * 4;
+        const float got = dst[base + 3];
         const float want = host.maskValueAt(x, y);
-        const std::string at = "pixel (" + std::to_string(x) + "," + std::to_string(y) + ")";
-        if (want < 0.0f) {
+        const bool outside = want < 0.0f;
+        const double factor = outside ? 0.0 : static_cast<double>(want);
+        if (outside) {
           ++outsideCount;
-          if (std::abs(got) > outsideWorst) {
-            outsideWorst = std::abs(got);
-            outsideWhere = at;
-          }
-          continue;
+        } else {
+          ++insideCount;
         }
-        ++insideCount;
-        const double diff = std::abs(static_cast<double>(got) - static_cast<double>(want));
-        if (diff > insideWorst) {
-          insideWorst = diff;
-          insideWhere = at;
+        const double diff = std::abs(static_cast<double>(got) - factor);
+        if (diff > (outside ? outsideWorst : insideWorst)) {
+          const std::string at = "pixel (" + std::to_string(x) + "," + std::to_string(y) + ")";
+          if (outside) {
+            outsideWorst = diff;
+            outsideWhere = at;
+          } else {
+            insideWorst = diff;
+            insideWhere = at;
+          }
+        }
+        // references/generators.md §2: the frame is premultiplied, so the colour
+        // follows the mask and not only the alpha. A plug-in that scales alpha
+        // alone passes the alpha check and fails here.
+        if (haveBaseline) {
+          double colour = 0.0;
+          for (int c = 0; c < 3; ++c) {
+            colour = std::max(colour,
+                              std::abs(static_cast<double>(dst[base + c]) -
+                                       static_cast<double>(beforeRefusedMask[base + c]) * factor));
+          }
+          if (colour > (outside ? outsideColourWorst : insideColourWorst)) {
+            const std::string at =
+                "pixel (" + std::to_string(x) + "," + std::to_string(y) + ")";
+            if (outside) {
+              outsideColourWorst = colour;
+              outsideColourWhere = at;
+            } else {
+              insideColourWorst = colour;
+              insideColourWhere = at;
+            }
+          }
         }
         // A plug-in that reads an RGBA mask's first channel instead of its alpha
         // composes the 0.125 marker wherever the mask is not 0.125 itself.
@@ -2351,7 +2380,28 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
                    std::to_string(insideWorst) + (insideWhere.empty() ? "" : " at " + insideWhere))) {
       return failCycle(host);
     }
+    if (!haveBaseline) {
+      if (!check("mask: a frame without the mask was rendered for the colour comparison",
+                 false, "no baseline: the colour rule cannot be checked here")) {
+        return failCycle(host);
+      }
+    } else if (!check("mask: the colour inside the mask's bounds is the unmasked frame "
+                       "scaled by it",
+                       insideCount > 0 && insideColourWorst <= 1e-6,
+                       std::to_string(insideCount) + " pixels, max deviation " +
+                           std::to_string(insideColourWorst) +
+                           (insideColourWhere.empty() ? "" : " at " + insideColourWhere))) {
+      return failCycle(host);
+    }
     if (spec.maskInset > 0) {
+      if (haveBaseline &&
+          !check("mask: outside its bounds the colour is 0 too",
+                 outsideCount > 0 && outsideColourWorst == 0.0,
+                 std::to_string(outsideCount) + " pixels, worst " +
+                     std::to_string(outsideColourWorst) +
+                     (outsideColourWhere.empty() ? "" : " at " + outsideColourWhere))) {
+        return failCycle(host);
+      }
       if (!check("mask: outside its bounds the mask reads 0",
                  outsideCount > 0 && outsideWorst == 0.0,
                  std::to_string(outsideCount) + " pixels, worst " +
@@ -3050,6 +3100,11 @@ int main(int argc, char** argv) {
   if (spec.hasClipPropChange && spec.labelParam.empty()) {
     std::fprintf(stderr, "error: --clip-prop-change needs --label-param to read what the "
                          "plug-in saw\n");
+    return 2;
+  }
+  if (spec.maskInset > 0 && spec.maskSpec.empty()) {
+    std::fprintf(stderr, "error: --mask-inset only means something with --mask; a run "
+                         "with no mask clip checks nothing about its bounds\n");
     return 2;
   }
   if (!spec.labelContains.empty() && spec.labelParam.empty()) {

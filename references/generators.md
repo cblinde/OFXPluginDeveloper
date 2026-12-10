@@ -99,20 +99,25 @@ carries the mask, and a mask in an unsupported `RGB` component set, which the
 plug-in must refuse. The host stub in [`../testkit/fake_host.cpp`](../testkit/fake_host.cpp)
 builds that image with its own pitch, two padding pixels wider than the other
 images', so the mask's stride is not the output's even when both carry four
-channels. Each run asserts five things: the image is there and declares the
-components the run asked for; the mask's row pitch differs from the output's; the
-composed alpha inside the mask's bounds is the mask image, within 1e-6; outside
-the bounds it is 0; and an `RGBA` mask was read through its alpha channel. The
-fourth run asserts the refusal instead: a baseline render without the mask, then a
-render with the `RGB` mask, which must answer `kOfxStatErrUnsupported` and leave
-the destination byte for byte as the baseline left it. Results: `94 checks, 8
-skipped, 0 failed`, `96 checks, 6 skipped, 0 failed`, `96 checks, 6 skipped, 0
-failed` and, for the refusal, `76 checks, 0 skipped, 0 failed`
-(`../evidence/2026-12-10-feedback/mask-runs.log`). Three controls are in that log,
-on purpose-broken builds: reading channel 0 as the mask fails with `max deviation
-0.625000 at pixel (2,0)`, clamping to the mask's edge instead of reading 0 outside
-the bounds fails with `worst 0.750000 at pixel (8,0)`, and letting the `RGB` mask
-through fails with `kOfxStatOK` where `kOfxStatErrUnsupported` was required. What
+channels. Each run renders the frame once without the mask first, then asserts: the image
+is there and declares the components the run asked for; the mask's row pitch
+differs from the output's; the composed alpha inside the mask's bounds is the mask
+image, within 1e-6; every colour channel there is the unmasked frame scaled by the
+mask, within 1e-6 - a plug-in that scales alpha alone passes the alpha check and
+fails this one; outside the bounds both are 0; and an `RGBA` mask was read through
+its alpha channel. The fourth run asserts the refusal instead: the baseline render
+without the mask, then a render with the `RGB` mask, which must answer
+`kOfxStatErrUnsupported` and leave the destination byte for byte as the baseline
+left it. Results **[V]**: `98 checks, 8 skipped, 0 failed`, `102 checks, 6 skipped,
+0 failed`, `100 checks, 6 skipped, 0 failed` and, for the refusal, `76 checks, 0
+skipped, 0 failed` (`../evidence/2026-12-10-feedback/mask-runs.log`). Four controls
+are in that log, on purpose-broken builds: reading channel 0 as the mask fails with
+`max deviation 0.625000 at pixel (2,0)`, clamping to the mask's edge instead of
+reading 0 outside the bounds fails with `worst 0.750000 at pixel (8,0)`, letting
+the `RGB` mask through fails with `kOfxStatOK` where `kOfxStatErrUnsupported` was
+required, and scaling only the alpha fails with `mask: the colour inside the mask's
+bounds is the unmasked frame scaled by it: 3072 pixels, max deviation 0.637500 at
+pixel (0,0)`. What
 is *not* measured is a host's own mask behaviour - which components it publishes,
 whether its mask covers the window - because no host has rendered this template
 (§7).
@@ -222,7 +227,7 @@ the parent, if an "own" file is identical to the parent's (then it belongs under
 identifier or target name survives in the fork. A change to `minimal-ofx` that
 this template should take now fails there instead of drifting quietly. The root
 `./run-tests.sh` runs it beside `--check-spec` for `minimal-ofx` and the tool's
-own ten-case selftest.
+own eleven-case selftest.
 
 One harness detail costs an hour if it is guessed: `--context` wants the **value
 of the OFX constant**, not the short word.
@@ -284,9 +289,9 @@ Windows, 2026-12-10, this machine (MSVC 19.50, OpenFX 1.5.1 at the pinned commit
 | Contract, generator context | `test/run-tests.bat` | **88 checks, 4 skipped, 0 failed** in both legal layouts, twice per process (two load/unload cycles) **[V]** |
 | Golden comparison | the same run, `--golden test/golden-gradient.bin` | `render matches the golden` in both layouts |
 | Binary16 conversion | `test/half_test.cpp`, built by the same CMake project | **1,158,765 conversions, 0 mismatches** against the F16C instruction, and its truncating twin differs on 15,871 ties **[V]** (`../evidence/2026-12-10-feedback/half-test.log`) |
-| Mask, in bounds | `test/run-tests.bat`, `--mask alpha` | **94 checks, 8 skipped, 0 failed** **[V]**: the alpha is the mask image to 1e-6, and the mask's pitch is not the output's |
-| Mask, bounds inset | the same, `--mask alpha --mask-inset 6` | **96 checks, 6 skipped, 0 failed** **[V]**: the 1,200 pixels outside the mask's bounds are 0 |
-| Mask, RGBA | the same, `--mask rgba` | **96 checks, 6 skipped, 0 failed** **[V]**: the alpha channel was read, not the 0.125 marker in channel 0 (`../evidence/2026-12-10-feedback/mask-runs.log`) |
+| Mask, in bounds | `test/run-tests.bat`, `--mask alpha` | **98 checks, 8 skipped, 0 failed** **[V]**: the alpha is the mask image to 1e-6, every colour channel is the unmasked frame scaled by it to 1e-6, and the mask's pitch is not the output's |
+| Mask, bounds inset | the same, `--mask alpha --mask-inset 6` | **102 checks, 6 skipped, 0 failed** **[V]**: the 1,200 pixels outside the mask's bounds are 0, in colour and in alpha |
+| Mask, RGBA | the same, `--mask rgba` | **100 checks, 6 skipped, 0 failed** **[V]**: the alpha channel was read, not the 0.125 marker in channel 0 (`../evidence/2026-12-10-feedback/mask-runs.log`) |
 | Mask, unsupported | the same, `--mask rgb` | **76 checks, 0 skipped, 0 failed** **[V]**: `kOfxStatErrUnsupported`, and the destination is byte-identical to the baseline render without the mask |
 | Upside-down control | `make_golden.py --flip` | refused **[V]**: `max deviation 0.750000 at pixel 0,0 channel 0: 0.850000 vs 0.100000` |
 | Top-origin control | `test/run-tests.bat`, `--image-origin top` | refused **[V]**: `max deviation 0.750000 at pixel 0,0 channel 0: 0.100000 vs 0.850000` - the host's pointer/`bounds` disagreement reads back mirrored, the flip the other way round (`../evidence/2026-12-10-feedback/generator-ladder.log`) |

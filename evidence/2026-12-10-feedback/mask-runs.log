@@ -106,3 +106,19 @@ rendered this template, so the host's own mask behaviour - which component set i
 publishes, whether its mask covers the window, what status it reports for a refused
 frame - is still unmeasured. The evidence here is the host stub in testkit/, which
 is this repository's, driven by the template's own ladder.
+
+=== 2026-12-10, second pass: the colour rule, and its control ===
+
+The mask stage now renders the frame once without the mask and compares every
+colour channel with it: inside the mask's bounds dst[c] = baseline[c] * m within
+1e-6, outside both are 0. Re-run of templates/minimal-generator-ofx/test/run-tests.bat
+on this machine: alpha 98 checks, 8 skipped, 0 failed; inset 102, 6 skipped, 0
+failed; RGBA 100, 6 skipped, 0 failed; unsupported RGB 76, 0 skipped, 0 failed.
+
+Control - a build whose mask path scales only alpha (rgba[3] *= m) instead of
+all four channels:
+  FAIL mask: the colour inside the mask's bounds is the unmasked frame scaled by it:
+  3072 pixels, max deviation 0.637500 at pixel (0,0)
+  contract_test: 46 checks, 1 skipped, 1 failed
+The plug-in source was restored and the ladder rebuilt green before this line was
+written; the numbers above are from the restored tree.

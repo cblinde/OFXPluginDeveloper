@@ -29,7 +29,7 @@ Each of them became a row in
 [`improvement-backlog.md`](improvement-backlog.md) while it was open, and each
 has since closed into a document; the list now holds only the open points. Each
 row was tagged **P1**, **P2** or **P3**. **No row is P0**, and that is a statement about
-the tree rather than modesty: the foundation a P0 would name - the five
+the tree rather than modesty: the foundation a P0 would name - the six
 templates, the fake host, the contract harness, the sanitizers, the artifact
 gates, the host record - is here and green ([`testing-layers.md`](testing-layers.md)
 §13). What is missing is the layer above it.
@@ -93,8 +93,8 @@ following are already in use, not candidates:
 
 | Support class | What it replaces | Where this tree relies on it |
 |---|---|---|
-| `OFX::PropertySet` | hand-written `propGet*`/`propSet*` suites | every `describe()` and `describeInContext()` in the five templates |
-| `OFX::ImageEffect`, `OFX::Clip`, `OFX::Image`, `OFX::ImageMemory` | image fetching, locking, ownership | `Plugin.cpp` in all five templates (`fetchImage`, `ImageMemory`) |
+| `OFX::PropertySet` | hand-written `propGet*`/`propSet*` suites | every `describe()` and `describeInContext()` in the six templates |
+| `OFX::ImageEffect`, `OFX::Clip`, `OFX::Image`, `OFX::ImageMemory` | image fetching, locking, ownership | `Plugin.cpp` in all six templates (`fetchImage`, `ImageMemory`) |
 | `OFX::MultiThread::Processor`, `Mutex`, `AutoMutex` | thread pools and locking | the CPU path (`multiThreadProcessImages`) |
 | `OFX::PluginFactoryHelper`, `OFX::Plugin::getPluginIDs` | `OfxGetNumberOfPlugins`/`OfxGetPlugin`/`OfxSetHost` | the single registration hook each template implements |
 
@@ -103,20 +103,22 @@ That table is the answer to "should there be a shared C++ infrastructure layer":
 second abstraction over the same C calls, with its own version to keep in step
 with the SDK tag - which is why no row proposes one.
 
-### 4.2 Gap: contexts beyond Filter are never exercised
+### 4.2 Gap: contexts beyond Filter and Generator are never exercised
 
-Every template registers through `OFX::PluginFactoryHelper` with identifier and
-version only, i.e. the Support library's default **Filter** context; no template
-names `Generator`, `Transition`, `Paint` or `Retimer`. The SDK ships examples for
+Five of the six templates register through `OFX::PluginFactoryHelper` with
+identifier and version only, i.e. the Support library's default **Filter**
+context; `templates/minimal-generator-ofx` names `Generator` and is the one
+second context this tree builds, with its own clip set, RoD and row mapping. No
+template names `Transition`, `Paint` or `Retimer`. The SDK ships examples for
 four of those (`Support/Plugins/Generator`, `Transition`, `Retimer`, `Field`,
 plus the raw-C `Rectangle`, `Overlay`, `DrawSuite`), and this tree's five-seam
 skeleton ([`reference-projects.md`](reference-projects.md) §2) is written from
-the Filter side. A second context is where `describeInContext` diverges, and
-nothing here tests it. That is not a defect in the templates - one effect,
-deliberately - but it is a real limit on what the "five templates" prove, and it
-belongs in the factory's architecture (§8 of
+the Filter side. The three contexts left are where `describeInContext` diverges
+again, and nothing here tests them. That is not a defect in the templates - one
+effect, deliberately - but it is a real limit on what the "six templates" prove,
+and it belongs in the factory's architecture (§8 of
 [`ai-plugin-factory.md`](ai-plugin-factory.md)) rather than in a row of its own:
-the first non-Filter template is the row.
+the first Transition template is the row.
 
 ### 4.3 Gap: the SDK's licence file and its stale comment disagree
 
@@ -249,7 +251,7 @@ carry.
 
 | Already here | Where | Consequence for this analysis |
 |---|---|---|
-| Five buildable templates, one CMake shape | `templates/*/CMakeLists.txt` | a generator has a target to emit, not a design to invent |
+| Six buildable templates, one CMake shape | `templates/*/CMakeLists.txt` | a generator has a target to emit, not a design to invent |
 | Fake host with actions, GPU queues, streams | `testkit/fake_host.cpp` | the runner is a second host, not a better one |
 | The SDK's own host demo built unmodified | `testkit/official-host` | "a third-party host loads it" is half-answered already - it loads and describes |
 | Contract harness with tiled/whole, bounds insets, depths | `testkit/contract_main.cpp` | metrics attach to an existing comparison, not a new runner |

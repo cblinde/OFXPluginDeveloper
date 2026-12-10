@@ -863,6 +863,27 @@ def check_counts(root, files, texts, report):
                                  f"says '{match.group(0)}', but there are {template_count} "
                                  f"templates (templates/*/CMakeLists.txt)")
 
+            # "the five templates" and "Six buildable templates" were two more
+            # whole-set phrasings that outlived the sixth template: the rules above
+            # need "plug-ins", a sentence-initial "All N" or "both". A line that
+            # carries a date is a record of the tree then, so it is exempt.
+            if not re.search(r"\b20\d\d-\d\d-\d\d\b|\bthen\b|\bof that (?:report|table)\b",
+                             plain):
+                for match in re.finditer(
+                        r"\b(?:the|all|all of the|one of) (three|four|five|six|seven|eight|"
+                        r"nine|ten|\d+) (?:buildable |complete )?templates\b"
+                        r"|\b(three|four|five|six|seven|eight|nine|ten|\d+) (?:buildable|complete) "
+                        r"templates\b",
+                        plain, re.I):
+                    try:
+                        stated = num((match.group(1) or match.group(2)).lower())
+                    except KeyError:
+                        continue
+                    if stated != template_count:
+                        report.error(path, line_number,
+                                     f"says '{match.group(0)}' but there are "
+                                     f"{template_count} templates (templates/*/CMakeLists.txt)")
+
             for match in re.finditer(r"\b([A-Za-z]+|\d+) layers?\b", plain):
                 try:
                     stated = num(match.group(1))
@@ -2300,9 +2321,10 @@ def llms_txt_text(root):
     out = [
         "# OFX Plugin Developer",
         "",
-        "> A plan library and five buildable OpenFX plug-ins: a minimal filter, an",
-        "> OpenCL effect, a CUDA template, a Vulkan template and an ONNX inference",
-        "> template, with the evidence for every claim they make about a host.",
+        "> A plan library and six buildable OpenFX plug-ins: a minimal filter, a",
+        "> generator, an OpenCL effect, a CUDA template, a Vulkan template and an",
+        "> ONNX inference template, with the evidence for every claim they make",
+        "> about a host.",
         "",
         "## Start here",
         "",

@@ -177,7 +177,7 @@ public:
             maskBounds = mask->getBounds();
         }
 
-        // Compose top-down: element 0 of this buffer is the top of the window.
+        // Compose top-down: row 0 of this loop is the top of the window.
         // With a mask, every channel is scaled by it - the output is premultiplied,
         // so the colour follows the matte as well as the alpha.
         //
@@ -186,14 +186,17 @@ public:
         // setSupportsMultipleClipPARs(false): the mask's pixel aspect ratio is the
         // output's. A plug-in that allows several PARs has to scale by the ratio
         // here instead of comparing pixel positions.
-        std::vector<float> scratch(static_cast<size_t>(width) * height * kComponents);
         for (int r = 0; r < height; ++r) {
             if (abort()) {
                 return;
             }
+            const int y = args.renderWindow.y2 - 1 - r;
+            float* out = static_cast<float*>(dst->getPixelAddress(args.renderWindow.x1, y));
+            if (out == nullptr) {
+                OFX::throwSuiteStatusException(kOfxStatErrValue);
+            }
             const double t = height > 1 ? static_cast<double>(r) / (height - 1) : 0.0;
             const Row row = blend(top, bottom, t);
-            float* out = scratch.data() + static_cast<size_t>(r) * width * kComponents;
             for (int x = 0; x < width; ++x) {
                 float rgba[kComponents] = {row.rgba[0], row.rgba[1], row.rgba[2], row.rgba[3]};
                 if (mask) {
@@ -220,23 +223,11 @@ public:
             }
         }
 
-        // Blit through the host's pitch, one row at a time. The mapping is the
-        // whole point: scratch row r is the top of the window, and the host's
-        // (y - bounds.y1) - 1 row from the bottom is where it goes. Do not
-        // assume rowBytes == width * 4, and do not walk a negative pitch
-        // backwards: getPixelAddress() already answers the first pixel of row y.
-        for (int r = 0; r < height; ++r) {
-            if (abort()) {
-                return;
-            }
-            const int y = args.renderWindow.y2 - 1 - r;
-            float* dstRow = static_cast<float*>(dst->getPixelAddress(args.renderWindow.x1, y));
-            if (dstRow == nullptr) {
-                OFX::throwSuiteStatusException(kOfxStatErrValue);
-            }
-            const float* srcRow = scratch.data() + static_cast<size_t>(r) * width * kComponents;
-            std::memcpy(dstRow, srcRow, static_cast<size_t>(width) * kComponents * sizeof(float));
-        }
+        // The row mapping is the whole point: row r of the loop is the top of the
+        // window, and the host's (y - bounds.y1) - 1 row from the bottom is where
+        // it goes. Do not assume rowBytes == width * 4, and do not walk a negative
+        // pitch backwards: getPixelAddress() already answers the first pixel of
+        // row y, so each row is written once, straight into the host's buffer.
     }
 
     /// A generator has no source to hand back, so this is always false. It is

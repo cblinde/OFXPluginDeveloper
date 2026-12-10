@@ -73,12 +73,13 @@ it is checked here.
 
 ### What each template is for
 
-Five plug-ins, one per way a host can hand work to a GPU (or to none). They are
-not five variants of the same effect: each one exists because a different layer
-decides whether the plug-in works - the OFX lifecycle, a CUDA stream, a host-owned
-OpenCL queue, the plug-in's own Vulkan device, or a model session. Copy the one
-whose layer you need; the pixel maths in all five is a gain, and every one of them
-is meant to be replaced.
+Six plug-ins. Five are one per way a host can hand work to a GPU (or to none), and
+the sixth is a generator: no source clip, and it creates the frame. They are not
+six variants of the same effect: each one exists because a different layer decides
+whether the plug-in works - the OFX lifecycle, a CUDA stream, a host-owned OpenCL
+queue, the plug-in's own Vulkan device, a model session, or no input at all. Copy
+the one whose layer you need; the pixel maths in five of them is a gain, the
+generator draws a gradient, and every one of them is meant to be replaced.
 
 | If the effect is … | Copy | Because |
 |---|---|---|
@@ -145,7 +146,7 @@ is not a test. Copy it for inference; the model must keep the frame's shape - an
 output that is not an image needs a new plug-in around `ModelRunner`, not a copy of
 `Plugin.cpp` ([`references/onnx-and-tensorrt.md`](references/onnx-and-tensorrt.md)).
 
-**What all five share.** A bundle layout a host will load, an export list of
+**What all six share.** A bundle layout a host will load, an export list of
 exactly two symbols, a `build.sh`/`build.bat` that inspects the artifact it
 produced, and a `test/` that runs the host contract with the same harness
 (`testkit/`) - so a template that stops building, or a contract that changes,

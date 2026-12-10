@@ -7,7 +7,7 @@
     python3 tools/new-template.py --verify tools/template-specs/saturate-ofx.json
     python3 tools/new-template.py --selftest
 
-The five templates in this tree were written by copying one and editing it, and a
+The templates in this tree began as copies of one another, and a
 copy carries its parent's identity: the bundle name, the plug-in identifier, the
 label a host shows, the description, and the name the ladder asserts. This script
 reads the parent's *committed* bytes (`git cat-file blob`, so a build directory or
@@ -289,6 +289,8 @@ def tree_files(slug):
     for dirpath, dirs, names in os.walk(base):
         dirs[:] = sorted(d for d in dirs if d != "build")
         for name in sorted(names):
+            if name.startswith("."):
+                continue                     # a swap file is not part of the template
             path = os.path.join(dirpath, name)
             rel = os.path.relpath(path, base).replace(os.sep, "/")
             with open(path, "rb") as handle:

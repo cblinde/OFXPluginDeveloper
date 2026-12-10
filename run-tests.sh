@@ -166,6 +166,7 @@ done
 if [[ "${DRY_RUN}" == "1" ]]; then
   echo "plan (nothing built, nothing run):"
   echo "  docs drift, provenance, shell, workflows   check-docs.py, check-provenance.py, check-shell.sh, check-workflows.py"
+  echo "  templates emitted or held to a spec        new-template.py --check-spec, --check-fork, --selftest"
   echo "  minimal-ofx                                build, artifact, contract, install"
   echo "  minimal-generator-ofx                      build, artifact, contract, binary16, four mask runs"
   echo "  minimal-cuda-ofx                           build, artifact, contract ($(plan_gpu))"
@@ -224,9 +225,9 @@ echo
 # from drifting away from it, one file at a time.
 echo
 echo "== templates: emitted, or held to their spec =="
-"${documentation_python}" "${ROOT}/tools/new-template.py" --check-spec "${ROOT}/tools/template-specs/minimal-ofx.json"
-"${documentation_python}" "${ROOT}/tools/new-template.py" --check-fork "${ROOT}/tools/template-specs/minimal-generator-ofx.json"
-"${documentation_python}" "${ROOT}/tools/new-template.py" --selftest
+run_template "new-template --check-spec" "${documentation_python}" "${ROOT}/tools/new-template.py" --check-spec "${ROOT}/tools/template-specs/minimal-ofx.json"
+run_template "new-template --check-fork" "${documentation_python}" "${ROOT}/tools/new-template.py" --check-fork "${ROOT}/tools/template-specs/minimal-generator-ofx.json"
+run_template "new-template --selftest" "${documentation_python}" "${ROOT}/tools/new-template.py" --selftest
 
 # The licence and provenance claims are documentation too: `LICENSE` grants
 # BSD-3-Clause, `THIRD_PARTY_NOTICES.md` says every source file declares it, and

@@ -75,7 +75,7 @@ is not warm the same way twice - so the table quotes the stopwatch number as
 elapsed wall clock for the whole set and not as a target (**V**).
 
 A cold checkout is a different number, and the difference is the compiler: this
-table was taken after the run that built all five templates, which is the larger
+table was taken after the run that built the five templates that existed then, which is the larger
 cost and depends on the toolchain rather than on the tests. What the table is
 good for is the shape: the five template suites are 169 s of the 203.8, the two
 documentation gates 11 s, the negative controls 12.9 s - and no single suite needs
