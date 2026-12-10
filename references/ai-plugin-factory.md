@@ -252,6 +252,16 @@ document names):
   well. Hardware, not research, but it is the same decision: what a machine may
   spend.
 
+Rows 139-146 in [`improvement-backlog.md`](improvement-backlog.md) are what a
+2025-26 literature pass added to this list, each with the paper that argues for
+it: held-out checks (SpecBench, TestJack), a mutation score on the template's own
+tests, an ambiguity gate instead of a filled table, one task where cheating is the
+cheap path, cost and token logging, a sandbox with the answers outside it, and an
+allowlist for the packages a build may fetch. The two that measure the agent
+rather than the artifact - held-out checks and the canary task - are the ones this
+document's "an agent may not call a plug-in validated because it compiled" rule
+needs next.
+
 ## 10. Dependency graph
 
 ```
