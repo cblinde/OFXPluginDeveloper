@@ -230,15 +230,15 @@ SKILL.md	1. Ground rules	SKILL.md
 SKILL.md	2. Repository map	SKILL.md	2. Routing: which file to load
 SKILL.md	3. The layer contract	references/ofx-lifecycle-and-threads.md	
 SKILL.md	4. Generation workflow	references/build-workflow.md	1. Generation workflow
-SKILL.md	Phase 0 — Decide the contract	references/build-workflow.md
-SKILL.md	Phase 1 — Scaffold	references/build-workflow.md
-SKILL.md	Phase 2 — Describe	references/build-workflow.md
-SKILL.md	Phase 3 — Params	references/build-workflow.md
-SKILL.md	Phase 4 — Host wrapper	references/build-workflow.md
-SKILL.md	Phase 5 — Kernel	references/build-workflow.md
-SKILL.md	Phase 6 — Build	references/build-workflow.md
-SKILL.md	Phase 7 — Install and smoke test	references/build-workflow.md
-SKILL.md	Phase 8 — Debug and profile	references/build-workflow.md
+SKILL.md	Phase 0 — Decide the contract	references/build-workflow.md	Phase 0 — Decide the contract
+SKILL.md	Phase 1 — Scaffold	references/build-workflow.md	Phase 1 — Scaffold
+SKILL.md	Phase 2 — Describe	references/build-workflow.md	Phase 2 — Describe
+SKILL.md	Phase 3 — Params	references/build-workflow.md	Phase 3 — Params
+SKILL.md	Phase 4 — Host wrapper	references/build-workflow.md	Phase 4 — Host wrapper
+SKILL.md	Phase 5 — Kernel	references/build-workflow.md	Phase 5 — Kernel
+SKILL.md	Phase 6 — Build	references/build-workflow.md	Phase 6 — Build
+SKILL.md	Phase 7 — Install and smoke test	references/build-workflow.md	Phase 7 — Install and smoke test
+SKILL.md	Phase 8 — Debug and profile	references/build-workflow.md	Phase 8 — Debug and profile
 SKILL.md	5. OFX constant reference (verified against OFX 1.5.1 headers)	references/ofx-api-constants.md	
 SKILL.md	5.1 Capability properties (plugin descriptor)	references/ofx-api-constants.md	
 SKILL.md	5.2 Per-render in-args (Render / BeginSequenceRender / EndSequenceRender only)	references/ofx-api-constants.md	
