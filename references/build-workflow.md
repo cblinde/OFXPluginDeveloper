@@ -17,11 +17,11 @@ Write down, before code:
 - Context: `filter` (`eContextFilter`) and/or `general`. A plug-in that invents
   the frame is `generator` (`eContextGenerator`): it declares the source clip
   optional, answers `getRegionOfDefinition` from `getProjectSize()` and returns
-  `false` from every `isIdentity` ](`generators.md` §1-§3).
+  `false` from every `isIdentity` (`generators.md` §1-§3).
 - Pixel formats: start with `eBitDepthFloat` + `ePixelComponentRGBA`.
 - Spatial: does output(x,y) depend only on input(x,y)? This decides
   `kOfxImageEffectPropNoSpatialAwareness`
-  ](`roi-tiling-and-render-hints.md` §2).
+  (`roi-tiling-and-render-hints.md` §2).
 - Temporal: needs frames other than `time`?
 - `isIdentity`: expressible? It is the cheapest optimisation you have.
 - Declarations from OFX 1.5.1 that apply: CPU fallback
@@ -56,7 +56,7 @@ probe is choosing between.
 | CUDA path with CPU fallback | `templates/minimal-cuda-ofx/` | stream contract, pitch arithmetic and `DeviceGuard` already correct |
 | OpenCL path, host queue or its own device | `templates/minimal-opencl-ofx/` | `cl_mem`/image2d lifetime, queue ordering and the no-device fallback are written; the host's queue is the fast path when `opencl=1`, and with `opencl=0` (a CUDA-mode host) the plug-in opens its own context and queue, copies in and out, and loads its kernel from `%TEMP%\ofxplugin-opencl-cache`; `opencl-backend.md` has the gate table and the refusals |
 | Vulkan compute with no host property | `templates/minimal-vulkan-ofx/` | own instance, device and queue; host-visible and device-local staging paths with their barriers; the unload-safe device lifetime is written; the path is six gates in `src/VulkanMode.h`, `OFXPLUGIN_VULKAN_MODE=cpu|gpu|vulkan` forces one (`vulkan` is `gpu`'s synonym), and the policy is tested without a device; `vulkan-compute.md` says when a GPU round trip is the wrong tool |
-| ONNX model per frame | `templates/onnx-inference-ofx/` | session, packing, tiling, goldens; CUDA EP first, CPU fallback ](`onnx-and-tensorrt.md` §4) |
+| ONNX model per frame | `templates/onnx-inference-ofx/` | session, packing, tiling, goldens; CUDA EP first, CPU fallback (`onnx-and-tensorrt.md` §4) |
 | Model whose output is not an image | `templates/onnx-inference-ofx/` for session and packaging only | `ModelRunner` requires out shape == in shape; the head decoder is yours |
 
 The same choice, with what each template is *not* for and what it costs, is in
@@ -110,7 +110,7 @@ a `StringParam` with a bundled fallback, never as a file chooser the host owns.
 `StringParamDescriptor::setFilePathExists` is a hint to the host's chooser only;
 it does not make the value a file, and a host may ignore it. Resolve the path
 against the module's own directory before the parameter's value, and say in the
-hint which one wins ](`packaging-and-install.md` §2).
+hint which one wins (`packaging-and-install.md` §2).
 
 ### Phase 4 — Host wrapper
 
@@ -160,16 +160,15 @@ only when it is `OfxSetHost` (any other third fails it). Total dynamic-symbol co
 the build: `-fvisibility=hidden` alone still exports five weak `std::` helpers
 (measured: 7 symbols **[V]**); the version script in
 `templates/minimal-ofx/exports.map` removes those too, to 2. A count of 5 `T`
-means `CUDA_VISIBILITY_PRESET` is missing ](`cmake-and-linking.md` §3.5).
+means `CUDA_VISIBILITY_PRESET` is missing (`cmake-and-linking.md` §3.5).
 
 The build scripts have three rules of their own, because a script that reports
 success without checking the artifact is not a passing build: name the artifact
 path in **one** variable at the top (bundle name, target name and output
-directory all derive from it); call `%SystemRoot%\System32
-indstr.exe` by full
+directory all derive from it); call `%SystemRoot%\System32\findstr.exe` by full
 path, because Git-for-Windows' `find` shadows `cmd`'s and walks the whole disk;
 and `exit /b 1` when the artifact check fails
-](`cmake-and-linking.md` §6).
+(`cmake-and-linking.md` §6).
 
 Then prove the fallback still builds where no toolkit exists:
 
@@ -185,7 +184,7 @@ is installed.
 
 ### Phase 7 — Install and smoke test
 
-Copy the bundle into the host's plugin directory ](`packaging-and-install.md`
+Copy the bundle into the host's plugin directory (`packaging-and-install.md`
 §1), start the host, then:
 
 1. Does the plugin appear under the expected group?
@@ -207,5 +206,3 @@ render: path, window, `passes`, `srcCopied`, `dstCopied`, `uploaded`, `tiles`,
 `testkit/contract_main.cpp` compares the last record with the frame it asked for;
 `--selftest-render-log` covers the parser, and a plug-in that declares no record
 is skipped by name.
-
----

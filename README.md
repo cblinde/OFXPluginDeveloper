@@ -151,7 +151,7 @@ exactly two symbols, a `build.sh`/`build.bat` that inspects the artifact it
 produced, and a `test/` that runs the host contract with the same harness
 (`testkit/`) - so a template that stops building, or a contract that changes,
 fails on the machine that changed it. The per-template detail below is the file
-inventory; `SKILL.md` §3 is the same choice as a routing table.
+inventory; `SKILL.md` §2 is the same choice as a routing table.
 
 ### What is inside each template
 
@@ -224,7 +224,7 @@ answers it.
 
 Start with [`SKILL.md`](SKILL.md). §1 (ground rules) and the pre-flight
 [checklists](references/checklists.md) are the parts that prevent the expensive
-mistakes; the workflow in `SKILL.md` §3 is the order to build in. If you are an AI agent, `SKILL.md` is written to be the entry point:
+mistakes; the workflow in `references/build-workflow.md` is the order to build in. If you are an AI agent, `SKILL.md` is written to be the entry point:
 it names the invariants, the exact constants, and the files to copy.
 
 ### 2. Start a plugin from the template
@@ -235,7 +235,7 @@ cd plugins/my-effect
 ```
 
 For a CPU-only effect start from `templates/minimal-ofx/`; for a model,
-`templates/onnx-inference-ofx/`. `SKILL.md` §3 names which scaffold belongs to
+`templates/onnx-inference-ofx/`. `references/build-workflow.md` §1 names which scaffold belongs to
 which effect and why the CUDA one is the wrong start for the other two.
 
 Then rename these, in this order:

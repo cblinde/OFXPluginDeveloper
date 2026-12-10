@@ -134,7 +134,6 @@ struct Report {
     uint16_t firstDoc = 0, firstRef = 0, firstHw = 0;
 };
 
-Report g_report;
 long long g_hardwareCompares = 0;
 
 void compare(Report& r, float v, const char* where)

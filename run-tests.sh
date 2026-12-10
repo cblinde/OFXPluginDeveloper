@@ -269,7 +269,6 @@ fi
 # template simply never ran. Three rules follow: the summary says what did NOT
 # run, a CI run fails unless the hole is accepted explicitly, and the skip is
 # never counted as a suite that passed.
-opencl="ran"
 onnx=1
 if [[ "$(plan_onnx)" == "0" ]]; then
   onnx=0

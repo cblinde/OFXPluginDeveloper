@@ -249,14 +249,14 @@ These are the places where building disagreed with prose that already existed.
    [`checklists.md`](checklists.md) D2 quoted the
    host call order including `OfxSetHost`. The Support library defines two
    symbols; `OfxSetHost` is declared and never defined; the host pointer arrives
-   through `OfxPlugin::setHost` (`../SKILL.md` §3). The docs now say two exports plus the
+   through `OfxPlugin::setHost` (`build-workflow.md` §1, Phase 6). The docs now say two exports plus the
    `setHost` field.
 2. **`Support/Library` is not an include directory you need.** It was listed in
    all three templates that existed then; both this plug-in's TU and the Support TUs compile
    without it [V]. Only `include/` and `Support/include/` are required.
 3. **The API string is `OfxImageEffectPluginAPI`.** The first version of this
    build's own assertion used `OfxImageEffectPlugin` and failed against the
-   artifact (`../SKILL.md` §3) — which is exactly the mistake a newcomer makes from prose.
+   artifact (`build-workflow.md` §1, Phase 6) — which is exactly the mistake a newcomer makes from prose.
    The check now asserts the constant's real value and `apiVersion == 1`.
 
 ---

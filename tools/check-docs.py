@@ -1116,6 +1116,28 @@ BARE_SECTION_FILES = ("README.md", "AGENTS.md", "SKILL.md")
 HEADING_MANIFEST = "tools/heading-manifest.tsv"
 
 
+
+def check_text_hygiene(root, files, texts, report):
+    """A control character, or a link whose target is a code span.
+
+    A rewrite that ate a letter leaves a form feed where the letter was, and the
+    line still reads as a sentence: one `findstr.exe` became `indstr.exe` that
+    way and no check looked. The second shape is the one the SKILL.md split
+    produced, a code span where a link target belongs, and the link check simply
+    stops parsing the line.
+    """
+    for path in files:
+        for number, line in enumerate(texts[path].splitlines(), 1):
+            bad = [c for c in line if ord(c) < 32 and c != "\t"]
+            if bad:
+                report.error(path, number,
+                             "carries control character U+%04X; a rewrite that ate "
+                             "a letter hides here" % ord(bad[0]))
+            if "](" + "`" in line:
+                report.error(path, number,
+                             "has `](` followed by a backtick: a link target that "
+                             "is a code span")
+
 def check_bare_sections(root, files, texts, report):
     skill_sections = section_numbers(texts.get("SKILL.md", ""))
     for path in BARE_SECTION_FILES:
@@ -2410,6 +2432,7 @@ def main():
     check_labels(root, files, texts, report)
     check_anchors(root, files, texts, report)
     check_link_shape(root, files, texts, report)
+    check_text_hygiene(root, files, texts, report)
     check_bare_sections(root, files, texts, report)
     check_heading_manifest(root, files, texts, report)
     check_code_section_refs(root, files, texts, report)
