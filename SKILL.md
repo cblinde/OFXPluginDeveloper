@@ -99,6 +99,12 @@ crash with no stack trace.
     approved. Write a small integer generator with fixed arithmetic
     (splitmix64 or a hash of `(seed, frame, x, y)`) for anything the render must
     reproduce, and test one frame twice.
+15. **Keep the knowledge; split the file, do not delete the sentence.** This skill
+    stays small by moving detail into one reference file per subject, never by
+    dropping a fact that took a run, a host session or a bug to find. A fact has
+    one owner document; every other document links to it instead of repeating it,
+    and a change to the owner updates the links in the same pass. When the choice
+    is between a shorter page and a lost sentence, keep the sentence and link it.
 
 ---
 

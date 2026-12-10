@@ -17,7 +17,6 @@ The rest - `check-runtime.py`, `bench_ep.py`, `model_probe.py`, `fetch-ort.ps1`,
 arguments, and the `ONNXRUNTIME_ROOT`, `CPU_ONLY` and `.venv/` rules:
 `references/testing-layers.md` §13, "The tools on their own".
 
-
 ## Read order
 
 | Task | Read, in this order | Skip |
@@ -52,7 +51,9 @@ arguments, and the `ONNXRUNTIME_ROOT`, `CPU_ONLY` and `.venv/` rules:
    measured on a second GPU, inside a host, or on a vendor other than NVIDIA.
 4. **Keep the docs passing `python3 tools/check-docs.py`.** It runs in
    `./run-tests.sh` and in CI, and checks links, anchors, count drift, duplicated
-   measurements and provenance labels.
+   measurements and provenance labels. A document is split, never shortened by
+   deletion: every fact keeps one owner document, and a copy elsewhere is a link
+   (`SKILL.md` rule 15).
 5. **Never commit build output** (`build/`, `*.ofx`, `*.ptx`, `.ofx-ref/`).
 6. **No arbitrary sleeps; wait on a condition.** Poll with backoff and exit when the
    target is ready or gone (`resolve_api.poll_delay`, `connect(process=...)`); batch reads and checks.
