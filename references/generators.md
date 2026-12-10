@@ -208,6 +208,22 @@ reference filter's (proved on 2026-12-10: the run reached the stage and it exite
 never run on Linux, and a script is not evidence until it has. A Linux runner is
 the dependency (backlog row 135).
 
+**Where this template comes from, and what stops it drifting.** It is a
+hand-written fork of `templates/minimal-ofx`. `tools/new-template.py` emits a
+template by substituting identity into its parent's committed bytes, and that
+cannot produce this one: the context, the clip set, the `describe()` block, the
+row mapping, the RoD and a nine-stage ladder are design, not names. So the fork
+is held to a spec instead - `tools/template-specs/minimal-generator-ofx.json`
+lists which files are byte-identical to the parent (`exports.map`,
+`test/run-analysis.sh`) and which are its own, and
+`python3 tools/new-template.py --check-fork` fails if a "same" file differs from
+the parent, if an "own" file is identical to the parent's (then it belongs under
+"same"), if the template has a file the spec does not list, or if the parent's
+identifier or target name survives in the fork. A change to `minimal-ofx` that
+this template should take now fails there instead of drifting quietly. The root
+`./run-tests.sh` runs it beside `--check-spec` for `minimal-ofx` and the tool's
+own ten-case selftest.
+
 One harness detail costs an hour if it is guessed: `--context` wants the **value
 of the OFX constant**, not the short word.
 

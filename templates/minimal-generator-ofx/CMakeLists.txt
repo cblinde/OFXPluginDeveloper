@@ -225,7 +225,7 @@ endif()
 # because a MODULE target goes to LIBRARY_OUTPUT_DIRECTORY under Ninja but to
 # RUNTIME_OUTPUT_DIRECTORY under the MSVC generators. Hard-coding them per
 # platform (as this file did) put the Windows build in
-# Contents/Linux-x86-64/ReferenceGain.ofx, where no host looks. The $<1:...>
+# Contents/Linux-x86-64/SolidGradient.ofx, where no host looks. The $<1:...>
 # wrapper stops multi-config generators from appending /Release.
 if(WIN32)
   set(_ofx_arch_dir "Win64")

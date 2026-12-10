@@ -216,6 +216,10 @@ def check_spec(path):
             parent["slug"], parent["target"], parent["display_name"], parent["identifier"]):
         raise SpecError("%s is not the identity spec of templates/%s; --check-spec "
                         "compares a template with itself" % (path, parent["slug"]))
+    if spec.get("fork"):
+        raise SpecError("%s describes a fork, not an identity substitution; "
+                        "--check-fork compares it with templates/%s"
+                        % (path, spec["fork"].get("of", "?")))
     child = render(parent, spec)
     committed = {path: data for _mode, path, data in
                  [(m, p, parent_bytes(parent["slug"], p))
@@ -234,6 +238,120 @@ def check_spec(path):
         return 1
     print("new-template: reproduces templates/%s file-for-file: %d file(s)"
           % (parent["slug"], len(child)))
+    return 0
+
+
+FORK_KEYS = ("of", "same", "own")
+
+
+def load_fork(path):
+    """Validate a fork spec and return (spec, parent slug, same, own)."""
+    spec = load_spec(path)
+    fork = spec.get("fork")
+    if not isinstance(fork, dict):
+        raise SpecError("%s has no fork block; --check-fork compares a hand-written "
+                        "template with the parent it was copied from" % path)
+    unknown = sorted(set(fork) - set(FORK_KEYS))
+    if unknown:
+        raise SpecError("%s: fork has unknown key(s) %s; it takes %s"
+                        % (path, ", ".join(unknown), " and ".join(FORK_KEYS)))
+    if not isinstance(fork.get("of"), str) or not SLUG_RE.match(fork["of"]):
+        raise SpecError("%s: fork.of names no templates/<name>" % path)
+    if fork["of"] == spec["slug"]:
+        raise SpecError("%s forks from itself" % path)
+    lists = {}
+    for field in ("same", "own"):
+        value = fork.get(field) or []
+        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+            raise SpecError("%s: fork.%s must be a list of paths" % (path, field))
+        for rel in value:
+            if (not rel) or rel.startswith("/") or "\\" in rel or ".." in rel.split("/"):
+                raise SpecError("%s: fork.%s holds '%s', which is not a path inside "
+                                "the template" % (path, field, rel))
+        lists[field] = value
+    both = sorted(set(lists["same"]) & set(lists["own"]))
+    if both:
+        raise SpecError("%s lists %s as both same and own" % (path, ", ".join(both)))
+    return spec, fork["of"], lists["same"], lists["own"]
+
+
+def normalised(data):
+    """Line endings out of the way: git stores LF, a Windows checkout is CRLF."""
+    return None if data is None else data.replace(b"\r\n", b"\n")
+
+
+def tree_files(slug):
+    """Every file of templates/<slug> in the working tree, minus its build dir."""
+    base = os.path.join(ROOT, "templates", slug)
+    if not os.path.isdir(base):
+        raise SpecError("templates/%s does not exist" % slug)
+    found = {}
+    for dirpath, dirs, names in os.walk(base):
+        dirs[:] = sorted(d for d in dirs if d != "build")
+        for name in sorted(names):
+            path = os.path.join(dirpath, name)
+            rel = os.path.relpath(path, base).replace(os.sep, "/")
+            with open(path, "rb") as handle:
+                found[rel] = handle.read()
+    return found
+
+
+def check_fork(path):
+    """A hand-written fork is allowed, but only the differences its spec names.
+
+    Identity substitution cannot express a different OFX context, a different
+    describe(), a mask clip or a new test, so a template that changes those is
+    written by hand. This check holds that hand copy to a spec: every file is
+    either byte-identical to the parent's committed blob (`same`) or declared as
+    the fork's own (`own`), so a change to the parent that the fork does not
+    take fails here instead of drifting quietly.
+    """
+    spec, of, same, own = load_fork(path)
+    parent = {rel: data for _mode, rel, data in
+              [(m, p[len("templates/" + of) + 1:], parent_bytes(of, p))
+               for m, p in parent_files(of)]}
+    files = tree_files(spec["slug"])
+    committed = [(0, rel, data) for rel, data in sorted(files.items())]
+    problems = []
+    listed = set(same) | set(own)
+    for rel in sorted(set(files) - listed):
+        problems.append("%s is in the template but in neither fork.same nor fork.own" % rel)
+    for rel in sorted(listed - set(files)):
+        problems.append("%s is listed in the spec but not in the template" % rel)
+    for rel in same:
+        if rel not in parent:
+            problems.append("%s is listed as same but templates/%s has no such file"
+                            % (rel, of))
+        elif normalised(files.get(rel)) != normalised(parent[rel]):
+            problems.append("%s has drifted from templates/%s" % (rel, of))
+    for rel in own:
+        if rel not in parent:
+            continue
+        if normalised(files.get(rel)) == normalised(parent[rel]):
+            problems.append("%s is identical to templates/%s; list it under fork.same"
+                            % (rel, of))
+    joined = b"\n".join(data for _mode, _rel, data in committed)
+    for field in ("identifier", "target"):
+        if spec[field].encode("utf-8") not in joined:
+            problems.append("the spec's %s '%s' appears in no file" % (field, spec[field]))
+    parent_spec_doc = load_spec(os.path.join(SPECS, of + ".json")) if os.path.exists(
+        os.path.join(SPECS, of + ".json")) else None
+    if parent_spec_doc:
+        for field in ("identifier", "target"):
+            old = parent_spec_doc[field]
+            for _mode, rel, data in committed:
+                if old.encode("utf-8") in data:
+                    problems.append("%s still contains the parent's %s '%s'"
+                                    % (rel, field, old))
+    if problems:
+        print("new-template: fork check of templates/%s failed:" % spec["slug"],
+              file=sys.stderr)
+        for problem in problems:
+            print("  %s" % problem, file=sys.stderr)
+        return 1
+    print("new-template: fork check: templates/%s, %d file(s) byte-identical to "
+          "templates/%s, %d own file(s), identity %s"
+          % (spec["slug"], len(same), of, len(own), spec["identifier"]))
     return 0
 
 
@@ -397,6 +515,29 @@ def selftest():
     check(check_spec(os.path.join(SPECS, "minimal-ofx.json")) == 0,
           "the reference spec reproduces templates/minimal-ofx")
 
+    fork_path = os.path.join(SPECS, "minimal-generator-ofx.json")
+    check(check_fork(fork_path) == 0, "the generator fork matches its spec")
+    with open(fork_path, encoding="utf-8") as handle:
+        fork_doc = json.load(handle)
+    moved = json.loads(json.dumps(fork_doc))
+    moved["fork"]["same"].remove("exports.map")
+    moved["fork"]["own"].append("exports.map")
+    dropped = json.loads(json.dumps(fork_doc))
+    dropped["fork"]["own"].remove("test/make_golden.py")
+    drifted = json.loads(json.dumps(fork_doc))
+    drifted["fork"]["own"].remove("src/Plugin.cpp")
+    drifted["fork"]["same"].append("src/Plugin.cpp")
+    for label, doc in (("a fork that calls a copied file its own", moved),
+                       ("a fork spec that does not list a file", dropped),
+                       ("a file that drifted from its parent", drifted)):
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+            json.dump(doc, handle)
+            probe = handle.name
+        try:
+            check(check_fork(probe) == 1, label + " is refused")
+        finally:
+            os.unlink(probe)
+
     child = dict(minimal)
     child.update(slug="selftest-ofx", target="SelftestGain",
                  display_name="Selftest Gain", identifier="com.example.selftestgain",
@@ -439,6 +580,9 @@ def main():
     parser.add_argument("--spec", help="write the template this spec describes")
     parser.add_argument("--out", help="directory to write the template into")
     parser.add_argument("--check-spec", help="regenerate a template and compare with HEAD")
+    parser.add_argument("--check-fork",
+                        help="hold a hand-written fork to the files its spec calls "
+                             "same as, or own beyond, its parent")
     parser.add_argument("--verify", help="generate, build, run the ladder, check imports")
     parser.add_argument("--keep", action="store_true", help="keep --verify's scratch tree")
     parser.add_argument("--selftest", action="store_true")
@@ -448,6 +592,8 @@ def main():
             return selftest()
         if args.check_spec:
             return check_spec(args.check_spec)
+        if args.check_fork:
+            return check_fork(args.check_fork)
         if args.verify:
             return verify(args.verify, args.keep)
         if args.spec:

@@ -218,6 +218,16 @@ echo "== docs =="
 echo
 "${documentation_python}" "${ROOT}/tools/check-docs.py" --selftest
 
+# A template is either emitted from a spec or, where the difference is a design
+# change and not an identity change, held to one. --check-spec reproduces the
+# reference template byte for byte; --check-fork keeps the generator's hand copy
+# from drifting away from it, one file at a time.
+echo
+echo "== templates: emitted, or held to their spec =="
+"${documentation_python}" "${ROOT}/tools/new-template.py" --check-spec "${ROOT}/tools/template-specs/minimal-ofx.json"
+"${documentation_python}" "${ROOT}/tools/new-template.py" --check-fork "${ROOT}/tools/template-specs/minimal-generator-ofx.json"
+"${documentation_python}" "${ROOT}/tools/new-template.py" --selftest
+
 # The licence and provenance claims are documentation too: `LICENSE` grants
 # BSD-3-Clause, `THIRD_PARTY_NOTICES.md` says every source file declares it, and
 # both say nothing was copied from the OpenFX SDK. A claim in a notices file that

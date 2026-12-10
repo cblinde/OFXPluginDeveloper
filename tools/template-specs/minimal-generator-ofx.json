@@ -1,0 +1,26 @@
+{
+  "parent": null,
+  "slug": "minimal-generator-ofx",
+  "target": "SolidGradient",
+  "display_name": "Solid Gradient",
+  "identifier": "com.ofxplugindeveloper.solidgradient",
+  "description": "Fills the frame with a vertical gradient. The reference generator for this repository.",
+  "fork": {
+    "of": "minimal-ofx",
+    "same": [
+      "exports.map",
+      "test/run-analysis.sh"
+    ],
+    "own": [
+      "CMakeLists.txt",
+      "build.bat",
+      "build.sh",
+      "src/Plugin.cpp",
+      "test/golden-gradient.bin",
+      "test/half_test.cpp",
+      "test/make_golden.py",
+      "test/run-tests.bat",
+      "test/run-tests.sh"
+    ]
+  }
+}
