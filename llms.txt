@@ -15,6 +15,7 @@
 
 - [AI architectures, language runtimes and when CUDA pays](references/ai-architectures-and-runtimes.md)
 - [The AI plugin factory: stages, gates, and what it may not claim](references/ai-plugin-factory.md)
+- [The generation workflow: phases 0-8](references/build-workflow.md)
 - [Checklists: pre-flight review and sign-off](references/checklists.md)
 - [CMake, linking, flags and the toolchain](references/cmake-and-linking.md)
 - [Colour space and alpha](references/colour-and-alpha.md)

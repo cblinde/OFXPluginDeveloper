@@ -61,7 +61,7 @@ it is checked here.
 | Path | What it is |
 | --- | --- |
 | `SKILL.md` | The entry point: ground rules, the build workflow, and the routing table |
-| `references/` | 31 single-subject documents, including constants, lifecycle, streams, pixels, RoI, colour, host quirks, CMake, packaging, debugging, performance, ONNX, AI architectures, pattern index, testing, verification status, field evidence, reference projects, checklists, Resolve automation, versions, runtime comparison, generators, and how this skill itself is maintained |
+| `references/` | 32 single-subject documents, including constants, lifecycle, streams, pixels, RoI, colour, host quirks, CMake, packaging, debugging, performance, ONNX, AI architectures, pattern index, testing, verification status, field evidence, reference projects, checklists, Resolve automation, versions, runtime comparison, generators, the generation workflow, and how this skill itself is maintained |
 | `templates/` | Six complete plug-ins: `minimal-ofx` (CPU filter), `minimal-generator-ofx` (generator: composes a page, optional source, row-order golden), `minimal-cuda-ofx` (CUDA + fallback), `minimal-opencl-ofx` (OpenCL through the host's queue + fallback),
 `minimal-vulkan-ofx` (Vulkan compute the plug-in owns + fallback), `onnx-inference-ofx` (ONNX model per frame; CUDA execution provider first, CPU execution provider as the fallback) |
 | `testkit/` | The host harness: `dlopen` + contract checks, the official OFX host, and the headless Natron render |
