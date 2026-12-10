@@ -111,6 +111,12 @@ struct HostShape {
 const HostShape& hostShape(HostProfile profile);
 const char* hostProfileName(HostProfile profile);
 
+// Which component set a mask image carries. Alpha (one float per pixel) and Rgba
+// (four, the mask in the alpha channel) are the two a plug-in can read; Rgb is the
+// third, an unsupported mask that a plug-in must refuse rather than read through
+// the wrong channel count. See FakeHost::setMaskComponents.
+enum class MaskComponents { Alpha, Rgba, Rgb };
+
 class FakeHost {
 public:
   FakeHost();
@@ -254,6 +260,28 @@ public:
   // then hands over the whole frame, which is the context a host that honours
   // the declaration gives. Host thread only (not for renderConcurrently).
   void setSourceCroppedToWindow(bool on);
+  // The mask clip. Any clip a plug-in declares that is neither the source nor the
+  // output is the mask here: `on` makes it connected and gives it an image; off
+  // (the default) leaves the clip declared with kOfxImageClipPropConnected=0, so
+  // the optional-clip path is the one that runs. An Alpha mask carries one float
+  // per pixel; an RGBA mask carries four, with the mask value in the alpha
+  // channel and markers elsewhere. `pixels` insets the mask's bounds inside the
+  // frame on every side, so a plug-in has to map the mask's bounds into the
+  // destination's coordinates instead of assuming they cover the window.
+  //
+  // The image's pitch is padded and is not the destination's: 4, 12 or 16 bytes a
+  // pixel against 16 with a different row stride, so a plug-in that steps with
+  // the output's rowBytes reads the wrong row (references/generators.md §2).
+  void setMaskConnected(bool on);
+  void setMaskComponents(MaskComponents kind);
+  void setMaskBoundsInset(int pixels);
+  bool hasMaskImage() const;
+  std::string maskComponents() const;
+  OfxRectI maskBounds() const;
+  long long maskRowBytes() const;
+  // The value the mask image holds at frame pixel (x, y), decoded through its own
+  // pitch and alpha channel; -1 when the pixel is outside the mask's bounds.
+  float maskValueAt(int x, int y) const;
   void setSourcePlanar(const float* rgb, int width, int height); // 3 channels
   void setSourceConstant(float r, float g, float b, float a);
   void setPaddedRows(bool on);           // rowBytes > width*16, poisoned margin

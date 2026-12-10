@@ -263,6 +263,13 @@ struct Spec {
   // its buffer, so the render window covers pixels the destination does not
   // have.
   int dstBoundsInset = 0;
+  // --mask alpha|rgba: connect a mask clip and require the plug-in to compose it
+  // into the frame. The host publishes the mask with its own image, its own
+  // components and its own pitch (references/generators.md §2).
+  std::string maskSpec;
+  // --mask-inset N: the mask's bounds are inset N pixels inside the frame, so the
+  // window contains pixels no mask pixel covers.
+  int maskInset = 0;
   // --roi-expand: the plug-in must answer GetRegionsOfInterest with the
   // requested region grown by this many pixels on every side, clamped to the
   // source region of definition. Negative disables the check.
@@ -1611,6 +1618,17 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
   host.setNegativePitch(spec.negativePitch);
   host.setImageOrigin(spec.topOrigin ? testkit::ImageOrigin::Top
                                      : testkit::ImageOrigin::Bottom);
+  // Before attach(): the mask clip is created during describeInContext, and its
+  // connected flag is read then.
+  if (!spec.maskSpec.empty()) {
+    host.setMaskConnected(true);
+    host.setMaskComponents(spec.maskSpec == "rgba"
+                               ? testkit::MaskComponents::Rgba
+                               : spec.maskSpec == "rgb"
+                                     ? testkit::MaskComponents::Rgb
+                                     : testkit::MaskComponents::Alpha);
+    host.setMaskBoundsInset(spec.maskInset);
+  }
 
   std::vector<float> srcRGBA(static_cast<size_t>(spec.width) * spec.height * 4, 0.0f);
   if (!spec.srcFile.empty()) {
@@ -1802,6 +1820,22 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     }
   }
 
+  // An unsupported mask is a refusal case, so the frame the plug-in must not write
+  // is compared with one it wrote without the mask: "no output in that state" is a
+  // measurement then, not a claim about a buffer nobody filled.
+  std::vector<float> beforeRefusedMask;
+  if (spec.maskSpec == "rgb") {
+    stage("render without the mask");
+    host.setMaskConnected(false);
+    const OfxStatus baseline = host.render(0.0, window);
+    if (!check("mask: baseline render without the mask", baseline == kOfxStatOK,
+               statusName(baseline))) {
+      return failCycle(host);
+    }
+    beforeRefusedMask = host.destination();
+    host.setMaskConnected(true);
+  }
+
   // A hung harness is unreadable: the last stage line before silence says which
   // phase it never finished.
   stage("render");
@@ -1818,6 +1852,21 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     }
     return true;
   }
+  if (spec.maskSpec == "rgb") {
+    // references/generators.md §2: a mask in a component set the plug-in does not
+    // support is a frame it refuses, and nothing is composed.
+    if (!check("mask: a render with an unsupported (RGB) mask is refused with "
+               "kOfxStatErrUnsupported",
+               renderStatus == kOfxStatErrUnsupported, statusName(renderStatus))) {
+      return failCycle(host);
+    }
+    if (!checkDestinationUnchanged(beforeRefusedMask, host.destination())) {
+      return failCycle(host);
+    }
+    ok("mask: no output was composed with the unsupported mask");
+    return true;
+  }
+
   if (!check("kOfxImageEffectActionRender", renderStatus == kOfxStatOK, statusName(renderStatus))) {
     return failCycle(host);
   }
@@ -2233,6 +2282,97 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     }
   }
 
+  if (!spec.maskSpec.empty()) {
+    stage("mask");
+    // references/generators.md §2. The clip is the plug-in's own third clip, the
+    // image is the host's, and the frame has to follow the mask: inside its
+    // bounds the alpha is the mask value read through the mask's own pitch and
+    // alpha channel, outside them it is 0.
+    const bool rgba = spec.maskSpec == "rgba";
+    const OfxRectI mb = host.maskBounds();
+    if (!check("mask: the host handed over a mask image",
+               host.hasMaskImage() && mb.x2 > mb.x1 && mb.y2 > mb.y1,
+               "no mask image on the mask clip")) {
+      return failCycle(host);
+    }
+    if (!check("mask: the image declares " + spec.maskSpec + " components",
+               host.maskComponents() ==
+                   (rgba ? kOfxImageComponentRGBA : kOfxImageComponentAlpha),
+               "\"" + host.maskComponents() + "\"")) {
+      return failCycle(host);
+    }
+    // The rule the document states: never step a mask with the output's pitch.
+    // The stub pads every image, so the two strides differ; if that ever stops
+    // being true the case proves nothing and says so here.
+    if (!check("mask: the mask's row pitch is not the output's",
+               host.maskRowBytes() != host.destinationRowBytes(),
+               std::to_string(host.maskRowBytes()) + " bytes a row against the output's " +
+                   std::to_string(host.destinationRowBytes()))) {
+      return failCycle(host);
+    }
+    const std::vector<float> dst = host.destination();
+    const size_t pixels = static_cast<size_t>(spec.width) * spec.height;
+    if (!check("mask: destination is readable", dst.size() == pixels * 4,
+               std::to_string(dst.size()) + " floats")) {
+      return failCycle(host);
+    }
+    double insideWorst = 0.0, outsideWorst = 0.0;
+    std::string insideWhere, outsideWhere;
+    long long insideCount = 0, outsideCount = 0, markerHits = 0;
+    for (int y = 0; y < spec.height; ++y) {
+      for (int x = 0; x < spec.width; ++x) {
+        const float got = dst[(static_cast<size_t>(y) * spec.width + x) * 4 + 3];
+        const float want = host.maskValueAt(x, y);
+        const std::string at = "pixel (" + std::to_string(x) + "," + std::to_string(y) + ")";
+        if (want < 0.0f) {
+          ++outsideCount;
+          if (std::abs(got) > outsideWorst) {
+            outsideWorst = std::abs(got);
+            outsideWhere = at;
+          }
+          continue;
+        }
+        ++insideCount;
+        const double diff = std::abs(static_cast<double>(got) - static_cast<double>(want));
+        if (diff > insideWorst) {
+          insideWorst = diff;
+          insideWhere = at;
+        }
+        // A plug-in that reads an RGBA mask's first channel instead of its alpha
+        // composes the 0.125 marker wherever the mask is not 0.125 itself.
+        if (rgba && std::abs(want - 0.125f) > 1e-6f && std::abs(got - 0.125f) < 1e-6f) {
+          ++markerHits;
+        }
+      }
+    }
+    if (!check("mask: the composed alpha inside the mask's bounds is the mask image",
+               insideCount > 0 && insideWorst <= 1e-6,
+               std::to_string(insideCount) + " pixels, max deviation " +
+                   std::to_string(insideWorst) + (insideWhere.empty() ? "" : " at " + insideWhere))) {
+      return failCycle(host);
+    }
+    if (spec.maskInset > 0) {
+      if (!check("mask: outside its bounds the mask reads 0",
+                 outsideCount > 0 && outsideWorst == 0.0,
+                 std::to_string(outsideCount) + " pixels, worst " +
+                     std::to_string(outsideWorst) +
+                     (outsideWhere.empty() ? "" : " at " + outsideWhere))) {
+        return failCycle(host);
+      }
+    } else {
+      skip("mask: outside its bounds (--mask-inset 0: every frame pixel is a mask pixel)");
+    }
+    if (rgba) {
+      if (!check("mask: the alpha channel was read, not the first colour channel",
+                 markerHits == 0,
+                 std::to_string(markerHits) + " pixels carry the 0.125 marker as their alpha")) {
+        return failCycle(host);
+      }
+    } else {
+      skip("mask: channel selection (an Alpha mask has one channel)");
+    }
+  }
+
   if (!spec.sets.empty() && spec.goldenFile.empty() && !spec.setStatusOnly) {
     stage("compare parameter");
     // The parameter change must have had an effect: exactly one gain-like scale
@@ -2631,6 +2771,9 @@ int main(int argc, char** argv) {
                  "       [--depth float|half|byte]...\n"
                  "       [--negative-pitch] [--image-origin top|bottom] [--mark X,Y] [--set-status-only]\n"
                  "       [--src file --golden file --size WxH] [--src-bounds-inset N]\n"
+                 "       [--mask alpha|rgba|rgb] [--mask-inset N] (a mask clip: its\n"
+                 "        own components, its own pitch, its bounds inset by N pixels;\n"
+                 "        rgb is an unsupported mask the plug-in must refuse)\n"
                  "       [--dst-bounds-inset N] [--roi-expand N] [--roi-context]\n"
                  "       [--roi-context-tolerance T] (tiled render: bound, not bit-equality)\n"
                  "       [--golden-tolerance T] (a bound instead of bit-equality, for a\n"
@@ -2810,6 +2953,21 @@ int main(int argc, char** argv) {
       }
     } else if (a == "--src-bounds-inset") {
       spec.srcBoundsInset = std::atoi(next("--src-bounds-inset").c_str());
+    } else if (a == "--mask") {
+      const std::string v = next("--mask");
+      if (v != "alpha" && v != "rgba" && v != "rgb") {
+        std::fprintf(stderr, "error: --mask wants alpha (one channel), rgba (four, the "
+                             "mask value in alpha) or rgb (three, an unsupported mask "
+                             "the plug-in must refuse)\n");
+        return 2;
+      }
+      spec.maskSpec = v;
+    } else if (a == "--mask-inset") {
+      spec.maskInset = std::atoi(next("--mask-inset").c_str());
+      if (spec.maskInset < 0) {
+        std::fprintf(stderr, "error: --mask-inset wants 0 or more pixels\n");
+        return 2;
+      }
     } else if (a == "--dst-bounds-inset") {
       spec.dstBoundsInset = std::atoi(next("--dst-bounds-inset").c_str());
     } else if (a == "--roi-expand") {

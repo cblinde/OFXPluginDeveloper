@@ -21,6 +21,7 @@
 - [CUDA streams, zero-copy and GPU memory ownership](references/cuda-streams-and-memory.md)
 - [Debugging: symptoms, causes, anti-patterns](references/debugging-and-symptoms.md)
 - [Field evidence: the archived Windows GPU runs](references/field-evidence.md)
+- [Generator plug-ins: a frame with no source clip](references/generators.md)
 - [Feature detection and the host acceptance run](references/host-detection-and-acceptance.md)
 - [Nuke, SCRATCH and Natron](references/host-nuke-scratch-natron.md)
 - [DaVinci Resolve: behaviour, quirks and blacklisting](references/host-resolve.md)
@@ -45,6 +46,7 @@
 ## Templates
 
 - `templates/minimal-cuda-ofx/`
+- `templates/minimal-generator-ofx/`
 - `templates/minimal-ofx/`
 - `templates/minimal-opencl-ofx/`
 - `templates/minimal-vulkan-ofx/`

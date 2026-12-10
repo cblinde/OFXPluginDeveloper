@@ -51,7 +51,7 @@ gates, the host record - is here and green ([`testing-layers.md`](testing-layers
   - <https://emlcpfx.github.io/ae-sdk-docs/guides/plugin-development-methodology/>
 - Repository pages, READMEs, `LICENSE` files and file listings were read on
   2026-12-03 through the public GitHub pages and the API. No clone, no build, no
-  run: the pinned runner needed host patches before it would load a bundle (§5.3), and
+  run: the pinned runner needed host patches before it would load a bundle (§5.4), and
   the SDK is already vendored here.
 - `boilerplate_openfx`: `gh api repos/ssoj13/boilerplate_openfx` and the web page
   both answer 404, and the `LICENSE` path answers 404 too. The author's index at
@@ -72,7 +72,7 @@ shared C++ infrastructure". None of those questions can be answered from a 404.
 What can be said without the source:
 
 - **The concept is not new here.** The templates already are the boilerplate:
-  five buildable plug-ins that share one CMake shape, one bundle layout, one
+  six buildable plug-ins that share one CMake shape, one bundle layout, one
   test ladder ([`testing-layers.md`](testing-layers.md) §1) and one Support-library
   entry point. A sixth scaffold would have to beat that, and the way to prove it
   is a generated template that passes the same ladder (`cmake-and-linking.md` §4), not a parallel
@@ -185,7 +185,7 @@ golden rather than a description of what should happen.
 The order is the ladder's: each layer is cheap enough to run on every change, and
 the expensive ones only answer the questions the cheap ones cannot.
 
-### 5.3 It was built and run here, and the patch is the finding
+### 5.4 It was built and run here, and the patch is the finding
 
 `cargo --version` answered `command not found` and `rustc --version` the same
 (exit 127), so the row's first step was installing Rust **[V]**. The pinned

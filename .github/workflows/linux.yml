@@ -149,6 +149,9 @@ jobs:
             echo "::error::run-tests.sh failed without a FAIL line; the log has the rest"
           fi
 
+      # not built here: templates/minimal-generator-ofx - windows.yml builds it
+      # and runs its ladder; this job has no Linux step for it yet, and its
+      # run-tests.sh has never been run on this platform.
       - name: The glibc stage really ran
         # A stage that silently stops existing is how the inference bundle stayed
         # above its floor while every run looked green. The bounds themselves live

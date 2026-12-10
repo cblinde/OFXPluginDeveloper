@@ -795,6 +795,45 @@ interface that has been stable for years.
 - Do not install to `C:\Program Files\...` from the build; use
   `build.bat Release install` and let the user run it elevated.
 
+### MSVC and agent-shell traps that cost build cycles
+
+Four traps from an outside project's build of an ONNX-backed generator **[B]**.
+None has a workaround worth having: each is a line of code to change, and the
+compiler's text names something other than the line.
+
+| Trap | Symptom | Fix |
+| --- | --- | --- |
+| `far` is a Windows macro (`windef.h`) | `error C2513: 'float': no variable declared before '='` inside geometry code that reads `float far = ...` | rename the variable (`dist`); the macro expands to nothing, so the declaration collapses into a stray `=` |
+| `Ort::Value` has no default constructor | `error C2512: 'Ort::Value': no appropriate default constructor available`, reported out of `<xmemory>` when a `std::vector<Ort::Value>` is `resize()`d | `emplace_back(nullptr)` and assign by index, or `push_back` in order; the vector is sized once, never grown |
+| `Ort::Session::Run` argument order | "no overloaded function could convert all the argument types" | `(options, in_names, in_values, in_count, out_names, out_values, out_count)` - the output **values** come before the output count, which is the pair most often swapped |
+| `LoadLibraryExW` with a relative path and `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR` | Win32 error 87 (`ERROR_INVALID_PARAMETER`) from a call that succeeds with an absolute path | call `GetFullPathNameW` first and pass that buffer; the provider loader in `onnx-and-tensorrt.md` §1 is where it bites |
+
+Two of them have a second half that is not about the compiler:
+
+- error 87 is what a **relative** path gives, not what a wrong flag gives - the
+  same flags work on an absolute one. A `LoadLibrary` that fails while the file is
+  visibly beside the module is a path bug, not a missing DLL.
+- `GetModuleHandleExW` + `GetModuleFileNameW` (and `dladdr` on Linux and macOS)
+  are how a bundled file is found without a host property;
+  `packaging-and-install.md` §2 has the recipe, the lookup order and the UTF-16
+  conversion.
+
+**Three rules for the `.bat` scripts**, which follow from the traps above and from
+the `find` and `dumpbin` rows in §5:
+
+1. Name the artifact path in **one** variable at the top - target name, bundle
+   stem and `Contents\<arch>` directory together - so renaming a plug-in is one
+   line and the check cannot still look for the old file.
+   `templates/minimal-ofx/build.bat` sets `PLUGIN_OFX` once and asserts `if not
+   exist` against it before it calls the checker.
+2. Call `%SystemRoot%\System32\findstr.exe` by full path and never `find`:
+   Git-for-Windows' `usr\bin` shadows it, and `find /c "Ofx"` in a `.bat` walks
+   all of `C:` and looks like a hang (§5 records it). `findstr` has no MSYS
+   namesake; the full path costs nothing and survives a PATH policy.
+3. `exit /b 1` when the artifact check fails, and pass `--strict` so a missing
+   `dumpbin` is a failure rather than a printed skip (§5). A build that reports
+   success without looking at the artifact is not a passing build.
+
 ### Linux specifics
 
 - Shared objects must be PIC (`POSITION_INDEPENDENT_CODE ON`); CUDA objects too.

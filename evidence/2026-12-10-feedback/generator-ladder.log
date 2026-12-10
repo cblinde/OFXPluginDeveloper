@@ -1,0 +1,706 @@
+[1/9] building the generator (and verifying the artifact)
+[build] generator: Visual Studio 18 2026
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26300.
+-- OpenFX SDK: ab779510b265 from 'Z:/Tools-DEV/OFXPluginDeveloper_Local/.ofx-ref'
+-- OFX plugin : SolidGradient
+-- Bundle     : Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-generator-ofx/build/bundle/SolidGradient.ofx.bundle
+-- Configuring done (0.1s)
+-- Generating done (0.1s)
+-- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-generator-ofx/build
+MSBuild-Version 18.4.0+6e61e96ac für .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-generator-ofx/CMakeLists.txt
+  ofxsImageEffect-guarded.cpp
+     Bibliothek "Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-generator-ofx/build/Release/SolidGradient.lib" und Objekt "Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-generator-ofx/build/Release/SolidGradient.exp" werden erstellt.
+  SolidGradient.vcxproj -> Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\bundle\SolidGradient.ofx.bundle\Contents\Win64\SolidGradient.ofx
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-generator-ofx/CMakeLists.txt
+  SolidGradient-half-test.vcxproj -> Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\Release\SolidGradient-half-test.exe
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-generator-ofx/CMakeLists.txt
+
+Bundle: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\bundle\SolidGradient.ofx.bundle
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\bundle\SolidGradient.ofx.bundle\Contents\Win64\SolidGradient.ofx
+  CPU only: this plug-in has no CUDA path.
+  layout: SolidGradient.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents (allowed: KERNEL32.dll MSVCP140*.dll VCRUNTIME140*.dll api-ms-win-*.dll ucrtbase.dll onnxruntime*.dll cudart64_*.dll nvinfer*.dll cublas*.dll cudnn*.dll cufft*.dll):
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    KERNEL32.dll
+[2/9] the binary16 conversion snippet against the platform conversion
+hardware conversion: _mm_cvtps_ph (F16C VCVTPS2PH), 1158765 values
+control: truncation differs on 15871 tie(s)
+half_test: 1158765 conversions, 0 mismatches
+[3/9] compiling the shared contract harness
+Der Befehl "vswhere.exe" ist entweder falsch geschrieben oder
+konnte nicht gefunden werden.
+fake_host.cpp
+contract_main.cpp
+Code wird generiert...
+[4/9] the frame in the two legal image layouts
+  layout: bottom-up, positive pitch
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\bundle\SolidGradient.ofx.bundle\Contents\Win64\SolidGradient.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.solidgradient
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextGenerator)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'topColor' declared
+ok 22 - param 'topColor' type
+ok 23 - param 'bottomColor' declared
+ok 24 - param 'bottomColor' type
+ok 25 - param 'canvasWidth' declared
+ok 26 - param 'canvasWidth' type
+ok 27 - param 'canvasHeight' declared
+ok 28 - param 'canvasHeight' type
+ok 29 - clip 'Source' declared
+ok 30 - clip 'Output' declared
+ok 31 - kOfxActionCreateInstance
+ok 32 - host publishes the properties a probing plug-in reads
+ok 33 - isIdentity is false (the plug-in has work to do)
+[stage] render
+ok 34 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 35 - descriptor declares CPURenderSupported
+ok 36 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 37 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 38 - thumbnail render produces the same frame as a full render
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\test\golden-gradient.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\test\golden-gradient-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 39 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\test\golden-gradient.bin
+ok 40 - destination is readable
+ok 41 - render matches the golden
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 42 - kOfxActionDestroyInstance
+[stage] unload
+ok 43 - kOfxActionUnload
+ok 44 - unload cycle completed
+ok 45 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\bundle\SolidGradient.ofx.bundle\Contents\Win64\SolidGradient.ofx)
+ok 46 - OfxGetNumberOfPlugins is exported
+ok 47 - OfxGetPlugin is exported
+ok 48 - OfxGetNumberOfPlugins() >= 1
+ok 49 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 50 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.solidgradient
+ok 51 - OfxGetPlugin(0) returns a plug-in
+ok 52 - pluginApi
+ok 53 - apiVersion
+ok 54 - pluginIdentifier is non-empty
+ok 55 - pluginIdentifier
+ok 56 - pluginIdentifier stable across loads
+ok 57 - pluginVersion
+ok 58 - setHost is non-null
+ok 59 - mainEntry is non-null
+ok 60 - kOfxActionLoad
+ok 61 - kOfxActionDescribe
+ok 62 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextGenerator)
+ok 63 - descriptor lists the requested context
+ok 64 - descriptor sets a legal render thread safety
+ok 65 - param 'topColor' declared
+ok 66 - param 'topColor' type
+ok 67 - param 'bottomColor' declared
+ok 68 - param 'bottomColor' type
+ok 69 - param 'canvasWidth' declared
+ok 70 - param 'canvasWidth' type
+ok 71 - param 'canvasHeight' declared
+ok 72 - param 'canvasHeight' type
+ok 73 - clip 'Source' declared
+ok 74 - clip 'Output' declared
+ok 75 - kOfxActionCreateInstance
+ok 76 - host publishes the properties a probing plug-in reads
+ok 77 - isIdentity is false (the plug-in has work to do)
+[stage] render
+ok 78 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 79 - descriptor declares CPURenderSupported
+ok 80 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 81 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 82 - thumbnail render produces the same frame as a full render
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\test\golden-gradient.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\test\golden-gradient-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 83 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\test\golden-gradient.bin
+ok 84 - destination is readable
+ok 85 - render matches the golden
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 86 - kOfxActionDestroyInstance
+[stage] unload
+ok 87 - kOfxActionUnload
+ok 88 - unload cycle completed
+contract_test: 88 checks, 4 skipped, 0 failed
+  layout: bottom-up, negative pitch
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\bundle\SolidGradient.ofx.bundle\Contents\Win64\SolidGradient.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.solidgradient
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextGenerator)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'topColor' declared
+ok 22 - param 'topColor' type
+ok 23 - param 'bottomColor' declared
+ok 24 - param 'bottomColor' type
+ok 25 - param 'canvasWidth' declared
+ok 26 - param 'canvasWidth' type
+ok 27 - param 'canvasHeight' declared
+ok 28 - param 'canvasHeight' type
+ok 29 - clip 'Source' declared
+ok 30 - clip 'Output' declared
+ok 31 - kOfxActionCreateInstance
+ok 32 - host publishes the properties a probing plug-in reads
+ok 33 - isIdentity is false (the plug-in has work to do)
+[stage] render
+ok 34 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 35 - descriptor declares CPURenderSupported
+ok 36 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 37 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 38 - thumbnail render produces the same frame as a full render
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\test\golden-gradient.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\test\golden-gradient-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 39 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\test\golden-gradient.bin
+ok 40 - destination is readable
+ok 41 - render matches the golden
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 42 - kOfxActionDestroyInstance
+[stage] unload
+ok 43 - kOfxActionUnload
+ok 44 - unload cycle completed
+ok 45 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\bundle\SolidGradient.ofx.bundle\Contents\Win64\SolidGradient.ofx)
+ok 46 - OfxGetNumberOfPlugins is exported
+ok 47 - OfxGetPlugin is exported
+ok 48 - OfxGetNumberOfPlugins() >= 1
+ok 49 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 50 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.solidgradient
+ok 51 - OfxGetPlugin(0) returns a plug-in
+ok 52 - pluginApi
+ok 53 - apiVersion
+ok 54 - pluginIdentifier is non-empty
+ok 55 - pluginIdentifier
+ok 56 - pluginIdentifier stable across loads
+ok 57 - pluginVersion
+ok 58 - setHost is non-null
+ok 59 - mainEntry is non-null
+ok 60 - kOfxActionLoad
+ok 61 - kOfxActionDescribe
+ok 62 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextGenerator)
+ok 63 - descriptor lists the requested context
+ok 64 - descriptor sets a legal render thread safety
+ok 65 - param 'topColor' declared
+ok 66 - param 'topColor' type
+ok 67 - param 'bottomColor' declared
+ok 68 - param 'bottomColor' type
+ok 69 - param 'canvasWidth' declared
+ok 70 - param 'canvasWidth' type
+ok 71 - param 'canvasHeight' declared
+ok 72 - param 'canvasHeight' type
+ok 73 - clip 'Source' declared
+ok 74 - clip 'Output' declared
+ok 75 - kOfxActionCreateInstance
+ok 76 - host publishes the properties a probing plug-in reads
+ok 77 - isIdentity is false (the plug-in has work to do)
+[stage] render
+ok 78 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 79 - descriptor declares CPURenderSupported
+ok 80 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 81 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 82 - thumbnail render produces the same frame as a full render
+[stage] compare golden
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\test\golden-gradient.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\test\golden-gradient-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 83 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\test\golden-gradient.bin
+ok 84 - destination is readable
+ok 85 - render matches the golden
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 86 - kOfxActionDestroyInstance
+[stage] unload
+ok 87 - kOfxActionUnload
+ok 88 - unload cycle completed
+contract_test: 88 checks, 4 skipped, 0 failed
+[5/9] the two controls must not match
+FAIL render matches the golden: max deviation 0.750000 at pixel 0,0 channel 0: 0.850000 vs 0.100000; psnr 10.625331 dB, ssim 0.070236
+FAIL render matches the golden: max deviation 0.750000 at pixel 0,0 channel 0: 0.100000 vs 0.850000; psnr 10.625331 dB, ssim 0.070236
+
+[6/9] the mask clip: an in-bounds Alpha mask, one channel a pixel
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\bundle\SolidGradient.ofx.bundle\Contents\Win64\SolidGradient.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.solidgradient
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextGenerator)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'topColor' declared
+ok 22 - param 'topColor' type
+ok 23 - param 'bottomColor' declared
+ok 24 - param 'bottomColor' type
+ok 25 - param 'canvasWidth' declared
+ok 26 - param 'canvasWidth' type
+ok 27 - param 'canvasHeight' declared
+ok 28 - param 'canvasHeight' type
+ok 29 - clip 'Source' declared
+ok 30 - clip 'Output' declared
+ok 31 - clip 'Mask' declared
+ok 32 - kOfxActionCreateInstance
+ok 33 - host publishes the properties a probing plug-in reads
+ok 34 - isIdentity is false (the plug-in has work to do)
+[stage] render
+ok 35 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 36 - descriptor declares CPURenderSupported
+ok 37 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 38 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 39 - thumbnail render produces the same frame as a full render
+[stage] mask
+ok 40 - mask: the host handed over a mask image
+ok 41 - mask: the image declares alpha components
+ok 42 - mask: the mask's row pitch is not the output's
+ok 43 - mask: destination is readable
+ok 44 - mask: the composed alpha inside the mask's bounds is the mask image
+skip 2 - mask: outside its bounds (--mask-inset 0: every frame pixel is a mask pixel)
+skip 3 - mask: channel selection (an Alpha mask has one channel)
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 45 - kOfxActionDestroyInstance
+[stage] unload
+ok 46 - kOfxActionUnload
+ok 47 - unload cycle completed
+ok 48 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\bundle\SolidGradient.ofx.bundle\Contents\Win64\SolidGradient.ofx)
+ok 49 - OfxGetNumberOfPlugins is exported
+ok 50 - OfxGetPlugin is exported
+ok 51 - OfxGetNumberOfPlugins() >= 1
+ok 52 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 53 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.solidgradient
+ok 54 - OfxGetPlugin(0) returns a plug-in
+ok 55 - pluginApi
+ok 56 - apiVersion
+ok 57 - pluginIdentifier is non-empty
+ok 58 - pluginIdentifier
+ok 59 - pluginIdentifier stable across loads
+ok 60 - pluginVersion
+ok 61 - setHost is non-null
+ok 62 - mainEntry is non-null
+ok 63 - kOfxActionLoad
+ok 64 - kOfxActionDescribe
+ok 65 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextGenerator)
+ok 66 - descriptor lists the requested context
+ok 67 - descriptor sets a legal render thread safety
+ok 68 - param 'topColor' declared
+ok 69 - param 'topColor' type
+ok 70 - param 'bottomColor' declared
+ok 71 - param 'bottomColor' type
+ok 72 - param 'canvasWidth' declared
+ok 73 - param 'canvasWidth' type
+ok 74 - param 'canvasHeight' declared
+ok 75 - param 'canvasHeight' type
+ok 76 - clip 'Source' declared
+ok 77 - clip 'Output' declared
+ok 78 - clip 'Mask' declared
+ok 79 - kOfxActionCreateInstance
+ok 80 - host publishes the properties a probing plug-in reads
+ok 81 - isIdentity is false (the plug-in has work to do)
+[stage] render
+ok 82 - kOfxImageEffectActionRender
+skip 5 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 83 - descriptor declares CPURenderSupported
+ok 84 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 85 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 86 - thumbnail render produces the same frame as a full render
+[stage] mask
+ok 87 - mask: the host handed over a mask image
+ok 88 - mask: the image declares alpha components
+ok 89 - mask: the mask's row pitch is not the output's
+ok 90 - mask: destination is readable
+ok 91 - mask: the composed alpha inside the mask's bounds is the mask image
+skip 6 - mask: outside its bounds (--mask-inset 0: every frame pixel is a mask pixel)
+skip 7 - mask: channel selection (an Alpha mask has one channel)
+skip 8 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 92 - kOfxActionDestroyInstance
+[stage] unload
+ok 93 - kOfxActionUnload
+ok 94 - unload cycle completed
+contract_test: 94 checks, 8 skipped, 0 failed
+[7/9] the mask clip: bounds inset, so the window has pixels no mask covers
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\bundle\SolidGradient.ofx.bundle\Contents\Win64\SolidGradient.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.solidgradient
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextGenerator)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'topColor' declared
+ok 22 - param 'topColor' type
+ok 23 - param 'bottomColor' declared
+ok 24 - param 'bottomColor' type
+ok 25 - param 'canvasWidth' declared
+ok 26 - param 'canvasWidth' type
+ok 27 - param 'canvasHeight' declared
+ok 28 - param 'canvasHeight' type
+ok 29 - clip 'Source' declared
+ok 30 - clip 'Output' declared
+ok 31 - clip 'Mask' declared
+ok 32 - kOfxActionCreateInstance
+ok 33 - host publishes the properties a probing plug-in reads
+ok 34 - isIdentity is false (the plug-in has work to do)
+[stage] render
+ok 35 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 36 - descriptor declares CPURenderSupported
+ok 37 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 38 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 39 - thumbnail render produces the same frame as a full render
+[stage] mask
+ok 40 - mask: the host handed over a mask image
+ok 41 - mask: the image declares alpha components
+ok 42 - mask: the mask's row pitch is not the output's
+ok 43 - mask: destination is readable
+ok 44 - mask: the composed alpha inside the mask's bounds is the mask image
+ok 45 - mask: outside its bounds the mask reads 0
+skip 2 - mask: channel selection (an Alpha mask has one channel)
+skip 3 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 46 - kOfxActionDestroyInstance
+[stage] unload
+ok 47 - kOfxActionUnload
+ok 48 - unload cycle completed
+ok 49 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\bundle\SolidGradient.ofx.bundle\Contents\Win64\SolidGradient.ofx)
+ok 50 - OfxGetNumberOfPlugins is exported
+ok 51 - OfxGetPlugin is exported
+ok 52 - OfxGetNumberOfPlugins() >= 1
+ok 53 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 54 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.solidgradient
+ok 55 - OfxGetPlugin(0) returns a plug-in
+ok 56 - pluginApi
+ok 57 - apiVersion
+ok 58 - pluginIdentifier is non-empty
+ok 59 - pluginIdentifier
+ok 60 - pluginIdentifier stable across loads
+ok 61 - pluginVersion
+ok 62 - setHost is non-null
+ok 63 - mainEntry is non-null
+ok 64 - kOfxActionLoad
+ok 65 - kOfxActionDescribe
+ok 66 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextGenerator)
+ok 67 - descriptor lists the requested context
+ok 68 - descriptor sets a legal render thread safety
+ok 69 - param 'topColor' declared
+ok 70 - param 'topColor' type
+ok 71 - param 'bottomColor' declared
+ok 72 - param 'bottomColor' type
+ok 73 - param 'canvasWidth' declared
+ok 74 - param 'canvasWidth' type
+ok 75 - param 'canvasHeight' declared
+ok 76 - param 'canvasHeight' type
+ok 77 - clip 'Source' declared
+ok 78 - clip 'Output' declared
+ok 79 - clip 'Mask' declared
+ok 80 - kOfxActionCreateInstance
+ok 81 - host publishes the properties a probing plug-in reads
+ok 82 - isIdentity is false (the plug-in has work to do)
+[stage] render
+ok 83 - kOfxImageEffectActionRender
+skip 4 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 84 - descriptor declares CPURenderSupported
+ok 85 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 86 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 87 - thumbnail render produces the same frame as a full render
+[stage] mask
+ok 88 - mask: the host handed over a mask image
+ok 89 - mask: the image declares alpha components
+ok 90 - mask: the mask's row pitch is not the output's
+ok 91 - mask: destination is readable
+ok 92 - mask: the composed alpha inside the mask's bounds is the mask image
+ok 93 - mask: outside its bounds the mask reads 0
+skip 5 - mask: channel selection (an Alpha mask has one channel)
+skip 6 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 94 - kOfxActionDestroyInstance
+[stage] unload
+ok 95 - kOfxActionUnload
+ok 96 - unload cycle completed
+contract_test: 96 checks, 6 skipped, 0 failed
+[8/9] the mask clip: RGBA, where the mask is the alpha channel and not the first
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\bundle\SolidGradient.ofx.bundle\Contents\Win64\SolidGradient.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.solidgradient
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextGenerator)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'topColor' declared
+ok 22 - param 'topColor' type
+ok 23 - param 'bottomColor' declared
+ok 24 - param 'bottomColor' type
+ok 25 - param 'canvasWidth' declared
+ok 26 - param 'canvasWidth' type
+ok 27 - param 'canvasHeight' declared
+ok 28 - param 'canvasHeight' type
+ok 29 - clip 'Source' declared
+ok 30 - clip 'Output' declared
+ok 31 - clip 'Mask' declared
+ok 32 - kOfxActionCreateInstance
+ok 33 - host publishes the properties a probing plug-in reads
+ok 34 - isIdentity is false (the plug-in has work to do)
+[stage] render
+ok 35 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 36 - descriptor declares CPURenderSupported
+ok 37 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 38 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 39 - thumbnail render produces the same frame as a full render
+[stage] mask
+ok 40 - mask: the host handed over a mask image
+ok 41 - mask: the image declares rgba components
+ok 42 - mask: the mask's row pitch is not the output's
+ok 43 - mask: destination is readable
+ok 44 - mask: the composed alpha inside the mask's bounds is the mask image
+skip 2 - mask: outside its bounds (--mask-inset 0: every frame pixel is a mask pixel)
+ok 45 - mask: the alpha channel was read, not the first colour channel
+skip 3 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 46 - kOfxActionDestroyInstance
+[stage] unload
+ok 47 - kOfxActionUnload
+ok 48 - unload cycle completed
+ok 49 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\bundle\SolidGradient.ofx.bundle\Contents\Win64\SolidGradient.ofx)
+ok 50 - OfxGetNumberOfPlugins is exported
+ok 51 - OfxGetPlugin is exported
+ok 52 - OfxGetNumberOfPlugins() >= 1
+ok 53 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 54 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.solidgradient
+ok 55 - OfxGetPlugin(0) returns a plug-in
+ok 56 - pluginApi
+ok 57 - apiVersion
+ok 58 - pluginIdentifier is non-empty
+ok 59 - pluginIdentifier
+ok 60 - pluginIdentifier stable across loads
+ok 61 - pluginVersion
+ok 62 - setHost is non-null
+ok 63 - mainEntry is non-null
+ok 64 - kOfxActionLoad
+ok 65 - kOfxActionDescribe
+ok 66 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextGenerator)
+ok 67 - descriptor lists the requested context
+ok 68 - descriptor sets a legal render thread safety
+ok 69 - param 'topColor' declared
+ok 70 - param 'topColor' type
+ok 71 - param 'bottomColor' declared
+ok 72 - param 'bottomColor' type
+ok 73 - param 'canvasWidth' declared
+ok 74 - param 'canvasWidth' type
+ok 75 - param 'canvasHeight' declared
+ok 76 - param 'canvasHeight' type
+ok 77 - clip 'Source' declared
+ok 78 - clip 'Output' declared
+ok 79 - clip 'Mask' declared
+ok 80 - kOfxActionCreateInstance
+ok 81 - host publishes the properties a probing plug-in reads
+ok 82 - isIdentity is false (the plug-in has work to do)
+[stage] render
+ok 83 - kOfxImageEffectActionRender
+skip 4 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 84 - descriptor declares CPURenderSupported
+ok 85 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 86 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 87 - thumbnail render produces the same frame as a full render
+[stage] mask
+ok 88 - mask: the host handed over a mask image
+ok 89 - mask: the image declares rgba components
+ok 90 - mask: the mask's row pitch is not the output's
+ok 91 - mask: destination is readable
+ok 92 - mask: the composed alpha inside the mask's bounds is the mask image
+skip 5 - mask: outside its bounds (--mask-inset 0: every frame pixel is a mask pixel)
+ok 93 - mask: the alpha channel was read, not the first colour channel
+skip 6 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 94 - kOfxActionDestroyInstance
+[stage] unload
+ok 95 - kOfxActionUnload
+ok 96 - unload cycle completed
+contract_test: 96 checks, 6 skipped, 0 failed
+
+[9/9] the mask clip: an unsupported RGB mask is refused and nothing is composed
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\bundle\SolidGradient.ofx.bundle\Contents\Win64\SolidGradient.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.solidgradient
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextGenerator)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'topColor' declared
+ok 22 - param 'topColor' type
+ok 23 - param 'bottomColor' declared
+ok 24 - param 'bottomColor' type
+ok 25 - param 'canvasWidth' declared
+ok 26 - param 'canvasWidth' type
+ok 27 - param 'canvasHeight' declared
+ok 28 - param 'canvasHeight' type
+ok 29 - clip 'Source' declared
+ok 30 - clip 'Output' declared
+ok 31 - clip 'Mask' declared
+ok 32 - kOfxActionCreateInstance
+ok 33 - host publishes the properties a probing plug-in reads
+ok 34 - isIdentity is false (the plug-in has work to do)
+[stage] render without the mask
+ok 35 - mask: baseline render without the mask
+[stage] render
+ok 36 - mask: a render with an unsupported (RGB) mask is refused with kOfxStatErrUnsupported
+ok 37 - destination is unchanged after the rejected render
+ok 38 - mask: no output was composed with the unsupported mask
+ok 39 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-generator-ofx\build\bundle\SolidGradient.ofx.bundle\Contents\Win64\SolidGradient.ofx)
+ok 40 - OfxGetNumberOfPlugins is exported
+ok 41 - OfxGetPlugin is exported
+ok 42 - OfxGetNumberOfPlugins() >= 1
+ok 43 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 44 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.solidgradient
+ok 45 - OfxGetPlugin(0) returns a plug-in
+ok 46 - pluginApi
+ok 47 - apiVersion
+ok 48 - pluginIdentifier is non-empty
+ok 49 - pluginIdentifier
+ok 50 - pluginIdentifier stable across loads
+ok 51 - pluginVersion
+ok 52 - setHost is non-null
+ok 53 - mainEntry is non-null
+ok 54 - kOfxActionLoad
+ok 55 - kOfxActionDescribe
+ok 56 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextGenerator)
+ok 57 - descriptor lists the requested context
+ok 58 - descriptor sets a legal render thread safety
+ok 59 - param 'topColor' declared
+ok 60 - param 'topColor' type
+ok 61 - param 'bottomColor' declared
+ok 62 - param 'bottomColor' type
+ok 63 - param 'canvasWidth' declared
+ok 64 - param 'canvasWidth' type
+ok 65 - param 'canvasHeight' declared
+ok 66 - param 'canvasHeight' type
+ok 67 - clip 'Source' declared
+ok 68 - clip 'Output' declared
+ok 69 - clip 'Mask' declared
+ok 70 - kOfxActionCreateInstance
+ok 71 - host publishes the properties a probing plug-in reads
+ok 72 - isIdentity is false (the plug-in has work to do)
+[stage] render without the mask
+ok 73 - mask: baseline render without the mask
+[stage] render
+ok 74 - mask: a render with an unsupported (RGB) mask is refused with kOfxStatErrUnsupported
+ok 75 - destination is unchanged after the rejected render
+ok 76 - mask: no output was composed with the unsupported mask
+contract_test: 76 checks, 0 skipped, 0 failed
+
+OK: generator frame matches the golden in both layouts, both controls are refused,
+    the documented binary16 conversion matches the platform conversion, and the mask
+    clip's bounds, components and pitch are composed, and an unsupported mask is refused,
+    as references/generators.md section 2 says

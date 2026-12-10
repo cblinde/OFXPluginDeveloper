@@ -639,6 +639,57 @@ rule existing in one place.
 
 ---
 
+### Finding a bundled file at run time
+
+The bundle decides where a file is; the plug-in has to find it again from a
+working directory it does not control. `kOfxPluginPropFilePath` names the
+plug-in's own file and is the obvious anchor, but not every host sets it, so a
+plug-in that reads only that property works in the host it was tested in and
+falls back to nothing anywhere else **[B]**. The anchor that needs no host is the
+address of a function in the module.
+
+```cpp
+// Windows: the module that holds this function - not the process's main module.
+HMODULE module = nullptr;
+GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                   GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                   reinterpret_cast<LPCWSTR>(&resourceDirectory), &module);
+wchar_t buffer[MAX_PATH];
+DWORD n = GetModuleFileNameW(module, buffer, MAX_PATH);  // UTF-16
+// strip everything after the last '\\', then append "\\..\\..\\Resources\\<name>"
+```
+
+On Linux and macOS the same question is one call,
+`dladdr(reinterpret_cast<void*>(&resourceDirectory), &info)`, and the answer is
+`info.dli_fname`. Resolve `../../Resources/<name>` against that directory and
+pass the result through `std::filesystem` so the `..` is collapsed before the
+path reaches a host log.
+
+Three details, each of which costs a debugging session:
+
+- **The module path is UTF-16 on Windows.** `GetModuleFileNameW` and
+  `GetModuleHandleExW` speak `wchar_t`; convert once, at the boundary
+  (`std::filesystem::path(buffer)`, or `WideCharToMultiByte`), and keep the rest
+  of the code in one encoding. A `std::string` built from the wide buffer with a
+  cast compiles and produces one character from every two bytes.
+- **Order the lookups, and say which one answered.** Module address first, then
+  the host's `kOfxPluginPropFilePath` when it is set, then the working directory
+  only as a last resort - and write the winner into the plug-in's label or its
+  log. "It works on my machine" is usually the working-dir branch, and a label
+  that reads `model from Contents/Resources` against one that reads `model from
+  cwd` ends the argument in one screenshot. A missing file is an error with the
+  path in the message, not a silent fallback to a default.
+- **`dladdr` moved into `libc` in glibc 2.34**, so a plain call raises the
+  bundle's `GLIBC_2.x` floor with it; `cmake-and-linking.md` §6 has the 2.2.5
+  binding the inference template needed, and `dl_iterate_phdr` as the alternative
+  where the old version is not wanted at all.
+
+The inference template is the working example: `ModelRunner` resolves its model
+this way, with `ONNX_MODEL_PATH` and the host property ahead of the working
+directory ([`onnx-and-tensorrt.md`](onnx-and-tensorrt.md) §4). Nothing in this
+section was measured on another host here - the recipe is **[I]** from the API
+and **[B]** from the project that hit the property that was not set.
+
 ### The packaging build in CI
 
 A bundle that ships must not be a developer build that happened to be green:

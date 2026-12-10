@@ -140,6 +140,9 @@ struct ImageObj {
   long long rowBytes = 0;
   void* data = nullptr;
   ImageDepth depth = ImageDepth::Float;
+  // kOfxImageEffectPropComponents for this image: RGBA everywhere except a
+  // mask, which a host may hand over as Alpha (one channel per pixel).
+  std::string componentKind = kOfxImageComponentRGBA;
   std::vector<float> floats;          // Float images
   std::vector<unsigned char> raw;     // Half and Byte images, byte per byte
   // Read-back view: the first row of the declared region and the stride to the
@@ -523,6 +526,12 @@ struct Impl {
   std::vector<float> srcRGBA; // tight, top-down
   ImageObj* srcImage = nullptr;
   ImageObj* dstImage = nullptr;
+  // The mask clip: see FakeHost::setMaskConnected. One image, shared by every
+  // render and never written by the host after it is built.
+  bool maskOn = false;
+  MaskComponents maskKind = MaskComponents::Alpha;
+  int maskInset = 0;
+  ImageObj* maskImage = nullptr;
 
   // OpenCL device, opened by setOpenCL(); see FakeHost::setOpenCL.
   cl::DeviceInfo clInfo;
@@ -575,6 +584,7 @@ struct Impl {
     for (ParamObj* p : params) delete p;
     releaseImage(srcImage);
     releaseImage(dstImage);
+    releaseImage(maskImage);
     if (clQueue) clInfo.api.ReleaseCommandQueue(clQueue);
     if (clContext) clInfo.api.ReleaseContext(clContext);
 #if defined(OFXPLUGIN_WITH_CUDA)
@@ -1371,8 +1381,101 @@ void buildDstImage(ImageObj* img) {
   assertCanary(img, "the allocation itself");
 }
 
+// The mask's value at a frame pixel. Three values, all exact in binary16 and
+// binary32, and none of them 0: a 0 in the composed frame can only mean "outside
+// the mask's bounds", which is the rule the harness asserts
+// (references/generators.md section 2). The row term makes a row mixed up with
+// its neighbour visible, exactly as the source's colour pattern does.
+float maskValue(int x, int y) {
+  return 0.25f * static_cast<float>(1 + (x + 3 * y) % 3);
+}
+
+// The mask image: its own components, its own pitch, its own bounds.
+//
+// An Alpha mask carries one float per pixel. An RGBA mask carries four, with the
+// mask value in the alpha channel and three markers elsewhere, so a plug-in that
+// reads the first channel instead of the alpha one composes a constant 0.125 and
+// the check names it. The pitch is padded like every other image here, so the
+// mask's row stride is not the output's (`4` or `16` bytes a pixel against 16),
+// and a plug-in that steps with the output's stride reads the wrong row.
+void buildMaskImage(ImageObj* img) {
+  releaseCudaMirror(img);
+  const int inset = g->maskInset;
+  const int w = g->imgW - 2 * inset;
+  const int h = g->imgH - 2 * inset;
+  img->w = w > 0 ? w : 0;
+  img->h = h > 0 ? h : 0;
+  img->boundsInset = 0;
+  img->originX = inset;
+  img->originY = inset;
+  img->depth = ImageDepth::Float;
+  img->componentKind = g->maskKind == MaskComponents::Alpha ? kOfxImageComponentAlpha
+                      : g->maskKind == MaskComponents::Rgba ? kOfxImageComponentRGBA
+                                                            : kOfxImageComponentRGB;
+  const int channels = g->maskKind == MaskComponents::Alpha ? 1
+                       : g->maskKind == MaskComponents::Rgba ? 4
+                                                            : 3;
+  img->bpp = 4 * channels;
+  if (img->w <= 0 || img->h <= 0) {
+    img->data = nullptr;
+    img->readData = nullptr;
+    img->rowBytes = 0;
+    img->readPitch = 0;
+    img->allocBytes = 0;
+    return;
+  }
+  // The padding is this image's own, and larger than the other images': an RGBA
+  // mask has the output's 16 bytes a pixel, so an equal pitch would leave the
+  // "read through the mask's own rowBytes" rule untested.
+  const int pitchPixels = g->padded ? img->w + kPadPixels + 2 : img->w;
+  const long long bytesPerRow = static_cast<long long>(pitchPixels) * img->bpp;
+  char* base = allocatePixels(img, static_cast<long long>(pitchPixels) * img->h * img->bpp);
+  for (int y = 0; y < img->h; ++y) {
+    char* row = base + static_cast<long long>(y) * bytesPerRow;
+    for (int x = 0; x < img->w; ++x) {
+      const float m = maskValue(img->originX + x, img->originY + y);
+      char* px = row + static_cast<long long>(x) * img->bpp;
+      // The mask value is the last component - the alpha channel of an RGBA
+      // mask, the only channel of an Alpha one - and the channels before it are
+      // markers a plug-in that reads the wrong one picks up.
+      const float marker[3] = {0.125f, 0.375f, 0.625f};
+      for (int c = 0; c < channels; ++c) {
+        encodeComponent(px + c * 4, ImageDepth::Float,
+                        c == channels - 1 ? m : marker[c]);
+      }
+    }
+    // Same poison as the source: a plug-in that steps by width instead of the
+    // mask's rowBytes reads -12345, which no comparison accepts.
+    for (int x = img->w; x < pitchPixels; ++x) {
+      for (int c = 0; c < channels; ++c) {
+        encodeComponent(row + static_cast<long long>(x) * img->bpp + c * 4, ImageDepth::Float,
+                        -12345.0f);
+      }
+    }
+  }
+  // Bottom-up memory, positive pitch: the variant this image exists to test is
+  // its components and its stride, not the row layout, which the source and
+  // destination already cover in both shapes.
+  img->readData = base;
+  img->readPitch = bytesPerRow;
+  img->data = base;
+  img->rowBytes = bytesPerRow;
+  img->allocBytes = static_cast<long long>(pitchPixels) * img->h * img->bpp;
+}
+
 ImageObj* imageFor(ClipObj* clip) {
   const bool isSource = clip->name == kOfxImageEffectSimpleSourceClipName;
+  const bool isOutput = clip->name == kOfxImageEffectOutputClipName;
+  if (!isSource && !isOutput) {
+    // The mask clip. Its image is the same for every render and is never
+    // written, so it is built once per layout and shared, not per thread.
+    if (!g->maskOn) return nullptr;
+    if (g->maskImage == nullptr) {
+      g->maskImage = new ImageObj();
+      buildMaskImage(g->maskImage);
+    }
+    return g->maskImage;
+  }
   // Which pixels the source image covers: the whole frame, or - when the host
   // ignores the plug-in's declared region - just the window it asked for.
   OfxRectI rect{0, 0, g->imgW, g->imgH};
@@ -1461,7 +1564,7 @@ void publishImageProps(ImageObj* img, ClipObj* clip) {
   setInt(&img->props, kOfxImagePropBounds, 2, img->originX + img->w - inset);
   setInt(&img->props, kOfxImagePropBounds, 3, img->originY + img->h - inset);
   setString(&img->props, kOfxImageEffectPropPixelDepth, 0, depthFromImage(img->depth));
-  setString(&img->props, kOfxImageEffectPropComponents, 0, kOfxImageComponentRGBA);
+  setString(&img->props, kOfxImageEffectPropComponents, 0, img->componentKind.c_str());
   setDouble(&img->props, kOfxImagePropPixelAspectRatio, 0, 1.0);
   setString(&img->props, kOfxImageEffectPropPreMultiplication, 0,
             kOfxImagePreMultiplied);
@@ -1492,8 +1595,19 @@ OfxStatus clipDefineFn(OfxImageEffectHandle, const char* name, OfxPropertySetHan
   setString(&clip->props, kOfxImageEffectPropPixelDepth, 0, kOfxBitDepthFloat);
   setString(&clip->props, kOfxImageEffectPropComponents, 0, kOfxImageComponentRGBA);
   // Source and output are both connected; a plug-in that checks
-  // kOfxImageClipPropConnected on the source must see it as live.
-  setInt(&clip->props, kOfxImageClipPropConnected, 0, 1);
+  // kOfxImageClipPropConnected on the source must see it as live. Any other
+  // clip is the mask, and it is connected only when the run asked for one -
+  // which is what makes an optional mask clip's absent case real.
+  const bool isSource = std::string(name) == kOfxImageEffectSimpleSourceClipName;
+  const bool isOutput = std::string(name) == kOfxImageEffectOutputClipName;
+  if (!isSource && !isOutput && g->maskOn) {
+    setString(&clip->props, kOfxImageEffectPropComponents, 0,
+              g->maskKind == MaskComponents::Alpha ? kOfxImageComponentAlpha
+              : g->maskKind == MaskComponents::Rgba ? kOfxImageComponentRGBA
+                                                    : kOfxImageComponentRGB);
+  }
+  setInt(&clip->props, kOfxImageClipPropConnected, 0,
+         (isSource || isOutput || g->maskOn) ? 1 : 0);
   g->clips.push_back(clip);
   g->clipByName[name] = clip;
   if (propertySet) *propertySet = handleOf(&clip->props);
@@ -1521,6 +1635,10 @@ OfxStatus clipGetImageFn(OfxImageClipHandle clipHandle, OfxTime, const OfxRectD*
   ClipObj* clip = clipOf(clipHandle);
   if (!clip || !imageHandle) return kOfxStatErrBadHandle;
   ImageObj* img = imageFor(clip);
+  // A declared clip with no image is a host that cannot deliver it: the OFX
+  // contract for a fetch that fails, which a plug-in must report instead of
+  // rendering without the input (references/generators.md section 2).
+  if (img == nullptr) return kOfxStatFailed;
   publishImageProps(img, clip);
   // A host updates the clip instance's declared depth/components to match the
   // image it is about to hand over; a plug-in that checks the clip and then the
@@ -1529,7 +1647,7 @@ OfxStatus clipGetImageFn(OfxImageClipHandle clipHandle, OfxTime, const OfxRectD*
   // format before the render action, not inside clipGetImage.
   if (!g->parallel) {
     setString(&clip->props, kOfxImageEffectPropPixelDepth, 0, depthFromImage(img->depth));
-    setString(&clip->props, kOfxImageEffectPropComponents, 0, kOfxImageComponentRGBA);
+    setString(&clip->props, kOfxImageEffectPropComponents, 0, img->componentKind.c_str());
   }
   *imageHandle = handleOf(&img->props);
   return kOfxStatOK;
@@ -2380,6 +2498,7 @@ void FakeHost::fillTimeArgs(void* inArgsPtr, double time, const OfxRectI& window
 void FakeHost::invalidateImages() {
   impl_->releaseImage(impl_->srcImage);
   impl_->releaseImage(impl_->dstImage);
+  impl_->releaseImage(impl_->maskImage);
 }
 
 bool FakeHost::setOpenCL(bool on) {
@@ -2698,6 +2817,68 @@ std::vector<float> FakeHost::destinationBuffer() const {
   if (first + count > all.size()) return {};
   return std::vector<float>(all.begin() + static_cast<long>(first),
                             all.begin() + static_cast<long>(first + count));
+}
+
+void FakeHost::setMaskConnected(bool on) {
+  impl_->maskOn = on;
+  // The clip property a plug-in reads with isConnected(), not just the image the
+  // host would hand over: a run that renders a baseline without the mask has to
+  // leave both answers agreeing.
+  for (auto& entry : impl_->clipByName) {
+    const std::string& name = entry.first;
+    if (name == kOfxImageEffectSimpleSourceClipName || name == kOfxImageEffectOutputClipName) {
+      continue;
+    }
+    setInt(&entry.second->props, kOfxImageClipPropConnected, 0, on ? 1 : 0);
+  }
+  // Only the mask image changes with the mask's state. The destination is not
+  // rebuilt: a run that renders a baseline, then the refused frame, compares the
+  // same buffer before and after (references/generators.md §2).
+  impl_->releaseImage(impl_->maskImage);
+}
+
+void FakeHost::setMaskComponents(MaskComponents kind) {
+  impl_->maskKind = kind;
+  invalidateImages();
+}
+
+void FakeHost::setMaskBoundsInset(int pixels) {
+  impl_->maskInset = pixels;
+  invalidateImages();
+}
+
+bool FakeHost::hasMaskImage() const { return impl_->maskOn && impl_->maskImage != nullptr; }
+
+std::string FakeHost::maskComponents() const {
+  return impl_->maskImage ? impl_->maskImage->componentKind : std::string();
+}
+
+OfxRectI FakeHost::maskBounds() const {
+  const ImageObj* img = impl_->maskImage;
+  if (!img || img->w <= 0) return OfxRectI{0, 0, 0, 0};
+  return OfxRectI{img->originX, img->originY, img->originX + img->w, img->originY + img->h};
+}
+
+long long FakeHost::maskRowBytes() const {
+  return impl_->maskImage ? impl_->maskImage->rowBytes : 0;
+}
+
+float FakeHost::maskValueAt(int x, int y) const {
+  const ImageObj* img = impl_->maskImage;
+  if (!img || img->w <= 0 || img->readData == nullptr) return -1.0f;
+  if (x < img->originX || x >= img->originX + img->w || y < img->originY ||
+      y >= img->originY + img->h) {
+    return -1.0f;
+  }
+  // Decoded the way the plug-in could have read it: through the image's own
+  // read-back pitch, from the alpha channel (the last component), not channel 0.
+  const int channels = img->componentKind == kOfxImageComponentRGBA ? 4
+                       : img->componentKind == kOfxImageComponentRGB ? 3
+                                                                     : 1;
+  if (channels == 3) return -1.0f;   // no alpha channel: not a mask a plug-in can read
+  const char* row = img->readData + static_cast<long long>(y - img->originY) * img->readPitch;
+  const char* px = row + static_cast<long long>(x - img->originX) * img->bpp;
+  return decodeComponent(px + (channels - 1) * 4, ImageDepth::Float);
 }
 
 void FakeHost::setSourceCroppedToWindow(bool on) {

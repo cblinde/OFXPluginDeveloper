@@ -1,0 +1,108 @@
+# The mask runs, 2026-12-10.
+
+references/generators.md section 2 documents the mask rules: its own clip, its own
+bounds mapped into the destination's coordinates, its own components (Alpha or
+RGBA), its own row pitch, 0 outside its bounds, and a refusal when the component
+set is one the plug-in does not support. Before this run the host stub published an
+image for the source and the output only, so none of them had ever reached a
+plug-in. The stub now builds a mask image and the template's ladder drives four
+runs through it (templates/minimal-generator-ofx/test/run-tests.bat stages 6-9).
+
+Machine: Windows 10.0.26300 (MINGW64_NT), MSVC 14.50.35717, x64. The mask image
+is built by testkit/fake_host.cpp: its own pitch (padded two pixels more than the
+other images), its bounds inset by --mask-inset, and the value
+0.25 * (1 + (x + 3y) mod 3), so a row mixed up with its neighbour shows.
+
+    contract_test <bundle>.ofx ... --clip Mask --mask alpha
+    ok 40 - mask: the host handed over a mask image
+    ok 41 - mask: the image declares alpha components
+    ok 42 - mask: the mask's row pitch is not the output's
+    ok 43 - mask: destination is readable
+    ok 44 - mask: the composed alpha inside the mask's bounds is the mask image
+    skip 2 - mask: outside its bounds (--mask-inset 0: every frame pixel is a mask pixel)
+    skip 3 - mask: channel selection (an Alpha mask has one channel)
+    ok 87 - mask: the host handed over a mask image
+    ok 88 - mask: the image declares alpha components
+    ok 89 - mask: the mask's row pitch is not the output's
+    ok 90 - mask: destination is readable
+    ok 91 - mask: the composed alpha inside the mask's bounds is the mask image
+    skip 6 - mask: outside its bounds (--mask-inset 0: every frame pixel is a mask pixel)
+    skip 7 - mask: channel selection (an Alpha mask has one channel)
+    contract_test: 94 checks, 8 skipped, 0 failed
+
+    contract_test <bundle>.ofx ... --clip Mask --mask alpha --mask-inset 6
+    ok 40 - mask: the host handed over a mask image
+    ok 41 - mask: the image declares alpha components
+    ok 42 - mask: the mask's row pitch is not the output's
+    ok 43 - mask: destination is readable
+    ok 44 - mask: the composed alpha inside the mask's bounds is the mask image
+    ok 45 - mask: outside its bounds the mask reads 0
+    skip 2 - mask: channel selection (an Alpha mask has one channel)
+    ok 88 - mask: the host handed over a mask image
+    ok 89 - mask: the image declares alpha components
+    ok 90 - mask: the mask's row pitch is not the output's
+    ok 91 - mask: destination is readable
+    ok 92 - mask: the composed alpha inside the mask's bounds is the mask image
+    ok 93 - mask: outside its bounds the mask reads 0
+    skip 5 - mask: channel selection (an Alpha mask has one channel)
+    contract_test: 96 checks, 6 skipped, 0 failed
+
+    contract_test <bundle>.ofx ... --clip Mask --mask rgba
+    ok 40 - mask: the host handed over a mask image
+    ok 41 - mask: the image declares rgba components
+    ok 42 - mask: the mask's row pitch is not the output's
+    ok 43 - mask: destination is readable
+    ok 44 - mask: the composed alpha inside the mask's bounds is the mask image
+    skip 2 - mask: outside its bounds (--mask-inset 0: every frame pixel is a mask pixel)
+    ok 45 - mask: the alpha channel was read, not the first colour channel
+    ok 88 - mask: the host handed over a mask image
+    ok 89 - mask: the image declares rgba components
+    ok 90 - mask: the mask's row pitch is not the output's
+    ok 91 - mask: destination is readable
+    ok 92 - mask: the composed alpha inside the mask's bounds is the mask image
+    skip 5 - mask: outside its bounds (--mask-inset 0: every frame pixel is a mask pixel)
+    ok 93 - mask: the alpha channel was read, not the first colour channel
+    contract_test: 96 checks, 6 skipped, 0 failed
+
+    contract_test <bundle>.ofx ... --clip Mask --mask rgb
+    ok 35 - mask: baseline render without the mask
+    ok 36 - mask: a render with an unsupported (RGB) mask is refused with kOfxStatErrUnsupported
+    ok 37 - destination is unchanged after the rejected render
+    ok 38 - mask: no output was composed with the unsupported mask
+    contract_test: 76 checks, 0 skipped, 0 failed
+
+The last run is a refusal case, and the unchanged check is real: the harness renders
+a baseline with the mask disconnected, records that destination, reconnects the RGB
+mask and renders again. The plug-in answers kOfxStatErrUnsupported, and the buffer
+still holds the baseline pixel for pixel. (The render is refused partway, before
+the plug-in touches it, which is why the same allocation can be compared.)
+
+The controls, on purpose-broken builds of the template, then restored:
+
+  * channel 0 read as the mask's alpha (an RGBA mask), expected to fail:
+        ok 40 - mask: the host handed over a mask image
+        ok 41 - mask: the image declares rgba components
+        ok 42 - mask: the mask's row pitch is not the output's
+        ok 43 - mask: destination is readable
+        FAIL mask: the composed alpha inside the mask's bounds is the mask image: 3072 pixels, max deviation 0.625000 at pixel (2,0)
+        contract_test: 44 checks, 1 skipped, 1 failed
+
+  * clamped to the mask's edge instead of reading 0 outside its bounds, expected
+    to fail:
+        ok 44 - mask: the composed alpha inside the mask's bounds is the mask image
+        FAIL mask: outside its bounds the mask reads 0: 1200 pixels, worst 0.750000 at pixel (8,0)
+        contract_test: 45 checks, 1 skipped, 1 failed
+
+  * the component check removed, so an RGB mask is read anyway, expected to fail:
+        ok 35 - mask: baseline render without the mask
+        FAIL mask: a render with an unsupported (RGB) mask is refused with kOfxStatErrUnsupported: kOfxStatOK
+        contract_test: 36 checks, 0 skipped, 1 failed
+
+Each control failed on the rule it was built to break, so a pass above is a pass of
+that rule and not of a check that cannot see it.
+
+Not in this log: a real OFX host. No Resolve, Nuke, SCRATCH or Natron session has
+rendered this template, so the host's own mask behaviour - which component set it
+publishes, whether its mask covers the window, what status it reports for a refused
+frame - is still unmeasured. The evidence here is the host stub in testkit/, which
+is this repository's, driven by the template's own ladder.

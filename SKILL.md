@@ -85,6 +85,20 @@ crash with no stack trace.
 12. **Verify, then claim.** A plug-in that compiles is not a plug-in that renders.
     State exactly which hosts and GPU paths you exercised, in the `[V]`/`[I]`/`[B]`
     vocabulary.
+13. **Row 0 of your own buffer is the top.** A plug-in that composes a frame
+    itself - a generator, an overlay, a warp, a plate - builds it top-down and
+    then writes row `r` at the host's `y2 - 1 - r`; reading an input goes the
+    same way round. The host's pointer addresses `bounds.y1`, which is the
+    bottom. A copy that maps row `y` to row `y` never notices, which is why a
+    filter can be right for years and the same author's generator upside down:
+    neither coverage nor colour nor mask checks can see a flip
+    (`references/generators.md` §4).
+14. **A seed is not a reproducible render.** `<random>` distributions differ
+    between MSVC and libstdc++, so the same seed gives different sequences on
+    another compiler, and a "random" parameter stops matching what the user
+    approved. Write a small integer generator with fixed arithmetic
+    (splitmix64 or a hash of `(seed, frame, x, y)`) for anything the render must
+    reproduce, and test one frame twice.
 
 ---
 
@@ -96,6 +110,7 @@ relative to this file.
 | Task in front of you | Load | Do not load |
 | --- | --- | --- |
 | A property string, a depth/support name, "which constant does X" | `references/ofx-api-constants.md` | host quirks, performance |
+| A frame with no source clip: a generator, a page, a layout, an optional or mask clip, an upside-down page | `references/generators.md` | pitch arithmetic (that file points at it) |
 | Which version is pinned where, which the machine supplies, what a run observed | `references/versions.md` | host quirks, performance |
 | How fast each runtime is on the same frame, and what the whole suite costs | `references/runtime-comparison.md` | host quirks, colour |
 | Plugin/instance/render lifecycle, what may block, thread safety | `references/ofx-lifecycle-and-threads.md` | colour, packaging |
@@ -142,7 +157,10 @@ Each phase ends in a buildable state.
 Write down, before code:
 
 - Plugin identifier: reverse-DNS plus name (`com.company.effectname`).
-- Context: `filter` (`eContextFilter`) and/or `general`.
+- Context: `filter` (`eContextFilter`) and/or `general`. A plug-in that invents
+  the frame is `generator` (`eContextGenerator`): it declares the source clip
+  optional, answers `getRegionOfDefinition` from `getProjectSize()` and returns
+  `false` from every `isIdentity` (`references/generators.md` §1-§3).
 - Pixel formats: start with `eBitDepthFloat` + `ePixelComponentRGBA`.
 - Spatial: does output(x,y) depend only on input(x,y)? This decides
   `kOfxImageEffectPropNoSpatialAwareness`
@@ -177,6 +195,7 @@ probe is choosing between.
 | Effect | Start from | Why that one |
 | --- | --- | --- |
 | CPU-only pixel maths | `templates/minimal-ofx/` | smallest host-loadable module; no CUDA, no model |
+| A generator, with no source clip to copy | `templates/minimal-generator-ofx/` | generator context, optional source clip, RoD from the project, top-down row mapping with a golden that fails on a flip, and a canvas-size parameter pair |
 | CUDA path with CPU fallback | `templates/minimal-cuda-ofx/` | stream contract, pitch arithmetic and `DeviceGuard` already correct |
 | OpenCL path, host queue or its own device | `templates/minimal-opencl-ofx/` | `cl_mem`/image2d lifetime, queue ordering and the no-device fallback are written; the host's queue is the fast path when `opencl=1`, and with `opencl=0` (a CUDA-mode host) the plug-in opens its own context and queue, copies in and out, and loads its kernel from `%TEMP%\ofxplugin-opencl-cache`; `opencl-backend.md` has the gate table and the refusals |
 | Vulkan compute with no host property | `templates/minimal-vulkan-ofx/` | own instance, device and queue; host-visible and device-local staging paths with their barriers; the unload-safe device lifetime is written; the path is six gates in `src/VulkanMode.h`, `OFXPLUGIN_VULKAN_MODE=cpu|gpu|vulkan` forces one (`vulkan` is `gpu`'s synonym), and the policy is tested without a device; `vulkan-compute.md` says when a GPU round trip is the wrong tool |
@@ -229,6 +248,13 @@ every param to a page with `page->addChild`.
 `setRange` is the clamp; `setDisplayRange` is the slider. A grade that cannot
 exceed 1.0 is a bug.
 
+**OFX has no file parameter.** A font, a LUT, a model or an asset path arrives as
+a `StringParam` with a bundled fallback, never as a file chooser the host owns.
+`StringParamDescriptor::setFilePathExists` is a hint to the host's chooser only;
+it does not make the value a file, and a host may ignore it. Resolve the path
+against the module's own directory before the parameter's value, and say in the
+hint which one wins (`references/packaging-and-install.md` §2).
+
 ### Phase 4 — Host wrapper
 
 ```cpp
@@ -279,6 +305,14 @@ the build: `-fvisibility=hidden` alone still exports five weak `std::` helpers
 `templates/minimal-ofx/exports.map` removes those too, to 2. A count of 5 `T`
 means `CUDA_VISIBILITY_PRESET` is missing (`references/cmake-and-linking.md` §3.5).
 
+The build scripts have three rules of their own, because a script that reports
+success without checking the artifact is not a passing build: name the artifact
+path in **one** variable at the top (bundle name, target name and output
+directory all derive from it); call `%SystemRoot%\System32indstr.exe` by full
+path, because Git-for-Windows' `find` shadows `cmd`'s and walks the whole disk;
+and `exit /b 1` when the artifact check fails
+(`references/cmake-and-linking.md` §6).
+
 Then prove the fallback still builds where no toolkit exists:
 
 ```bash
@@ -319,6 +353,10 @@ is skipped by name.
 ---
 
 ## 4. Mandatory git workflow
+
+**If the project is a repository.** A directory that is not one has nowhere to
+commit or push, and the phases above still end in a buildable state - do not
+`git init` a user's folder to satisfy this section.
 
 Commit and push continuously — after a new file compiles, a working build, a
 behaviour fix, a doc milestone:

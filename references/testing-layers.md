@@ -1460,7 +1460,7 @@ ONNX Runtime 1.20.1 and then 1.32.0
 | Host profiles, the five templates with a `.bat` runner | the contract runs once per host shape (`--host-profile nuke`, `resolve` and `natron`, §5): **124 × 3** for `ReferenceGain`, **172 × 3** for `MinimalCudaGain` (168 before the device-handover stage of 2026-12-01 added two label checks per profile), plus that runner's 128-check hybrid run and 104-check `gpux` run, **154 × 3 + 156 + 88** for `OnnxInference` (the 156 is the shipped-model pass and the 88 the tiled one), 0 failed in every pass, identical counts in all three shapes. The tiled pass skips two concurrency blocks (`--concurrency-threads 0`) and prints them as `skip 1`/`skip 2` since 2026-11-30, so they are not in the 88. `MinimalOpenclGain` has the same **118 × 3** on its CPU path, on Linux and since 2026-11-26 on Windows too, and its device-enabled checks are counted in the OpenCL rows below, not here |
 | Full gate after the 2026-12-05 fixes, Windows (2026-12-05) | `OFX_SOURCE_DIR=… ONNXRUNTIME_ROOT=… ./run-tests.sh` exits 0 with `all suites that ran passed, but the Vulkan template was not built`: docs drift, reference build + artifact (dumpbin), the fake host, the CPU-only compile, the OpenCL device suite, the GPU kernels, the negative controls, the ONNX halo check and the self-tests all ran, and `NOT RUN: minimal-vulkan-ofx` because there is no Vulkan SDK ([`gate.log`](../evidence/2026-12-05-review/gate.log)) |
 | Imported project route, Windows (2026-11-27) | `tests/resolve/poc.py --import-project .validation/drp/row19-final.drp --gui` on Resolve Studio 21.2.0.5 with the provider-only ONNX bundle rebuilt after be06bc4: `ImportProject` → `True`, `LoadProject('row19-final')` → the project, the timeline's one item carrying one OFX effect, one frame `Complete` in 808 ms at 1920×1080, `mae 94.872843` / `max_pixel 255` against the source, and `$ONNX_PROVIDER_LOG` = `CUDA (device 0, 1 thread, bundled CUDA, tf32 off, arena kSameAsRequested, all nodes on CUDA) \| …/Contents/Resources/model.onnx`. The host log for that session carries no `onnxinference` line at all, against dozens of `Create context … failed` when the same route ran on the pre-guard bundle. `timelineFrameWidth`/`Height` answer `''`, so the render keeps the project's format. `-nogui` did not reach a scriptable host in four attempts that hour; `--gui` did in 23 s (**[V]**, [`row19-imported-project.log`](../evidence/2026-11-27-windows/row19-imported-project.log)). The same route was re-run at 20:51 on the current bundle to answer what `mae 94.873` leaves open: `--project <path>` still ends in the host's refusal (absolute path included), the round trip renders, and the frame is **bit-identical** to `test_conv.onnx` computed outside the host on the CPU (`mae 0.000000`, `max_pixel 0`, all 6,220,800 RGB bytes), alpha bit-identical to the source, `$ONNX_PROVIDER_LOG` = `all nodes on CUDA \| …/Contents/Resources/model.onnx` (**[V]**, [`row19-project-roundtrip.log`](../evidence/2026-11-27-windows/row19-project-roundtrip.log)) |
-| OpenFX SDK commit in the build report, Windows (2026-11-27) | every template reads the fetched checkout's HEAD after `FetchContent` and prints it: `-- OpenFX SDK: ab779510b265 from 'Z:/…/.ofx-ref'`, and writes `<build>/openfx-sdk-commit.txt` = `ab779510b265 <dir>`; with `-DOFXPLUGIN_REQUIRE_SDK_COMMIT=ON` against a header copy that has no `.git`, the configure stops with `OFXPLUGIN_REQUIRE_SDK_COMMIT=ON but '…\.validation\ofx-nogit' has no .git to read a commit from` and exit 1. All five templates re-configured after the change (`minimal-ofx` also built, exit 0); the CUDA one only with `-DOFXPLUGIN_ENABLE_CUDA=OFF`, because MSVC 1950 is newer than the toolkit accepts - the pre-existing guard, not this change. |
+| OpenFX SDK commit in the build report, Windows (2026-11-27) | every template reads the fetched checkout's HEAD after `FetchContent` and prints it: `-- OpenFX SDK: ab779510b265 from 'Z:/…/.ofx-ref'`, and writes `<build>/openfx-sdk-commit.txt` = `ab779510b265 <dir>`; with `-DOFXPLUGIN_REQUIRE_SDK_COMMIT=ON` against a header copy that has no `.git`, the configure stops with `OFXPLUGIN_REQUIRE_SDK_COMMIT=ON but '…\.validation\ofx-nogit' has no .git to read a commit from` and exit 1. Every template in the tree at that date re-configured after the change (`minimal-ofx` also built, exit 0); the CUDA one only with `-DOFXPLUGIN_ENABLE_CUDA=OFF`, because MSVC 1950 is newer than the toolkit accepts - the pre-existing guard, not this change. |
 | Harness label assertion, Windows (2026-11-27) | the CPU-node step used to assert two phrases with `findstr` in `test.bat` and `grep` in `run-tests.sh`; `--label-contains NAME=TEXT` (repeatable, needs `--label-param`, and NAME must be that parameter) moves the assertion into `testkit/contract_main.cpp`, so both runners ask the harness and a failure prints the label it read. Positive run: `ok 32 - label parameter 'provider' contains "nodes left on CPU"`, `ok 33 - … contains "fallback: "`, **100 checks, 0 failed**. Negative control: asking the same label for `all nodes on CUDA` gives `FAIL label parameter 'provider' contains "all nodes on CUDA": the label reads "CUDA (device 0, 1 thread, …nodes left on CPU) - fallback: …"` and `contract_test: 32 checks, 1 failed`. Three argument errors are named rather than ignored: `--label-contains` without `--label-param`, a different NAME than the parameter read, and a value with no `=` (`wants NAME=TEXT`), each exit 2. |
 | Device-suite failure path, Windows (2026-11-27) | the Vulkan runner's `[6/6]` gained its label pass, and the insertion pushed the `goto :error` **below** it, so a device suite exiting 1 fell through into the label run: with `build/self-test/vulkan_suite.exe` replaced by a copy of `fc.exe` (exit 1 when called with no arguments) the runner printed `all Windows checks passed`, exit **0**, and ran the label pass once. With the branch restored: `FAILED (see the step above)`, exit 1, label pass never reached; the real suite back in place, `ok 77 - label parameter 'device' contains "Vulkan"` and green again. A scan of the other runners found no second instance - the OpenCL suite tests its status with explicit `if not ... if not ...` - and the `.sh` twin already handled the failure in its `*)` arm (**[V]**, this row's runs) |
 | Allowlist corpus check, Windows (2026-11-27) | the scan now asks whether its own allowlist is still true, and the first run answered no: `OFX::throwSuiteStatusException(kOfxStatErrMissingHostFeature);` occurs five times in the templates and **zero** times in `.ofx-ref/` - the SDK documents the status code in `ofxCore.h` and never spells that exception line - so the entry allowed nothing and was removed. Green after that: 51 matches, six allowlisted, 0 problems. `OFX_PROVENANCE_CORPUS=".ofx-ref;<second>"` puts two checkouts in one scan (measured: `compared against 2 checkout(s) (.ofx-ref, .validation/corpus-b)`), and naming a directory that is not there reports it and exits 1 (**[V]**, this row's commands) |
@@ -1731,3 +1731,51 @@ Tags in this document mean exactly what they meant in the document it came from:
 - **[B]** external evidence: a run or a report from another machine or project
 - **[I]** inferred from a header, a specification or documented behaviour, not demonstrated here
 - **[V]** verified in this repository - the command ran here
+
+## 17. A model-backed plug-in: three layers, and the golden that catches driver bugs
+
+A plug-in whose frame comes from a model is the one case where "render it and
+look" proves almost nothing: every wrong output is still a plausible page, a
+plausible mask or a plausible image. Three layers, each cheap, close the cases
+the eye cannot:
+
+1. **Graph parity against the reference implementation.** Drive the exported
+   ONNX graph from Python with the same greedy loop as the implementation the
+   weights came from, decode the full output (not the first few tokens) and
+   compare with `atol 1e-6`. This is the layer that catches a graph error: the
+   softmax-to-value transpose, a wrong activation, a missing initializer.
+2. **A driver golden from the reference implementation.** A small committed text
+   file carrying the decoded geometry for one fixed prompt — `strokes`,
+   `points`, `length`, `bbox` — produced by the reference implementation, never
+   by the C++ code under test, and compared by the C++ test binary that owns the
+   sampler and the rasteriser. Counts of strokes and points are exact; `length`
+   is compared to about 1 %, because it depends on resampling.
+3. **A raster self-test.** Geometry to pixels, once per bit depth the plug-in
+   advertises, over synthetic strokes whose expected coverage is known. This is
+   the layer that catches a conversion or a row-order error.
+
+Layer 2 is the one this repository would not have written from the layers below
+it, and the one that found the bug worth the whole pyramid: the C++ sampler
+re-split the *prefix* tokens into words, so every second chunk repeated a word
+(`The quick quick brown`). The image looked plausible, the token ids matched, and
+the Python parity disagreed with nothing — the golden said 564 points where the
+reference produced 513, and the exact point count is what made the discrepancy
+findable at all **[B]**.
+
+Two rules keep the layer honest. The golden is committed to the repository and
+regenerated by a script that runs the reference implementation; it is never
+hand-edited, because a hand-edited golden records what the code does instead of
+what it should do. And the golden file says what produced it — the prompt, the
+sampler settings, the model and the version — so a model upgrade that changes the
+expected geometry is a deliberate change to the golden, not a mystery failure.
+
+Where each layer sits in this document's ladder: layer 2 is L4 (§6, goldens and
+their provenance) and layer 3 belongs with the depth and pitch checks there. A
+Python-side parity harness is not one of L0-L10 — it runs outside the plug-in,
+before there is a plug-in to test — and the right place for it is the converter
+that exports the graph, as a gate that must pass before any C++ is written.
+
+**[B]** The pyramid, the numbers and the repeated-word bug come from an external
+project that built a model-backed OFX generator; the templates here run L0-L6
+and do not carry a sampler, so no part of this section is a measurement of this
+repository.

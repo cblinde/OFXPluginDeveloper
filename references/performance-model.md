@@ -242,6 +242,47 @@ neither CMake's `Debug` configuration nor the templates define — so the call
 always costs nothing and never grows the file unless you opt in. It does not
 reach the host's UI; see `debugging-and-symptoms.md` §1 for the channel that does.
 
+### 2.8 Never rebuild the same product twice: cache what the frame composes
+
+§2.1 rules out allocating per frame. The sibling mistake is rebuilding per
+frame: a generator composes a layout, a mask, a glyph atlas or a font's metrics
+on every render, because the code that builds it is the code the render path
+calls. Scrubbing pauses on one frame and re-renders it, a viewer asks for the
+same frame twice, and the plug-in pays the full cost each time — on a scrub that
+is the difference between a responsive control and a stall, and none of it shows
+up in a single-frame benchmark.
+
+The rule is a cache with a key, and the key is the whole design:
+
+- **The key holds exactly the inputs the product depends on, and nothing else.**
+  Every parameter the product reads, the frame size (or the canvas size the
+  product was laid out for), and the identity of any asset it was built from —
+  the path plus its modification time or a content hash, not the path alone,
+  because a font or a model file can be replaced under a running host. Add the
+  time only when the product is genuinely time-dependent; a static layout keyed
+  on the frame time rebuilds on every frame for no reason, and a time-dependent
+  product with no time in its key shows the first frame's layout for ever.
+- **A key change rebuilds; an unchanged key must not.** Both halves are
+  testable, and only the second one is usually remembered: a cache that never
+  hits is a slow build, and one that never misses is a wrong image.
+- **One entry per instance, and say what it costs.** A cache on the instance is
+  the only correct scope for something derived from that instance's parameters;
+  a static cache shared by every instance of the plug-in is a correctness bug
+  waiting for a second instance. State the memory in the document and in the
+  code: a full-frame float buffer per instance is `w * h * 16` bytes, which is
+  fine for one instance and is not fine for the twenty a compositing script
+  creates.
+- **Count builds in the test, do not time the render.** Add a counter to the
+  cache and have the harness assert `builds() == 1` across two renders of the
+  same frame, and `builds() == 2` after changing one parameter the product
+  reads. A timer cannot tell a cache hit from a fast rebuild, and a check that
+  only renders once cannot tell a cache from no cache at all.
+
+**[I]** The rule follows from the render contract — a host may call `render`
+again for the same time at any point — rather than from a measurement in this
+repository; the templates rebuild their (empty) per-frame setup and none of them
+composes a product worth caching.
+
 ---
 
 ## 3. Kernel-level performance

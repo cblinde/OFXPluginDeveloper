@@ -97,6 +97,17 @@ jobs:
           call templates\minimal-ofx\build.bat || exit /b 1
           call templates\minimal-ofx\test\run-tests.bat Release nobuild || exit /b 1
 
+      - name: Generator template
+        # The one template with no source clip: it composes a page instead of
+        # changing one, so the row mapping, the region of definition and the
+        # optional source clip are its own subject. The step runs the whole
+        # ladder - build, artifact, contract in the generator context, the
+        # golden in both legal image layouts, and the two controls that must
+        # fail (`references/generators.md` §5-§7).
+        shell: cmd
+        run: |
+                    call templates\minimal-generator-ofx\test\run-tests.bat || exit /b 1
+
       - name: CUDA template through its CPU path
         # `call` for the same reason as the step above: this is the ladder that
         # holds the host-stream twin (`[4/5]`, SKILL.md rule 4), and a step that

@@ -1,0 +1,56 @@
+# The binary16 conversion test, 2026-12-10.
+
+`references/pixel-formats-and-pitch.md` section 3 documented a `toHalf()` and said
+it had never been compiled. This is the run that closed that gap: the snippet,
+verbatim, in `templates/minimal-generator-ofx/test/half_test.cpp`, against the
+F16C instruction and against an independent reference built from double
+arithmetic.
+
+Machine: Windows 10.0.26300 (`MINGW64_NT-10.0-26300`), Visual Studio 18 2026,
+MSVC 14.50.35717, x64. The hardware path is `_mm_cvtps_ph` compiled with
+`/arch:AVX`; MSVC 14.50's headers declare no `_cvtss_sh`, which the document used
+to name.
+
+    cmd /c templates\minimal-generator-ofx\build.bat
+    cmd /c templates\minimal-generator-ofx\build\Release\SolidGradient-half-test.exe
+
+    hardware conversion: _mm_cvtps_ph (F16C VCVTPS2PH), 1158765 values
+    control: truncation differs on 15871 tie(s)
+    half_test: 1158765 conversions, 0 mismatches
+
+    exit 0
+
+What the 1,158,765 values are: every finite half code, both signs, round-tripped
+through float (63,490 of the 65,536; a NaN's payload is the one thing not
+compared); every rounding tie between adjacent half values from the smallest
+subnormal to the top of the range, with the float either side of each tie; the
+smallest normal, the smallest subnormal and everything below half of it; +0, -0,
++inf, -inf, quiet and signalling NaN of both signs; and a fixed-seed splitmix64
+sweep of float bit patterns.
+
+First run, for the record: 8 values failed, all of one cause, and the fault was in
+the test's own reference, which clamped the subnormal count at 1023. One float ulp
+below 2^-14 is 6.10351526e-05, and it rounds up into the smallest normal,
+`0x0400`; the reference answered `0x03FF` and the hardware agreed with the
+snippet. The reference was fixed; the snippet was not changed.
+
+The same test inside the template's ladder, which is what CI runs:
+
+    cmd /c templates\minimal-generator-ofx\test\run-tests.bat
+
+    [1/5] building the generator (and verifying the artifact)
+    [2/5] the binary16 conversion snippet against the platform conversion
+    ...
+    contract_test: 88 checks, 4 skipped, 0 failed
+    FAIL render matches the golden: max deviation 0.750000 at pixel 0,0 channel 0: 0.850000 vs 0.100000; psnr 10.625331 dB, ssim 0.070236
+    OK: generator frame matches the golden in both layouts, both controls are refused,
+        and the documented binary16 conversion matches the platform conversion
+
+    exit 0
+
+The `FAIL` line is a negative control, not a failure: the upside-down golden must
+not match.
+
+The mask rules of `generators.md` section 2 are **not** in this log: they are
+measured separately, in `evidence/2026-12-10-feedback/mask-runs.log`, after the
+host stub gained a mask clip.

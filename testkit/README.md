@@ -112,6 +112,36 @@ only `test/gpu-kernel-test.cu` runs device code.
 
 ## 3. Running it
 
+A **generator** runs too, and the harness needed no change for it - only the
+context argument, spelled as the OFX constant's value rather than the short word:
+
+```sh
+build/contract_test path/to/MyGenerator.ofx   --id com.example.mygenerator   --context OfxImageEffectContextGenerator   --clip Source --clip Output   --non-identity --size 64x48 --concurrency-threads 0   --golden path/to/golden-gradient.bin
+```
+
+A mask clip is the third shape the stub publishes. `--mask alpha|rgba|rgb` makes
+any clip the plug-in declares that is neither `Source` nor `Output` connected and
+gives it an image of that many channels (`rgba` puts the mask in the alpha channel
+and a marker in the other three; `rgb` is a component set a plug-in must refuse,
+and the run asserts the refusal status and that the destination is unchanged);
+`--mask-inset N` insets the mask's bounds N pixels inside the frame, so the window
+holds pixels no mask pixel covers; and the run then checks the composed frame
+against the mask. The mask's row pitch is padded two
+pixels more than the other images', so a plug-in that steps it with the output's
+stride reads the wrong row. `../references/generators.md` §2 is the document;
+`templates/minimal-generator-ofx/test/run-tests.sh` stages 6-9 are the worked
+example.
+
+`--context generator` is a different string: Support maps the context name to an
+enum and cannot map the short word, so the run stops at `DescribeInContext` with
+`kOfxStatFailed` before any plug-in code executes. `--clip Source` is passed even
+though a generator marks the clip optional, because that is how the plug-in
+declares it; the source image the host publishes is simply not read. What the
+harness does *not* do for a generator is know what the frame should be - pass
+`--golden`, and run the upside-down image as a control, or a flip passes every
+other check. `templates/minimal-generator-ofx/test/run-tests.sh` is the worked
+example (`../references/generators.md` §5-§7).
+
 The templates call it from their own `test/run-tests.sh`; from the repository
 root, `./run-tests.sh` runs everything. To point it at one plug-in by hand:
 

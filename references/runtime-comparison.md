@@ -18,7 +18,7 @@ below is the checks, not the compiler.
 
 | Suite | Wall clock | Assertions | Verdict |
 |---|---|---|---|
-| docs: `check-docs.py` + its `--selftest`, `check-workflows.py`, `check-shell.sh` | 1.4 s | 36 documents, 28 scripts (four workflows at the time; `package.yml` came after this pass) | 0 problems |
+| docs: `check-docs.py` + its `--selftest`, `check-workflows.py`, `check-shell.sh` | 1.4 s | 36 documents and the scripts of that pass (four workflows at the time; `package.yml` came after this pass) | 0 problems |
 | provenance: `check-provenance.py --self-test`, then the scan | 10.0 s | every source file with an SPDX line, every line of 45+ characters compared against the SDK, each allowlisted idiom re-checked against it | 0 problems |
 | `minimal-ofx`: build, artifact, contract ×5, install/load | 18.5 s | 592 | `all Windows checks passed` |
 | `minimal-cuda-ofx`: build, artifact, GPU harness, contract ×3 with `--cuda --cuda-stream`, the hybrid run, the `gpux` run, mode gates | 50.8 s | 516 + 128 + 104 | `all Windows checks passed` |

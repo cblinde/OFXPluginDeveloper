@@ -10,6 +10,9 @@
 # the bundle and memory checks, and the dlopen + fake-host contract test:
 #
 #   templates/minimal-ofx/test/run-tests.sh        (build + artifact + contract)
+#   templates/minimal-generator-ofx/test/run-tests.sh
+#       build + artifact + contract, the binary16 conversion test and four mask
+#       runs - Windows only, see the note at the Windows branch
 #   templates/minimal-cuda-ofx/test/run-tests.sh
 #   templates/onnx-inference-ofx/test/run-tests.sh
 #   templates/minimal-opencl-ofx/test/run-tests.sh  (needs an OpenCL device)
@@ -31,8 +34,8 @@
 #   GLIBC_MAX_*        per-bundle glibc bound (defaults below; see
 #                      references/cmake-and-linking.md section 5)
 #
-# Neither template needs a GPU or an OFX host application; what that leaves
-# unproven is listed in references/testing-layers.md.
+# No template here needs an OFX host application; what that leaves unproven is
+# listed in references/testing-layers.md, and the GPU steps say what they need.
 #
 # On Windows the shell suites cannot run - nm, readelf, g++, dlopen and valgrind
 # are not there - so this script dispatches to the .bat runners, which perform
@@ -164,6 +167,7 @@ if [[ "${DRY_RUN}" == "1" ]]; then
   echo "plan (nothing built, nothing run):"
   echo "  docs drift, provenance, shell, workflows   check-docs.py, check-provenance.py, check-shell.sh, check-workflows.py"
   echo "  minimal-ofx                                build, artifact, contract, install"
+  echo "  minimal-generator-ofx                      build, artifact, contract, binary16, four mask runs"
   echo "  minimal-cuda-ofx                           build, artifact, contract ($(plan_gpu))"
   echo "  minimal-cuda-ofx, CPU_ONLY=1               compile + artifact + contract, no device"
   echo "  minimal-opencl-ofx                         build, artifact, contract, opencl_suite (a device, or NOT RUN)"
@@ -555,6 +559,16 @@ if [[ "${windows}" == "1" ]]; then
   echo "== reference plug-in: minimal-ofx (build, artifact, contract) =="
   run_template "minimal-ofx" \
     cmd //c "$(cygpath -w "${ROOT}/templates/minimal-ofx/test/run-tests.bat")" Release
+
+  echo
+  echo "== test: minimal-generator-ofx (build, artifact, contract, binary16, masks) =="
+  # The generator's own nine-stage ladder: the binary16 conversion against the
+  # F16C instruction, the frame in two layouts with two controls that must fail,
+  # and four mask runs (references/generators.md §2 and §7). Wired here on
+  # Windows only: the shell ladder has never run on Linux, so the POSIX branch
+  # leaves it out rather than promising what it has not done (row 135).
+  run_template "minimal-generator-ofx" \
+    cmd //c "$(cygpath -w "${ROOT}/templates/minimal-generator-ofx/test/run-tests.bat")" Release
 
   echo
   echo "== test: minimal-cuda-ofx (build, artifact, contract) =="

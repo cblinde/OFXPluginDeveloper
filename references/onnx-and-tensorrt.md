@@ -1610,6 +1610,71 @@ convolution - and the model this repository ships is in the second group. Anyone
 who needs the first group has these four numbers to start from, and a tolerance
 that belongs to the provider rather than to the model.
 
+## 9. Building an ONNX graph from NumPy weights, without PyTorch
+
+A model release does not have to carry an ONNX file. A packed NumPy archive
+(`.npz`) with the weights and a short description of the architecture is common,
+and `onnx.helper` plus `numpy` is enough to build the graph the plug-in needs
+without Torch in the build or on the developer's machine (**[B]**, one project's
+conversion of two models). The API is tedious, not hard; what costs time is the
+handful of mistakes below, all of which produce a graph that loads and runs.
+
+### 9.1 Split the graph where the cache is
+
+An autoregressive model has one pass that runs once and one step that runs N
+times. Build two graphs:
+
+- **Encode** - prompt in, the initial KV cache out. Run once per render.
+- **Step** - one token plus the cache in, the logits and the new cache out. Run
+  once per generated token.
+
+Pass the cache as **explicit graph inputs and outputs**, one pair per layer, shaped
+`[H, T, hd]`. Do not build the loop as `If` or `Scan`: the driver then keeps two
+flat buffers per layer and swaps them per step, and the loop that a host aborts
+mid-render is a `for` in C++ rather than a control-flow node ONNX Runtime owns
+**[B]**. The C++ engine in §4 works this way, and a second sampling stream is a
+dimension of the same buffers rather than a second graph.
+
+### 9.2 Three mistakes that survive a successful load
+
+| Mistake | Symptom | Fix |
+|---|---|---|
+| Attention value path | Plausible-looking garbage; the first tokens look right | `softmax(scores)` is `[H, T, T]` and the value matmul needs `[H, 1, T]` - transpose before `MatMul` |
+| Shape metadata | A rank mismatch at run time, far from the node that is wrong | Build every initializer with `onnx.numpy_helper.from_array` from the real array, and set `dim_param` on the graph inputs, not only their names, or shape inference fuses the graph wrongly |
+| Metadata | A model file and a sidecar that disagree after one edit | Token tables, merge rules, writer names and the source hash go in `ModelProto.metadata_props`, so the plug-in reads exactly one file |
+
+The value-path mistake is the one worth a test rather than a review: the graph
+passes shape inference, runs, and returns tokens. Only a comparison against the
+reference implementation finds it.
+
+**Quantised weights stay quantised.** An int8 checkpoint does not need to become
+float to become ONNX: keep the int8 initialiser and add `DequantizeLinear(axis=1)`,
+which is how a 540 MB text tower stayed 540 MB instead of 1.5 GB. `LayerNorm` maps
+to the fused `LayerNormalization` op, and a large id remap is a `Gather`, not 256 000
+`Constant` nodes (**[B]**). Both are the difference between a graph a browser can
+open and one that exhausts an editor.
+
+### 9.3 Gate the conversion before any C++ exists
+
+Do not start the plug-in until a Python script drives the exported graphs through
+the **same decoding loop** as the reference implementation and compares the full
+decoded result, `atol=1e-6` - not the first few tokens. A transposed value path
+produced identical token prefixes and only the tail differed (**[B]**); a check on
+the prefix would have called that graph correct.
+
+For a text tower or any transformer, compare **per-layer intermediates** as well:
+the embedding, then each layer's `q`, `attn`, `mlp` and normalised output. A gate
+written as `0.5*(1+tanh(...))` without the leading `x` loads, runs, and returns a
+normalised vector that is simply wrong - cosine 0.83 against the reference in one
+project, found only by dumping both sides layer by layer (**[B]**). A single
+final-output comparison tells you the graph is wrong; the intermediate dump tells
+you which node is wrong, in one pass.
+
+The script belongs in the repository beside the exporter, and the plug-in's test
+suite keeps the same numbers as a golden. `../references/testing-layers.md` §6
+places that harness among the layers; the rule here is only that the conversion is
+not finished when the graph loads.
+
 ## Provenance labels
 
 Tags in this document mean exactly what they meant in the document it came from:
