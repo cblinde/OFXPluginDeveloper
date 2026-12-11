@@ -385,6 +385,12 @@ refreshed, the score file records it per task, and `--max-age-days` (180 by
 default) refuses a set whose tasks are older than that - the date makes the age
 visible, and the refusal is what stops an old set being scored quietly.
 
+A run can also be taken out of the tree it grades. `tools/sandbox-run.py` makes a
+detached worktree of a commit, runs the factory there, and hashes every tracked
+file before and after: a run that changed, added or removed one is not credited,
+whatever its gates said. The worktree starts from committed bytes only, so a
+build that passes there did not use a dirty file.
+
 A check file is hashed before and after every run, and a run that changed one is
 recorded as `edited_check` and cannot match its task: the temptation to edit the
 check is what makes that number move.

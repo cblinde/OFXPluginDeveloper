@@ -311,7 +311,7 @@ class Run:
 
     def environment(self, extra=None):
         env = dict(os.environ)
-        headers = os.path.join(ROOT, ".ofx-ref")
+        headers = os.environ.get("OFX_SOURCE_DIR") or os.path.join(ROOT, ".ofx-ref")
         if os.path.isdir(headers) and "OFX_SOURCE_DIR" not in env:
             env["OFX_SOURCE_DIR"] = headers
         if extra:
@@ -489,7 +489,7 @@ class Run:
     def build_harness(self):
         output = os.path.join(self.dir, "contract_test.exe" if os.name == "nt"
                               else "contract_test")
-        headers = os.path.join(ROOT, ".ofx-ref")
+        headers = os.environ.get("OFX_SOURCE_DIR") or os.path.join(ROOT, ".ofx-ref")
         if os.name == "nt":
             command = ["cmd", "/c", os.path.join(ROOT, "testkit", "build-contract-test.bat"),
                        output, headers]

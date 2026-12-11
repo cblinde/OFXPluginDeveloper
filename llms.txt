@@ -87,5 +87,6 @@
 - `tools/new-template.py`
 - `tools/opencl-spike.sh`
 - `tools/probe-env.py`
+- `tools/sandbox-run.py`
 - `tools/sweep-vram.sh`
 - `tools/unpack-ort-nuget.py`
