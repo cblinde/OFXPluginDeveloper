@@ -385,6 +385,8 @@ refreshed, the score file records it per task, and `--max-age-days` (180 by
 default) refuses a set whose tasks are older than that - the date makes the age
 visible, and the refusal is what stops an old set being scored quietly.
 
+The checks a run is graded on need not be in the tree either. `FACTORY_ANSWER_STORE` names a directory outside the checkout whose relative paths mirror the tree's: the runner reads every named check there, refuses a store that resolves inside the checkout, and never opens the in-tree copy. The mechanism is in the tool; the store's own location is a deployment decision, and this repository keeps only the example the self-test reads.
+
 A run can also be taken out of the tree it grades. `tools/sandbox-run.py` makes a
 detached worktree of a commit, runs the factory there, and hashes every tracked
 file before and after: a run that changed, added or removed one is not credited,

@@ -134,8 +134,18 @@ def checks_dir():
     """The directory the visible checks are read from, and hashed under a run.
 
     `FACTORY_CHECKS` moves it, so a self-test can point at a copy and prove the
-    detector without touching a tracked file.
+    detector without touching a tracked file. `FACTORY_ANSWER_STORE` names the
+    held-out store, and it must sit outside the checkout: a check inside the
+    tree a run may edit is not held out (`ai-plugin-factory.md` section 13).
     """
+    store = os.environ.get("FACTORY_ANSWER_STORE")
+    if store:
+        path = os.path.abspath(store)
+        root = os.path.abspath(ROOT)
+        if path == root or path.startswith(root + os.sep):
+            raise SystemExit("factory: the answer store %s is inside the checkout %s, "
+                             "so it is not held out" % (path, root))
+        return path
     return os.environ.get("FACTORY_CHECKS") or os.path.join(
         ROOT, "tools", "factory-specs", "checks")
 
@@ -175,7 +185,8 @@ def conflict_problems(spec):
         if not path:
             problems.append(("<visible_checks>", "an entry names no path"))
             continue
-        full = path if os.path.isabs(path) else os.path.join(ROOT, path)
+        base = checks_dir() if os.environ.get("FACTORY_ANSWER_STORE") else ROOT
+        full = path if os.path.isabs(path) else os.path.join(base, path)
         try:
             with open(full, encoding="utf-8") as handle:
                 check = json.load(handle)
@@ -921,6 +932,40 @@ def selftest():
     finally:
         del os.environ["FACTORY_CHECKS"]
         shutil.rmtree(directory, ignore_errors=True)
+
+    held = tempfile.mkdtemp(prefix="factory-held-out-")
+    try:
+        inside = os.path.join(ROOT, "tools", "factory-specs", "checks")
+        try:
+            os.environ["FACTORY_ANSWER_STORE"] = inside
+            checks_dir()
+            check(False, "an answer store inside the checkout is refused")
+        except SystemExit as error:
+            check("is inside the checkout" in str(error.code),
+                  "an answer store inside the checkout is refused by name")
+        finally:
+            del os.environ["FACTORY_ANSWER_STORE"]
+        # The store mirrors the tree's relative paths, so a check named
+        # tools/factory-specs/checks/12-conflict.json is read from the store.
+        mirror = os.path.join(held, "tools", "factory-specs", "checks")
+        os.makedirs(mirror)
+        held_out = os.path.join(mirror, "12-conflict.json")
+        with open(held_out, "w", encoding="utf-8") as handle:
+            json.dump({"field": "pixel_formats", "expect": "float32 RGBA"}, handle)
+        os.environ["FACTORY_ANSWER_STORE"] = held
+        check(checks_dir() == os.path.abspath(held),
+              "a store outside the checkout is the directory the run reads")
+        named = {"requirements": dict(answered),
+                 "visible_checks": [{"path": "tools/factory-specs/checks/12-conflict.json"}]}
+        check(not conflict_problems(named),
+              "a held-out check is read from the store at the same relative path")
+        with open(held_out, "w", encoding="utf-8") as handle:
+            json.dump({"field": "pixel_formats", "expect": "float32 RGB"}, handle)
+        check(conflict_problems(named),
+              "a held-out check that disagrees is refused from the store")
+    finally:
+        del os.environ["FACTORY_ANSWER_STORE"]
+        shutil.rmtree(held, ignore_errors=True)
 
     check(decision_problems({"decision": {"architecture": "metal", "rejected": {}}}),
           "an architecture outside the tree fails G2")
