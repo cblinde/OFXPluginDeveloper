@@ -1,33 +1,39 @@
 {
-  "id": "reference-gain-host",
-  "title": "Reference gain, with a host required",
-  "template": "minimal-ofx",
   "config": "Release",
-  "requirements": {
-    "identifier": "com.ofxplugindeveloper.referencegain",
-    "context": "Filter (eContextFilter) and General",
-    "pixel_formats": "float32 RGBA, four components",
-    "spatial": "no - output(x,y) depends only on input(x,y)",
-    "temporal": "no - only the frame at args.time is read",
-    "host": "DaVinci Resolve Studio 21.2.0.5, one render written into verification-matrix.tsv",
-    "performance_budget": "not measured; one multiply per colour channel"
+  "contract": {
+    "clips": [
+      "Source",
+      "Output"
+    ],
+    "id": "com.ofxplugindeveloper.referencegain",
+    "params": [
+      "gain:double"
+    ],
+    "scale_param": "gain",
+    "version": "1.0"
   },
   "decision": {
     "architecture": "cpu",
     "rejected": {
       "cuda": "no device work in the specification, and no stream is required",
-      "opencl": "the host hands no queue (opencl-backend.md §3), so an OpenCL path would be dead code",
-      "vulkan": "no device work in the specification",
-      "onnx": "no model exists to run"
+      "onnx": "no model exists to run",
+      "opencl": "the host hands no queue (opencl-backend.md \u00a73), so an OpenCL path would be dead code",
+      "vulkan": "no device work in the specification"
     }
   },
   "host": {
     "name": "DaVinci Resolve Studio 21.2.0.5"
   },
-  "contract": {
-    "id": "com.ofxplugindeveloper.referencegain",
-    "version": "1.0",
-    "params": ["gain:double"],
-    "clips": ["Source", "Output"]
-  }
+  "id": "reference-gain-host",
+  "requirements": {
+    "context": "Filter (eContextFilter) and General",
+    "host": "DaVinci Resolve Studio 21.2.0.5, one render written into verification-matrix.tsv",
+    "identifier": "com.ofxplugindeveloper.referencegain",
+    "performance_budget": "not measured; one multiply per colour channel",
+    "pixel_formats": "float32 RGBA, four components",
+    "spatial": "no - output(x,y) depends only on input(x,y)",
+    "temporal": "no - only the frame at args.time is read"
+  },
+  "template": "minimal-ofx",
+  "title": "Reference gain, with a host required"
 }

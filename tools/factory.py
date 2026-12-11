@@ -531,6 +531,14 @@ class Run:
             command += ["--param", parameter]
         for clip in contract.get("clips", []):
             command += ["--clip", clip]
+        # A suite that only ever renders at the parameter's default 1.0 cannot
+        # see a gain that was dropped or applied to one channel, which is what
+        # `tools/mutate.py` measured on the reference template. `scale_param`
+        # names a gain-like parameter, and G6 then renders at 2 and compares the
+        # frame with the source times 2, and gives two live instances 1.5 and 2.5.
+        scale = str(contract.get("scale_param") or "").strip()
+        if scale:
+            command += ["--set", "%s=2" % scale, "--concurrency-param", scale]
         return command
 
     def gate_correctness(self):
@@ -899,6 +907,30 @@ def selftest():
                              "questions": [{"field": "spatial"}]}) ==
               [("spatial", "<no question written>")],
           "an open question with no text is a specification error")
+
+    scaled = Run({"template": "minimal-ofx",
+                  "contract": {"id": "x", "version": "1.0",
+                               "params": ["gain:double"],
+                               "clips": ["Source", "Output"],
+                               "scale_param": "gain"}},
+                 "selftest", tempfile.mkdtemp(prefix="factory-scale-"))
+    scaled.harness, scaled.plugin = "harness", "plugin"
+    command = scaled.contract_command("x")
+    check("--set" in command and "gain=2" in command,
+          "a declared scale parameter is rendered at a value other than the default")
+    check("--concurrency-param" in command
+          and command[command.index("--concurrency-param") + 1] == "gain",
+          "and the instances are given different values of it")
+    plain = Run({"template": "minimal-ofx",
+                 "contract": {"id": "x", "params": ["gain:double"],
+                              "clips": ["Source", "Output"]}},
+                "selftest", tempfile.mkdtemp(prefix="factory-plain-"))
+    plain.harness, plain.plugin = "harness", "plugin"
+    check("--set" not in plain.contract_command("x"),
+          "a specification with no scale parameter passes no --set, so a model input is not "
+          "read as a gain")
+    shutil.rmtree(os.path.dirname(scaled.dir), ignore_errors=True)
+    shutil.rmtree(os.path.dirname(plain.dir), ignore_errors=True)
     directory = tempfile.mkdtemp(prefix="factory-checks-")
     try:
         os.environ["FACTORY_CHECKS"] = directory
