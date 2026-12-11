@@ -409,7 +409,7 @@ check is what makes that number move.
 A single run per task is a sample, not a measurement, so `--runs N` repeats every
 task and the score file records `pass@1` over the per-task means with a 95%
 interval clustered by task, and `pass^k` - a task counts only if every one of its
-runs matched, which is the pessimistic bound the row asks for (backlog row 139).
+runs matched, which is the pessimistic bound: one flake and the task leaves it.
 
 What it still does not do: twelve tasks are a floor rather than a population -
 a score from twelve tasks has a wide interval, and the set is one effect on one
