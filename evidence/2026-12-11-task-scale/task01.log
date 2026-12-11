@@ -1,0 +1,25 @@
+The twelve task contracts now carry "scale_param": "gain". Task 01-filter's
+spec was extracted and run through tools/factory.py in a detached worktree
+(tools/sandbox-run.py), 2026-12-11, Windows, Release:
+
+  factory: G1  requirements  pass     9 field(s) answered
+  factory: G2  architecture  pass     chosen cpu, 4 alternative(s) refused in writing
+  factory: G3  build         pass     built .../ReferenceGain.ofx
+  factory: G4  analysis      skipped  skipped: cppcheck not on PATH
+  factory: G5  artifact      pass     artifact check exited 0
+  factory: G6  correctness   pass     126 checks, 0 failed; the negative control failed as it must
+  factory: G7  sanitizers    skipped  valgrind is not on PATH on this platform
+  factory: G8  host          skipped  host: NOT RUN - the specification waives the host gate
+  factory: G9  visual        pass     check-fixtures: 10 fixture(s) within their recorded floors
+  factory: G10 package       pass     the installed bundle matches its manifest
+  factory: complete - every gate passed or was skipped with a reason
+  exit 0, the tree unchanged
+
+The gain rule ran inside G6:
+  ok 34 - render applied the parameter value
+  ok 35 - alpha is unchanged
+  ok 97 - render applied the parameter value
+  ok 98 - alpha is unchanged
+
+Not measured here: the other eleven tasks were not run, and no task's score
+has been recomputed since the contracts changed.

@@ -348,7 +348,7 @@ the host with no evidence, whose report is
 `tools/agent-benchmark.py` is the scoring this section describes. The
 repository's other checks measure the artifacts an agent produced; this one scores the agent loop
 itself, which is what the factory ranks work on. The task set is
-`tools/agent-tasks/`, twelve specifications whose answers are in no committed log
+`tools/agent-tasks/`, twelve specifications whose answers are in no committed log and whose contracts all name `"scale_param": "gain"`, so each task's G6 renders at 2 rather than at the default
 or evidence file, and it is deliberately mixed:
 
 - five tasks the factory completes end to end (Filter and General contexts, a
