@@ -23,6 +23,8 @@ developed on; the verbatim output is
 | GitHub Actions | commit SHAs, no moving tags | `.github/workflows/*.yml`, `.github/actions/*/action.yml` | `tools/check-workflows.py` |
 | Python for the tools' self-tests | no pin; `.venv/` is local | `tests/`, `tools/` | `python3 tools/probe-env.py` reports what it found |
 
+A name is not a pin. The pins above say which version, and `tools/dependency-allowlist.json` says which names may be fetched at all: one row for each `FetchContent_Declare` (with the repository it may come from) and one for each NuGet package id. `tools/check-deps.py` refuses a name without a row and a declaration without `GIT_TAG` or `URL_HASH`, and G3 runs it before the build, so an invented package name is a stopped run rather than a download.
+
 Two of those are version pins in the ordinary sense (OpenFX, ONNX Runtime); the
 CMake line is a floor, and the MSVC entry is a ceiling - CUDA 13's
 `host_config.h` rejects 19.50, so the Windows CUDA build has to ask for 14.44 by

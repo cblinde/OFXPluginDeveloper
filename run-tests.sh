@@ -463,6 +463,13 @@ run_tool_self_tests() {
   "${documentation_python}" "${ROOT}/tools/check-workflows.py" --selftest
   "${documentation_python}" "${ROOT}/tools/check-workflows.py"
 
+  # A dependency name is the one thing an agent can invent that a build will
+  # fetch anyway, so the allowlist and its pins are gated before any build.
+  echo
+  echo "== dependency allowlist: an unlisted name or a short hash must be reported =="
+  "${documentation_python}" "${ROOT}/tools/check-deps.py" --selftest
+  "${documentation_python}" "${ROOT}/tools/check-deps.py"
+
   # A provider is refused by a host whose CUDA major differs, and the host's
   # report is `Error 1114` with no file named. The gate reads the major from the
   # provider's import names, so its fixtures are the 13-against-12 pair a host
@@ -537,6 +544,7 @@ summary_tool_tests() {
   echo "  factory self-test               (tools/factory.py --selftest)"
   echo "  agent benchmark self-test       (tools/agent-benchmark.py --selftest)"
   echo "  parity self-test                (tools/check-parity.py --selftest)"
+  echo "  dependency allowlist self-test   (tools/check-deps.py --selftest)"
   echo "  environment probe self-test     (tools/probe-env.py --self-test)"
   echo "  runtime inspection self-test    (tools/check-runtime.py --self-test)"
   echo "  frame benchmark self-test       (tools/bench-frames.py --selftest)"

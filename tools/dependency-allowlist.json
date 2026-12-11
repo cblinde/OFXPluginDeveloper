@@ -1,0 +1,17 @@
+{
+  "fetchcontent": {
+    "openfx": {
+      "urls": [
+        "https://github.com/AcademySoftwareFoundation/openfx.git"
+      ],
+      "why": "the OFX SDK headers and the unbuilt cmake/do-not-build subdirectory; the tag is pinned in each template's CMakeLists.txt and versions.md holds it"
+    }
+  },
+  "nuget": {
+    "packages": [
+      "microsoft.ml.onnxruntime",
+      "microsoft.ml.onnxruntime.gpu.windows"
+    ],
+    "why": "the CPU runtime CI unpacks through .github/actions/onnx-runtime/action.yml, and the CUDA-provider package tools/fetch-ort.ps1 pins a SHA-256 for"
+  }
+}

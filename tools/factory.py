@@ -406,6 +406,17 @@ class Run:
             self.record("G3", "build", "fail",
                         "the tree is dirty; a build from a dirty tree is not reproducible", log)
             return False
+        code, log, output = self.command(
+            "G3-dependencies",
+            [sys.executable, os.path.join(ROOT, "tools", "check-deps.py")])
+        if code != 0:
+            named = [line for line in output.splitlines()
+                     if line.startswith("check-deps: ") and not line.endswith("problem(s)")]
+            self.record("G3", "build", "fail",
+                        "a dependency is not on the allowlist: %s"
+                        % (named[0][len("check-deps: "):] if named else "see the log"),
+                        log)
+            return False
         if os.name == "nt":
             command = ["cmd", "/c", os.path.join(self.template, "build.bat"),
                        self.spec.get("config", "Release")]
