@@ -102,7 +102,9 @@ images', so the mask's stride is not the output's even when both carry four
 channels. Each run renders the frame once without the mask first, then asserts: the image
 is there and declares the components the run asked for; the mask's row pitch
 differs from the output's; the unmasked frame's own alpha is 1, which the stage
-asserts by name rather than assuming it inside the mask comparison; the composed
+asserts by name rather than assuming it inside the mask comparison (a build that
+writes 0.5 fails there with `worst deviation 0.500000 at pixel 0` and harness exit
+1 - [`alpha-half.log`](../evidence/2026-12-11-mask-baseline/alpha-half.log)); the composed
 alpha inside the mask's bounds is the unmasked frame's alpha times the mask,
 within 1e-6; every colour channel there is the unmasked frame scaled by the mask,
 within 1e-6 - a plug-in that scales alpha alone passes the alpha check and fails

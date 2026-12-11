@@ -1,0 +1,35 @@
+A deliberately broken build of templates/minimal-generator-ofx, made on
+2026-12-11 to prove the baseline-alpha check can fail.
+
+The change, one line in a copy of the template under a temp directory:
+  -    row.rgba[3] = 1.0f;   // a generator owns the matte; there is no source alpha
+  +    row.rgba[3] = 0.5f;   // BROKEN ON PURPOSE: the unmasked frame is half transparent
+
+The copy's build.bat printed the bundle it produced and then failed on a
+later step, because a temp copy has no ../../testkit for that step:
+  ...\build\bundle\SolidGradient.ofx.bundle\Contents\Win64\SolidGradient.ofx
+  BUILD FAILED (see the cmake output above)
+The .ofx above is the broken one and is what the harness was run against.
+
+The harness, with the ladder's own arguments for the mask case:
+  contract_test.exe SolidGradient.ofx --id com.ofxplugindeveloper.solidgradient
+    --context OfxImageEffectContextGenerator --clip Source --clip Output
+    --param topColor:rgb --param bottomColor:rgb --param canvasWidth:int
+    --param canvasHeight:int --non-identity --size 64x48
+    --concurrency-threads 0 --clip Mask --mask alpha
+
+The result, exit 1:
+  ok 35 - mask: baseline render without the mask
+  ok 41 - mask: the host handed over a mask image
+  ok 42 - mask: the image declares alpha components
+  FAIL mask: the unmasked frame's alpha is 1, which this stage assumes:
+       the baseline wrote an alpha away from 1: worst deviation 0.500000 at pixel 0
+  contract_test: 45 checks, 1 skipped, 1 failed
+
+The failure names the baseline and not the mask, which is what row 159 asked
+for. It also stops the stage at that check, so the composed-alpha check after
+it did not run in this build: the run cannot say whether a comparison against
+alpha times mask would have passed here.
+
+Not measured here: the same build against the old harness, so what the old
+message said is not recorded. Only the new check's failure is.
