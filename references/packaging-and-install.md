@@ -796,6 +796,66 @@ run can say that. It also says nothing about a bundle's *contents* being the rig
 ones: a build that silently left out a component produces a manifest of what it
 did build, which is why the completeness question stays with the build's switch.
 
+## 4. Install, uninstall and the did-it-load check
+
+A build folder is not a plugin folder, and a host that cannot load a plug-in usually
+says nothing: Resolve skips a plug-in whose last load crashed or hung before the next
+start, and Nuke loads every bundle in its default folder whether or not it was built
+for Nuke (**[B]**, `improvement-backlog.md` row 149's sources). `tools/ofx-install.py`
+answers both halves - the copy into the folder a host scans, and the line that says
+whether the module loads. Measured on 2026-12-11 against the reference bundle
+([`install-check.log`](../evidence/2026-12-11-install/install-check.log)).
+
+```bash
+python3 tools/ofx-install.py install   build/bundle/ReferenceGain.ofx.bundle --into "C:/Program Files/Common Files/OFX/Plugins"
+python3 tools/ofx-install.py check     --into "C:/Program Files/Common Files/OFX/Plugins"
+python3 tools/ofx-install.py uninstall --into "C:/Program Files/Common Files/OFX/Plugins"
+```
+
+On Linux the default folder is `/usr/OFX/Plugins`, on macOS `/Library/OFX/Plugins`
+[I - see `host-resolve.md`]; `--into` takes any folder, so a per-host folder such as
+`/usr/OFX/Nuke` works the same way.
+
+**`install` refuses what a host would not find.** It checks the rules of section 2
+before it copies - the bundle ends in `.ofx.bundle`, `Contents/` exists, one
+architecture directory from the list, the module's stem equals the bundle's - and
+writes `.ofx-install.json` in the target folder with every file it copied. It goes
+through a `.installing` directory and a rename, so a failed copy leaves the previous
+bundle in place, and `--force` is required to replace one already there.
+
+**`uninstall` removes exactly what the record lists**, not a guess from the bundle
+name, and refuses with `nothing installed: no .ofx-install.json in <dir>` when the
+folder was populated some other way - a folder it did not write to is a folder it
+does not empty.
+
+**`check` is the did-it-load diagnostic.** It reads the folder the way a host does:
+each `*.ofx.bundle`, the architecture directory and the module stem, then it loads
+the module and calls `OfxGetNumberOfPlugins` and `OfxGetPlugin` - the first two
+entry points every host calls - and prints the identifiers it got back:
+
+```
+loaded ReferenceGain.ofx.bundle: 1 plug-in(s): com.ofxplugindeveloper.referencegain
+NOT LOADED: nothing installed in ...: no *.ofx.bundle, so a host has nothing to scan
+NOT LOADED: ReferenceGain.ofx.bundle: does not load: [WinError 193] %1 is not a valid Win32 application
+```
+
+The layout is also caught: `Contents/Win65/`, a module whose stem differs from the
+bundle's, or no module at all each print `NOT LOADED:` with that reason and exit 1.
+Every refusal is a line, which is the point - the state this replaces is a host that
+shows nothing and a user with nothing to read.
+
+`tools/check-install.py` is the harness, and `run-tests.sh` runs it: eight checks that
+reject an emptied folder and a module that is not a library, and that pass a real
+install, a load and an uninstall. It reads the verbs from the tool's own usage line,
+so deleting `check` fails the harness instead of leaving a green run.
+
+**What none of this proves.** No host scanned that folder here. `check` says the
+module loads and carries the API a host calls first; whether the host lists it is a
+host run (`testkit/verify-bundle.bat` tiers 1 to 3). The default folders are host
+behaviour, not something this repository can measure.
+
+---
+
 ## Provenance labels
 
 Tags in this document mean exactly what they meant in the document it came from:

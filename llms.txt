@@ -70,6 +70,7 @@
 - `tools/check-docs.py`
 - `tools/check-fixtures.py`
 - `tools/check-glibc.sh`
+- `tools/check-install.py`
 - `tools/check-model-canary.py`
 - `tools/check-parity.py`
 - `tools/check-provenance.py`
@@ -86,6 +87,7 @@
 - `tools/model_probe.py`
 - `tools/mutate.py`
 - `tools/new-template.py`
+- `tools/ofx-install.py`
 - `tools/opencl-spike.sh`
 - `tools/probe-env.py`
 - `tools/sandbox-run.py`

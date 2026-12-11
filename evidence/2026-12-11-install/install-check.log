@@ -1,0 +1,69 @@
+# Install, uninstall and the did-it-load check, 2026-12-11
+
+Host: this Windows machine, Python 3.10. Bundle: templates/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle, built by templates/minimal-ofx/build.bat.
+
+## The tool
+usage: ofx-install.py [-h] {install,uninstall,check} ...
+
+Install, uninstall and load-check a .ofx.bundle in a plugin folder.
+
+positional arguments:
+  {install,uninstall,check}
+    install             copy a bundle in and record what was copied
+    uninstall           remove what this tool installed
+    check               did it load: layout, then the OFX entry points
+
+options:
+  -h, --help            show this help message and exit
+
+## install
+installed ReferenceGain.ofx.bundle into C:/Users/cblinde/AppData/Local/Temp/row149-evidence/plugins (2 file(s))
+exit=0
+
+## check on the installed folder
+loaded ReferenceGain.ofx.bundle: 1 plug-in(s): com.ofxplugindeveloper.referencegain
+exit=0
+
+## uninstall
+uninstalled ReferenceGain.ofx.bundle from C:/Users/cblinde/AppData/Local/Temp/row149-evidence/plugins
+uninstalled: 1 bundle(s) removed, .ofx-install.json deleted
+exit=0
+
+## check on the emptied folder (nothing installed must be a line, not silence)
+NOT LOADED: nothing installed in C:/Users/cblinde/AppData/Local/Temp/row149-evidence/plugins: no *.ofx.bundle, so a host has nothing to scan
+exit=1
+
+## a bundle whose module is not a library
+NOT LOADED: ReferenceGain.ofx.bundle: does not load: [WinError 193] %1 ist keine zulässige Win32-Anwendung
+exit=1
+
+## a bundle with the wrong module stem
+NOT LOADED: Wrong.ofx.bundle: Contents/Win64/ReferenceGain.ofx has a different stem from the bundle (Wrong); a host looks for Wrong.ofx
+exit=1
+
+## the harness, against the tool as it ships
+  ok   the tool offers `install`
+  ok   the tool offers `uninstall`
+  ok   the tool offers `check`
+  ok   install copies the bundle and writes the record
+  ok   check on the installed folder loads the module
+  ok   uninstall removes the bundle and the record
+  ok   check on the emptied folder says nothing is installed
+  ok   check refuses a module that is not a library
+check-install: 8 checks, 0 failed
+exit=0
+
+## the harness, against a copy of the tool with the `check` verb removed
+  ok   the tool offers `install`
+  ok   the tool offers `uninstall`
+  FAIL the tool offers `check`: exit 0: usage {install,uninstall}
+  ok   install copies the bundle and writes the record
+  FAIL check on the installed folder loads the module: exit 2: usage: ofx-install.py [-h] {install,uninstall} ...
+ofx-install.py: error: argument verb: invalid choice: 'check' (choose from 'install', 'uninstall')
+  ok   uninstall removes the bundle and the record
+  FAIL check on the emptied folder says nothing is installed: exit 2: usage: ofx-install.py [-h] {install,uninstall} ...
+ofx-install.py: error: argument verb: invalid choice: 'check' (choose from 'install', 'uninstall')
+  FAIL check refuses a module that is not a library: exit 2: usage: ofx-install.py [-h] {install,uninstall} ...
+ofx-install.py: error: argument verb: invalid choice: 'check' (choose from 'install', 'uninstall')
+check-install: 8 checks, 4 failed
+exit=1

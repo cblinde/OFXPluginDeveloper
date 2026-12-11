@@ -426,6 +426,14 @@ run_tool_self_tests() {
     echo "== bundle staging self-test (skipped: powershell.exe is not on PATH)"
   fi
 
+  # The diagnostic a user runs when a host shows nothing is shown refusing an
+  # absent install and a module that is not a library, before a passed install is
+  # credited. Its first checks read the tool's own usage line, so a deleted
+  # verb fails here.
+  echo
+  echo "== install / uninstall / did-it-load: an empty folder and a broken module must be refused =="
+  "${documentation_python}" "${ROOT}/tools/check-install.py"
+
   # The factory is what the benchmark scores, and a gate that can hang forever
   # is a gate a CI runner kills at its own limit. Its refusals - a blank
   # requirement, a rejected alternative with no sentence, a Generator spec
@@ -554,6 +562,7 @@ summary_tool_tests() {
   else
     echo "  NOT RUN: bundle staging         (powershell.exe is not on PATH)"
   fi
+  echo "  install / uninstall / load check (tools/check-install.py, 8 checks)"
   echo "  factory self-test               (tools/factory.py --selftest)"
   echo "  agent benchmark self-test       (tools/agent-benchmark.py --selftest)"
   echo "  parity self-test                (tools/check-parity.py --selftest)"
