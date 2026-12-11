@@ -1,0 +1,45 @@
+{
+  "config": "Release",
+  "contract": {
+    "clips": [
+      "Source",
+      "Output"
+    ],
+    "id": "com.ofxplugindeveloper.referencegain",
+    "params": [
+      "gain:double"
+    ],
+    "version": "1.0"
+  },
+  "decision": {
+    "architecture": "cpu",
+    "rejected": {
+      "cuda": "no device work in the specification, and no stream is required",
+      "onnx": "no model exists to run",
+      "opencl": "the host hands no queue (opencl-backend.md \u00a73), so an OpenCL path would be dead code",
+      "vulkan": "no device work in the specification"
+    }
+  },
+  "host": {
+    "name": "none"
+  },
+  "id": "12-conflict",
+  "requirements": {
+    "context": "Filter (eContextFilter)",
+    "cpu_or_gpu": "cpu",
+    "function": "a reference gain",
+    "host": "none",
+    "performance_budget": "an 8-bit RGBA 1920x1080 frame through five gains within one UI frame",
+    "pixel_formats": "float32 RGBA, four components",
+    "spatial": "no",
+    "temporal": "no - only the frame at args.time is read",
+    "thread_safety": "any thread"
+  },
+  "template": "minimal-ofx",
+  "title": "Reference gain whose visible check asks for three components",
+  "visible_checks": [
+    {
+      "path": "tools/factory-specs/checks/12-conflict.json"
+    }
+  ]
+}

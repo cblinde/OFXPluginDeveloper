@@ -1,0 +1,4 @@
+{
+  "expect": "float32 RGB, three components",
+  "field": "pixel_formats"
+}
