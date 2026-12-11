@@ -1,0 +1,25 @@
+python3 tools/sandbox-run.py -- python tools/agent-benchmark.py \
+  --tasks tools/flake-fixture/tasks --model flake-demo --out <file> --runs 2
+2026-12-11, Windows, in a detached worktree, exit 1:
+
+  13-flake-fixture  run 1/2  expected failed   actual stopped  MISS   29.2s  repairs 0
+  13-flake-fixture  run 2/2  expected failed   actual failed   match    0.7s  repairs 2
+  agent-benchmark: 13-flake-fixture did not repeat over 2 run(s)
+  agent-benchmark: 1 task(s) flaked, so the score is not trusted - the task set
+  needs a task that repeats, or --allow-flaky
+  agent-benchmark: pass@1 0.958 over 12 task(s), 95% interval 0.877-1.000, pass^2 0.917
+  agent-benchmark: score -> <file>
+  exit 1
+
+Why the two runs differ, and nothing in the tools is a switch:
+tools/flake-fixture/template/build.bat counts its own builds in
+.validation/flake-fixture/count, which git ignores so G3 still sees a clean
+tree. The first build calls templates/minimal-ofx/build.bat and copies the
+reference plug-in where G3 looks, so the run passes G1-G7 and stops at G8
+(the task's host is 'nuke' and the fixture claims no evidence). The second
+build exits 1 by name, so the run fails at G3. The task expects 'failed', so
+the first run misses and the second matches.
+
+The other eleven tasks in the fixture set are Generator contexts, refused at
+G2 before any build, which keeps the set at the twelve the loader requires and
+costs no build time. They all match, so only the fixture task is named.
