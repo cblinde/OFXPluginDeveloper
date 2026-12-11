@@ -1,0 +1,29 @@
+# The host-property table, its profiles and its documents, 2026-12-11
+
+Host: this Windows machine, Python 3.10. Tool: tools/check-hosts.py.
+
+## the clean tree
+check-hosts: 19 row(s), the fake-host profiles and the host documents agree
+exit=0
+
+## the tool selftest
+selftest: 7 checks, each drift named, the clean tree accepted
+exit=0
+
+## scratch copies of references/, one mutation each
+performing mutations and running the check
+== clean tree
+   exit 0
+   check-hosts: 19 row(s), the fake-host profiles and the host documents agree
+== a row drifts from the fake-host profile
+   exit 1
+   C:\Users\cblinde\AppData\Local\Temp\hosts-scratch\drift\hosts-properties.tsv: nuke profile says api_version=1.2, the table says '1.3'
+   check-hosts: 1 problem(s)
+== the same host and property twice
+   exit 1
+   C:\Users\cblinde\AppData\Local\Temp\hosts-scratch\duplicate\hosts-properties.tsv:nuke/supports_tiles: a second row for the same host and property
+   check-hosts: 1 problem(s)
+== the document loses the property name the row claims
+   exit 1
+   C:\Users\cblinde\AppData\Local\Temp\hosts-scratch\token\hosts-properties.tsv:baselight/vram_request: document 'references/host-nuke-scratch-natron.md' does not carry 'AlwaysUsesVRAM', so the table claims a quirk the prose never states
+   check-hosts: 1 problem(s)

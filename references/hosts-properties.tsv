@@ -1,0 +1,20 @@
+host	property	value	date	evidence	document
+nuke	api_version	1.2	2026-12-11	testkit/fake_host.cpp	references/host-nuke-scratch-natron.md
+nuke	supports_tiles	true	2026-12-11	testkit/fake_host.cpp	references/host-nuke-scratch-natron.md
+nuke	supports_multi_resolution	true	2026-12-11	testkit/fake_host.cpp	references/host-nuke-scratch-natron.md
+nuke	temporal_clip_access	true	2026-12-11	testkit/fake_host.cpp	references/host-nuke-scratch-natron.md
+nuke	is_background	false	2026-12-11	testkit/fake_host.cpp	references/host-nuke-scratch-natron.md
+resolve	api_version	1.4	2026-12-11	testkit/fake_host.cpp	references/host-resolve.md
+resolve	supports_tiles	false	2026-12-11	testkit/fake_host.cpp	references/host-resolve.md
+resolve	supports_multi_resolution	false	2026-12-11	testkit/fake_host.cpp	references/host-resolve.md
+resolve	temporal_clip_access	false	2026-12-11	testkit/fake_host.cpp	references/host-resolve.md
+resolve	is_background	false	2026-12-11	testkit/fake_host.cpp	references/host-resolve.md
+natron	api_version	1.5	2026-12-11	testkit/fake_host.cpp	references/host-nuke-scratch-natron.md
+natron	supports_tiles	true	2026-12-11	testkit/fake_host.cpp	references/host-nuke-scratch-natron.md
+natron	supports_multi_resolution	true	2026-12-11	testkit/fake_host.cpp	references/host-nuke-scratch-natron.md
+natron	temporal_clip_access	true	2026-12-11	testkit/fake_host.cpp	references/host-nuke-scratch-natron.md
+natron	is_background	true	2026-12-11	testkit/fake_host.cpp	references/host-nuke-scratch-natron.md
+baselight	row_bytes_negative	negative pitch is legal (top-down images)	2026-12-11	[B] ASWF Host Info, Baselight, content current to 2019	references/host-nuke-scratch-natron.md
+baselight	sequential_render	not available	2026-12-11	[B] ASWF Host Info, Baselight, content current to 2019	references/host-nuke-scratch-natron.md
+baselight	vram_request	AlwaysUsesVRAM, DesiredVRAMRequired	2026-12-11	[B] ASWF Host Info, Baselight, content current to 2019	references/host-nuke-scratch-natron.md
+baselight	vram_release_action	ActionSetAllocatedVRAM	2026-12-11	[B] ASWF Host Info, Baselight, content current to 2019	references/host-nuke-scratch-natron.md

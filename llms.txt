@@ -71,6 +71,7 @@
 - `tools/check-docs.py`
 - `tools/check-fixtures.py`
 - `tools/check-glibc.sh`
+- `tools/check-hosts.py`
 - `tools/check-install.py`
 - `tools/check-model-canary.py`
 - `tools/check-parity.py`

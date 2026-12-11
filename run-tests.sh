@@ -434,6 +434,15 @@ run_tool_self_tests() {
   echo "== install / uninstall / did-it-load: an empty folder and a broken module must be refused =="
   "${documentation_python}" "${ROOT}/tools/check-install.py"
 
+  # Host quirks lived in three places - a C++ table, a document, and nowhere
+  # for a host this repository never ran. The table is one place now, and the
+  # gate shows a drifted row, a missing profile field and a document that
+  # does not carry its own property name, before a green run is credited.
+  echo
+  echo "== host property table: the table, the fake-host profiles and the host documents must agree =="
+  "${documentation_python}" "${ROOT}/tools/check-hosts.py"
+  "${documentation_python}" "${ROOT}/tools/check-hosts.py" --selftest
+
   # Six templates used to write the same forty lines of bundle layout. One
   # module is the copy now, and this shows that a template which drifts back
   # to its own arch directory is named, and that every built bundle still
@@ -572,6 +581,7 @@ summary_tool_tests() {
     echo "  NOT RUN: bundle staging         (powershell.exe is not on PATH)"
   fi
   echo "  install / uninstall / load check (tools/check-install.py, 8 checks)"
+  echo "  host property table              (tools/check-hosts.py, table vs profiles vs docs)"
   echo "  one bundle path, install + load (tools/check-bundles.py --depth-probe)"
   echo "  factory self-test               (tools/factory.py --selftest)"
   echo "  agent benchmark self-test       (tools/agent-benchmark.py --selftest)"

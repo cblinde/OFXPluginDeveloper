@@ -139,6 +139,30 @@ Do not use Natron to validate GPU behaviour: it will not exercise it.
 
 ---
 
+## 4. FilmLight Baselight
+
+Baselight is not one of the three hosts this file was written for, and nothing in
+this repository has run on it. It is here because its demands are the ones a
+plug-in can violate without a message, and the ASWF host page states them
+(**[B]**, lf-aswf.atlassian.net, Host Support Info: Baselight, content current to
+2019):
+
+- **Images are top-down, so a negative pitch is legal.** A negative
+  `kOfxImagePropRowBytes` read as unsigned shears the frame; the arithmetic goes
+  through `char*` and a signed pitch ([`pixel-formats-and-pitch.md`](pixel-formats-and-pitch.md) §1).
+- **Sequential render is not available.** A plug-in that assumes the whole
+  sequence is on disk in order has no such promise on this host.
+- **VRAM is requested through properties, not taken.** A GPU plug-in asks with
+  `uk.ltd.filmlight.AlwaysUsesVRAM` and `uk.ltd.filmlight.DesiredVRAMRequired`,
+  and releases on `uk.ltd.filmlight.ActionSetAllocatedVRAM`. Allocating without
+  asking is what the host answers with a failed frame.
+
+Those four facts are rows in [`hosts-properties.tsv`](hosts-properties.tsv), and
+`tools/check-hosts.py` holds this section and the table to each other: a row whose
+document does not carry its own property name fails the gate.
+
+---
+
 **Two hosts that arrived after this list was written.** Pomfort Livegrade
 Frontier, the on-set grading tool, now offers an OFX host beside its own pipeline
 (**[B]**, Pomfort's 2026 product notes), and EffectCraft merged an opt-in OpenFX
