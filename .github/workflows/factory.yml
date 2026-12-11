@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: BSD-3-Clause
+name: factory
+
+# The one job that grades the factory, and the only one that needs the held-out
+# check store. It runs on the self-hosted Windows runner (row 73) because the
+# store is a directory on that machine, outside any checkout:
+#
+#   C:\ofx-answer-store\v1    (repository variable FACTORY_ANSWER_STORE)
+#
+# A task whose visible check lives only in the store cannot pass without it
+# (evidence/2026-12-11-held-out/task09.log), so a job that graded the in-tree
+# checks instead would report a score nobody can compare. That is why the first
+# step fails by name when the variable is empty, when the directory is missing,
+# or when it resolves inside the checkout: the runner reads the store or the job
+# does not run.
+#
+# The other workflows stay on github-hosted images; this one is separate so a
+# push does not depend on the runner being online for the suites that do not
+# need it, and so the store's absence is one red job that names itself rather
+# than a score that quietly came from the tree.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  benchmark:
+    # The labels row 73 registered: this is the machine that has the store, a
+    # GPU and the CUDA toolkit. A hosted image has none of them.
+    runs-on: [self-hosted, Windows, X64, cuda]
+    timeout-minutes: 120
+    env:
+      # From a repository variable, never a literal: the path belongs to the
+      # machine, and a fork must fail by name rather than read someone's tree.
+      FACTORY_ANSWER_STORE: ${{ vars.FACTORY_ANSWER_STORE }}
+      PYTHONUTF8: "1"
+      # The tasks are CPU work; the CUDA template is not one of them.
+      CPU_ONLY: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+
+      - name: The held-out store is named, present and outside the checkout
+        # Three ways to grade the wrong thing, each named: no variable (the tool
+        # would fall back to tools/factory-specs/checks), a path that is not
+        # there, and a path under the workspace. The tool also refuses the third
+        # and refuses a store inside its own checkout, but this step is where a
+        # reader finds the cause before any build runs.
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${FACTORY_ANSWER_STORE}" ]]; then
+            echo "::error title=No held-out check store::FACTORY_ANSWER_STORE is not set. Set the repository variable to the store's path on this runner (C:\\ofx-answer-store\\v1 on ofx-win-rtx3060); grading the in-tree checks instead is not a score."
+            exit 1
+          fi
+          if [[ ! -d "${FACTORY_ANSWER_STORE}" ]]; then
+            echo "::error title=No held-out check store::FACTORY_ANSWER_STORE is set to '${FACTORY_ANSWER_STORE}', which is not a directory on this runner."
+            exit 1
+          fi
+          store="$(cd "${FACTORY_ANSWER_STORE}" && pwd)"
+          tree="$(cd "${GITHUB_WORKSPACE}" && pwd)"
+          case "${store}" in
+            "${tree}"|"${tree}"/*)
+              echo "::error title=The store is inside the checkout::FACTORY_ANSWER_STORE resolves to ${store}, which is under the checkout ${tree}. A check inside the tree a run may edit is not held out."
+              exit 1
+              ;;
+          esac
+          echo "held-out store: ${store}"
+
+      - name: The scoring arithmetic, with no compiler
+        shell: bash
+        run: python tools/agent-benchmark.py --selftest
+
+      - name: Twelve tasks, graded against the store
+        # --runs 1 is the floor: the score file records pass@1 and the interval
+        # that one sample per task gives. A push that wants repeatability passes
+        # --runs through a manual dispatch later; the store is what this job
+        # exists to prove is wired.
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/agent-benchmark.py \
+            --model "ci-${GITHUB_SHA:0:12}" \
+            --out factory-score.json \
+            --answer-store "${FACTORY_ANSWER_STORE}" \
+            --runs 1 2>&1 | tee factory-benchmark.log
+
+      - name: The score came from the store
+        # A score file that does not name the store is the failure this job is
+        # for: the run would have been graded by whatever the tree carries.
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'EOF'
+          import json, os, sys
+          score = json.load(open("factory-score.json", encoding="utf-8"))
+          named = score.get("answer_store") or ""
+          want = os.path.abspath(os.environ["FACTORY_ANSWER_STORE"])
+          if not named or os.path.abspath(named) != want:
+              print("::error title=The score is not from the held-out store::the score file names %r, the job asked for %r" % (named, want))
+              sys.exit(1)
+          graded = [entry for entry in score["tasks"]
+                    if entry.get("id") == "09-same-effect"]
+          if not graded:
+              print("::error title=The score has no held-out task::09-same-effect is missing from the score file")
+              sys.exit(1)
+          print("score is graded against", named)
+          EOF
+
+      - name: Upload the score and the log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: factory-score
+          path: |
+            factory-score.json
+            factory-benchmark.log
+          if-no-files-found: warn

@@ -1,0 +1,41 @@
+.github/workflows/factory.yml runs tools/agent-benchmark.py on the self-hosted
+Windows runner with FACTORY_ANSWER_STORE taken from the repository variable
+${{ vars.FACTORY_ANSWER_STORE }}. Its first step refuses to run when the store
+is not there, so the job never grades the in-tree checks by accident.
+
+The step's shell, run here on 2026-12-11 with the same inputs, four times:
+
+  variable unset:
+    ::error title=No held-out check store::FACTORY_ANSWER_STORE is not set. Set the
+    repository variable to the store's path on this runner (C:\ofx-answer-store\v1
+    on ofx-win-rtx3060); grading the in-tree checks instead is not a score.
+    exit 1
+
+  a path that is not a directory:
+    ::error title=No held-out check store::FACTORY_ANSWER_STORE is set to
+    'C:/Users/cblinde/AppData/Local/Temp/guard/nope', which is not a directory on
+    this runner.
+    exit 1
+
+  a store under the workspace:
+    ::error title=The store is inside the checkout::FACTORY_ANSWER_STORE resolves to
+    /tmp/guard/tree/checks, which is under the checkout /tmp/guard/tree. A check
+    inside the tree a run may edit is not held out.
+    exit 1
+
+  the real store, C:/ofx-answer-store/v1:
+    held-out store: /c/ofx-answer-store/v1
+    exit 0
+
+The last step, which refuses a score that is not graded from the store, was run
+against two synthetic score files: one naming C:/ofx-answer-store/v1 printed
+`score is graded against C:/ofx-answer-store/v1` and exited 0; one naming nothing
+printed
+  ::error title=The score is not from the held-out store::the score file names '',
+  the job asked for 'C:\\ofx-answer-store\\v1'
+and exited 1.
+
+Not measured here: no run of this workflow in GitHub Actions - the steps' shells
+and the two checks were run on this machine, and check-workflows.py accepts the
+file (6 workflows, 1 action, every remote action pinned, every job under a
+deadline). Nothing here says the runner is online when a push arrives.
