@@ -1,0 +1,15 @@
+python3 tools/mutate.py --keep <temp>
+mutate: 3 target(s)
+  killed     gain-doubled             failed
+  killed     gain-ignored             failed
+  killed     one-channel              failed
+mutate: 3 mutant(s), 3 killed, 0 survived, 0 build failed, score 1.000
+exit 0
+
+Every mutant failed at G6, `the contract harness exited 1`. The difference from
+mutation.log is the specification: `contract.scale_param` now names `gain`, so G6
+passes `--set gain=2` - the frame is compared with the source times 2 - and
+`--concurrency-param gain`, which gives two live instances 1.5 and 2.5. Before
+that the harness only rendered at the default gain of 1.0. Measured 2026-12-11 on
+the development machine, Windows, Release; each mutant runs in a detached worktree
+with the mutation committed, and the verdict comes from the factory's gates.
