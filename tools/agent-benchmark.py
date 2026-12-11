@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-3-Clause
-"""Score an agent on the factory's eleven tasks (ai-plugin-factory.md §13).
+"""Score an agent on the factory's twelve tasks (ai-plugin-factory.md §13).
 
 The repository's other checks measure the artifacts an agent produced. This one
 scores the agent loop itself on a fixed task set that is not answered anywhere
