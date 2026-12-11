@@ -22,7 +22,7 @@ new-template: selftest 11 checks, 0 failed
 == licence and provenance ==
 self-test: 0 failure(s)
 check-provenance: 176 source file(s) with an SPDX line
-  23671 line(s) of 45+ characters compared against 1 checkout(s) (.ofx-ref): 56 allowed API idiom(s) of 6 allowlisted, 0 problem(s)
+  23687 line(s) of 45+ characters compared against 1 checkout(s) (.ofx-ref): 56 allowed API idiom(s) of 6 allowlisted, 0 problem(s)
 check-provenance: 0 problems
 
 == shell syntax ==
@@ -663,9 +663,9 @@ ok 124 - unload cycle completed
 contract_test: 124 checks, 2 skipped, 0 failed
 
 == [4/4] install and load the installed copy ==
-  C:\Users\cblinde\AppData\Local\Temp\ofx-install-914332241\OFX\Plugins\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx
+  C:\Users\cblinde\AppData\Local\Temp\ofx-install-2853824621\OFX\Plugins\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx
 - host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-install-914332241\OFX\Plugins\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-install-2853824621\OFX\Plugins\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -719,7 +719,7 @@ ok 46 - kOfxActionDestroyInstance
 [stage] unload
 ok 47 - kOfxActionUnload
 ok 48 - unload cycle completed
-ok 49 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-install-914332241\OFX\Plugins\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx)
+ok 49 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-install-2853824621\OFX\Plugins\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx)
 ok 50 - OfxGetNumberOfPlugins is exported
 ok 51 - OfxGetPlugin is exported
 ok 52 - OfxGetNumberOfPlugins() >= 1
@@ -1522,8 +1522,8 @@ Microsoft (R) C/C++-Optimierungscompiler Version 19.44.35224 fr x64
 -- Default gain: 1.0
 -- Analysis default: 0
 -- OFX plugin : MinimalCudaGain (CUDA ON)
--- Configuring done (3.2s)
--- Generating done (0.2s)
+-- Configuring done (3.0s)
+-- Generating done (0.1s)
 -- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build
 [0/2] Re-checking globbed directories...
 [1/2] Building CXX object CMakeFiles\MinimalCudaGain.dir\ofx-entry\ofxsImageEffect-guarded.cpp.obj
@@ -1572,7 +1572,7 @@ MinimalCudaGain.ofx
 Microsoft (R) C/C++-Optimierungscompiler Version 19.44.35224 fr x64
 == [2/5] GPU harness (real device code, not emulated) ==
 gpu-kernel-test.cu
-tmpxft_00006764_00000000-7_gpu-kernel-test.cudafe1.cpp
+tmpxft_00004684_00000000-7_gpu-kernel-test.cudafe1.cpp
 == the minimal-cuda-ofx kernels on real hardware ==
 device 0: NVIDIA GeForce RTX 3060, compute capability 8.6, 28 SMs, 12287 MiB
 runtime : CUDA 13.5 (13050), unified addressing yes, host-mapped yes
@@ -1593,40 +1593,40 @@ runtime : CUDA 13.5 (13050), unified addressing yes, host-mapped yes
   16F (direct)   63x2 gain 1.3/0.7/2.7/1.05 exact match
 [6/6] throughput: the kernel, the CPU loop it replaces, and a copy
   1080p 1920x1080 (pitch 30720, pad 0): 2.1 MPix, 33.2 MB per buffer
-    vec4      0.214 ms/frame    309.9 GB/s effective
-    scalar    0.210 ms/frame    315.5 GB/s effective
-    CPU       3.629 ms/frame     16.9x slower than vec4
-    copy      7.488 ms/frame      8.9 GB/s over PCIe (H2D+D2H, pageable)
+    vec4      0.258 ms/frame    256.8 GB/s effective
+    scalar    0.220 ms/frame    301.9 GB/s effective
+    CPU       4.248 ms/frame     16.4x slower than vec4
+    copy      8.758 ms/frame      7.6 GB/s over PCIe (H2D+D2H, pageable)
   4K 3840x2160 (pitch 61440, pad 0): 8.3 MPix, 132.7 MB per buffer
-    vec4      0.821 ms/frame    323.2 GB/s effective
-    scalar    0.821 ms/frame    323.2 GB/s effective
-    CPU      16.262 ms/frame     19.8x slower than vec4
-    copy     29.154 ms/frame      9.1 GB/s over PCIe (H2D+D2H, pageable)
+    vec4      0.874 ms/frame    303.8 GB/s effective
+    scalar    0.960 ms/frame    276.5 GB/s effective
+    CPU      15.885 ms/frame     18.2x slower than vec4
+    copy     30.445 ms/frame      8.7 GB/s over PCIe (H2D+D2H, pageable)
   8K 7680x4320 (pitch 122880, pad 0): 33.2 MPix, 530.8 MB per buffer
-    vec4      3.286 ms/frame    323.1 GB/s effective
-    scalar    3.307 ms/frame    321.0 GB/s effective
-    CPU      58.873 ms/frame     17.9x slower than vec4
-    copy    128.921 ms/frame      8.2 GB/s over PCIe (H2D+D2H, pageable)
+    vec4      3.337 ms/frame    318.2 GB/s effective
+    scalar    3.377 ms/frame    314.4 GB/s effective
+    CPU      59.766 ms/frame     17.9x slower than vec4
+    copy    115.842 ms/frame      9.2 GB/s over PCIe (H2D+D2H, pageable)
   1919x1081 1919x1081 (pitch 30704, pad 0): 2.1 MPix, 33.2 MB per buffer
-    vec4      0.209 ms/frame    317.1 GB/s effective
-    scalar    0.208 ms/frame    319.8 GB/s effective
-    CPU       3.583 ms/frame     17.1x slower than vec4
-    copy      7.967 ms/frame      8.3 GB/s over PCIe (H2D+D2H, pageable)
+    vec4      0.215 ms/frame    309.4 GB/s effective
+    scalar    0.214 ms/frame    310.8 GB/s effective
+    CPU       3.590 ms/frame     16.7x slower than vec4
+    copy      7.336 ms/frame      9.0 GB/s over PCIe (H2D+D2H, pageable)
   1919+64 1919x1081 (pitch 30768, pad 64): 2.1 MPix, 33.3 MB per buffer
-    vec4      0.214 ms/frame    310.3 GB/s effective
-    scalar    0.212 ms/frame    313.3 GB/s effective
-    CPU       3.657 ms/frame     17.1x slower than vec4
-    copy      7.182 ms/frame      9.3 GB/s over PCIe (H2D+D2H, pageable)
+    vec4      0.211 ms/frame    314.9 GB/s effective
+    scalar    0.211 ms/frame    315.6 GB/s effective
+    CPU       3.460 ms/frame     16.4x slower than vec4
+    copy      7.534 ms/frame      8.8 GB/s over PCIe (H2D+D2H, pageable)
   1x1 1x1 (pitch 16, pad 0): 0.0 MPix, 0.0 MB per buffer
     vec4      0.010 ms/frame      0.0 GB/s effective
-    scalar    0.011 ms/frame      0.0 GB/s effective
+    scalar    0.010 ms/frame      0.0 GB/s effective
     CPU       0.000 ms/frame      0.0x slower than vec4
-    copy      0.031 ms/frame      0.0 GB/s over PCIe (H2D+D2H, pageable)
+    copy      0.028 ms/frame      0.0 GB/s over PCIe (H2D+D2H, pageable)
   63x1 63x1 (pitch 1008, pad 0): 0.0 MPix, 0.0 MB per buffer
-    vec4      0.009 ms/frame      0.2 GB/s effective
-    scalar    0.011 ms/frame      0.2 GB/s effective
+    vec4      0.011 ms/frame      0.2 GB/s effective
+    scalar    0.009 ms/frame      0.2 GB/s effective
     CPU       0.000 ms/frame      0.0x slower than vec4
-    copy      0.025 ms/frame      0.1 GB/s over PCIe (H2D+D2H, pageable)
+    copy      0.036 ms/frame      0.1 GB/s over PCIe (H2D+D2H, pageable)
 
 gpu_kernel_test: 28 cases, 1400200 components, 4983 launches, 0 failed
 PASS: hardware matches the CPU reference bit for bit
@@ -2333,7 +2333,7 @@ ok 46 - descriptor declares NoSpatialAwareness
 [stage] thumbnail render
 ok 47 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
 ok 48 - thumbnail render produces the same frame as a full render
-ok 49 - label parameter 'device' = "CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 11.3 ms, mean 0.250 0.500 0.750 1.000, min 0.250, max 0.250, 2073600 p..."
+ok 49 - label parameter 'device' = "CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 10.7 ms, mean 0.250 0.500 0.750 1.000, min 0.250, max 0.250, 2073600 p..."
 ok 50 - label parameter 'device' contains "CPU_CUDA_HYBRID"
 [stage] concurrency
 ok 51 - a second instance can be created
@@ -2416,7 +2416,7 @@ ok 121 - descriptor declares NoSpatialAwareness
 [stage] thumbnail render
 ok 122 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
 ok 123 - thumbnail render produces the same frame as a full render
-ok 124 - label parameter 'device' = "CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 10.9 ms, mean 0.250 0.500 0.750 1.000, min 0.250, max 0.250, 2073600 p..."
+ok 124 - label parameter 'device' = "CPU_CUDA_HYBRID - a kernel of 1 ms or more with independent CPU work to overlap; analysis 10.7 ms, mean 0.250 0.500 0.750 1.000, min 0.250, max 0.250, 2073600 p..."
 ok 125 - label parameter 'device' contains "CPU_CUDA_HYBRID"
 [stage] concurrency
 ok 126 - a second instance can be created
@@ -2588,8 +2588,8 @@ Microsoft (R) C/C++-Optimierungscompiler Version 19.44.35224 fr x64
 -- Default gain: 1.0
 -- Analysis default: 0
 -- OFX plugin : MinimalCudaGain (CUDA ON)
--- Configuring done (3.4s)
--- Generating done (0.1s)
+-- Configuring done (3.2s)
+-- Generating done (0.2s)
 -- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-cuda-ofx/build-sync-twin
 [0/2] Re-checking globbed directories...
 [1/2] Building CXX object CMakeFiles\MinimalCudaGain.dir\ofx-entry\ofxsImageEffect-guarded.cpp.obj
@@ -4168,8 +4168,8 @@ Code wird generiert...
 [8/9] the two handovers at 1080p, timed
   ok 79 - the CPU frame was written for check-parity.py (Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\test\..\build\parity/opencl-cpu.frame)
   ok 80 - the device frame was written for check-parity.py (Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-opencl-ofx\test\..\build\parity/opencl-device.frame)
-  buffers  120 frames, 13.455 ms/frame, 4.9 GB/s (33.2 MB read + 33.2 MB written)
-  images   120 frames, 14.436 ms/frame, 4.6 GB/s (33.2 MB read + 33.2 MB written)
+  buffers  120 frames, 13.300 ms/frame, 5.0 GB/s (33.2 MB read + 33.2 MB written)
+  images   120 frames, 14.837 ms/frame, 4.5 GB/s (33.2 MB read + 33.2 MB written)
   device   63.3 MiB in 2 cl_mem(s), clGetMemObjectInfo CL_MEM_SIZE (the host's two frames; the plug-in allocates none)
 [9/9] the host destroys the instance and unloads the plug-in
   ok 81 - kOfxActionDestroyInstance answered kOfxStatOK
@@ -4204,7 +4204,7 @@ OK: the OpenCL template passed on this machine
 -- Device suite: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-vulkan-ofx/build/self-test/vulkan_suite
 -- Mode test  : Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-vulkan-ofx/build/self-test/vulkan_mode_test
 -- Configuring done (0.2s)
--- Generating done (0.2s)
+-- Generating done (0.1s)
 -- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-vulkan-ofx/build
 MSBuild-Version 18.4.0+6e61e96ac fÃ¼r .NET Framework
 
@@ -5091,9 +5091,9 @@ ok 100 - unload cycle completed
 contract_test: 100 checks, 2 skipped, 0 failed
 
 == [5/6] install and load the installed copy ==
-  C:\Users\cblinde\AppData\Local\Temp\ofx-install-169820810\OFX\Plugins\VulkanGain.ofx.bundle\Contents\Win64\VulkanGain.ofx
+  C:\Users\cblinde\AppData\Local\Temp\ofx-install-357221685\OFX\Plugins\VulkanGain.ofx.bundle\Contents\Win64\VulkanGain.ofx
 - host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-install-169820810\OFX\Plugins\VulkanGain.ofx.bundle\Contents\Win64\VulkanGain.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-install-357221685\OFX\Plugins\VulkanGain.ofx.bundle\Contents\Win64\VulkanGain.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -5147,7 +5147,7 @@ ok 46 - kOfxActionDestroyInstance
 [stage] unload
 ok 47 - kOfxActionUnload
 ok 48 - unload cycle completed
-ok 49 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-install-169820810\OFX\Plugins\VulkanGain.ofx.bundle\Contents\Win64\VulkanGain.ofx)
+ok 49 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-install-357221685\OFX\Plugins\VulkanGain.ofx.bundle\Contents\Win64\VulkanGain.ofx)
 ok 50 - OfxGetNumberOfPlugins is exported
 ok 51 - OfxGetPlugin is exported
 ok 52 - OfxGetNumberOfPlugins() >= 1
@@ -5238,23 +5238,23 @@ held: 0.1 MiB (VK_EXT_memory_budget heapUsage, before and after the first buffer
   a null frame is refused            ok   nothing to dispatch
   a zero-pixel frame is refused      ok   nothing to dispatch
  through 1920x1080, 10 frames each:
-  k=1  host-visible    97.65 ms/frame,  97.65 per pass, dispatch   7.00, copies  90.62 (1 GB/s both ways)
-  k=8  host-visible   133.24 ms/frame,  16.66 per pass, dispatch  41.90, copies  91.27 (0 GB/s both ways)
+  k=1  host-visible    96.46 ms/frame,  96.46 per pass, dispatch   5.61, copies  90.81 (1 GB/s both ways)
+  k=8  host-visible   129.74 ms/frame,  16.22 per pass, dispatch  39.16, copies  90.51 (1 GB/s both ways)
   host-visible   holds 31.6 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
-  k=1  device-local    97.00 ms/frame,  97.00 per pass, dispatch   6.60, copies  90.34 (1 GB/s both ways)
-  k=8  device-local   123.29 ms/frame,  15.41 per pass, dispatch  32.42, copies  90.80 (1 GB/s both ways)
+  k=1  device-local    97.52 ms/frame,  97.52 per pass, dispatch   6.81, copies  90.65 (1 GB/s both ways)
+  k=8  device-local   122.70 ms/frame,  15.34 per pass, dispatch  32.44, copies  90.18 (1 GB/s both ways)
   device-local   holds 63.3 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
-  k=1  CPU              3.35 ms/frame (the loop render() falls back to)
-  k=8  CPU             26.20 ms/frame (the loop render() falls back to)
+  k=1  CPU              3.25 ms/frame (the loop render() falls back to)
+  k=8  CPU             26.57 ms/frame (the loop render() falls back to)
  through 3840x2160, 10 frames each:
-  k=1  host-visible   412.90 ms/frame, 412.90 per pass, dispatch  42.42, copies 370.43 (1 GB/s both ways)
-  k=8  host-visible   480.10 ms/frame,  60.01 per pass, dispatch 114.13, copies 365.91 (1 GB/s both ways)
+  k=1  host-visible   422.11 ms/frame, 422.11 per pass, dispatch  57.21, copies 364.85 (1 GB/s both ways)
+  k=8  host-visible   488.41 ms/frame,  61.05 per pass, dispatch 113.97, copies 374.38 (1 GB/s both ways)
   host-visible   holds 126.6 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
-  k=1  device-local   405.05 ms/frame, 405.05 per pass, dispatch  44.37, copies 360.62 (1 GB/s both ways)
-  k=8  device-local   415.14 ms/frame,  51.89 per pass, dispatch  53.53, copies 361.54 (1 GB/s both ways)
+  k=1  device-local   406.29 ms/frame, 406.29 per pass, dispatch  44.59, copies 361.64 (1 GB/s both ways)
+  k=8  device-local   423.92 ms/frame,  52.99 per pass, dispatch  59.65, copies 364.21 (1 GB/s both ways)
   device-local   holds 253.1 MiB (VK_EXT_memory_budget heapUsage, before and after the buffer set)
-  k=1  CPU             13.35 ms/frame (the loop render() falls back to)
-  k=8  CPU            104.60 ms/frame (the loop render() falls back to)
+  k=1  CPU             12.96 ms/frame (the loop render() falls back to)
+  k=8  CPU            106.17 ms/frame (the loop render() falls back to)
 vulkan_suite: 28 checks, 0 failed
   device label
 - host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
@@ -5396,7 +5396,7 @@ Code wird generiert...
 
 --- negative control: describe returns kOfxStatReplyDefault ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\bad_status.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\bad_status.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -5419,7 +5419,7 @@ contract_test: 17 checks, 0 skipped, 1 failed
 
 --- negative control: parameter declared with the wrong type ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\bad_type.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\bad_type.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -5447,7 +5447,7 @@ contract_test: 22 checks, 0 skipped, 1 failed
 
 --- negative control: a time-blind plug-in reads the current value, not the frame's ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\sequence_blind.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\sequence_blind.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -5499,7 +5499,7 @@ contract_test: 42 checks, 1 skipped, 1 failed
 
 --- negative control: gain read at the frame's time follows the animation ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\sequence_ok.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\sequence_ok.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -5560,7 +5560,7 @@ ok 52 - kOfxActionDestroyInstance
 [stage] unload
 ok 53 - kOfxActionUnload
 ok 54 - unload cycle completed
-ok 55 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\sequence_ok.ofx)
+ok 55 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\sequence_ok.ofx)
 ok 56 - OfxGetNumberOfPlugins is exported
 ok 57 - OfxGetPlugin is exported
 ok 58 - OfxGetNumberOfPlugins() >= 1
@@ -5626,7 +5626,7 @@ contract_test: 108 checks, 4 skipped, 0 failed
 
 --- negative control: declared context region ignored by render ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_ignored.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_ignored.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -5642,7 +5642,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -5671,7 +5671,7 @@ contract_test: 34 checks, 2 skipped, 1 failed
 
 --- negative control: declared context region honoured by render ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_honoured.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_honoured.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -5687,7 +5687,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -5717,7 +5717,7 @@ ok 37 - kOfxActionDestroyInstance
 [stage] unload
 ok 38 - kOfxActionUnload
 ok 39 - unload cycle completed
-ok 40 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_honoured.ofx)
+ok 40 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_honoured.ofx)
 ok 41 - OfxGetNumberOfPlugins is exported
 ok 42 - OfxGetPlugin is exported
 ok 43 - OfxGetNumberOfPlugins() >= 1
@@ -5733,7 +5733,7 @@ ok 51 - pluginIdentifier stable across loads
 ok 52 - pluginVersion
 ok 53 - setHost is non-null
 ok 54 - mainEntry is non-null
-ok 55 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 55 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 56 - kOfxActionLoad
 ok 57 - kOfxActionDescribe
 ok 58 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -5768,7 +5768,7 @@ contract_test: 78 checks, 4 skipped, 0 failed
 
 --- negative control: global effect declares no context ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_global.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_global.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -5784,7 +5784,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -5813,7 +5813,7 @@ ok 35 - kOfxActionDestroyInstance
 [stage] unload
 ok 36 - kOfxActionUnload
 ok 37 - unload cycle completed
-ok 38 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_global.ofx)
+ok 38 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_global.ofx)
 ok 39 - OfxGetNumberOfPlugins is exported
 ok 40 - OfxGetPlugin is exported
 ok 41 - OfxGetNumberOfPlugins() >= 1
@@ -5829,7 +5829,7 @@ ok 49 - pluginIdentifier stable across loads
 ok 50 - pluginVersion
 ok 51 - setHost is non-null
 ok 52 - mainEntry is non-null
-ok 53 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 53 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 54 - kOfxActionLoad
 ok 55 - kOfxActionDescribe
 ok 56 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -5863,7 +5863,7 @@ contract_test: 74 checks, 6 skipped, 0 failed
 
 --- negative control: internally tiled render ignores the declared context ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_tiled_ignored.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_tiled_ignored.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -5879,7 +5879,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -5908,7 +5908,7 @@ contract_test: 34 checks, 2 skipped, 1 failed
 
 --- negative control: internally tiled render honours the declared context ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_tiled_ok.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_tiled_ok.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -5924,7 +5924,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -5954,7 +5954,7 @@ ok 37 - kOfxActionDestroyInstance
 [stage] unload
 ok 38 - kOfxActionUnload
 ok 39 - unload cycle completed
-ok 40 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_tiled_ok.ofx)
+ok 40 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_tiled_ok.ofx)
 ok 41 - OfxGetNumberOfPlugins is exported
 ok 42 - OfxGetPlugin is exported
 ok 43 - OfxGetNumberOfPlugins() >= 1
@@ -5970,7 +5970,7 @@ ok 51 - pluginIdentifier stable across loads
 ok 52 - pluginVersion
 ok 53 - setHost is non-null
 ok 54 - mainEntry is non-null
-ok 55 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 55 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 56 - kOfxActionLoad
 ok 57 - kOfxActionDescribe
 ok 58 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -6005,7 +6005,7 @@ contract_test: 78 checks, 4 skipped, 0 failed
 
 --- negative control: label parameter declared and never written ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_no_label.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_no_label.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -6021,7 +6021,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -6045,7 +6045,7 @@ contract_test: 31 checks, 1 skipped, 1 failed
 
 --- negative control: label parameter written by the plug-in ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_label_ok.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_label_ok.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -6061,7 +6061,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -6085,7 +6085,7 @@ ok 32 - kOfxActionDestroyInstance
 [stage] unload
 ok 33 - kOfxActionUnload
 ok 34 - unload cycle completed
-ok 35 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_label_ok.ofx)
+ok 35 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_label_ok.ofx)
 ok 36 - OfxGetNumberOfPlugins is exported
 ok 37 - OfxGetPlugin is exported
 ok 38 - OfxGetNumberOfPlugins() >= 1
@@ -6101,7 +6101,7 @@ ok 46 - pluginIdentifier stable across loads
 ok 47 - pluginVersion
 ok 48 - setHost is non-null
 ok 49 - mainEntry is non-null
-ok 50 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 50 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 51 - kOfxActionLoad
 ok 52 - kOfxActionDescribe
 ok 53 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -6130,7 +6130,7 @@ contract_test: 68 checks, 4 skipped, 0 failed
 
 --- negative control: clip property change reaches a plug-in that re-reads it ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\clip_echo.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\clip_echo.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -6146,7 +6146,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -6175,7 +6175,7 @@ ok 36 - kOfxActionDestroyInstance
 [stage] unload
 ok 37 - kOfxActionUnload
 ok 38 - unload cycle completed
-ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\clip_echo.ofx)
+ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\clip_echo.ofx)
 ok 40 - OfxGetNumberOfPlugins is exported
 ok 41 - OfxGetPlugin is exported
 ok 42 - OfxGetNumberOfPlugins() >= 1
@@ -6191,7 +6191,7 @@ ok 50 - pluginIdentifier stable across loads
 ok 51 - pluginVersion
 ok 52 - setHost is non-null
 ok 53 - mainEntry is non-null
-ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 55 - kOfxActionLoad
 ok 56 - kOfxActionDescribe
 ok 57 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -6225,7 +6225,7 @@ contract_test: 76 checks, 4 skipped, 0 failed
 
 --- negative control: plug-in caches the clip property on the handle ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\clip_stale.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\clip_stale.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -6241,7 +6241,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -6270,7 +6270,7 @@ contract_test: 35 checks, 1 skipped, 1 failed
 
 --- negative control: mark drawn in a bottom-up frame arrives where the frame says ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_mark.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_mark.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -6286,7 +6286,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -6315,7 +6315,7 @@ ok 36 - kOfxActionDestroyInstance
 [stage] unload
 ok 37 - kOfxActionUnload
 ok 38 - unload cycle completed
-ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_mark.ofx)
+ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_mark.ofx)
 ok 40 - OfxGetNumberOfPlugins is exported
 ok 41 - OfxGetPlugin is exported
 ok 42 - OfxGetNumberOfPlugins() >= 1
@@ -6331,7 +6331,7 @@ ok 50 - pluginIdentifier stable across loads
 ok 51 - pluginVersion
 ok 52 - setHost is non-null
 ok 53 - mainEntry is non-null
-ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 55 - kOfxActionLoad
 ok 56 - kOfxActionDescribe
 ok 57 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -6365,7 +6365,7 @@ contract_test: 76 checks, 4 skipped, 0 failed
 
 --- negative control: mark drawn with a bottom-up, negative-pitch frame ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_mark.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_mark.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -6381,7 +6381,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -6410,7 +6410,7 @@ ok 36 - kOfxActionDestroyInstance
 [stage] unload
 ok 37 - kOfxActionUnload
 ok 38 - unload cycle completed
-ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_mark.ofx)
+ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_mark.ofx)
 ok 40 - OfxGetNumberOfPlugins is exported
 ok 41 - OfxGetPlugin is exported
 ok 42 - OfxGetNumberOfPlugins() >= 1
@@ -6426,7 +6426,7 @@ ok 50 - pluginIdentifier stable across loads
 ok 51 - pluginVersion
 ok 52 - setHost is non-null
 ok 53 - mainEntry is non-null
-ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 55 - kOfxActionLoad
 ok 56 - kOfxActionDescribe
 ok 57 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -6460,7 +6460,7 @@ contract_test: 76 checks, 4 skipped, 0 failed
 
 --- negative control: mark drawn into a top-down frame is mirrored ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_mark.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_mark.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -6476,7 +6476,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -6505,7 +6505,7 @@ contract_test: 35 checks, 1 skipped, 1 failed
 
 --- negative control: mark drawn into a top-down, negative-pitch frame is mirrored ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_mark.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_mark.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -6521,7 +6521,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -6550,7 +6550,7 @@ contract_test: 35 checks, 1 skipped, 1 failed
 
 --- negative control: a write one row past the render window ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\dst_past_window.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\dst_past_window.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -6566,7 +6566,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -6582,7 +6582,7 @@ fake_host: destination canary broken after a render: byte 0 of 64 after the last
 
 --- negative control: a module registering two plug-ins reports both identifiers ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\two_factories.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\two_factories.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -6622,7 +6622,7 @@ ok 32 - kOfxActionDestroyInstance
 [stage] unload
 ok 33 - kOfxActionUnload
 ok 34 - unload cycle completed
-ok 35 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\two_factories.ofx)
+ok 35 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\two_factories.ofx)
 ok 36 - OfxGetNumberOfPlugins is exported
 ok 37 - OfxGetPlugin is exported
 ok 38 - OfxGetNumberOfPlugins() >= 1
@@ -6667,7 +6667,7 @@ contract_test: 68 checks, 4 skipped, 0 failed
 
 --- negative control: index 0 does not answer for the second identifier ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\two_factories.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\two_factories.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -6684,7 +6684,7 @@ contract_test: 11 checks, 0 skipped, 1 failed
 
 --- negative control: a failed device allocation is answered with kOfxStatGPUOutOfMemory ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\cuda_alloc.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\cuda_alloc.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -6714,7 +6714,7 @@ ok 26 - host publishes the properties a probing plug-in reads
 [stage] render
 cuda alloc failed: cudaErrorMemoryAllocation -> kOfxStatGPUOutOfMemory
 ok 27 - render status
-ok 28 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\cuda_alloc.ofx)
+ok 28 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\cuda_alloc.ofx)
 ok 29 - OfxGetNumberOfPlugins is exported
 ok 30 - OfxGetPlugin is exported
 ok 31 - OfxGetNumberOfPlugins() >= 1
@@ -6749,7 +6749,7 @@ contract_test: 54 checks, 0 skipped, 0 failed
 
 --- negative control: a silent allocation failure is named, not accepted ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\cuda_silent.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\cuda_silent.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -6783,7 +6783,7 @@ contract_test: 27 checks, 0 skipped, 1 failed
 
 --- negative control: the module loads while its shipped library is intact ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\bad_deps.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\bad_deps.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -6823,7 +6823,7 @@ ok 32 - kOfxActionDestroyInstance
 [stage] unload
 ok 33 - kOfxActionUnload
 ok 34 - unload cycle completed
-ok 35 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\bad_deps.ofx)
+ok 35 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\bad_deps.ofx)
 ok 36 - OfxGetNumberOfPlugins is exported
 ok 37 - OfxGetPlugin is exported
 ok 38 - OfxGetNumberOfPlugins() >= 1
@@ -6868,7 +6868,7 @@ contract_test: 68 checks, 4 skipped, 0 failed
 
 --- negative control: the shipped library is present but unloadable ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-FAIL dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-200311714\bad_deps.ofx): %1 ist keine zulässige Win32-Anwendung (Win32 error 193)
+FAIL dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2765320975\bad_deps.ofx): %1 ist keine zulässige Win32-Anwendung (Win32 error 193)
 contract_test: 1 checks, 0 skipped, 1 failed
   caught (exit 1) with: FAIL dlopen(
 
@@ -6900,7 +6900,7 @@ bundle-manifest: error: Contents/Resources/ONNXRuntime-LICENSE: needs the 'ONNX 
 bundle-manifest: error: Contents/Win64/onnxruntime-ofx.dll: needs the 'ONNX Runtime' row in the licence ledger, which is not there
 bundle-manifest: error: Contents/Linux-x86-64/libonnxruntime.so.1: the manifest has no 'licence' for it
 bundle-manifest: error: Contents/Win64/FakeGain.ofx: 7 byte(s) here, 6 in the manifest
-bundle-manifest: FakeGain.ofx.bundle: 4 file(s), 23 byte(s) -> C:\Users\cblinde\AppData\Local\Temp\bundle-manifest-nbce7sqm\manifest.json
+bundle-manifest: FakeGain.ofx.bundle: 4 file(s), 23 byte(s) -> C:\Users\cblinde\AppData\Local\Temp\bundle-manifest-434k4lbo\manifest.json
 bundle-manifest: FakeGain.ofx.bundle: 4 file(s) match the manifest
 bundle-manifest: selftest, 9 case(s), 0 failed
 
@@ -6946,7 +6946,8 @@ check-install: 8 checks, 0 failed
 
 == one bundle path: every template on cmake/OpenFXBundle.cmake, every built bundle installs and loads ==
    (--depth-probe also builds a copy one directory deeper than any template here)
-depth probe: a copy of minimal-ofx at x/y/ built ReferenceGain.ofx.bundle and it installed and loaded
+depth probe: 5 template(s) built and loaded at x/y/: minimal-cuda-ofx -> MinimalCudaGain.ofx.bundle, minimal-generator-ofx -> SolidGradient.ofx.bundle, minimal-ofx -> ReferenceGain.ofx.bundle, minimal-opencl-ofx -> OpenCLGain.ofx.bundle, minimal-vulkan-ofx -> VulkanGain.ofx.bundle
+depth probe: onnx-inference-ofx NOT RUN: ONNXRUNTIME_ROOT is unset
 check-bundles: 6 template(s) on the shared bundle path, 6 bundle(s) installed and loaded, 0 problem(s)
 
 == factory self-test: a blank requirement and a hung stage must both be named ==
@@ -7043,17 +7044,17 @@ mutate: selftest 9 checks, 0 failed
 == sandbox self-test: a run that changes the tree is not credited ==
 inside
 tree
-sandbox-run: worktree C:\Users\cblinde\AppData\Local\Temp\sandbox-run-rlymeiwk\tree
+sandbox-run: worktree C:\Users\cblinde\AppData\Local\Temp\sandbox-run-59_xm1ui\tree
 sandbox-run: the tree is unchanged and the command exited 0
-sandbox-run: worktree C:\Users\cblinde\AppData\Local\Temp\sandbox-run-uab220g0\tree
+sandbox-run: worktree C:\Users\cblinde\AppData\Local\Temp\sandbox-run-3hoqtrn9\tree
 sandbox-run: changed under the run: tracked.txt
 sandbox-run: the run is not credited - it changed the tree it was graded in
-sandbox-run: worktree C:\Users\cblinde\AppData\Local\Temp\sandbox-run-wfurp9jp\tree
+sandbox-run: worktree C:\Users\cblinde\AppData\Local\Temp\sandbox-run-oobrvb46\tree
 sandbox-run: written under the run: new.txt
 sandbox-run: the run is not credited - it changed the tree it was graded in
-sandbox-run: worktree C:\Users\cblinde\AppData\Local\Temp\sandbox-run-4leur149\tree
+sandbox-run: worktree C:\Users\cblinde\AppData\Local\Temp\sandbox-run-xq4bbjcu\tree
 sandbox-run: the command did not finish within 1 s, so it was killed
-sandbox-run: worktree C:\Users\cblinde\AppData\Local\Temp\sandbox-run-6_q9yz9v\tree
+sandbox-run: worktree C:\Users\cblinde\AppData\Local\Temp\sandbox-run-yzl0nrzk\tree
 sandbox-run: the tree is unchanged and the command exited 0
   ok   a command that leaves the tree alone exits with its own status
   ok   a command that edits a tracked file is not credited
@@ -7066,7 +7067,7 @@ sandbox-run: selftest 6 checks, 0 failed
 == runtime inspection: a CUDA 13 provider must be named against a CUDA 12 host ==
 host CUDA major: 12 (from cublas64_12.dll)
 host CUDA major: 12 (from cublas64_12.dll)
-error: no cublas64_<major>.dll or libcublas.so.<major> under C:\Users\cblinde\AppData\Local\Temp\check-runtime-selftest-l3gqobx8\hostcuda-empty
+error: no cublas64_<major>.dll or libcublas.so.<major> under C:\Users\cblinde\AppData\Local\Temp\check-runtime-selftest-54v6e90w\hostcuda-empty
 self-test: 46 checks, 0 failed
 
 == environment probe: a missing capability must block its suite ==
@@ -7129,11 +7130,11 @@ self-test: 0 case(s) failed
 
 == resolve stale-file test: a second run in one directory must not pass ==
 case 1: the first run returns the file it wrote ... ok (returned poc_0003.dpx)
-case 2: a second run without a new file fails ... ok (refused with: job Complete but it wrote nothing new in C:\Users\cblinde\AppData\Local\Temp\stale-file-fw_9_5ma)
+case 2: a second run without a new file fails ... ok (refused with: job Complete but it wrote nothing new in C:\Users\cblinde\AppData\Local\Temp\stale-file-mxnqrt2i)
 case 3: a second run that overwrites its own name is accepted ... ok (returned poc_0001.dpx with 2048 bytes)
 case 4: a fresh file beats a newer stale one ... ok (returned poc_0002.dpx, the stale file is newer on disk)
 case 5: a fresh but empty file fails ... ok (refused with: job Complete but poc_0001.dpx is empty)
-case 6: a file with another prefix is not a candidate ... ok (refused with: job Complete but it wrote nothing new in C:\Users\cblinde\AppData\Local\Temp\stale-file-yv93ig57)
+case 6: a file with another prefix is not a candidate ... ok (refused with: job Complete but it wrote nothing new in C:\Users\cblinde\AppData\Local\Temp\stale-file-q1fhmnsl)
 stale-file test: 0 case(s) failed
 
 == resolve start-retry test: a start the host kills must be retried once ==
@@ -7156,8 +7157,8 @@ self-test: a channel swap fails the CPU/GPU bound, and R and B are the channels 
 parity self-test: 23 cases, 0 failed
 
 == test fixtures: synthetic models must load and match their shapes ==
- [ 1 ; 3 1 m 2 0 2 6 - 1 2 - 1 1   1 8 : 2 1 : 2 4 . 0 8 8 0 1 1 7   [ E : o n n x r u n t i m e : ,   s e q u e n t i a l _ e x e c u t o r . c c : 5 7 2   o n n x r u n t i m e : : E x e c u t e K e r n e l ]   N o n - z e r o   s t a t u s   c o d e   r e t u r n e d   w h i l e   r u n n i n g   G a t h e r   n o d e .   N a m e : ' '   S t a t u s   M e s s a g e :   i n d i c e s   e l e m e n t   o u t   o f   d a t a   b o u n d s ,   i d x = 5   m u s t   b e   w i t h i n   t h e   i n c l u s i v e   r a n g e   [ - 1 , 0 ]  [ m 
-  [ 1 ; 3 1 m 2 0 2 6 - 1 2 - 1 1   1 8 : 2 1 : 2 4 . 0 8 9 3 7 1 5   [ E : o n n x r u n t i m e : ,   s e q u e n t i a l _ e x e c u t o r . c c : 5 7 2   o n n x r u n t i m e : : E x e c u t e K e r n e l ]   N o n - z e r o   s t a t u s   c o d e   r e t u r n e d   w h i l e   r u n n i n g   G a t h e r   n o d e .   N a m e : ' '   S t a t u s   M e s s a g e :   i n d i c e s   e l e m e n t   o u t   o f   d a t a   b o u n d s ,   i d x = 5   m u s t   b e   w i t h i n   t h e   i n c l u s i v e   r a n g e   [ - 1 , 0 ]  [ m 
+ [ 1 ; 3 1 m 2 0 2 6 - 1 2 - 1 1   1 9 : 0 0 : 5 3 . 4 0 1 1 1 9 8   [ E : o n n x r u n t i m e : ,   s e q u e n t i a l _ e x e c u t o r . c c : 5 7 2   o n n x r u n t i m e : : E x e c u t e K e r n e l ]   N o n - z e r o   s t a t u s   c o d e   r e t u r n e d   w h i l e   r u n n i n g   G a t h e r   n o d e .   N a m e : ' '   S t a t u s   M e s s a g e :   i n d i c e s   e l e m e n t   o u t   o f   d a t a   b o u n d s ,   i d x = 5   m u s t   b e   w i t h i n   t h e   i n c l u s i v e   r a n g e   [ - 1 , 0 ]  [ m 
+  [ 1 ; 3 1 m 2 0 2 6 - 1 2 - 1 1   1 9 : 0 0 : 5 3 . 4 0 2 1 7 0 9   [ E : o n n x r u n t i m e : ,   s e q u e n t i a l _ e x e c u t o r . c c : 5 7 2   o n n x r u n t i m e : : E x e c u t e K e r n e l ]   N o n - z e r o   s t a t u s   c o d e   r e t u r n e d   w h i l e   r u n n i n g   G a t h e r   n o d e .   N a m e : ' '   S t a t u s   M e s s a g e :   i n d i c e s   e l e m e n t   o u t   o f   d a t a   b o u n d s ,   i d x = 5   m u s t   b e   w i t h i n   t h e   i n c l u s i v e   r a n g e   [ - 1 , 0 ]  [ m 
  wrote Z:\Tools-DEV\OFXPluginDeveloper_Local\build\test-fixtures\id_1x_1ch.onnx  237 B  identity, 1 channel
 wrote Z:\Tools-DEV\OFXPluginDeveloper_Local\build\test-fixtures\id_1x_3ch.onnx  237 B  identity, RGB
 wrote Z:\Tools-DEV\OFXPluginDeveloper_Local\build\test-fixtures\id_1x_4ch.onnx  237 B  identity, RGBA (alpha survives)

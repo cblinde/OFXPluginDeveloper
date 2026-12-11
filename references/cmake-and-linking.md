@@ -401,8 +401,10 @@ directory until it sees `cmake/OpenFXBundle.cmake`, and `-DOFX_BUNDLE_MODULE=<pa
 overrides the search; when neither works the configure stops with a message naming
 both. No template carries an absolute path or an assumed depth, so an emitted or
 copied template works wherever it is written. `tools/check-bundles.py --depth-probe`
-proves it: it copies one template to `x/y/<name>`, one directory deeper than any
-template here, builds it there, and installs and load-checks the bundle
+proves it for every delivered template: it copies each one to `x/y/<name>`, one
+directory deeper than any template here, builds it there, and installs and
+load-checks its bundle. ONNX is built too when `ONNXRUNTIME_ROOT` is set, and is
+named `NOT RUN` when it is not
 ([`bundle-depth.log`](../evidence/2026-12-11-bundle/bundle-depth.log)).
 
 1. Emit it from a spec: `python3 tools/new-template.py --spec tools/template-specs/saturate-ofx.json --out plugins/<youreffect>` writes the reference template's

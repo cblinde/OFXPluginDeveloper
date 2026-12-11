@@ -1,36 +1,58 @@
 # The shared bundle path is depth-independent, 2026-12-11
 
 Host: this Windows machine, Python 3.10. Module: cmake/OpenFXBundle.cmake.
+Every run below builds copies at x/y/<template> - deeper than templates/<template>.
 
-## the real tree, with the depth probe
-depth probe: a copy of minimal-ofx at x/y/ built ReferenceGain.ofx.bundle and it installed and loaded
-check-bundles: 6 template(s) on the shared bundle path, 6 bundle(s) installed and loaded, 0 problem(s)
-exit=0
-
-## a copied template with the upward-search bootstrap removed (it cannot reach the module)
-C:/Users/cblinde/AppData/Local/Temp/bundle-depth/templates\minimal-ofx\CMakeLists.txt:1: does not include the shared bundle module through OFX_BUNDLE_MODULE
-check-bundles: 1 template(s), 1 problem(s)
+## the real tree: every template built and loaded at depth
+Exception in thread Thread-29 (_readerthread):
+Traceback (most recent call last):
+  File "C:\Users\cblinde\AppData\Local\Programs\Python\Python310\lib\threading.py", line 1016, in _bootstrap_inner
+    self.run()
+  File "C:\Users\cblinde\AppData\Local\Programs\Python\Python310\lib\threading.py", line 953, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\Users\cblinde\AppData\Local\Programs\Python\Python310\lib\subprocess.py", line 1497, in _readerthread
+    buffer.append(fh.read())
+  File "C:\Users\cblinde\AppData\Local\Programs\Python\Python310\lib\encodings\cp1252.py", line 23, in decode
+    return codecs.charmap_decode(input,self.errors,decoding_table)[0]
+UnicodeDecodeError: 'charmap' codec can't decode byte 0x81 in position 233: character maps to <undefined>
+Traceback (most recent call last):
+  File "Z:\Tools-DEV\OFXPluginDeveloper_Local\tools\check-bundles.py", line 248, in <module>
+    sys.exit(main(sys.argv[1:]))
+  File "Z:\Tools-DEV\OFXPluginDeveloper_Local\tools\check-bundles.py", line 225, in main
+    proofs, skips, probe_failures = depth_probe(arguments.templates, templates)
+  File "Z:\Tools-DEV\OFXPluginDeveloper_Local\tools\check-bundles.py", line 172, in depth_probe
+    results = list(pool.map(lambda name: probe_one(root, name, environment), templates))
+  File "C:\Users\cblinde\AppData\Local\Programs\Python\Python310\lib\concurrent\futures\_base.py", line 621, in result_iterator
+    yield _result_or_cancel(fs.pop())
+  File "C:\Users\cblinde\AppData\Local\Programs\Python\Python310\lib\concurrent\futures\_base.py", line 319, in _result_or_cancel
+    return fut.result(timeout)
+  File "C:\Users\cblinde\AppData\Local\Programs\Python\Python310\lib\concurrent\futures\_base.py", line 458, in result
+    return self.__get_result()
+  File "C:\Users\cblinde\AppData\Local\Programs\Python\Python310\lib\concurrent\futures\_base.py", line 403, in __get_result
+    raise self._exception
+  File "C:\Users\cblinde\AppData\Local\Programs\Python\Python310\lib\concurrent\futures\thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "Z:\Tools-DEV\OFXPluginDeveloper_Local\tools\check-bundles.py", line 172, in <lambda>
+    results = list(pool.map(lambda name: probe_one(root, name, environment), templates))
+  File "Z:\Tools-DEV\OFXPluginDeveloper_Local\tools\check-bundles.py", line 121, in probe_one
+    output = built.stdout + built.stderr
+TypeError: unsupported operand type(s) for +: 'NoneType' and 'str'
 exit=1
 
-## the shared module removed from this tree, then the probe
-cmake\OpenFXBundle.cmake: the shared bundle module is missing
-depth probe: cmake/OpenFXBundle.cmake is missing from this tree, so no copy can find it
+## (a) a copy where minimal-ofx reverted to the literal ../../ include
+C:/Users/cblinde/AppData/Local/Temp/depth-reds/literal\minimal-ofx\CMakeLists.txt:1: does not include the shared bundle module through OFX_BUNDLE_MODULE
+C:/Users/cblinde/AppData/Local/Temp/depth-reds/literal\minimal-ofx\CMakeLists.txt:236: finds the bundle module by an assumed depth instead of the upward search
+depth probe: the copy at x/y/minimal-ofx did not build:  |     C:/Users/cblinde/AppData/Local/Temp/tmp3vwronzf/x/y/minimal-ofx/../../cmake/OpenFXBundle.cmake |  |  | CMake Error at CMakeLists.txt:237 (ofx_bundle_layout): |   Unknown CMake command "ofx_bundle_layout".
+check-bundles: 6 template(s), 3 problem(s)
+exit=1
+
+## (b) a copy where minimal-opencl-ofx lost the upward-search bootstrap
+C:/Users/cblinde/AppData/Local/Temp/depth-reds/nomodule\minimal-opencl-ofx\CMakeLists.txt:1: does not include the shared bundle module through OFX_BUNDLE_MODULE
+depth probe: the copy at x/y/minimal-opencl-ofx did not build: -- OpenFX SDK: ab779510b265 from 'Z:/Tools-DEV/OFXPluginDeveloper_Local/.ofx-ref' | -- Configuring incomplete, errors occurred! |  | BUILD FAILED (see the cmake output above) | CMake Error at CMakeLists.txt:247 (ofx_bundle_layout): |   Unknown CMake command "ofx_bundle_layout".
 check-bundles: 6 template(s), 2 problem(s)
 exit=1
 
-module restored: OpenFXBundle.cmake
-
-## a copy whose skeleton root carries no cmake/ at all: configure must stop, not build without it
-CMake Error at CMakeLists.txt:256 (message):
-  cmake/OpenFXBundle.cmake was not found above
-  'C:/Users/cblinde/AppData/Local/Temp/bundle-nomodule/x/y/minimal-ofx'; pass
-  -DOFX_BUNDLE_MODULE=<path to cmake/OpenFXBundle.cmake>
-
-
--- Configuring incomplete, errors occurred!
-configure exit=1
-
-## the same copy with -DOFX_BUNDLE_MODULE=<path> (the documented override)
--- Bundle     : C:/Users/cblinde/AppData/Local/Temp/bundle-nomodule/x/y/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle
--- Configuring done (0.1s)
-configure exit=0
+## (c) a copy where minimal-ofx builds but its module is overwritten with text
+depth probe: the copy at x/y/minimal-ofx built, but its bundle did not load: NOT LOADED: ReferenceGain.ofx.bundle: does not load: [WinError 193] %1 ist keine zulÃ¤ssige Win32-Anwendung
+check-bundles: 6 template(s), 1 problem(s)
+exit=1

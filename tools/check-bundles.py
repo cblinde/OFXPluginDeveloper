@@ -35,6 +35,7 @@ Exit status: 0 every template is on the shared path and every bundle loads,
 """
 
 import argparse
+import concurrent.futures
 import glob
 import os
 import shutil
@@ -44,7 +45,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INSTALL_TOOL = os.path.join(ROOT, "tools", "ofx-install.py")
-PROBE_TEMPLATE = "minimal-ofx"
+
 
 REQUIRED = (
     ('include("${OFX_BUNDLE_MODULE}")',
@@ -93,61 +94,95 @@ def load_bundle(bundle, folder):
     """Install the bundle into `folder` and run the did-it-load check."""
     installed = subprocess.run(
         [sys.executable, INSTALL_TOOL, "install", bundle, "--into", folder],
-        capture_output=True, text=True)
+        capture_output=True, text=True, errors="replace")
     if installed.returncode != 0:
-        return (installed.stdout + installed.stderr).strip() or "install refused"
+        return ((installed.stdout or "") + (installed.stderr or "")).strip() or "install refused"
     checked = subprocess.run(
         [sys.executable, INSTALL_TOOL, "check", "--into", folder],
-        capture_output=True, text=True)
-    return None if checked.returncode == 0 else (checked.stdout + checked.stderr).strip()
+        capture_output=True, text=True, errors="replace")
+    return None if checked.returncode == 0 else ((checked.stdout or "") + (checked.stderr or "")).strip()
 
 
-def depth_probe(template):
-    """Build a copy of `template` three directories deeper and load its bundle.
+def probe_one(root, template, environment):
+    """Build the copy of `template` at x/y/<name> and load its bundle.
 
-    The skeleton root holds a copy of `cmake/` and the template at x/y/<name>,
-    which is one directory deeper than any template in this repository. The build
-    scripts reach the artifact check with `..\\..\\testkit`, so a copy of testkit/
-    sits where that path expects it - the probe tests the depth of the bundle
-    module, not a broken script. Configure, build, install and load all have to
-    work there for the shared module to be depth-independent.
-    Returns (what was proved, None) or (None, the reason it failed).
+    Returns (name, bundle, None) on success, (name, None, reason) on a failure,
+    (name, None, ("skip", reason)) when the template needs a toolchain this
+    machine does not have - the same NOT RUN the suite reports, not a pass.
+    """
+    if template == "onnx-inference-ofx" and not environment.get("ONNXRUNTIME_ROOT"):
+        return template, None, ("skip", "NOT RUN: ONNXRUNTIME_ROOT is unset")
+    destination = os.path.join(root, "x", "y", template)
+    if os.name == "nt":
+        command = [os.environ.get("COMSPEC", "cmd.exe"), "/c",
+                   os.path.join(destination, "build.bat"), "Release"]
+    else:
+        command = [os.path.join(destination, "build.sh")]
+    # errors="replace": a compiler writing a Windows code page into stderr is not
+    # a reason to crash the probe instead of reporting the build.
+    try:
+        built = subprocess.run(command, cwd=destination, env=environment,
+                               capture_output=True, text=True, errors="replace", timeout=1800)
+    except subprocess.TimeoutExpired:
+        return template, None, "the copy at x/y/%s did not finish in 1800 s" % template
+    output = (built.stdout or "") + (built.stderr or "")
+    if built.returncode != 0:
+        tail = output.strip().splitlines()[-6:]
+        return template, None, "the copy at x/y/%s did not build: %s" % (
+            template, " | ".join(tail))
+    bundles = glob.glob(os.path.join(destination, "build", "bundle", "*.ofx.bundle"))
+    if not bundles:
+        return template, None, "the copy at x/y/%s built no bundle" % template
+    with tempfile.TemporaryDirectory() as plugins:
+        reason = load_bundle(bundles[0], plugins)
+    if reason:
+        return template, None, "the copy at x/y/%s built, but its bundle did not load: %s" % (
+            template, reason)
+    return template, os.path.basename(bundles[0]), None
+
+
+def depth_probe(templates_dir, templates):
+    """Build a copy of every template at a depth no template here has, and load it.
+
+    One skeleton root serves all of them: a copy of `cmake/` at its root, a copy
+    of `testkit/` where `..\\..\\testkit` expects it, and every template at
+    x/y/<name> - deeper than templates/<name>, so the upward search is the only
+    thing that can find the module. The builds run in parallel because each is a
+    full compile; the probe is what makes the text rule a first line and not the
+    only line.
+
+    `templates_dir` is where the copies come from: the real tree, or a mutated
+    copy that `--templates` names, so a refusal can be measured the same way.
+
+    Returns (proofs, skips, failures).
     """
     module = os.path.join(ROOT, "cmake", "OpenFXBundle.cmake")
     if not os.path.isfile(module):
-        return None, "cmake/OpenFXBundle.cmake is missing from this tree, so no copy can find it"
+        return [], [], ["cmake/OpenFXBundle.cmake is missing from this tree, so no copy can find it"]
+    proofs, skips, failures = [], [], []
     with tempfile.TemporaryDirectory() as root:
         shutil.copytree(os.path.join(ROOT, "cmake"), os.path.join(root, "cmake"))
-        destination = os.path.join(root, "x", "y", template)
-        os.makedirs(os.path.dirname(destination), exist_ok=True)
         shutil.copytree(os.path.join(ROOT, "testkit"), os.path.join(root, "x", "testkit"),
                         ignore=shutil.ignore_patterns("build", "__pycache__", "official-host"))
-        shutil.copytree(os.path.join(ROOT, "templates", template), destination,
-                        ignore=shutil.ignore_patterns("build"))
+        for template in templates:
+            shutil.copytree(os.path.join(templates_dir, template),
+                            os.path.join(root, "x", "y", template),
+                            ignore=shutil.ignore_patterns("build"))
         environment = dict(os.environ)
         source = environment.get("OFX_SOURCE_DIR") or os.path.join(ROOT, ".ofx-ref")
         if os.path.isdir(source):
             environment["OFX_SOURCE_DIR"] = source
-        if os.name == "nt":
-            command = [os.environ.get("COMSPEC", "cmd.exe"), "/c",
-                       os.path.join(destination, "build.bat"), "Release"]
+        workers = min(3, len(templates)) or 1
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(lambda name: probe_one(root, name, environment), templates))
+    for name, bundle, reason in results:
+        if isinstance(reason, tuple):
+            skips.append("%s %s" % (name, reason[1]))
+        elif reason:
+            failures.append("depth probe: " + reason)
         else:
-            command = [os.path.join(destination, "build.sh")]
-        built = subprocess.run(command, cwd=destination, env=environment,
-                               capture_output=True, text=True)
-        if built.returncode != 0:
-            tail = (built.stdout + built.stderr).strip().splitlines()[-6:]
-            return None, "the copy at x/y/%s did not build: %s" % (
-                template, " | ".join(tail))
-        bundles = glob.glob(os.path.join(destination, "build", "bundle", "*.ofx.bundle"))
-        if not bundles:
-            return None, "the copy at x/y/%s built no bundle" % template
-        with tempfile.TemporaryDirectory() as plugins:
-            reason = load_bundle(bundles[0], plugins)
-        if reason:
-            return None, reason
-        return ("a copy of %s at x/y/ built %s and it installed and loaded"
-                % (template, os.path.basename(bundles[0]))), None
+            proofs.append("%s -> %s" % (name, bundle))
+    return proofs, skips, failures
 
 
 def main(argv):
@@ -190,19 +225,21 @@ def main(argv):
                 else:
                     loaded += 1
 
-    proof = None
+    proofs, skips, probe_failures = [], [], []
     if arguments.depth_probe:
-        proof, reason = depth_probe(PROBE_TEMPLATE)
-        if reason:
-            problems.append("depth probe: " + reason)
+        proofs, skips, probe_failures = depth_probe(arguments.templates, templates)
+        problems.extend(probe_failures)
 
     for problem in problems:
         print(problem)
     if problems:
         print(f"check-bundles: {len(templates)} template(s), {len(problems)} problem(s)")
         return 1
-    if proof:
-        print(f"depth probe: {proof}")
+    if proofs:
+        print(f"depth probe: {len(proofs)} template(s) built and loaded at x/y/: "
+              + ", ".join(proofs))
+    for skip in skips:
+        print(f"depth probe: {skip}")
     if arguments.no_load:
         print(f"check-bundles: {len(templates)} template(s) on the shared bundle path, "
               f"0 problem(s); load pass skipped")

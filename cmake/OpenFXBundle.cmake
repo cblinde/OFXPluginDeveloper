@@ -24,8 +24,9 @@
 # plugins/<name>, or a copy two directories deeper all read this one file.
 # -DOFX_BUNDLE_MODULE=<path> overrides the search, and when neither works the
 # configure stops with a message naming both. tools/check-bundles.py refuses a
-# template that writes the layout itself, and --depth-probe builds a copy one
-# directory deeper than any template here and loads its bundle.
+# template that writes the layout itself, and --depth-probe copies every template
+# to a directory depth no template here has, builds each copy and installs and
+# load-checks each bundle (ONNX is named NOT RUN without ONNXRUNTIME_ROOT).
 
 function(ofx_bundle_arch out_var)
   if(WIN32)

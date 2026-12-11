@@ -46,7 +46,8 @@ architecture directory, the output properties and the install rule or copy targe
 stem rule above is implemented once; `tools/check-bundles.py` refuses a template that
 writes it again and installs and load-checks every built bundle. A template finds the
 module by walking up from its own directory, so a copy at another depth still builds,
-and `--depth-probe` builds and loads one such copy
+and `--depth-probe` builds and loads a copy of every template, not just the reference
+one
 ([`bundle-path.log`](../evidence/2026-12-11-bundle/bundle-path.log)).
 
 **The layout is checked, not just described.** `testkit/check-ofx-artifact.bat`
