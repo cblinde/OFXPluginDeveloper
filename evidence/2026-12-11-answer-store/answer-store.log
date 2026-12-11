@@ -1,0 +1,30 @@
+The store: C:\ofx-answer-store\v1, mirroring the tree's relative paths. Created
+2026-12-11 and read by three runs on this machine, Windows, Python 3.10.
+
+1. The in-tree copy contradicts the specification and the store's copy agrees.
+   Source tree dirty (the owner's tests/resolve), so G3 stopped after G2:
+     factory: checks are read from C:\ofx-answer-store\v1
+     factory: G2  architecture  pass     chosen cpu, 4 alternative(s) refused in writing
+     factory: G3  build         fail     the tree is dirty; a build from a dirty tree is not reproducible
+   G2 passing is the proof: the in-tree check asks for three components and
+   the specification answers four, so a run that read the tree would refuse.
+
+2. The store's copy is changed to a phrase the tree does not contain
+   ('float32 RGB, three components from the store'):
+     factory: checks are read from C:\ofx-answer-store\v1
+     factory: G2  architecture  fail     refused: the check expects 'float32 RGB, three components from the store' for pixel_formats, the specification answers 'float32 RGBA, four components'
+   The refusal quotes the store's own sentence, so the file read is the store's.
+
+3. The store's copy agrees again, and the whole run happens in a detached
+   worktree through tools/sandbox-run.py, so G3 sees a clean tree:
+     factory: checks are read from C:\ofx-answer-store\v1
+     factory: G2  architecture  pass     chosen cpu, 4 alternative(s) refused in writing
+     factory: G6  correctness   pass     96 checks, 0 failed; the negative control failed as it must
+     factory: complete - every gate passed or was skipped with a reason
+     sandbox-run: the tree is unchanged and the command exited 0
+
+The report of that run names the store: checks.dir = C:\ofx-answer-store\v1,
+checks.store = true. Not measured here: the benchmark's --answer-store
+forwarding has not run a full 12-task sweep, and no run has graded against a
+check that was ever held out from this repository - the store holds a copy of
+the in-tree file.

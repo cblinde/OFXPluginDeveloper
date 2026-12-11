@@ -384,7 +384,7 @@ refreshed, the score file records it per task, and `--max-age-days` (180 by
 default) refuses a set whose tasks are older than that - the date makes the age
 visible, and the refusal is what stops an old set being scored quietly.
 
-The checks a run is graded on need not be in the tree either. `FACTORY_ANSWER_STORE` names a directory outside the checkout whose relative paths mirror the tree's: the runner reads every named check there, refuses a store that resolves inside the checkout, and never opens the in-tree copy. The mechanism is in the tool; the store's own location is a deployment decision, and this repository keeps only the example the self-test reads.
+The checks a run is graded on need not be in the tree either. `FACTORY_ANSWER_STORE` names a directory outside the checkout whose relative paths mirror the tree's: the runner reads every named check there, refuses a store that resolves inside the checkout, and never opens the in-tree copy. `--answer-store PATH` names it on the command line for both `tools/factory.py` and `tools/agent-benchmark.py`, which forwards it to every task's run, and `report.json` records `checks.dir` and `checks.store` so a run's own artifacts say which directory graded it. The location is `C:\ofx-answer-store\v1` on the machine that runs the factory - outside the checkout, the same path on the runner because the checkout lives under the runner's work folder - and the owner authors the checks there. Measured 2026-12-11: a run with that path read the store (`../evidence/2026-12-11-answer-store/answer-store.log`).
 
 A run can also be taken out of the tree it grades. `tools/sandbox-run.py` makes a
 detached worktree of a commit, runs the factory there, and hashes every tracked
