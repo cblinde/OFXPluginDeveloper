@@ -1,0 +1,14 @@
+python3 tools/mutate.py --keep <temp>
+mutate: 3 target(s)
+  killed     gain-doubled             failed
+  survived   gain-ignored             complete
+  survived   one-channel              complete
+mutate: 3 mutant(s), 1 killed, 2 survived, 0 build failed, score 0.333
+exit 1 (that run was made with --min-score 1.0; the floor is 0 by default, so the
+number is reported rather than gated while it has no history)
+
+What the two survivors mean: the contract harness runs the reference template at
+its default gain of 1.0, which is a passthrough, so a dropped multiply and a
+multiply on one channel only are both invisible to it. Measured 2026-12-11 on the
+development machine, Windows, Release; the mutant executes in a detached worktree
+with the mutation committed, and the verdict comes from the factory's gates.

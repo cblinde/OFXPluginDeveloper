@@ -1,0 +1,25 @@
+{
+  "minimal-ofx": [
+    {
+      "name": "gain-doubled",
+      "file": "src/Plugin.cpp",
+      "find": "dstRow[c] = srcRow[c] * _gain;",
+      "replace": "dstRow[c] = srcRow[c] * _gain * 2.0f;",
+      "why": "the colour scale is applied twice, which every golden pixel should notice"
+    },
+    {
+      "name": "gain-ignored",
+      "file": "src/Plugin.cpp",
+      "find": "dstRow[c] = srcRow[c] * _gain;",
+      "replace": "dstRow[c] = srcRow[c];",
+      "why": "the gain parameter is dropped, so a passing a gain of 2 must still show the source"
+    },
+    {
+      "name": "one-channel",
+      "file": "src/Plugin.cpp",
+      "find": "dstRow[c] = srcRow[c] * _gain;",
+      "replace": "dstRow[c] = (c == 0) ? srcRow[c] * _gain : srcRow[c];",
+      "why": "only red is scaled, so a suite that compares one channel would pass"
+    }
+  ]
+}

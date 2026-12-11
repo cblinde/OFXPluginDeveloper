@@ -470,6 +470,19 @@ run_tool_self_tests() {
   "${documentation_python}" "${ROOT}/tools/check-deps.py" --selftest
   "${documentation_python}" "${ROOT}/tools/check-deps.py"
 
+  # A mutation score is the number that says whether the suites would notice a
+  # changed line. The score needs a compiler and minutes, so the gate runs its
+  # verdict arithmetic and its substitution, not the mutants themselves.
+  echo
+  echo "== mutation scoring self-test: a build failure is not a kill =="
+  "${documentation_python}" "${ROOT}/tools/mutate.py" --selftest
+
+  # A run graded inside the tree it edits can pass by editing the tree, so the
+  # wrapper that hashes the tree before and after is shown refusing that.
+  echo
+  echo "== sandbox self-test: a run that changes the tree is not credited =="
+  "${documentation_python}" "${ROOT}/tools/sandbox-run.py" --selftest
+
   # A provider is refused by a host whose CUDA major differs, and the host's
   # report is `Error 1114` with no file named. The gate reads the major from the
   # provider's import names, so its fixtures are the 13-against-12 pair a host
@@ -545,6 +558,8 @@ summary_tool_tests() {
   echo "  agent benchmark self-test       (tools/agent-benchmark.py --selftest)"
   echo "  parity self-test                (tools/check-parity.py --selftest)"
   echo "  dependency allowlist self-test   (tools/check-deps.py --selftest)"
+  echo "  mutation scoring self-test       (tools/mutate.py --selftest)"
+  echo "  sandbox self-test                (tools/sandbox-run.py --selftest)"
   echo "  environment probe self-test     (tools/probe-env.py --self-test)"
   echo "  runtime inspection self-test    (tools/check-runtime.py --self-test)"
   echo "  frame benchmark self-test       (tools/bench-frames.py --selftest)"

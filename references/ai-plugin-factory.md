@@ -400,6 +400,8 @@ number it cannot trust, unless `--allow-flaky` is passed. That, `--runs`, and th
 expected outcome each task already carries are the flake gate the row asked for;
 grading out of band is `tools/sandbox-run.py`.
 
+G6's exact comparisons are worth what they constrain, and `tools/mutate.py` measures that: three textual mutations of the reference template give 1 killed, 2 survived, score 0.333 (2026-12-11), because the harness runs the gain at its default 1.0 and a dropped or one-channel multiply changes nothing there. The number is reported rather than gated, because a gate needs a history first.
+
 A check file is hashed before and after every run, and a run that changed one is
 recorded as `edited_check` and cannot match its task: the temptation to edit the
 check is what makes that number move.
