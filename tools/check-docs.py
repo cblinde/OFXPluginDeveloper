@@ -981,6 +981,65 @@ def check_suite_totals(root, files, texts, report):
                          f"{os.path.relpath(logs[-1], root)} add up to {actual}")
 
 
+def check_routing_table(root, files, texts, report):
+    """SKILL.md's routing table: one row per reference document, and no dead name.
+
+    The table is the skill's interface - a question is answered by whichever
+    document its row names - so a document no row names is one an agent will not
+    find, a name that is not in the tree routes nowhere, and two rows naming the
+    same document leave the reader guessing which to open. The Load cell is the
+    column read here, because it is the column a reader follows.
+
+    This replaced a keyword scorer of twenty questions (`tools/check-routing.py`,
+    deleted 2026-12-11): its floor of 18 of 20 let two rows point at the wrong
+    documents and still pass, so it could not fail for the reason it existed.
+    This one fails on the first stale name.
+    """
+    relative = "SKILL.md"
+    text = texts.get(relative)
+    if text is None:
+        return
+    rows, inside = [], False
+    for line_number, line in enumerate(text.splitlines(), 1):
+        if line.startswith("| Task in front of you |"):
+            inside = True
+            continue
+        if not inside:
+            continue
+        if not line.startswith("|"):
+            break
+        cells = [cell.strip() for cell in line.split("|")]
+        if len(cells) < 4 or set(cells[1]) <= set("-: "):
+            continue
+        rows.append((line_number, cells[1], cells[2]))
+    if not rows:
+        report.error(relative, 1, "no routing table row was found where this check reads it")
+        return
+    named = {}
+    for line_number, task, load in rows:
+        for path in re.findall(r"references/[A-Za-z0-9._-]+\.md", load):
+            named.setdefault(path, []).append(line_number)
+            if not os.path.exists(os.path.join(root, path)):
+                report.error(relative, line_number,
+                             f"row '{task[:48]}' names {path}, which is not in the tree")
+    directory = os.path.join(root, "references")
+    if not os.path.isdir(directory):
+        return
+    for name in sorted(os.listdir(directory)):
+        if not name.endswith(".md"):
+            continue
+        document = "references/" + name
+        owners = named.get(document, [])
+        if not owners:
+            report.error(relative, 1,
+                         f"{document} is named by no row of the routing table, so no "
+                         f"question routes to it")
+        elif len(owners) > 1:
+            report.error(relative, owners[1],
+                         f"{document} is named by {len(owners)} rows "
+                         f"({', '.join(str(n) for n in owners)}); one row answers one question")
+
+
 def check_measurements(root, files, texts, report):
     for pattern, label, what in MEASURED:
         owners = [p for p in files if pattern.search(strip_comments(texts[p]))]
@@ -2420,6 +2479,7 @@ def main():
     report = Report()
     check_links(root, files, texts, report)
     check_duplicate_anchors(root, files, texts, report)
+    check_routing_table(root, files, texts, report)
     check_empty_tables(root, files, texts, report)
     check_link_numbers(root, files, texts, report)
     check_absence_claims(root, files, texts, report)

@@ -73,7 +73,6 @@
 - `tools/check-model-canary.py`
 - `tools/check-parity.py`
 - `tools/check-provenance.py`
-- `tools/check-routing.py`
 - `tools/check-runtime.py`
 - `tools/check-shell.sh`
 - `tools/check-workflows.py`

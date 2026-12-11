@@ -125,7 +125,7 @@ relative to this file.
 | Plugin/instance/render lifecycle, what may block, thread safety | `references/ofx-lifecycle-and-threads.md` | colour, packaging |
 | The stream contract, `cudaDeviceSynchronize`, zero-copy, who owns a GPU object | `references/cuda-streams-and-memory.md` | pitch arithmetic |
 | An OpenCL context the plug-in owns: platform/device choice, the gate table, which buffer demotes to the CPU, the program cache | `references/opencl-backend.md` | kernel syntax; the host's queue contract is in `host-detection-and-acceptance.md` |
-| What to build next, and how an outside project or an agent platform changes the plan | `references/improvement-backlog.md` -> `references/competitive-analysis.md` -> `references/ai-plugin-factory.md` | rows that need hardware or a commercial seat |
+| What to build next, what is known and not done with its owner, and how an outside project or an agent platform changes the plan | `references/improvement-backlog.md` -> `references/competitive-analysis.md` -> `references/ai-plugin-factory.md` | rows that need hardware or a commercial seat |
 | Whether Resolve can be driven headlessly, and what its scripting API does not expose | `references/resolve-automation.md` | §14 was measured on a Studio seat (2026-11-25); §15 maps the API, its version gates and its gaps |
 | `rowBytes`, stride, padded rows, depth matrix, drawing into the frame | `references/pixel-formats-and-pitch.md` | RoD/RoI |
 | RoD, RoI, tiles, `kOfxImageEffectPropNoSpatialAwareness`, render hints | `references/roi-tiling-and-render-hints.md` | colour |
@@ -137,17 +137,16 @@ relative to this file.
 | Bundle layout, `Contents/<arch>`, RPATH, licence texts, install | `references/packaging-and-install.md` | CMake internals |
 | A symptom: black frame, crash, seam, mirror, slow render | `references/debugging-and-symptoms.md` | the design docs |
 | "Is this fast enough", the cost model, measured numbers | `references/performance-model.md` | kernel syntax |
-| ONNX Runtime or TensorRT inside the plug-in: exact API names, tensors | `references/onnx-and-tensorrt.md` | which architecture |
+| ONNX Runtime or TensorRT inside the plug-in: exact API names, tensors, and what a new runtime version's header and provider must have | `references/onnx-and-tensorrt.md` (§7 for a version bump), `tools/check-runtime.py` | which architecture |
 | Whether to use a model at all, per-language runtimes, CUDA worth it | `references/ai-architectures-and-runtimes.md` | ORT calls |
 | "I need to do X" as a task list, with the proving file in this repo | `references/pattern-index.md` | reading plan |
 | Testing to ship: layers L0-L10, goldens, sanitizers, CI, what runs here | `references/testing-layers.md` | host behaviour |
 | What was verified, by which command, and what was not | `references/verification-status.md` | design guidance |
-| A new ONNX Runtime version: what its header and provider must have, what changed when | `references/onnx-and-tensorrt.md` §7, `tools/check-runtime.py` | model choice |
-| Improvements that are known, worth doing and not done, with their owner, and the field reports from projects that used the skill | `references/improvement-backlog.md` | reading order |
 | The archived Windows GPU runs behind every external claim | `references/field-evidence.md` | current guidance |
 | What other shipped plug-ins did, and the seven-step reading plan | `references/reference-projects.md` | this repo's own code |
 | Pre-flight review, sign-off, the questions with their settling sentence | `references/checklists.md` | tutorials |
 | Run it: artifact + contract with no host, then a headless host render | `testkit/README.md` | prose |
+| Vulkan compute the plug-in owns: its own device, its pipeline, barriers, the validation layer | `references/vulkan-compute.md`, and `templates/minimal-vulkan-ofx/` | host behaviour |
 | Copy a working scaffold | `templates/minimal-ofx/` (CPU), `templates/minimal-cuda-ofx/` (CUDA + fallback), `templates/minimal-opencl-ofx/` (the host's OpenCL queue + fallback),
 `templates/minimal-vulkan-ofx/` (Vulkan compute the plug-in owns + fallback), `templates/onnx-inference-ofx/` (model per frame) | the docs |
 
