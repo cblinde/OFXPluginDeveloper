@@ -313,7 +313,7 @@ python3 tools/factory.py --spec tools/factory-specs/generator-gradient.json  # s
 python3 tools/factory.py --selftest
 ```
 
-Each run leaves `.validation/factory/<id>/`: `spec.json`, `requirements.md` and
+A specification's `template` is a name under `templates/`; a directory that is not a template to copy, such as `tools/flake-fixture/template`, is named by its path from the repository root, and the loader checks both places for a `CMakeLists.txt`. Each run leaves `.validation/factory/<id>/`: `spec.json`, `requirements.md` and
 `decision.md` as the factory read them, one log per gate and per attempt,
 `manifest.json`, `report.json` and `report.html`. Every gate in `report.json`
 carries `pass`, `fail`, `skipped` or `not run`, a reason, and the log path it was

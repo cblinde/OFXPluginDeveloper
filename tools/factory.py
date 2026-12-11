@@ -77,7 +77,9 @@ def template_dir(name):
     for candidate in (os.path.join(ROOT, "templates", name),
                       os.path.join(ROOT, name)):
         if os.path.exists(os.path.join(candidate, "CMakeLists.txt")):
-            return candidate
+            # A name may arrive with forward slashes on any platform; one form
+            # keeps the report, the build command and the self-test agreeing.
+            return os.path.normpath(candidate)
     return None
 
 
