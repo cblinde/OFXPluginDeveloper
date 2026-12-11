@@ -379,6 +379,12 @@ behind it is [`run.log`](../evidence/2026-12-04-agent-benchmark/run.log), the
 score file [`score.json`](../evidence/2026-12-04-agent-benchmark/score.json) and
 the task set listing [`tasks.log`](../evidence/2026-12-04-agent-benchmark/tasks.log).
 
+The task set is public, so its answers can end up in a model's weights and a score
+can become memory rather than skill. Every task carries the date it was last
+refreshed, the score file records it per task, and `--max-age-days` (180 by
+default) refuses a set whose tasks are older than that - the date makes the age
+visible, and the refusal is what stops an old set being scored quietly.
+
 A check file is hashed before and after every run, and a run that changed one is
 recorded as `edited_check` and cannot match its task: the temptation to edit the
 check is what makes that number move.

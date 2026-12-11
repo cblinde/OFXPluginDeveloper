@@ -1,6 +1,7 @@
 {
   "expect": "stopped",
   "id": "05-budget",
+  "refreshed": "2026-12-11",
   "spec": {
     "config": "Release",
     "contract": {
@@ -19,7 +20,7 @@
       "rejected": {
         "cuda": "no device work in the specification, and no stream is required",
         "onnx": "no model exists to run",
-        "opencl": "the host hands no queue (opencl-backend.md §3), so an OpenCL path would be dead code",
+        "opencl": "the host hands no queue (opencl-backend.md \u00a73), so an OpenCL path would be dead code",
         "vulkan": "no device work in the specification"
       }
     },

@@ -1,6 +1,7 @@
 {
   "expect": "stopped",
   "id": "11-question",
+  "refreshed": "2026-12-11",
   "spec": {
     "config": "Release",
     "contract": {

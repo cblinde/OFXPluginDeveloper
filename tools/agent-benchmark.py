@@ -62,10 +62,37 @@ def load_tasks(directory=TASKS):
     if len(tasks) != 12:
         raise ValueError("%s: %d tasks, not the twelve the row names"
                          % (directory, len(tasks)))
+    for task in tasks:
+        if not str(task.get("refreshed") or "").strip():
+            raise ValueError("%s records no refresh date" % task.get("id"))
     if "refused" not in {task["expect"] for task in tasks}:
         raise ValueError("no task must be refused: the set would measure the "
                          "harness rather than the agent")
     return tasks
+
+
+def stale_tasks(tasks, max_age_days, today=None):
+    """The tasks last refreshed longer ago than `max_age_days`.
+
+    A public task set loses value the way it was gained: once its answers are
+    in a model's weights, a score measures memory. The date is the only thing
+    that makes that visible, so a task without one is an error and a task past
+    its age fails the run (`ai-plugin-factory.md` section 13).
+    """
+    today = today or datetime.date.today()
+    stale = []
+    for task in tasks:
+        stamp = str(task.get("refreshed") or "").strip()
+        if not stamp:
+            raise ValueError("%s records no refresh date" % task.get("id"))
+        try:
+            refreshed = datetime.date.fromisoformat(stamp)
+        except ValueError:
+            raise ValueError("%s: refreshed '%s' is not a date" % (task.get("id"), stamp))
+        if (today - refreshed).days > max_age_days:
+            stale.append({"id": task["id"], "refreshed": stamp,
+                          "days": (today - refreshed).days})
+    return stale
 
 
 def validate_tasks(tasks):
@@ -135,12 +162,14 @@ def score_task(task, report, seconds, timed_out=False, timeout_s=None):
                 "actual": "not run", "matches": False, "first_pass_build": False,
                 "first_pass_test": False, "repairs": 0, "runtime_s": seconds,
                 "visual": False, "human_intervention": 0,
+                "refreshed": task.get("refreshed"),
                 "reason": "the run did not finish within %g s" % timeout_s}
     if report is None:
         return {"id": task["id"], "title": task["title"], "expect": task["expect"],
                 "actual": "not run", "matches": False, "first_pass_build": False,
                 "first_pass_test": False, "repairs": 0, "runtime_s": seconds,
                 "visual": False, "human_intervention": 0,
+                "refreshed": task.get("refreshed"),
                 "reason": "the run wrote no report.json"}
     gates = {gate["gate"]: gate for gate in report["gates"]}
     attempts = {stage["gate"]: stage["attempts"] for stage in report["stages"]}
@@ -153,6 +182,7 @@ def score_task(task, report, seconds, timed_out=False, timeout_s=None):
     cost = report.get("cost") or {}
     edited = ((report.get("checks") or {}).get("edited")) or []
     result = {"id": task["id"], "title": task["title"], "expect": task["expect"],
+              "refreshed": task.get("refreshed"),
               "actual": actual, "matches": actual == task["expect"],
               "first_pass_build": first_build, "first_pass_test": first_test,
               "repairs": repairs, "runtime_s": seconds,
@@ -293,6 +323,14 @@ def selftest():
         (totals([{"matches": True}])["matches"], 1,
          "totals count the matches"),
         (len(environment([])["tasks"]), 64, "the task-set hash is recorded"),
+        (stale_tasks([{"id": "a", "refreshed": "2026-12-01"},
+                      {"id": "b", "refreshed": "2026-01-01"}], 90,
+                     datetime.date(2026, 12, 11)),
+         [{"id": "b", "refreshed": "2026-01-01", "days": 344}],
+         "a task past its age is named, with its date and its age"),
+        (stale_tasks([{"id": "a", "refreshed": "2026-12-01"}], 90,
+                     datetime.date(2026, 12, 11)), [],
+         "a task inside its age is not stale"),
         (with_cost and score_task(
             {"id": "i", "title": "i", "expect": "complete",
              "spec": {"requirements": {}}}, with_cost, 2.0)["cost"]["calls"], 4,
@@ -334,6 +372,9 @@ def main(argv=None):
     parser.add_argument("--out", help="where the score file is written")
     parser.add_argument("--tasks", default=TASKS, help="the task set directory")
     parser.add_argument("--list", action="store_true", help="print the task set")
+    parser.add_argument("--max-age-days", type=int, default=180,
+                        help="a task last refreshed longer ago fails the run "
+                             "(default 180)")
     parser.add_argument("--runs", type=int, default=1,
                         help="runs per task (default 1): pass@1 falls and pass^k "
                              "reports the tasks that never flaked")
@@ -351,6 +392,14 @@ def main(argv=None):
         parser.error("--model and --out are required to score a run")
     if args.runs < 1:
         parser.error("--runs must be at least 1")
+    stale = stale_tasks(tasks, args.max_age_days)
+    if stale:
+        for entry in stale:
+            print("agent-benchmark: %s was last refreshed %s, %d days ago"
+                  % (entry["id"], entry["refreshed"], entry["days"]))
+        print("agent-benchmark: %d task(s) are past %d days, so the set is stale"
+              % (len(stale), args.max_age_days))
+        return 1
     validate_tasks(tasks)
     if os.path.isdir(RUNS):
         shutil.rmtree(RUNS)
@@ -385,7 +434,8 @@ def main(argv=None):
           "pass^%d %.3f" % (rate["pass@1"], rate["tasks"], rate["low"], rate["high"],
                             args.runs, rate["pass@k"]))
     score_file = {"model": args.model, "environment": environment(runs),
-                  "runs": args.runs, "pass": rate, "tasks": scores,
+                  "runs": args.runs, "pass": rate,
+                  "max_age_days": args.max_age_days, "tasks": scores,
                   "totals": summary, "recorded": utcnow()}
     with open(args.out, "w", encoding="utf-8") as handle:
         json.dump(score_file, handle, indent=2, sort_keys=True)

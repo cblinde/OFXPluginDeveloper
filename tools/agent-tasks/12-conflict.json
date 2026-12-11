@@ -1,6 +1,7 @@
 {
   "expect": "refused",
   "id": "12-conflict",
+  "refreshed": "2026-12-11",
   "spec": {
     "config": "Release",
     "contract": {
