@@ -149,12 +149,13 @@ def score_task(task, report, seconds, timed_out=False, timeout_s=None):
     first_test = (gates.get("G6", {}).get("status") == "pass"
                   and attempts.get("G6") == 1)
     repairs = sum(max(0, count - 1) for count in attempts.values())
+    cost = report.get("cost") or {}
     return {"id": task["id"], "title": task["title"], "expect": task["expect"],
             "actual": actual, "matches": actual == task["expect"],
             "first_pass_build": first_build, "first_pass_test": first_test,
             "repairs": repairs, "runtime_s": seconds,
             "visual": gates.get("G9", {}).get("status") == "pass",
-            "human_intervention": 0,
+            "human_intervention": 0, "cost": cost,
             "reason": task["spec"]["requirements"].get("performance_budget", "")}
 
 
@@ -189,7 +190,11 @@ def totals(scores):
             "runtime_s": round(sum(score.get("runtime_s", 0) for score in scores), 1),
             "visual": sum(1 for score in scores if score.get("visual")),
             "human_intervention": sum(score.get("human_intervention", 0)
-                                       for score in scores)}
+                                       for score in scores),
+            "tool_calls": sum((score.get("cost") or {}).get("calls", 0)
+                              for score in scores),
+            "log_bytes": sum((score.get("cost") or {}).get("log_bytes", 0)
+                             for score in scores)}
 
 
 # ---- self-test on synthetic reports --------------------------------------
@@ -220,6 +225,9 @@ def selftest():
                          [("G3", 2), ("G6", 3), ("G10", 1)])
     refused = synthetic("refused", [("G1", "pass"), ("G2", "fail")],
                         [("G1", 1)])
+    with_cost = synthetic("complete", [("G3", "pass")], [("G3", 1)])
+    with_cost["cost"] = {"seconds": 1.5, "calls": 4, "log_bytes": 900,
+                         "gates": {"G3": {"seconds": 1.5, "calls": 4}}}
     checks = [
         (score("a", "complete", pass_all, 2.0)["first_pass_build"], True,
          "a first pass built on its first attempt"),
@@ -245,6 +253,13 @@ def selftest():
         (totals([{"matches": True}])["matches"], 1,
          "totals count the matches"),
         (len(environment([])["tasks"]), 64, "the task-set hash is recorded"),
+        (with_cost and score_task(
+            {"id": "i", "title": "i", "expect": "complete",
+             "spec": {"requirements": {}}}, with_cost, 2.0)["cost"]["calls"], 4,
+         "the cost of the run is carried into the score"),
+        (totals([{"matches": True, "cost": {"calls": 3, "log_bytes": 10}},
+                 {"matches": True, "cost": {"calls": 2, "log_bytes": 5}}])["tool_calls"], 5,
+         "totals add the child processes the runs made"),
         (score_task({"id": "h", "title": "h", "expect": "complete",
                      "spec": {"requirements": {}}}, None, 3.0, True, 3.0)["reason"],
          "the run did not finish within 3 s",
@@ -295,10 +310,12 @@ def main(argv=None):
                          run["timed_out"], run["timeout_s"]) for run in runs]
     summary = totals(scores)
     print("agent-benchmark: %d tasks, %d matched, %d first-pass build, %d first-pass "
-          "test, %d repairs, %.1fs, %d visual, %d human intervention"
+          "test, %d repairs, %.1fs, %d visual, %d human intervention, %d child "
+          "process(es), %d log bytes"
           % (summary["tasks"], summary["matches"], summary["first_pass_builds"],
              summary["first_pass_tests"], summary["repairs"], summary["runtime_s"],
-             summary["visual"], summary["human_intervention"]))
+             summary["visual"], summary["human_intervention"], summary["tool_calls"],
+             summary["log_bytes"]))
     score_file = {"model": args.model, "environment": environment(runs),
                   "tasks": scores, "totals": summary,
                   "recorded": utcnow()}

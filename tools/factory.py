@@ -160,6 +160,7 @@ class Run:
         self.logs = os.path.join(out_dir, "logs")
         self.gates = []
         self.stages = []
+        self.calls = []
         self.started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         self.plugin = None
         self.harness = None
@@ -186,6 +187,7 @@ class Run:
         sets the limit (3600 by default) and exit code 124 says it was reached.
         """
         log = self.log_path(name, attempt)
+        started = time.monotonic()
         limit = float(os.environ.get("FACTORY_TIMEOUT_SECONDS", "3600"))
         try:
             with open(log, "wb") as handle:
@@ -200,6 +202,10 @@ class Run:
             code = 124
         with open(log, encoding="utf-8", errors="replace") as handle:
             text = handle.read()
+        self.calls.append({"gate": name.split("-")[0], "step": name,
+                           "attempt": attempt, "status": code,
+                           "seconds": round(time.monotonic() - started, 3),
+                           "log_bytes": os.path.getsize(log)})
         return code, log, text
 
     def environment(self, extra=None):
@@ -212,8 +218,11 @@ class Run:
         return env
 
     def record(self, gate_id, name, status, reason="", log=None):
+        spent = [call for call in self.calls if call["gate"] == gate_id]
         entry = {"gate": gate_id, "name": name, "status": status, "reason": reason,
-                 "log": relative(log) if log else None}
+                 "log": relative(log) if log else None,
+                 "seconds": round(sum(call["seconds"] for call in spent), 3),
+                 "calls": len(spent)}
         self.gates.append(entry)
         print("factory: %-3s %-13s %-8s %s" % (gate_id, name, status, reason))
         return entry
@@ -555,6 +564,29 @@ class Run:
             return None
         return done.stdout.strip()
 
+    def cost(self):
+        """What the run spent: seconds, child processes and log bytes.
+
+        The report said which gate passed, not what it cost, so two runs could
+        look equal while one spent far more. A `factory.py` run is child
+        processes rather than a model, so the count of them is its tool calls;
+        tokens belong to the agent and are not recorded here. Seconds are wall
+        time of the child, so a cached build and a cold one differ by design.
+        """
+        gates = {}
+        for call in self.calls:
+            entry = gates.setdefault(call["gate"], {"seconds": 0.0, "calls": 0})
+            entry["seconds"] = round(entry["seconds"] + call["seconds"], 3)
+            entry["calls"] += 1
+        log_bytes = 0
+        if os.path.isdir(self.logs):
+            for name in os.listdir(self.logs):
+                path = os.path.join(self.logs, name)
+                if os.path.isfile(path):
+                    log_bytes += os.path.getsize(path)
+        return {"seconds": round(sum(call["seconds"] for call in self.calls), 3),
+                "calls": len(self.calls), "log_bytes": log_bytes, "gates": gates}
+
     def versions(self):
         found = {}
         for tool in ("cmake", "git", "cppcheck", "shellcheck", "valgrind"):
@@ -580,7 +612,8 @@ class Run:
                           "finished": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                           "result": result, "reason": reason,
                           "versions": self.versions()},
-                  "gates": self.gates, "stages": self.stages}
+                  "gates": self.gates, "stages": self.stages,
+                  "cost": self.cost()}
         json_path = os.path.join(self.dir, "report.json")
         with open(json_path, "w", encoding="utf-8", newline="\n") as handle:
             json.dump(report, handle, indent=2)
@@ -591,14 +624,17 @@ class Run:
                html.escape(g["status"]), html.escape(g["reason"]),
                html.escape(g["log"] or ""))
             for g in self.gates)
+        cost = report["cost"]
         page = ("<!doctype html><meta charset=\"utf-8\"><title>factory %s</title>\n"
                 "<h1>factory run: %s</h1>\n<p>%s - %s</p>\n<p>commit %s, tree %s</p>\n"
+                "<p>cost %s s in %d child process(es), %d log bytes</p>\n"
                 "<table border=\"1\" cellpadding=\"4\"><tr><th>Gate</th><th>Name</th>"
                 "<th>Status</th><th>Reason</th><th>Log</th></tr>\n%s</table>\n"
                 % (html.escape(self.spec["id"]), html.escape(self.spec["title"]),
                    html.escape(result), html.escape(reason),
                    html.escape(report["run"]["versions"]["commit"]),
-                   html.escape(report["run"]["versions"]["tree"]), rows))
+                   html.escape(report["run"]["versions"]["tree"]),
+                   cost["seconds"], cost["calls"], cost["log_bytes"], rows))
         with open(os.path.join(self.dir, "report.html"), "w", encoding="utf-8",
                   newline="\n") as handle:
             handle.write(page)
@@ -731,6 +767,13 @@ def selftest():
         with open(log, encoding="utf-8", errors="replace") as handle:
             check("selftest-hang did not finish within" in handle.read(),
                   "the limit is written into the stage's own log")
+        check(hang.calls and hang.calls[0]["step"] == "selftest-hang",
+              "a call is recorded with its step and its gate")
+        cost = hang.cost()
+        check(cost["calls"] == 1 and cost["seconds"] >= 1.0,
+              "the cost of a killed call is still recorded in seconds")
+        check(cost["gates"].get("selftest", {}).get("calls") == 1,
+              "the cost is attributed to the gate the log name starts with")
     finally:
         shutil.rmtree(directory, ignore_errors=True)
 

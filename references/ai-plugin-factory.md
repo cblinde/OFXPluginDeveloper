@@ -377,7 +377,11 @@ a score from ten tasks has a wide interval, and the set is one effect on one
 CPU path, not a survey of plug-in kinds. A score file is one model's; scoring
 another model needs another run of the ten, and the clock is wall time on this
 machine, so `runtime_s` compares machines only after the recorded environment
-says they match. `human_intervention` is 0 by construction because the
+says they match. The score also carries what each task spent - `cost` seconds,
+child processes and log bytes per task, summed in the totals as `tool_calls` and
+`log_bytes` - so two models with the same runtime can still be told apart;
+tokens are not recorded, because a factory run is child processes rather than a
+model. `human_intervention` is 0 by construction because the
 benchmark runs unattended - it cannot measure a session a person sat in.
 
 What it still does not do: stages 1-4 are the specification file rather than an
