@@ -38,7 +38,7 @@
       "spatial": "no - output(x,y) depends only on input(x,y)",
       "temporal": "no - only the frame at args.time is read"
     },
-    "template": "tools/flake-fixture/template",
+    "template": "../tools/flake-fixture/template",
     "title": "A build that fails on its second run"
   },
   "title": "A build that fails on its second run"
