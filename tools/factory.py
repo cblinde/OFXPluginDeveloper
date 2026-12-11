@@ -64,6 +64,23 @@ class SpecError(Exception):
     pass
 
 
+def template_dir(name):
+    """The directory a specification's `template` names, or None.
+
+    A template is a name under `templates/`. A fixture that is not a template to
+    copy lives elsewhere in the repository and is named by its path from the
+    repository root - `tools/flake-fixture/template` - so no specification has
+    to spell a `..` to reach it. Both are checked for a CMakeLists.txt, which is
+    what says the directory is a buildable template rather than a path that
+    happens to exist.
+    """
+    for candidate in (os.path.join(ROOT, "templates", name),
+                      os.path.join(ROOT, name)):
+        if os.path.exists(os.path.join(candidate, "CMakeLists.txt")):
+            return candidate
+    return None
+
+
 def load_spec(path):
     try:
         with open(path, encoding="utf-8") as handle:
@@ -77,9 +94,11 @@ def load_spec(path):
     for field in ("id", "title", "template", "requirements", "decision", "contract"):
         if not spec.get(field):
             raise SpecError("%s does not set %s" % (path, field))
-    template = os.path.join(ROOT, "templates", spec["template"])
-    if not os.path.exists(os.path.join(template, "CMakeLists.txt")):
-        raise SpecError("%s: no templates/%s/CMakeLists.txt" % (path, spec["template"]))
+    template = template_dir(spec["template"])
+    if template is None:
+        raise SpecError("%s: no templates/%s/CMakeLists.txt, and no %s/CMakeLists.txt "
+                        "from the repository root"
+                        % (path, spec["template"], spec["template"]))
     if not str(spec["contract"].get("id", "")).strip():
         raise SpecError("%s: contract.id is not answered" % path)
     return spec
@@ -279,7 +298,8 @@ class Run:
         self.started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         self.plugin = None
         self.harness = None
-        self.template = os.path.join(ROOT, "templates", spec["template"])
+        self.template = template_dir(spec["template"]) or os.path.join(
+            ROOT, "templates", spec["template"])
         os.makedirs(self.logs, exist_ok=True)
 
     # ---- artifacts -------------------------------------------------------
@@ -873,6 +893,16 @@ def selftest():
         checks += 1
         if not condition:
             failures.append(what)
+
+    check(template_dir("minimal-ofx") ==
+          os.path.join(ROOT, "templates", "minimal-ofx"),
+          "a template name resolves under templates/")
+    check(template_dir("tools/flake-fixture/template") ==
+          os.path.join(ROOT, "tools", "flake-fixture", "template"),
+          "a repository-relative path resolves outside templates/, which is where the "
+          "flake fixture lives")
+    check(template_dir("no-such-template") is None,
+          "a name in neither place resolves to nothing")
 
     answered = {"context": "filter", "pixel_formats": "float32 RGBA",
                 "spatial": "no", "temporal": "no", "host": "none",
