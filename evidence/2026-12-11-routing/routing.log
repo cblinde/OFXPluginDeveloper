@@ -1,0 +1,12 @@
+python3 tools/check-routing.py --verbose, 2026-12-11, Windows:
+  check-routing: hit@1 20/20, floor 18
+  exit 0
+
+python3 tools/check-routing.py --selftest:
+  check-routing: selftest 6 checks, 0 failed
+
+The twenty questions are tools/routing-cases.json; each names the document the
+routing table must load for it. The router is keyword overlap against the row's
+own words, so the score moves when a row's Load cell changes, which is what the
+floor watches. Not measured here: a reader's phrasing, and whether an agent that
+reads the table lands where this router does.

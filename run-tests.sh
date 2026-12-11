@@ -165,7 +165,8 @@ done
 # image has. This prints both from one machine, in a second, with no build.
 if [[ "${DRY_RUN}" == "1" ]]; then
   echo "plan (nothing built, nothing run):"
-  echo "  docs drift, provenance, shell, workflows   check-docs.py, check-provenance.py, check-shell.sh, check-workflows.py"
+  echo "  docs drift, provenance, shell, workflows   check-docs.py, check-provenance.py, check-shell.sh, check-workflows.py,
+                                            check-routing.py"
   echo "  templates emitted or held to a spec        new-template.py --check-spec, --check-fork, --selftest"
   echo "  minimal-ofx                                build, artifact, contract, install"
   echo "  minimal-generator-ofx                      build, artifact, contract, binary16, four mask runs"
@@ -462,6 +463,15 @@ run_tool_self_tests() {
   echo "== workflow pins: a tag-pinned or malformed workflow must be reported =="
   "${documentation_python}" "${ROOT}/tools/check-workflows.py" --selftest
   "${documentation_python}" "${ROOT}/tools/check-workflows.py"
+
+  # The routing table is the skill's interface: a question is answered by
+  # whichever document its row names, and nothing tested that. Twenty questions
+  # are scored hit@1 against the table's own rows; a row that stops naming the
+  # right document costs a hit, and the floor fails the gate.
+  echo
+  echo "== routing table: twenty questions, each with the document its row must name =="
+  "${documentation_python}" "${ROOT}/tools/check-routing.py" --selftest
+  "${documentation_python}" "${ROOT}/tools/check-routing.py"
 
   # A dependency name is the one thing an agent can invent that a build will
   # fetch anyway, so the allowlist and its pins are gated before any build.
