@@ -368,30 +368,13 @@ elseif(UNIX)
     INSTALL_RPATH "$ORIGIN")
 endif()
 
-# The bundle's arch directory is a platform fact, and getting it wrong is
-# silent: the .ofx links, the build reports success, and no host ever scans the
-# directory it landed in. A MODULE target uses LIBRARY_OUTPUT_DIRECTORY under
-# the Makefile/Ninja generators and RUNTIME_OUTPUT_DIRECTORY under MSVC, so both
-# are set; `$<1:...>` keeps a multi-config generator from appending /Release.
-if(WIN32)
-  set(_ofx_arch_dir "Win64")
-elseif(APPLE)
-  set(_ofx_arch_dir "MacOS")
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|armv8.*)$")
-  set(_ofx_arch_dir "Linux-aarch64")
-else()
-  set(_ofx_arch_dir "Linux-x86-64")
-endif()
-set(_ofx_bundle_arch_dir "${CMAKE_BINARY_DIR}/bundle/${PLUGIN_BUNDLE}/Contents/${_ofx_arch_dir}")
+# One bundle path for all six templates: cmake/OpenFXBundle.cmake owns the
+# architecture directory, the output properties and the install side
+# (improvement-backlog row 150). A template that writes any of them itself
+# is refused by tools/check-bundles.py.
+include("${CMAKE_CURRENT_LIST_DIR}/../../cmake/OpenFXBundle.cmake")
+ofx_bundle_layout(${PLUGIN_TARGET})
 
-set_target_properties(${PLUGIN_TARGET} PROPERTIES
-  PREFIX ""
-  SUFFIX ".ofx"
-  OUTPUT_NAME "${PLUGIN_TARGET}"
-  LIBRARY_OUTPUT_DIRECTORY "$<1:${_ofx_bundle_arch_dir}>"
-  RUNTIME_OUTPUT_DIRECTORY "$<1:${_ofx_bundle_arch_dir}>")
-
-file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/bundle/${PLUGIN_BUNDLE}/Contents/Resources")
 
 if(ONNXRUNTIME_LIBRARY)
   get_filename_component(_onnx_dir "${ONNXRUNTIME_LIBRARY}" DIRECTORY)
@@ -1062,21 +1045,6 @@ add_test(NAME ai_pipeline
 # ---------------------------------------------------------------------------
 # 5. Install
 # ---------------------------------------------------------------------------
-if(WIN32)
-  set(_ofx_default_dir "$ENV{COMMONPROGRAMFILES}/OFX/Plugins")
-elseif(APPLE)
-  set(_ofx_default_dir "/Library/OFX/Plugins")
-else()
-  set(_ofx_default_dir "/usr/OFX/Plugins")
-endif()
-set(OFX_INSTALL_DIR "${_ofx_default_dir}" CACHE PATH "Host OFX plugin directory")
-
-add_custom_target(install-bundle
-  COMMAND "${CMAKE_COMMAND}" -E copy_directory
-          "${CMAKE_BINARY_DIR}/bundle/${PLUGIN_BUNDLE}"
-          "${OFX_INSTALL_DIR}/${PLUGIN_BUNDLE}"
-  COMMENT "Installing ${PLUGIN_BUNDLE} into ${OFX_INSTALL_DIR}"
-  DEPENDS ${PLUGIN_TARGET})
+ofx_bundle_copy_target(${PLUGIN_TARGET})
 
 message(STATUS "OFX plugin : ${PLUGIN_TARGET}")
-message(STATUS "Bundle     : ${CMAKE_BINARY_DIR}/bundle/${PLUGIN_BUNDLE}")

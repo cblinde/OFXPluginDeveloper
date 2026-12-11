@@ -386,12 +386,25 @@ pattern is `$ORIGIN` — and `readelf -d` must not contain the build machine's p
 
 ## 4. Reusing the scaffold
 
+**The bundle layout has one owner.** `cmake/OpenFXBundle.cmake` sets the architecture
+directory, both module output properties with `$<1:...>`, `Contents/Resources/` and the
+install side (`ofx_bundle_install_rule` for a template that installs into a prefix,
+`ofx_bundle_copy_target` for the two that copy into the host's own folder). Every template
+calls `ofx_bundle_layout(${PLUGIN_TARGET})` instead of writing those lines; before that,
+six hand copies meant six places for the arch name to differ, and the generator template
+already shipped a Windows build in `Contents/Linux-x86-64/`. `tools/check-bundles.py`
+refuses a template that writes any of it again and installs and load-checks every built
+bundle ([`bundle-path.log`](../evidence/2026-12-11-bundle/bundle-path.log)). An emitted
+template keeps working because `tools/new-template.py` writes it at the same depth
+(`templates/.new-template-<slug>`), where `../../cmake/` is the same file.
+
 1. Emit it from a spec: `python3 tools/new-template.py --spec tools/template-specs/saturate-ofx.json --out plugins/<youreffect>` writes the reference template's
    ~570 lines (build, test and the export list) with your identity in place of
    its own.
 2. The spec sets `PLUGIN_TARGET` (the file name the host sees) and
    `kPluginIdentifier` in `src/Plugin.cpp`, plus the labels in `describe()`; the
-   `SUFFIX ".ofx"` / `PREFIX ""` lines need no edit. `--verify <spec>` rebuilds
+   `SUFFIX ".ofx"` / `PREFIX ""` lines come from `cmake/OpenFXBundle.cmake` (§4)
+   and need no edit. `--verify <spec>` rebuilds
    the emitted template, runs this template's ladder, and fails when the
    artifact's dynamic imports name a CUDA, OpenCL or Vulkan library, so a CPU-only
    plug-in cannot acquire a GPU dependency quietly.

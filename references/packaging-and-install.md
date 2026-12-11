@@ -41,6 +41,12 @@ repository root **[B]**.
 file must end in `.ofx` on every platform and the **stem must match the bundle
 name**: `MinimalCudaGain.ofx.bundle/Contents/Win64/MinimalCudaGain.ofx`.
 
+**All six templates take this layout from one file.** `cmake/OpenFXBundle.cmake` owns the
+architecture directory, the output properties and the install rule or copy target, so the
+stem rule above is implemented once; `tools/check-bundles.py` refuses a template that
+writes it again and installs and load-checks every built bundle
+([`bundle-path.log`](../evidence/2026-12-11-bundle/bundle-path.log)).
+
 **The layout is checked, not just described.** `testkit/check-ofx-artifact.bat`
 walks up from the `.ofx` it was handed and asserts the four things a host reads
 but a link table cannot show: the directory above the binary is one of the

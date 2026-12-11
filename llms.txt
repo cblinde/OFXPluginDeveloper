@@ -66,6 +66,7 @@
 - `tools/bench-frames.py`
 - `tools/bench_ep.py`
 - `tools/bundle-manifest.py`
+- `tools/check-bundles.py`
 - `tools/check-deps.py`
 - `tools/check-docs.py`
 - `tools/check-fixtures.py`

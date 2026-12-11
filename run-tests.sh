@@ -434,6 +434,14 @@ run_tool_self_tests() {
   echo "== install / uninstall / did-it-load: an empty folder and a broken module must be refused =="
   "${documentation_python}" "${ROOT}/tools/check-install.py"
 
+  # Six templates used to write the same forty lines of bundle layout. One
+  # module is the copy now, and this shows that a template which drifts back
+  # to its own arch directory is named, and that every built bundle still
+  # installs and load-checks.
+  echo
+  echo "== one bundle path: every template on cmake/OpenFXBundle.cmake, every built bundle installs and loads =="
+  "${documentation_python}" "${ROOT}/tools/check-bundles.py"
+
   # The factory is what the benchmark scores, and a gate that can hang forever
   # is a gate a CI runner kills at its own limit. Its refusals - a blank
   # requirement, a rejected alternative with no sentence, a Generator spec
@@ -563,6 +571,7 @@ summary_tool_tests() {
     echo "  NOT RUN: bundle staging         (powershell.exe is not on PATH)"
   fi
   echo "  install / uninstall / load check (tools/check-install.py, 8 checks)"
+  echo "  one bundle path, install + load (tools/check-bundles.py)"
   echo "  factory self-test               (tools/factory.py --selftest)"
   echo "  agent benchmark self-test       (tools/agent-benchmark.py --selftest)"
   echo "  parity self-test                (tools/check-parity.py --selftest)"

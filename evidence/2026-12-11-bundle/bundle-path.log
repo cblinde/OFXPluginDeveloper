@@ -1,0 +1,17 @@
+# One bundle path for all six templates, 2026-12-11
+
+Host: this Windows machine, Python 3.10. Module: cmake/OpenFXBundle.cmake.
+
+## the real tree
+check-bundles: 6 template(s) on the shared bundle path, 6 bundle(s) installed and loaded, 0 problem(s)
+exit=0
+
+## a copied tree where minimal-ofx writes the arch directory itself again
+C:/Users/cblinde/AppData/Local/Temp/bundle-mutation/drift\minimal-ofx\CMakeLists.txt:254: sets the architecture directory itself
+check-bundles: 1 template(s), 1 problem(s)
+exit=1
+
+## a copied tree whose bundle no longer loads (the module replaced by text)
+C:/Users/cblinde/AppData/Local/Temp/bundle-mutation/broken\minimal-ofx\build\bundle\ReferenceGain.ofx.bundle: NOT LOADED: ReferenceGain.ofx.bundle: does not load: [WinError 193] %1 ist keine zulÃ¤ssige Win32-Anwendung
+check-bundles: 1 template(s), 1 problem(s)
+exit=1
