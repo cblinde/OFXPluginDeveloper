@@ -376,6 +376,11 @@ behind it is [`run.log`](../evidence/2026-12-04-agent-benchmark/run.log), the
 score file [`score.json`](../evidence/2026-12-04-agent-benchmark/score.json) and
 the task set listing [`tasks.log`](../evidence/2026-12-04-agent-benchmark/tasks.log).
 
+A single run per task is a sample, not a measurement, so `--runs N` repeats every
+task and the score file records `pass@1` over the per-task means with a 95%
+interval clustered by task, and `pass^k` - a task counts only if every one of its
+runs matched, which is the pessimistic bound the row asks for (backlog row 139).
+
 What it still does not do: eleven tasks are a floor rather than a population -
 a score from eleven tasks has a wide interval, and the set is one effect on one
 CPU path, not a survey of plug-in kinds. A score file is one model's; scoring

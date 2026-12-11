@@ -22,6 +22,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -181,8 +182,37 @@ def environment(runs):
     return versions
 
 
+def pass_rates(per_task):
+    """pass@1, its interval over tasks, and pass^k.
+
+    One run per task is a sample, so a rank built on single runs is mostly the
+    interval (`ai-plugin-factory.md` section 13). A task contributes one rate,
+    whatever its run count - clustering by task, so a task that flaked five
+    times cannot look like five tasks - and the interval is a normal
+    approximation of 1.96 standard errors over those task means. pass^k is the
+    pessimistic bound: a task counts only if every one of its runs matched, so
+    a task that never flaked is the only one in it.
+    """
+    rates = [runs for runs in per_task if runs]
+    if not rates:
+        return {"pass@1": 0.0, "low": 0.0, "high": 0.0, "pass@k": 0.0, "tasks": 0}
+    means = [sum(runs) / len(runs) for runs in rates]
+    count = len(means)
+    mean = sum(means) / count
+    if count > 1:
+        variance = sum((rate - mean) ** 2 for rate in means) / (count - 1)
+        half = 1.96 * math.sqrt(variance / count)
+    else:
+        half = 0.0
+    steady = sum(1 for rate in means if rate == 1.0) / count
+    return {"pass@1": round(mean, 3), "low": round(max(0.0, mean - half), 3),
+            "high": round(min(1.0, mean + half), 3), "pass@k": round(steady, 3),
+            "tasks": count}
+
+
 def totals(scores):
-    return {"tasks": len(scores),
+    return {"tasks": len({score.get("id") for score in scores}),
+            "runs": len(scores),
             "matches": sum(1 for score in scores if score["matches"]),
             "first_pass_builds": sum(1 for score in scores if score.get("first_pass_build")),
             "first_pass_tests": sum(1 for score in scores if score.get("first_pass_test")),
@@ -264,6 +294,14 @@ def selftest():
                      "spec": {"requirements": {}}}, None, 3.0, True, 3.0)["reason"],
          "the run did not finish within 3 s",
          "a task that times out names the limit, not a missing report"),
+        (pass_rates([[True, True], [True, True], [True, False]]),
+         {"pass@1": 0.833, "low": 0.507, "high": 1.0, "pass@k": 0.667, "tasks": 3},
+         "pass@1 is the task mean, its interval is clustered by task, and pass^k "
+         "counts only a task that never flaked"),
+        (pass_rates([[True], [False]]),
+         {"pass@1": 0.5, "low": 0.0, "high": 1.0, "pass@k": 0.5, "tasks": 2},
+         "one run per task is two samples of 1 and 0: the interval is the whole range "
+         "and pass^1 is pass@1 - the reason the row asks for repeats"),
     ]
     failed = [why for got, want, why in checks if got != want]
     for got, want, why in checks:
@@ -279,6 +317,9 @@ def main(argv=None):
     parser.add_argument("--out", help="where the score file is written")
     parser.add_argument("--tasks", default=TASKS, help="the task set directory")
     parser.add_argument("--list", action="store_true", help="print the task set")
+    parser.add_argument("--runs", type=int, default=1,
+                        help="runs per task (default 1): pass@1 falls and pass^k "
+                             "reports the tasks that never flaked")
     parser.add_argument("--selftest", action="store_true", help="test the scoring")
     args = parser.parse_args(argv)
 
@@ -291,38 +332,48 @@ def main(argv=None):
         return 0
     if not args.model or not args.out:
         parser.error("--model and --out are required to score a run")
+    if args.runs < 1:
+        parser.error("--runs must be at least 1")
     validate_tasks(tasks)
     if os.path.isdir(RUNS):
         shutil.rmtree(RUNS)
     model = re.sub(r"[^A-Za-z0-9._-]+", "-", args.model)
-    runs = []
+    runs, scores, per_task = [], [], []
     for task in tasks:
-        directory = os.path.join(RUNS, model, task["id"])
-        run = run_task(task, directory)
-        runs.append(run)
-        score = score_task(task, run["report"], run["seconds"],
-                           run["timed_out"], run["timeout_s"])
-        print("%-26s expected %-9s actual %-9s %s  %5.1fs  repairs %d"
-              % (task["id"], score["expect"], score["actual"],
-                 "match" if score["matches"] else "MISS", score["runtime_s"],
-                 score["repairs"]))
-    scores = [score_task(run["task"], run["report"], run["seconds"],
-                         run["timed_out"], run["timeout_s"]) for run in runs]
+        matched = []
+        for index in range(1, args.runs + 1):
+            directory = os.path.join(RUNS, model, task["id"], "run%d" % index)
+            run = run_task(task, directory)
+            runs.append(run)
+            score = score_task(task, run["report"], run["seconds"],
+                               run["timed_out"], run["timeout_s"])
+            score["run"] = index
+            scores.append(score)
+            matched.append(score["matches"])
+            print("%-26s run %d/%d  expected %-9s actual %-9s %s  %5.1fs  repairs %d"
+                  % (task["id"], index, args.runs, score["expect"], score["actual"],
+                     "match" if score["matches"] else "MISS", score["runtime_s"],
+                     score["repairs"]))
+        per_task.append(matched)
     summary = totals(scores)
-    print("agent-benchmark: %d tasks, %d matched, %d first-pass build, %d first-pass "
-          "test, %d repairs, %.1fs, %d visual, %d human intervention, %d child "
-          "process(es), %d log bytes"
-          % (summary["tasks"], summary["matches"], summary["first_pass_builds"],
+    print("agent-benchmark: %d task(s) x %d run(s), %d matched, %d first-pass build, "
+          "%d first-pass test, %d repairs, %.1fs, %d visual, %d human intervention, "
+          "%d child process(es), %d log bytes"
+          % (summary["tasks"], args.runs, summary["matches"], summary["first_pass_builds"],
              summary["first_pass_tests"], summary["repairs"], summary["runtime_s"],
              summary["visual"], summary["human_intervention"], summary["tool_calls"],
              summary["log_bytes"]))
+    rate = pass_rates(per_task)
+    print("agent-benchmark: pass@1 %.3f over %d task(s), 95%% interval %.3f-%.3f, "
+          "pass^%d %.3f" % (rate["pass@1"], rate["tasks"], rate["low"], rate["high"],
+                            args.runs, rate["pass@k"]))
     score_file = {"model": args.model, "environment": environment(runs),
-                  "tasks": scores, "totals": summary,
-                  "recorded": utcnow()}
+                  "runs": args.runs, "pass": rate, "tasks": scores,
+                  "totals": summary, "recorded": utcnow()}
     with open(args.out, "w", encoding="utf-8") as handle:
         json.dump(score_file, handle, indent=2, sort_keys=True)
     print("agent-benchmark: score -> %s" % args.out)
-    return 0 if summary["matches"] == summary["tasks"] else 1
+    return 0 if summary["matches"] == summary["runs"] else 1
 
 
 if __name__ == "__main__":
