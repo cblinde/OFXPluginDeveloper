@@ -1,0 +1,28 @@
+templates/minimal-generator-ofx/test/run-tests.bat, 2026-12-11, Windows,
+Release. The mask stage asserts the unmasked frame's alpha as its own check
+and compares the composed alpha with baseline alpha times mask.
+
+before the change (HEAD 4007d8e, detached worktree):
+  contract_test: 88 checks, 4 skipped, 0 failed
+  contract_test: 88 checks, 4 skipped, 0 failed
+  contract_test: 98 checks, 8 skipped, 0 failed
+  contract_test: 102 checks, 6 skipped, 0 failed
+  contract_test: 100 checks, 6 skipped, 0 failed
+  contract_test: 76 checks, 0 skipped, 0 failed
+
+after the change:
+  contract_test: 88 checks, 4 skipped, 0 failed
+  contract_test: 88 checks, 4 skipped, 0 failed
+  contract_test: 100 checks, 8 skipped, 0 failed
+  contract_test: 104 checks, 6 skipped, 0 failed
+  contract_test: 102 checks, 6 skipped, 0 failed
+  contract_test: 76 checks, 0 skipped, 0 failed
+
+Each mask case runs the stage twice, so each of the three masked runs gained
+two checks, both `ok`: `mask: the unmasked frame's alpha is 1, which this stage
+assumes` and the renamed `mask: the composed alpha inside the mask's bounds is
+the unmasked frame's alpha times the mask`. The refusal run is unchanged at 76,
+because it never reaches the composition. Ladder exit 0 in both runs.
+
+Not measured here: no run has a baseline whose alpha is not 1, so the new check
+has never failed outside the harness's own argument handling.

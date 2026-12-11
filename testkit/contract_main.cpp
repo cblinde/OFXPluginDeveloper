@@ -2322,6 +2322,13 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     std::string insideWhere, outsideWhere, insideColourWhere, outsideColourWhere;
     long long insideCount = 0, outsideCount = 0, markerHits = 0;
     const bool haveBaseline = beforeRefusedMask.size() == pixels * 4;
+    // The composition rule is alpha_dst = alpha_src * mask, so the comparison
+    // needs the unmasked frame's own alpha and not the assumption that it is 1.
+    // That assumption is asserted as its own check below, and it names the
+    // baseline: a plug-in that legitimately writes a different alpha used to
+    // fail a check whose message pointed at the mask.
+    double baselineAlphaWorst = 0.0;
+    size_t baselineAlphaPixel = 0;
     for (int y = 0; y < spec.height; ++y) {
       for (int x = 0; x < spec.width; ++x) {
         const size_t base = (static_cast<size_t>(y) * spec.width + x) * 4;
@@ -2329,12 +2336,22 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
         const float want = host.maskValueAt(x, y);
         const bool outside = want < 0.0f;
         const double factor = outside ? 0.0 : static_cast<double>(want);
+        if (haveBaseline) {
+          const double off =
+              std::abs(static_cast<double>(beforeRefusedMask[base + 3]) - 1.0);
+          if (off > baselineAlphaWorst) {
+            baselineAlphaWorst = off;
+            baselineAlphaPixel = base / 4;
+          }
+        }
+        const double expectedAlpha =
+            haveBaseline ? static_cast<double>(beforeRefusedMask[base + 3]) * factor : factor;
         if (outside) {
           ++outsideCount;
         } else {
           ++insideCount;
         }
-        const double diff = std::abs(static_cast<double>(got) - factor);
+        const double diff = std::abs(static_cast<double>(got) - expectedAlpha);
         if (diff > (outside ? outsideWorst : insideWorst)) {
           const std::string at = "pixel (" + std::to_string(x) + "," + std::to_string(y) + ")";
           if (outside) {
@@ -2374,7 +2391,16 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
         }
       }
     }
-    if (!check("mask: the composed alpha inside the mask's bounds is the mask image",
+    if (haveBaseline &&
+        !check("mask: the unmasked frame's alpha is 1, which this stage assumes",
+               baselineAlphaWorst <= 1e-6,
+               "the baseline wrote an alpha away from 1: worst deviation " +
+                   std::to_string(baselineAlphaWorst) + " at pixel " +
+                   std::to_string(baselineAlphaPixel))) {
+      return failCycle(host);
+    }
+    if (!check("mask: the composed alpha inside the mask's bounds is the unmasked "
+               "frame's alpha times the mask",
                insideCount > 0 && insideWorst <= 1e-6,
                std::to_string(insideCount) + " pixels, max deviation " +
                    std::to_string(insideWorst) + (insideWhere.empty() ? "" : " at " + insideWhere))) {

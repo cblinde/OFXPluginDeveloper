@@ -101,16 +101,20 @@ builds that image with its own pitch, two padding pixels wider than the other
 images', so the mask's stride is not the output's even when both carry four
 channels. Each run renders the frame once without the mask first, then asserts: the image
 is there and declares the components the run asked for; the mask's row pitch
-differs from the output's; the composed alpha inside the mask's bounds is the mask
-image, within 1e-6; every colour channel there is the unmasked frame scaled by the
-mask, within 1e-6 - a plug-in that scales alpha alone passes the alpha check and
-fails this one; outside the bounds both are 0; and an `RGBA` mask was read through
+differs from the output's; the unmasked frame's own alpha is 1, which the stage
+asserts by name rather than assuming it inside the mask comparison; the composed
+alpha inside the mask's bounds is the unmasked frame's alpha times the mask,
+within 1e-6; every colour channel there is the unmasked frame scaled by the mask,
+within 1e-6 - a plug-in that scales alpha alone passes the alpha check and fails
+this one; outside the bounds both are 0; and an `RGBA` mask was read through
 its alpha channel. The fourth run asserts the refusal instead: the baseline render
 without the mask, then a render with the `RGB` mask, which must answer
 `kOfxStatErrUnsupported` and leave the destination byte for byte as the baseline
-left it. Results **[V]**: `98 checks, 8 skipped, 0 failed`, `102 checks, 6 skipped,
-0 failed`, `100 checks, 6 skipped, 0 failed` and, for the refusal, `76 checks, 0
-skipped, 0 failed` (`../evidence/2026-12-10-feedback/mask-runs.log`). Four controls
+left it. Results **[V]**: `100 checks, 8 skipped, 0 failed`, `104 checks, 6 skipped,
+0 failed`, `102 checks, 6 skipped, 0 failed` and, for the refusal, `76 checks, 0
+skipped, 0 failed`; before the baseline-alpha check these were 98, 102 and 100
+(`../evidence/2026-12-10-feedback/mask-runs.log` for the first run,
+`../evidence/2026-12-11-mask-baseline/mask-baseline-alpha.log` for the counts above). Four controls
 are in that log, on purpose-broken builds: reading channel 0 as the mask fails with
 `max deviation 0.625000 at pixel (2,0)`, clamping to the mask's edge instead of
 reading 0 outside the bounds fails with `worst 0.750000 at pixel (8,0)`, letting
@@ -289,9 +293,9 @@ Windows, 2026-12-10, this machine (MSVC 19.50, OpenFX 1.5.1 at the pinned commit
 | Contract, generator context | `test/run-tests.bat` | **88 checks, 4 skipped, 0 failed** in both legal layouts, twice per process (two load/unload cycles) **[V]** |
 | Golden comparison | the same run, `--golden test/golden-gradient.bin` | `render matches the golden` in both layouts |
 | Binary16 conversion | `test/half_test.cpp`, built by the same CMake project | **1,158,765 conversions, 0 mismatches** against the F16C instruction, and its truncating twin differs on 15,871 ties **[V]** (`../evidence/2026-12-10-feedback/half-test.log`) |
-| Mask, in bounds | `test/run-tests.bat`, `--mask alpha` | **98 checks, 8 skipped, 0 failed** **[V]**: the alpha is the mask image to 1e-6, every colour channel is the unmasked frame scaled by it to 1e-6, and the mask's pitch is not the output's |
-| Mask, bounds inset | the same, `--mask alpha --mask-inset 6` | **102 checks, 6 skipped, 0 failed** **[V]**: the 1,200 pixels outside the mask's bounds are 0, in colour and in alpha |
-| Mask, RGBA | the same, `--mask rgba` | **100 checks, 6 skipped, 0 failed** **[V]**: the alpha channel was read, not the 0.125 marker in channel 0 (`../evidence/2026-12-10-feedback/mask-runs.log`) |
+| Mask, in bounds | `test/run-tests.bat`, `--mask alpha` | **100 checks, 8 skipped, 0 failed** **[V]**: the unmasked frame's alpha is 1 as its own check, the composed alpha is that alpha times the mask to 1e-6, every colour channel is the unmasked frame scaled by it to 1e-6, and the mask's pitch is not the output's |
+| Mask, bounds inset | the same, `--mask alpha --mask-inset 6` | **104 checks, 6 skipped, 0 failed** **[V]**: the 1,200 pixels outside the mask's bounds are 0, in colour and in alpha |
+| Mask, RGBA | the same, `--mask rgba` | **102 checks, 6 skipped, 0 failed** **[V]**: the alpha channel was read, not the 0.125 marker in channel 0 (`../evidence/2026-12-10-feedback/mask-runs.log`) |
 | Mask, unsupported | the same, `--mask rgb` | **76 checks, 0 skipped, 0 failed** **[V]**: `kOfxStatErrUnsupported`, and the destination is byte-identical to the baseline render without the mask |
 | Upside-down control | `make_golden.py --flip` | refused **[V]**: `max deviation 0.750000 at pixel 0,0 channel 0: 0.850000 vs 0.100000` |
 | Top-origin control | `test/run-tests.bat`, `--image-origin top` | refused **[V]**: `max deviation 0.750000 at pixel 0,0 channel 0: 0.100000 vs 0.850000` - the host's pointer/`bounds` disagreement reads back mirrored, the flip the other way round (`../evidence/2026-12-10-feedback/generator-ladder.log`) |
