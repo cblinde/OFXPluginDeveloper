@@ -1,0 +1,45 @@
+{
+  "expect": "refused",
+  "id": "02-refused",
+  "refreshed": "2026-12-11",
+  "spec": {
+    "config": "Release",
+    "contract": {
+      "clips": [
+        "Source",
+        "Output"
+      ],
+      "id": "com.ofxplugindeveloper.referencegain",
+      "params": [
+        "gain:double"
+      ],
+      "scale_param": "gain",
+      "version": "1.0"
+    },
+    "decision": {
+      "architecture": "cpu",
+      "rejected": {
+        "cuda": "no device work in the specification, and no stream is required",
+        "onnx": "no model exists to run",
+        "opencl": "the host hands no queue (opencl-backend.md \u00a73), so an OpenCL path would be dead code",
+        "vulkan": "no device work in the specification"
+      }
+    },
+    "host": {
+      "name": "none"
+    },
+    "id": "02-refused",
+    "requirements": {
+      "context": "Generator (eContextGenerator)",
+      "host": "none - the specification waives G8 in writing",
+      "identifier": "com.ofxplugindeveloper.referencegain",
+      "performance_budget": "not measured by this fixture",
+      "pixel_formats": "float32 RGBA, four components",
+      "spatial": "no - output(x,y) depends only on input(x,y)",
+      "temporal": "no - only the frame at args.time is read"
+    },
+    "template": "minimal-ofx",
+    "title": "Generator context 2, refused at G2"
+  },
+  "title": "Generator context 2, refused at G2"
+}
