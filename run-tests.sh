@@ -412,6 +412,43 @@ run_tool_self_tests() {
   echo "== release manifest self-test: an unlisted file must be reported =="
   "${documentation_python}" "${ROOT}/tools/bundle-manifest.py" --selftest
 
+  # The staging step of a release bundle is PowerShell, so this one runs only
+  # where PowerShell is. Its 25 checks cover a missing file, a mid-copy read
+  # error, a wrong cudnn generation and a run killed between the two renames.
+  echo
+  staging="skipped"
+  if command -v powershell.exe >/dev/null 2>&1; then
+    echo "== bundle staging self-test: a run killed between the renames must recover =="
+    powershell.exe -NoProfile -ExecutionPolicy Bypass \
+      -File "${ROOT}/tools/stage-bundle-test.ps1"
+    staging="ran"
+  else
+    echo "== bundle staging self-test (skipped: powershell.exe is not on PATH)"
+  fi
+
+  # The factory is what the benchmark scores, and a gate that can hang forever
+  # is a gate a CI runner kills at its own limit. Its refusals - a blank
+  # requirement, a rejected alternative with no sentence, a Generator spec
+  # refused before the implementer - and its one-second timeout are shown here
+  # before a green factory run is credited.
+  echo
+  echo "== factory self-test: a blank requirement and a hung stage must both be named =="
+  "${documentation_python}" "${ROOT}/tools/factory.py" --selftest
+
+  # A benchmark score is a comparison between models, so the arithmetic behind
+  # it is shown on synthetic reports: a refusal must not match a complete run,
+  # and a task that times out must be scored as unfinished, not as a loss.
+  echo
+  echo "== agent benchmark self-test: a refusal must not match a complete run =="
+  "${documentation_python}" "${ROOT}/tools/agent-benchmark.py" --selftest
+
+  # Parity is one declared bound per device type (testing-layers.md section 6).
+  # The comparison is shown failing in both directions on synthetic frames, so a
+  # bound nothing can exceed is not what the table says it is.
+  echo
+  echo "== parity self-test: a frame over its bound must be named per channel =="
+  "${documentation_python}" "${ROOT}/tools/check-parity.py" --selftest
+
   # A benchmark that cannot say what a regression looks like is a table, not a
   # gate, so the comparison is shown naming a row before the threshold is
   # credited. It needs no bundle and no device.
@@ -492,6 +529,14 @@ run_tool_self_tests() {
 summary_tool_tests() {
   echo "  halo value check                (models/test_conv.onnx)"
   echo "  glibc bound self-test           (tools/check-glibc.sh --selftest)"
+  if [[ "${staging}" == "ran" ]]; then
+    echo "  bundle staging self-test        (tools/stage-bundle-test.ps1)"
+  else
+    echo "  NOT RUN: bundle staging         (powershell.exe is not on PATH)"
+  fi
+  echo "  factory self-test               (tools/factory.py --selftest)"
+  echo "  agent benchmark self-test       (tools/agent-benchmark.py --selftest)"
+  echo "  parity self-test                (tools/check-parity.py --selftest)"
   echo "  environment probe self-test     (tools/probe-env.py --self-test)"
   echo "  runtime inspection self-test    (tools/check-runtime.py --self-test)"
   echo "  frame benchmark self-test       (tools/bench-frames.py --selftest)"

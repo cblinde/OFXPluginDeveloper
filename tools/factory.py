@@ -37,6 +37,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -177,13 +178,29 @@ class Run:
         return path
 
     def command(self, name, command, cwd=ROOT, env=None, attempt=None):
+        """Run one stage, and name a stage that hangs instead of blocking.
+
+        A build or a ladder that never returns would otherwise hold the run
+        open with no message; a CI runner then kills it at its own limit and the
+        log says nothing about which step was stuck. `FACTORY_TIMEOUT_SECONDS`
+        sets the limit (3600 by default) and exit code 124 says it was reached.
+        """
         log = self.log_path(name, attempt)
-        with open(log, "wb") as handle:
-            proc = subprocess.run(command, cwd=cwd, env=env,
-                                  stdout=handle, stderr=subprocess.STDOUT)
+        limit = float(os.environ.get("FACTORY_TIMEOUT_SECONDS", "3600"))
+        try:
+            with open(log, "wb") as handle:
+                proc = subprocess.run(command, cwd=cwd, env=env,
+                                      stdout=handle, stderr=subprocess.STDOUT,
+                                      timeout=limit)
+            code = proc.returncode
+        except subprocess.TimeoutExpired:
+            with open(log, "a", encoding="utf-8", newline="\n") as handle:
+                handle.write("factory: %s did not finish within %g s, so it was "
+                             "killed\n" % (name, limit))
+            code = 124
         with open(log, encoding="utf-8", errors="replace") as handle:
             text = handle.read()
-        return proc.returncode, log, text
+        return code, log, text
 
     def environment(self, extra=None):
         env = dict(os.environ)
@@ -250,9 +267,12 @@ class Run:
 
     # ---- G3 build -----------------------------------------------------------
     def gate_build(self):
-        status = subprocess.run(["git", "-C", ROOT, "status", "--porcelain"],
-                                capture_output=True, text=True)
-        dirty = status.stdout.strip()
+        dirty = self.git(["status", "--porcelain"])
+        if dirty is None:
+            log = self.write("G3-build", "git status did not answer within 60 s")
+            self.record("G3", "build", "fail",
+                        "git status did not answer, so the tree state is unknown", log)
+            return False
         if dirty:
             log = self.write("G3-build", "the tree is not clean:\n" + dirty)
             self.record("G3", "build", "fail",
@@ -526,16 +546,24 @@ class Run:
         return ok
 
     # ---- report -------------------------------------------------------------
+    def git(self, arguments, limit=60):
+        """Git output, or None when git did not answer within `limit` seconds."""
+        try:
+            done = subprocess.run(["git", "-C", ROOT] + arguments,
+                                  capture_output=True, text=True, timeout=limit)
+        except (subprocess.TimeoutExpired, OSError):
+            return None
+        return done.stdout.strip()
+
     def versions(self):
         found = {}
         for tool in ("cmake", "git", "cppcheck", "shellcheck", "valgrind"):
             path = shutil.which(tool)
             found[tool] = path or "not on PATH"
-        commit = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"],
-                                capture_output=True, text=True).stdout.strip()
-        tree = subprocess.run(["git", "-C", ROOT, "status", "--porcelain"],
-                              capture_output=True, text=True).stdout.strip()
-        return {"commit": commit, "tree": "clean" if not tree else "dirty",
+        commit = self.git(["rev-parse", "HEAD"]) or "unknown"
+        tree = self.git(["status", "--porcelain"])
+        state = "unknown" if tree is None else ("clean" if not tree else "dirty")
+        return {"commit": commit, "tree": state,
                 "python": sys.version.split()[0], "tools": found}
 
     def finish(self, result, reason):
@@ -684,6 +712,27 @@ def selftest():
 
     outcome, tried = attempt_stage(once)
     check(tried == 1 and first["count"] == 1, "a passing stage runs once")
+
+    # A stage that hangs is the one failure a runner cannot report, because
+    # nothing returns. A child that sleeps under a one-second limit must be
+    # killed, must return 124, and must say so in its own log.
+    directory = tempfile.mkdtemp(prefix="factory-selftest-")
+    try:
+        hang = Run({"template": "minimal-generator-ofx"}, "selftest", directory)
+        os.environ["FACTORY_TIMEOUT_SECONDS"] = "1"
+        try:
+            code, log, text = hang.command(
+                "selftest-hang",
+                [sys.executable, "-c", "import time; time.sleep(120)"])
+        finally:
+            del os.environ["FACTORY_TIMEOUT_SECONDS"]
+        check(code == 124, "a stage that hangs returns 124, not its own code")
+        check("did not finish within" in text, "a stage that hangs names the limit")
+        with open(log, encoding="utf-8", errors="replace") as handle:
+            check("selftest-hang did not finish within" in handle.read(),
+                  "the limit is written into the stage's own log")
+    finally:
+        shutil.rmtree(directory, ignore_errors=True)
 
     print("factory: selftest %d checks, %d failed" % (checks, len(failures)))
     for failure in failures:

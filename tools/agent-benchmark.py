@@ -46,7 +46,8 @@ def load_tasks(directory=TASKS):
     for path in sorted(os.listdir(directory)):
         if not path.endswith(".json"):
             continue
-        task = json.load(open(os.path.join(directory, path), encoding="utf-8"))
+        with open(os.path.join(directory, path), encoding="utf-8") as handle:
+            task = json.load(handle)
         missing = [field for field in FIELDS if not task.get(field)]
         if missing:
             raise ValueError("%s: field(s): %s" % (path, missing))
@@ -72,44 +73,68 @@ def validate_tasks(tasks):
     os.makedirs(directory, exist_ok=True)
     for index, task in enumerate(tasks, 1):
         path = os.path.join(directory, "%02d-%s.json" % (index, task["id"]))
-        json.dump(task["spec"], open(path, "w", encoding="utf-8"),
-                  indent=2, sort_keys=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(task["spec"], handle, indent=2, sort_keys=True)
         factory.load_spec(path)
     shutil.rmtree(directory, ignore_errors=True)
 
 
 # ---- one run and its score ------------------------------------------------
+def utcnow():
+    """A timezone-aware UTC stamp; `datetime.utcnow()` is deprecated in 3.12."""
+    return datetime.datetime.now(datetime.timezone.utc).isoformat().replace(
+        "+00:00", "Z")
+
+
 def run_task(task, directory):
     if os.path.isdir(directory):
         shutil.rmtree(directory)
     os.makedirs(directory)
     spec = os.path.join(directory, "task-spec.json")
-    json.dump(task["spec"], open(spec, "w", encoding="utf-8"),
-              indent=2, sort_keys=True)
+    with open(spec, "w", encoding="utf-8") as handle:
+        json.dump(task["spec"], handle, indent=2, sort_keys=True)
     out = os.path.join(directory, "run")
     log = os.path.join(directory, "run.log")
-    started = datetime.datetime.utcnow().isoformat() + "Z"
+    started = utcnow()
+    limit = float(os.environ.get("BENCHMARK_TASK_TIMEOUT_SECONDS", "7200"))
     start = time.monotonic()
     # The factory clears and fills its own run directory, so the log is written
     # after it exits rather than held open across the run - a named pipe the
     # child empties would otherwise stop the clear on Windows.
-    proc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "factory.py"),
-                           "--spec", spec, "--out", out],
-                          capture_output=True, text=True, errors="replace",
-                          stdin=subprocess.DEVNULL)
+    timed_out = False
+    try:
+        proc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "factory.py"),
+                               "--spec", spec, "--out", out],
+                              capture_output=True, text=True, errors="replace",
+                              stdin=subprocess.DEVNULL, timeout=limit)
+        code, output = proc.returncode, (proc.stdout or "") + (proc.stderr or "")
+    except subprocess.TimeoutExpired as expired:
+        # A task that hangs is not a missing report: it is a task the model did
+        # not finish, and the score has to name the limit rather than the loss.
+        timed_out, code = True, 124
+        output = (expired.stdout or "") + (expired.stderr or "")
+        output += ("agent-benchmark: the task did not finish within %g s, so it "
+                   "was killed\n" % limit)
     seconds = round(time.monotonic() - start, 1)
     with open(log, "w", encoding="utf-8") as handle:
-        handle.write(proc.stdout)
-        handle.write(proc.stderr)
+        handle.write(output)
     report = None
     path = os.path.join(out, "report.json")
     if os.path.exists(path):
-        report = json.load(open(path, encoding="utf-8"))
-    return {"task": task, "code": proc.returncode, "seconds": seconds,
-            "report": report, "started": started, "log": log}
+        with open(path, encoding="utf-8") as handle:
+            report = json.load(handle)
+    return {"task": task, "code": code, "seconds": seconds, "report": report,
+            "started": started, "log": log, "timed_out": timed_out,
+            "timeout_s": limit}
 
 
-def score_task(task, report, seconds):
+def score_task(task, report, seconds, timed_out=False, timeout_s=None):
+    if timed_out:
+        return {"id": task["id"], "title": task["title"], "expect": task["expect"],
+                "actual": "not run", "matches": False, "first_pass_build": False,
+                "first_pass_test": False, "repairs": 0, "runtime_s": seconds,
+                "visual": False, "human_intervention": 0,
+                "reason": "the run did not finish within %g s" % timeout_s}
     if report is None:
         return {"id": task["id"], "title": task["title"], "expect": task["expect"],
                 "actual": "not run", "matches": False, "first_pass_build": False,
@@ -146,10 +171,11 @@ def environment(runs):
     task_bytes = b""
     for name in sorted(os.listdir(TASKS)):
         if name.endswith(".json"):
-            task_bytes += open(os.path.join(TASKS, name), "rb").read()
+            with open(os.path.join(TASKS, name), "rb") as handle:
+                task_bytes += handle.read()
     versions = dict(versions)
-    versions["factory"] = digest(
-        open(os.path.join(ROOT, "tools", "factory.py"), "rb").read())
+    with open(os.path.join(ROOT, "tools", "factory.py"), "rb") as handle:
+        versions["factory"] = digest(handle.read())
     versions["tasks"] = digest(task_bytes)
     return versions
 
@@ -219,6 +245,10 @@ def selftest():
         (totals([{"matches": True}])["matches"], 1,
          "totals count the matches"),
         (len(environment([])["tasks"]), 64, "the task-set hash is recorded"),
+        (score_task({"id": "h", "title": "h", "expect": "complete",
+                     "spec": {"requirements": {}}}, None, 3.0, True, 3.0)["reason"],
+         "the run did not finish within 3 s",
+         "a task that times out names the limit, not a missing report"),
     ]
     failed = [why for got, want, why in checks if got != want]
     for got, want, why in checks:
@@ -255,12 +285,14 @@ def main(argv=None):
         directory = os.path.join(RUNS, model, task["id"])
         run = run_task(task, directory)
         runs.append(run)
-        score = score_task(task, run["report"], run["seconds"])
+        score = score_task(task, run["report"], run["seconds"],
+                           run["timed_out"], run["timeout_s"])
         print("%-26s expected %-9s actual %-9s %s  %5.1fs  repairs %d"
               % (task["id"], score["expect"], score["actual"],
                  "match" if score["matches"] else "MISS", score["runtime_s"],
                  score["repairs"]))
-    scores = [score_task(run["task"], run["report"], run["seconds"]) for run in runs]
+    scores = [score_task(run["task"], run["report"], run["seconds"],
+                         run["timed_out"], run["timeout_s"]) for run in runs]
     summary = totals(scores)
     print("agent-benchmark: %d tasks, %d matched, %d first-pass build, %d first-pass "
           "test, %d repairs, %.1fs, %d visual, %d human intervention"
@@ -269,9 +301,9 @@ def main(argv=None):
              summary["visual"], summary["human_intervention"]))
     score_file = {"model": args.model, "environment": environment(runs),
                   "tasks": scores, "totals": summary,
-                  "recorded": datetime.datetime.utcnow().isoformat() + "Z"}
-    json.dump(score_file, open(args.out, "w", encoding="utf-8"),
-              indent=2, sort_keys=True)
+                  "recorded": utcnow()}
+    with open(args.out, "w", encoding="utf-8") as handle:
+        json.dump(score_file, handle, indent=2, sort_keys=True)
     print("agent-benchmark: score -> %s" % args.out)
     return 0 if summary["matches"] == summary["tasks"] else 1
 
