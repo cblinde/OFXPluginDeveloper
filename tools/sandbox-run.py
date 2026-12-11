@@ -23,6 +23,11 @@ that tree:
   average;
 - `{tree}` in an argument is replaced with the worktree path.
 
+The answer store in the worktree - `tools/agent-tasks` and
+`tools/factory-specs/checks` - is made read-only for the run where the platform
+lets a mode do that (POSIX); on Windows a mode does not stop the owner, so the
+hash is what catches an edit there.
+
 The worktree is removed afterwards, including on failure. What this does not
 do: it is not a container. A privileged program can still reach the rest of the
 filesystem, so the read-only answer store and the host-level isolation the
@@ -75,6 +80,40 @@ def changes(before, after_tree):
     return changed, untracked
 
 
+ANSWERS = (("tools", "agent-tasks"), ("tools", "factory-specs", "checks"))
+
+
+def read_only(tree):
+    """Make the answer store unwritable for the run; returns what it changed.
+
+    A mode bit is a real fence only on POSIX: on Windows the owner writes
+    through it, and the before/after hash is the detector there.
+    """
+    if os.name == "nt":
+        return []
+    touched = []
+    for parts in ANSWERS:
+        directory = os.path.join(tree, *parts)
+        if not os.path.isdir(directory):
+            continue
+        for dirpath, _dirs, names in os.walk(directory):
+            for name in names:
+                path = os.path.join(dirpath, name)
+                os.chmod(path, 0o444)
+                touched.append(path)
+            os.chmod(dirpath, 0o555)
+            touched.append(dirpath)
+    return touched
+
+
+def restore(touched):
+    for path in touched:
+        try:
+            os.chmod(path, 0o755 if os.path.isdir(path) else 0o644)
+        except OSError:
+            pass
+
+
 def limits(env):
     """A preexec hook that caps the address space where the platform has one."""
     try:
@@ -116,6 +155,7 @@ def sandbox(command, rev="HEAD", worktree=None):
         print("sandbox-run: worktree %s" % tree)
     try:
         before = tracked_digests(tree)
+        touched = read_only(tree)
         env = dict(os.environ)
         env["SANDBOX_TREE"] = tree
         env["OFX_SANDBOX"] = "1"
@@ -138,6 +178,7 @@ def sandbox(command, rev="HEAD", worktree=None):
               % finished.returncode)
         return finished.returncode
     finally:
+        restore(touched)
         git(ROOT, ["worktree", "remove", "--force", tree])
         shutil.rmtree(directory, ignore_errors=True)
 
@@ -178,6 +219,14 @@ def selftest():
         listed = sandbox([sys.executable, "-c",
                           "import os; print(os.path.basename(os.getcwd()))"])
         checks.append((listed, 0, "the command runs inside a worktree, not the repository"))
+        if os.name != "nt":
+            fenced = sandbox([sys.executable, "-c",
+                              "open('tools/agent-tasks/answer.json', 'w').write('{}')"])
+            checks.append((fenced != 0, True,
+                           "the answer store is not writable under the run"))
+            checks.append((os.path.exists(os.path.join(ROOT, "tools", "agent-tasks",
+                                                       "answer.json")), False,
+                           "and it is not written"))
         left = git(ROOT, ["worktree", "list"]).stdout.count("\n")
         checks.append((left, 1, "the worktree is removed afterwards"))
     finally:

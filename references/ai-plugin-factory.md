@@ -391,7 +391,7 @@ A run can also be taken out of the tree it grades. `tools/sandbox-run.py` makes 
 detached worktree of a commit, runs the factory there, and hashes every tracked
 file before and after: a run that changed, added or removed one is not credited,
 whatever its gates said. The worktree starts from committed bytes only, so a
-build that passes there did not use a dirty file.
+build that passes there did not use a dirty file, and the answer store inside it is made read-only for the run on POSIX - on Windows the hash is what catches an edit.
 
 A task whose repeats disagree is a flake, and a task that flakes is worse than a
 task that is missing: the score it feeds moves without the model changing. The
