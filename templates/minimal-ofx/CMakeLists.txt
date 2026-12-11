@@ -233,7 +233,31 @@ endif()
 # architecture directory, the output properties and the install side
 # (improvement-backlog row 150). A template that writes any of them itself
 # is refused by tools/check-bundles.py.
-include("${CMAKE_CURRENT_LIST_DIR}/../../cmake/OpenFXBundle.cmake")
+# The shared bundle module is found by walking up from this file, so a template at
+# any depth - templates/<name>, plugins/<name>, or a copy three directories deeper -
+# reads the same cmake/OpenFXBundle.cmake. There is no absolute path and no assumed
+# depth here, and -DOFX_BUNDLE_MODULE=<file> overrides the search (section 4 of
+# cmake-and-linking.md).
+if(NOT DEFINED OFX_BUNDLE_MODULE)
+  set(_ofx_walk "${CMAKE_CURRENT_LIST_DIR}")
+  while(TRUE)
+    if(EXISTS "${_ofx_walk}/cmake/OpenFXBundle.cmake")
+      set(OFX_BUNDLE_MODULE "${_ofx_walk}/cmake/OpenFXBundle.cmake")
+      break()
+    endif()
+    get_filename_component(_ofx_up "${_ofx_walk}" DIRECTORY)
+    if(_ofx_up STREQUAL _ofx_walk)
+      break()
+    endif()
+    set(_ofx_walk "${_ofx_up}")
+  endwhile()
+endif()
+if(NOT EXISTS "${OFX_BUNDLE_MODULE}")
+  message(FATAL_ERROR
+    "cmake/OpenFXBundle.cmake was not found above '${CMAKE_CURRENT_LIST_DIR}'; "
+    "pass -DOFX_BUNDLE_MODULE=<path to cmake/OpenFXBundle.cmake>")
+endif()
+include("${OFX_BUNDLE_MODULE}")
 ofx_bundle_layout(${PLUGIN_TARGET})
 
 

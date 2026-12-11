@@ -19,8 +19,13 @@
 #                                      bundle into the host's own folder
 #                                      (OFX_INSTALL_DIR, per-platform default)
 #
-# tools/check-bundles.py refuses a template that writes any of this itself, so a
-# seventh copy cannot appear and a drifted arch name cannot come back.
+# How a template finds this file: it walks up from its own directory until it sees
+# cmake/OpenFXBundle.cmake, so the depth does not matter - templates/<name>,
+# plugins/<name>, or a copy two directories deeper all read this one file.
+# -DOFX_BUNDLE_MODULE=<path> overrides the search, and when neither works the
+# configure stops with a message naming both. tools/check-bundles.py refuses a
+# template that writes the layout itself, and --depth-probe builds a copy one
+# directory deeper than any template here and loads its bundle.
 
 function(ofx_bundle_arch out_var)
   if(WIN32)

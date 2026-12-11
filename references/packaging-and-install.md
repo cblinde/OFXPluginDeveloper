@@ -44,7 +44,9 @@ name**: `MinimalCudaGain.ofx.bundle/Contents/Win64/MinimalCudaGain.ofx`.
 **All six templates take this layout from one file.** `cmake/OpenFXBundle.cmake` owns the
 architecture directory, the output properties and the install rule or copy target, so the
 stem rule above is implemented once; `tools/check-bundles.py` refuses a template that
-writes it again and installs and load-checks every built bundle
+writes it again and installs and load-checks every built bundle. A template finds the
+module by walking up from its own directory, so a copy at another depth still builds,
+and `--depth-probe` builds and loads one such copy
 ([`bundle-path.log`](../evidence/2026-12-11-bundle/bundle-path.log)).
 
 **The layout is checked, not just described.** `testkit/check-ofx-artifact.bat`

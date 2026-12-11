@@ -1,0 +1,36 @@
+# The shared bundle path is depth-independent, 2026-12-11
+
+Host: this Windows machine, Python 3.10. Module: cmake/OpenFXBundle.cmake.
+
+## the real tree, with the depth probe
+depth probe: a copy of minimal-ofx at x/y/ built ReferenceGain.ofx.bundle and it installed and loaded
+check-bundles: 6 template(s) on the shared bundle path, 6 bundle(s) installed and loaded, 0 problem(s)
+exit=0
+
+## a copied template with the upward-search bootstrap removed (it cannot reach the module)
+C:/Users/cblinde/AppData/Local/Temp/bundle-depth/templates\minimal-ofx\CMakeLists.txt:1: does not include the shared bundle module through OFX_BUNDLE_MODULE
+check-bundles: 1 template(s), 1 problem(s)
+exit=1
+
+## the shared module removed from this tree, then the probe
+cmake\OpenFXBundle.cmake: the shared bundle module is missing
+depth probe: cmake/OpenFXBundle.cmake is missing from this tree, so no copy can find it
+check-bundles: 6 template(s), 2 problem(s)
+exit=1
+
+module restored: OpenFXBundle.cmake
+
+## a copy whose skeleton root carries no cmake/ at all: configure must stop, not build without it
+CMake Error at CMakeLists.txt:256 (message):
+  cmake/OpenFXBundle.cmake was not found above
+  'C:/Users/cblinde/AppData/Local/Temp/bundle-nomodule/x/y/minimal-ofx'; pass
+  -DOFX_BUNDLE_MODULE=<path to cmake/OpenFXBundle.cmake>
+
+
+-- Configuring incomplete, errors occurred!
+configure exit=1
+
+## the same copy with -DOFX_BUNDLE_MODULE=<path> (the documented override)
+-- Bundle     : C:/Users/cblinde/AppData/Local/Temp/bundle-nomodule/x/y/minimal-ofx/build/bundle/ReferenceGain.ofx.bundle
+-- Configuring done (0.1s)
+configure exit=0

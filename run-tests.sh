@@ -440,7 +440,8 @@ run_tool_self_tests() {
   # installs and load-checks.
   echo
   echo "== one bundle path: every template on cmake/OpenFXBundle.cmake, every built bundle installs and loads =="
-  "${documentation_python}" "${ROOT}/tools/check-bundles.py"
+  echo "   (--depth-probe also builds a copy one directory deeper than any template here)"
+  "${documentation_python}" "${ROOT}/tools/check-bundles.py" --depth-probe
 
   # The factory is what the benchmark scores, and a gate that can hang forever
   # is a gate a CI runner kills at its own limit. Its refusals - a blank
@@ -571,7 +572,7 @@ summary_tool_tests() {
     echo "  NOT RUN: bundle staging         (powershell.exe is not on PATH)"
   fi
   echo "  install / uninstall / load check (tools/check-install.py, 8 checks)"
-  echo "  one bundle path, install + load (tools/check-bundles.py)"
+  echo "  one bundle path, install + load (tools/check-bundles.py --depth-probe)"
   echo "  factory self-test               (tools/factory.py --selftest)"
   echo "  agent benchmark self-test       (tools/agent-benchmark.py --selftest)"
   echo "  parity self-test                (tools/check-parity.py --selftest)"

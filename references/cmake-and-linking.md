@@ -394,9 +394,16 @@ calls `ofx_bundle_layout(${PLUGIN_TARGET})` instead of writing those lines; befo
 six hand copies meant six places for the arch name to differ, and the generator template
 already shipped a Windows build in `Contents/Linux-x86-64/`. `tools/check-bundles.py`
 refuses a template that writes any of it again and installs and load-checks every built
-bundle ([`bundle-path.log`](../evidence/2026-12-11-bundle/bundle-path.log)). An emitted
-template keeps working because `tools/new-template.py` writes it at the same depth
-(`templates/.new-template-<slug>`), where `../../cmake/` is the same file.
+bundle ([`bundle-path.log`](../evidence/2026-12-11-bundle/bundle-path.log)).
+
+**A template finds it at any depth.** The CMakeLists.txt walks up from its own
+directory until it sees `cmake/OpenFXBundle.cmake`, and `-DOFX_BUNDLE_MODULE=<path>`
+overrides the search; when neither works the configure stops with a message naming
+both. No template carries an absolute path or an assumed depth, so an emitted or
+copied template works wherever it is written. `tools/check-bundles.py --depth-probe`
+proves it: it copies one template to `x/y/<name>`, one directory deeper than any
+template here, builds it there, and installs and load-checks the bundle
+([`bundle-depth.log`](../evidence/2026-12-11-bundle/bundle-depth.log)).
 
 1. Emit it from a spec: `python3 tools/new-template.py --spec tools/template-specs/saturate-ofx.json --out plugins/<youreffect>` writes the reference template's
    ~570 lines (build, test and the export list) with your identity in place of
