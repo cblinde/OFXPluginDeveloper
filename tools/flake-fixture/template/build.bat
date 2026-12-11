@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-License-Identifier: BSD-3-Clause
+
 rem A fixture template for one demonstration: the benchmark's flake gate
 rem needs two runs of one task that end differently, and a build that
 rem alternates gives that without any test hook in the tools. The state lives

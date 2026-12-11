@@ -1,0 +1,32 @@
+# The routing-table rule under test, 2026-12-11
+
+Host: this Windows machine, Python 3.10. Tool: tools/check-docs.py.
+
+## The fixtures as written
+
+$ python3 tools/check-docs.py --selftest
+selftest: 20 faults reported, the clean tree accepted
+exit=0
+
+## Each mutation applied in turn, from the clean fixture tree
+
+== clean tree, the row that names references/two.md removed -> orphaned document
+   exit 1
+   selftest: clean: a clean tree was rejected: [('SKILL.md', 1, 'references/two.md is named by no row of the routing table, so no question routes to it')]
+== clean tree, the row that names references/two.md copied -> document named by two rows
+   exit 1
+   selftest: clean: a clean tree was rejected: [('SKILL.md', 5, 'references/two.md is named by 2 rows (4, 5); one row answers one question')]
+== clean tree, a Load cell renamed to references/gone.md -> name that is not in the tree
+   exit 1
+   selftest: clean: a clean tree was rejected: [('SKILL.md', 4, 'names references/gone.md, which does not exist'), ('SKILL.md', 4, "names 'references/gone.md', which does not exist in the tree"), ('SKILL.md', 4, "row 'Read the second document' names references/gone.md, which is not in the tree")]
+== broken tree, the deleted-page row removed -> one expected fault is gone
+   exit 1
+   selftest: broken: expected 'names references/gone.md, which is not in the tree' in SKILL.md, got ['does not name templates/b/, which is in the tree; the entry documents are how a reader learns a template exists', 'does not name templates/c/, which is in the tree; the entry documents are how a reader learns a template exists', 'no table row in SKILL.md or README.md offers templates/b/ as a starting point; prose elsewhere does not choose a scaffold', 'no table row in SKILL.md or README.md offers templates/c/ as a starting point; prose elsewhere does not choose a scaffold', 'names references/missing.md, which does not exist', "calls a GPU path unverified in a host, but references/verification-matrix.tsv records 'Host X' (reference GPU, 2026-11-26)", "names 'references/missing.md', which does not exist in the tree", "names 'tools/no-such-generator.py', which does not exist in the tree", 'references/one.md is named by 2 rows (3, 4); one row answers one question', 'references/two.md is named by no row of the routing table, so no question routes to it']
+
+restored byte for byte: True
+
+## The real tree
+
+$ python3 tools/check-docs.py
+check-docs: 47 documents, 0 problems
+exit=0

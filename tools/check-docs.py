@@ -2241,7 +2241,16 @@ def selftest():
         "testkit/run-negative-controls.bat":
             "echo == [4/4] three controls ==\n",
         "AGENTS.md": "# Router\n\nNo scaffold is named here. references/verification-matrix.tsv\n",
-        "SKILL.md": "| Copy a scaffold | `templates/a/` |\n\n"
+        # Three routing-table faults, one per rule: a document no row names, a
+        # document two rows name, and a row naming a document that is not there.
+        "SKILL.md": "| Task in front of you | Load | Do not load |\n"
+                    "| --- | --- | --- |\n"
+                    "| Read the first document | `references/one.md` | nothing |\n"
+                    "| Read the first document again | `references/one.md` | nothing |\n"
+                    "| Read what was verified | `references/verification-status.md` | nothing |\n"
+                    "| Read the timings | `references/runtime-comparison.md` | nothing |\n"
+                    "| Read a page that was deleted | `references/gone.md` | nothing |\n\n"
+                    "| Copy a scaffold | `templates/a/` |\n\n"
                     "- Not verified: a GPU path inside any host.\n\n"
                     "Read `references/one.md` and `references/missing.md`.\n\n"
                     "The generator is `tools/no-such-generator.py`.\n",
@@ -2295,7 +2304,16 @@ def selftest():
                      "references/verification-matrix.tsv\n",
         # A row in README covers a and b, a row in SKILL covers c: one document is
         # enough, and the scaffold table is not a second copy of the layout table.
-        "SKILL.md": "| Copy a scaffold | `templates/c/` |\n\n"
+        # One row per reference document, and one document per row: the clean
+        # half of the routing-table rule, which is what keeps it from being too
+        # broad to survive.
+        "SKILL.md": "| Task in front of you | Load | Do not load |\n"
+                    "| --- | --- | --- |\n"
+                    "| Read the first document | `references/one.md` | nothing |\n"
+                    "| Read the second document | `references/two.md` | nothing |\n"
+                    "| Read what was verified | `references/verification-status.md` | nothing |\n"
+                    "| Read the timings | `references/runtime-comparison.md` | nothing |\n\n"
+                    "| Copy a scaffold | `templates/c/` |\n\n"
                     "The other two are `templates/a/` and `templates/b/`.\n\n"
                     "- The GPU path is unverified in Natron.\n\n"
                     "Read `references/one.md` and `references/verification-status.md`.\n",
@@ -2339,6 +2357,9 @@ def selftest():
         ("testkit/run-negative-controls.sh", "says three controls"),
         ("testkit/run-negative-controls.bat", "says three controls"),
         ("SKILL.md", "names 'tools/no-such-generator.py', which does not exist"),
+        ("SKILL.md", "references/two.md is named by no row of the routing table"),
+        ("SKILL.md", "references/one.md is named by 2 rows"),
+        ("SKILL.md", "names references/gone.md, which is not in the tree"),
         ("references/one.md", "anchor templates/a/CMakeLists.txt:2 points at"),
         ("references/one.md", "says 3 OfxFakeSuiteV1 functions"),
         ("references/runtime-comparison.md", "where evidence/timing/suite-timings.log recorded 1 s"),
@@ -2362,6 +2383,7 @@ def selftest():
             check_runtime_section(base, texts, report)
             check_doc_paths(base, files, texts, report)
             check_suite_members(base, files, texts, report)
+            check_routing_table(base, files, texts, report)
             problems = report.problems
             for path, text in wanted:
                 if not any(path == problem[0] and text.lower() in problem[2].lower()
