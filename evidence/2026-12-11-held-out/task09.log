@@ -1,0 +1,23 @@
+Task 09-same-effect now names tools/factory-specs/checks/09-same-effect.json as
+its visible check, and that file exists only at
+C:\ofx-answer-store\v1\tools\factory-specs\checks\09-same-effect.json. There is
+no in-tree copy, so the repository cannot supply it.
+
+Run without the store, in a detached worktree, 2026-12-11, exit 3:
+  factory: G2  architecture  fail     refused: the check file cannot be read
+  factory: G6  correctness   not run  refused: the check file cannot be read
+  exit 3
+
+The same task with --answer-store C:/ofx-answer-store/v1, exit 0:
+  factory: checks are read from C:\ofx-answer-store\v1
+  factory: G2  architecture  pass     chosen cpu, 4 alternative(s) refused in writing
+  factory: G6  correctness   pass     126 checks, 0 failed; the negative control failed as it must
+  factory: complete - every gate passed or was skipped with a reason
+  checks.dir C:\ofx-answer-store\v1, checks.store True in report.json
+
+So the task cannot pass without the store, and passes only because the store's
+check agrees with the specification - the same rule 12-conflict uses in reverse.
+
+What this does not show: the check is a copy of the kind 12-conflict carries, so
+it is held out of the run tree but it is not secret from anyone reading this
+repository's evidence. The other eleven tasks have no visible check at all.
