@@ -1,0 +1,39 @@
+{
+  "config": "Release",
+  "contract": {
+    "clips": [
+      "Source",
+      "Output"
+    ],
+    "id": "com.ofxplugindeveloper.minimalcudagain",
+    "params": [
+      "gain:double"
+    ],
+    "scale_param": "gain",
+    "version": "1.0"
+  },
+  "decision": {
+    "architecture": "cuda",
+    "rejected": {
+      "cpu": "the gain runs per pixel and the template already carries a CPU path; the CUDA path is what this specification covers",
+      "onnx": "no model exists to run",
+      "opencl": "the host hands no queue (opencl-backend.md §3), so an OpenCL path would be dead code",
+      "vulkan": "no reason to own a second compute API"
+    }
+  },
+  "host": {
+    "name": "none"
+  },
+  "id": "cuda-gain",
+  "requirements": {
+    "context": "Filter (eContextFilter) and General",
+    "host": "none - the specification waives G8 in writing",
+    "identifier": "com.ofxplugindeveloper.minimalcudagain",
+    "performance_budget": "not measured by this run; the kernel's throughput is evidence/2026-11-24-windows/",
+    "pixel_formats": "float32 RGBA, four components",
+    "spatial": "no - output(x,y) depends only on input(x,y)",
+    "temporal": "no - only the frame at args.time is read"
+  },
+  "template": "minimal-cuda-ofx",
+  "title": "CUDA gain, rendered at a gain other than 1.0"
+}

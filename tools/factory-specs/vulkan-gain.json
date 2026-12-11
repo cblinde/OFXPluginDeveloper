@@ -1,0 +1,39 @@
+{
+  "config": "Release",
+  "contract": {
+    "clips": [
+      "Source",
+      "Output"
+    ],
+    "id": "com.ofxplugindeveloper.vulkaingain",
+    "params": [
+      "gain:double"
+    ],
+    "scale_param": "gain",
+    "version": "1.0"
+  },
+  "decision": {
+    "architecture": "vulkan",
+    "rejected": {
+      "cpu": "the template's CPU shell is the fallback, not the subject; the Vulkan path is what this specification covers",
+      "cuda": "the deliverable names Vulkan and provides its own device and pipeline",
+      "onnx": "no model exists to run",
+      "opencl": "the host hands no queue (opencl-backend.md §3), so the Vulkan device the plug-in owns is the one this covers"
+    }
+  },
+  "host": {
+    "name": "none"
+  },
+  "id": "vulkan-gain",
+  "requirements": {
+    "context": "Filter (eContextFilter) and General",
+    "host": "none - the specification waives G8 in writing",
+    "identifier": "com.ofxplugindeveloper.vulkaingain",
+    "performance_budget": "not measured by this run; the device suite is evidence/2026-11-27-windows/vulkan-selftest.log",
+    "pixel_formats": "float32 RGBA, four components",
+    "spatial": "no - output(x,y) depends only on input(x,y)",
+    "temporal": "no - only the frame at args.time is read"
+  },
+  "template": "minimal-vulkan-ofx",
+  "title": "Vulkan gain, rendered at a gain other than 1.0"
+}

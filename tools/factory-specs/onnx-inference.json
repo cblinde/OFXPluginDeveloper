@@ -1,0 +1,39 @@
+{
+  "config": "Release",
+  "contract": {
+    "clips": [
+      "Source",
+      "Output"
+    ],
+    "id": "com.ofxplugindeveloper.onnxinference",
+    "params": [
+      "tileSize:int",
+      "halo:int"
+    ],
+    "version": "1.0"
+  },
+  "decision": {
+    "architecture": "onnx",
+    "rejected": {
+      "cpu": "the implementable pass is a model, and the CPU execution provider is one of the two this template runs",
+      "cuda": "the template reaches CUDA through ONNX Runtime's provider rather than a kernel of its own",
+      "opencl": "the host hands no queue (opencl-backend.md §3), so an OpenCL path would be dead code",
+      "vulkan": "no reason to own a second compute API"
+    }
+  },
+  "host": {
+    "name": "none"
+  },
+  "id": "onnx-inference",
+  "requirements": {
+    "context": "Filter (eContextFilter) and General",
+    "host": "none - the specification waives G8 in writing",
+    "identifier": "com.ofxplugindeveloper.onnxinference",
+    "performance_budget": "not measured by this run; onnx-and-tensorrt.md §5 measures the provider on one card",
+    "pixel_formats": "float32 RGBA, four components",
+    "spatial": "yes - the model's halo reaches outside the pixel it writes, and tileSize:halo is the contract",
+    "temporal": "no - only the frame at args.time is read"
+  },
+  "template": "onnx-inference-ofx",
+  "title": "ONNX inference, no scale parameter in its contract"
+}

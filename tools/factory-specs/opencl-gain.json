@@ -1,0 +1,39 @@
+{
+  "config": "Release",
+  "contract": {
+    "clips": [
+      "Source",
+      "Output"
+    ],
+    "id": "com.ofxplugindeveloper.openclgain",
+    "params": [
+      "gain:double"
+    ],
+    "scale_param": "gain",
+    "version": "1.0"
+  },
+  "decision": {
+    "architecture": "opencl",
+    "rejected": {
+      "cpu": "the template's CPU pre-pass is the comparison, not the subject; the OpenCL path is what this specification covers",
+      "cuda": "the host hands no stream and the deliverable names OpenCL",
+      "onnx": "no model exists to run",
+      "vulkan": "the template already owns one compute API, and the host queue is the one this covers"
+    }
+  },
+  "host": {
+    "name": "none"
+  },
+  "id": "opencl-gain",
+  "requirements": {
+    "context": "Filter (eContextFilter) and General",
+    "host": "none - the specification waives G8 in writing",
+    "identifier": "com.ofxplugindeveloper.openclgain",
+    "performance_budget": "not measured by this run",
+    "pixel_formats": "float32 RGBA, four components",
+    "spatial": "no - output(x,y) depends only on input(x,y)",
+    "temporal": "no - only the frame at args.time is read"
+  },
+  "template": "minimal-opencl-ofx",
+  "title": "OpenCL gain, rendered at a gain other than 1.0"
+}

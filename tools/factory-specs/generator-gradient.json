@@ -1,0 +1,38 @@
+{
+  "config": "Release",
+  "contract": {
+    "clips": [
+      "Output"
+    ],
+    "id": "com.ofxplugindeveloper.solidgradient",
+    "params": [
+      "canvasWidth:int",
+      "canvasHeight:int"
+    ],
+    "version": "1.0"
+  },
+  "decision": {
+    "architecture": "cpu",
+    "rejected": {
+      "cuda": "no device work in the specification, and no stream is required",
+      "onnx": "no model exists to run",
+      "opencl": "the host hands no queue (opencl-backend.md §3), so an OpenCL path would be dead code",
+      "vulkan": "no device work in the specification"
+    }
+  },
+  "host": {
+    "name": "none"
+  },
+  "id": "generator-gradient",
+  "requirements": {
+    "context": "Generator (eContextGenerator)",
+    "host": "none - the specification waives G8 in writing",
+    "identifier": "com.ofxplugindeveloper.solidgradient",
+    "performance_budget": "not measured by this run",
+    "pixel_formats": "float32 RGBA, four components",
+    "spatial": "no - the page is a gradient of the plugin's own colours, not a function of any input",
+    "temporal": "no - only args.time is read, and the page does not move"
+  },
+  "template": "minimal-generator-ofx",
+  "title": "Solid gradient generator, no scale parameter in its contract"
+}
