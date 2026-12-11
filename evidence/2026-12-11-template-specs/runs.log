@@ -1,0 +1,46 @@
+python3 tools/sandbox-run.py -- python tools/factory.py --spec tools/factory-specs/<spec>.json
+2026-12-11, Windows, Release, each run in its own detached worktree.
+
+cuda-gain        G1 pass  G2 pass  G3 pass  G4 skipped (no cppcheck)  G5 pass
+                 G6 pass  140 checks, 0 failed; the negative control failed as it must
+                 G7 skipped  G8 skipped (waived)  G9 pass (10 fixtures)
+                 G10 fail: the install wrote no .ofx  -> failed
+opencl-gain      G1 pass  G2 pass  G3 pass  G4 skipped  G5 pass
+                 G6 pass  126 checks, 0 failed; the negative control failed as it must
+                 G7 skipped  G8 skipped  G9 pass (10 fixtures)
+                 G10 fail: the install wrote no .ofx  -> failed
+vulkan-gain      G1 pass  G2 pass  G3 pass  G4 skipped  G5 pass
+                 G6 pass  126 checks, 0 failed; the negative control failed as it must
+                 G7 skipped  G8 skipped  G9 pass (10 fixtures)
+                 G10 pass: the installed bundle matches its manifest
+                 factory: complete  -> exit 0
+onnx-inference   G1 pass  G2 pass  G3 pass (needs ONNXRUNTIME_ROOT; the first run
+                 stopped here with 'ONNXRUNTIME_ROOT is not set', exit 1)
+                 G4 skipped  G5 pass
+                 G6 pass  100 checks, 0 failed; the negative control failed as it must
+                 G7 skipped  G8 skipped
+                 G9 fail: the fixture matrix is outside its floors
+                 G10 not run  -> failed
+generator-gradient
+                 G1 pass
+                 G2 fail: refused - context 'generator (econtextgenerator)' is not
+                 built in this tree ... so there is nothing to build
+                 G3-G10 not run  -> refused, nothing built
+
+The `--set gain=2` comparison ran in all three gain runs: `ok 41 - render
+applied the parameter value` and `ok 42 - alpha is unchanged` in cuda-gain,
+`ok 34` and `ok 35` in opencl-gain and vulkan-gain, twice each because the
+case runs two host profiles.
+
+Why the later gates fail on three of them, each measured in the run's own log:
+- G10 on cuda-gain: templates/minimal-cuda-ofx/CMakeLists.txt installs the
+  bundle through a custom target `install-bundle` (a copy_directory), so
+  `cmake --install` has nothing to install and wrote no log line.
+- G10 on opencl-gain: templates/minimal-opencl-ofx/CMakeLists.txt has no
+  install() call at all (grep -c 'install(' returns 0).
+- G9 on onnx-inference: the fixture matrix in tests/fixtures is the reference
+  gain's ten fixtures, so an inference plug-in cannot meet its floors.
+
+Not measured here: no run has a Generator specification implemented, and the
+factory refuses that context before any build; the scaffold at
+templates/minimal-generator-ofx is not a factory context.

@@ -202,11 +202,14 @@ list**, the cases where the answer is "not this tree":
 **Context.** Every template registers the Filter context (the Support library's
 default), and the SDK's Generator, Transition, Retimer and Paint examples are the
 only place in this tree's references where those action sequences are described
-([`competitive-analysis.md`](competitive-analysis.md) §4.2). A specification for
-a generator is therefore **stage 3 blocked**: the factory may write the
-requirements and the decision, and must stop before the implementer, until a
-non-Filter template exists. That is the honest state, and it is cheaper than an
-agent inventing a transition's source-clip semantics.
+([`competitive-analysis.md`](competitive-analysis.md) §4.2). `templates/minimal-generator-ofx` is a Generator scaffold, but no factory stage
+implements or scores that context: G3 builds a template's ladder, G6 runs a
+contract this factory can state, and neither covers a generator's page or its
+row mapping. A Generator specification is therefore **stage 3 blocked**: the
+factory writes the requirements and the decision, and stops before the
+implementer, until a stage scores that context (`../evidence/2026-12-11-template-specs/runs.log`, `generator-gradient`). That
+is the honest state, and it is cheaper than an agent inventing a transition's
+source-clip semantics.
 
 ## 9. Quick wins, and the research that is not a quick win
 
@@ -302,6 +305,11 @@ specification, runs them in order and writes the report from the artifacts.
 python3 tools/factory.py --spec tools/factory-specs/reference-gain.json
 python3 tools/factory.py --spec tools/factory-specs/blank-requirement.json    # stops at G1
 python3 tools/factory.py --spec tools/factory-specs/reference-gain-host.json  # stops at G8
+python3 tools/factory.py --spec tools/factory-specs/cuda-gain.json
+python3 tools/factory.py --spec tools/factory-specs/opencl-gain.json
+python3 tools/factory.py --spec tools/factory-specs/vulkan-gain.json
+python3 tools/factory.py --spec tools/factory-specs/onnx-inference.json
+python3 tools/factory.py --spec tools/factory-specs/generator-gradient.json  # stops at G2
 python3 tools/factory.py --selftest
 ```
 

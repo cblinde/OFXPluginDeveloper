@@ -49,11 +49,13 @@ REQUIRED_REQUIREMENTS = ("context", "pixel_formats", "spatial", "temporal",
                          "host", "performance_budget")
 BLANK_VALUES = {"", "-", "n/a", "na", "tbd", "to be decided", "as needed",
                 "as-needed", "whatever", "tba"}
-# The contexts this tree builds: every template registers the Filter context,
-# and three of them pass eContextGeneral too. The SDK's Generator, Transition,
+# The contexts the factory's stages score: every template registers the Filter
+# context, and three pass eContextGeneral too. The SDK's Generator, Transition,
 # Retimer and Paint sequences are described in competitive-analysis.md section
-# 4.2 and built nowhere here, which is `ai-plugin-factory.md` section 8's "stage
-# 3 blocked" - a specification that needs one is refused at G2, not attempted.
+# 4.2; `templates/minimal-generator-ofx` is a scaffold for the Generator
+# context, but no factory stage implements or scores one, which is
+# `ai-plugin-factory.md` section 8's "stage 3 blocked" - a specification that
+# needs one is refused at G2, not attempted.
 BUILT_CONTEXTS = ("filter", "general")
 MAX_ATTEMPTS = 3
 
@@ -212,10 +214,11 @@ def context_refusal(spec):
     context = str((spec.get("requirements") or {}).get("context", "")).strip().lower()
     if any(word in context for word in BUILT_CONTEXTS):
         return None
-    return ("refused: context '%s' is not built in this tree - the SDK's "
-            "Generator, Transition, Retimer and Paint sequences have no template "
-            "here (ai-plugin-factory.md section 8), so there is nothing to build"
-            % context)
+    return ("refused: context '%s' is not built by this factory - its stages "
+            "implement the Filter and General contexts only, so a Generator, "
+            "Transition, Retimer or Paint specification stops here "
+            "(ai-plugin-factory.md sections 2 and 8); templates/minimal-generator-ofx "
+            "is a scaffold to copy, not a context these stages score" % context)
 
 
 def decision_problems(spec):
