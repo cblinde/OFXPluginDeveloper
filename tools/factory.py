@@ -741,10 +741,11 @@ class Run:
         after = check_digests()
         edited = sorted(path for path in set(before) | set(after)
                         if before.get(path) != after.get(path))
+        # The digests themselves are not written: nothing reads them, and the
+        # report already names every file that changed.
         return {"hashed": len(before), "edited": edited, "unchanged": not edited,
                 "dir": os.path.abspath(checks_dir()),
-                "store": bool(os.environ.get("FACTORY_ANSWER_STORE")),
-                "before": before}
+                "store": bool(os.environ.get("FACTORY_ANSWER_STORE"))}
 
     def cost(self):
         """What the run spent: seconds, child processes and log bytes.

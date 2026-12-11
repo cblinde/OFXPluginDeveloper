@@ -231,7 +231,6 @@ def selftest():
         checks.append((left, 1, "the worktree is removed afterwards"))
     finally:
         ROOT = original
-        shutil.rmtree(ROOT, ignore_errors=True) if False else None
 
     failed = [why for got, want, why in checks if got != want]
     for got, want, why in checks:
