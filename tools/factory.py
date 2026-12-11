@@ -739,6 +739,8 @@ class Run:
         edited = sorted(path for path in set(before) | set(after)
                         if before.get(path) != after.get(path))
         return {"hashed": len(before), "edited": edited, "unchanged": not edited,
+                "dir": os.path.abspath(checks_dir()),
+                "store": bool(os.environ.get("FACTORY_ANSWER_STORE")),
                 "before": before}
 
     def cost(self):
@@ -987,6 +989,11 @@ def selftest():
         os.environ["FACTORY_ANSWER_STORE"] = held
         check(checks_dir() == os.path.abspath(held),
               "a store outside the checkout is the directory the run reads")
+        held_run = Run({"template": "minimal-generator-ofx"}, "selftest", held)
+        check(held_run.checks()["dir"] == os.path.abspath(held),
+              "the report names the directory the checks were read from")
+        check(held_run.checks()["store"] is True,
+              "the report says the checks came from a held-out store")
         named = {"requirements": dict(answered),
                  "visible_checks": [{"path": "tools/factory-specs/checks/12-conflict.json"}]}
         check(not conflict_problems(named),
@@ -1074,12 +1081,26 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--spec", help="the factory specification (JSON)")
     parser.add_argument("--out", help="run directory (default .validation/factory/<id>)")
+    parser.add_argument("--answer-store",
+                        help="the held-out check store, outside the checkout: a directory "
+                             "whose relative paths mirror the tree's, which is what "
+                             "`FACTORY_ANSWER_STORE` names as an environment variable")
     parser.add_argument("--selftest", action="store_true")
     args = parser.parse_args()
+    if args.answer_store:
+        os.environ["FACTORY_ANSWER_STORE"] = os.path.abspath(args.answer_store)
     if args.selftest:
         return selftest()
     if not args.spec:
         parser.error("pass --spec or --selftest")
+    # Printed because a run's log has to say which directory graded it: a store
+    # that is silently ignored and a store that is read look the same in a
+    # report whose checks all passed.
+    try:
+        print("factory: checks are read from %s" % checks_dir())
+    except SystemExit as error:
+        print(error.code, file=sys.stderr)
+        return 1
     try:
         spec = load_spec(args.spec)
     except SpecError as error:

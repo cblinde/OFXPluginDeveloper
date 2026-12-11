@@ -114,7 +114,7 @@ def utcnow():
         "+00:00", "Z")
 
 
-def run_task(task, directory):
+def run_task(task, directory, answer_store=None):
     if os.path.isdir(directory):
         shutil.rmtree(directory)
     os.makedirs(directory)
@@ -131,8 +131,13 @@ def run_task(task, directory):
     # child empties would otherwise stop the clear on Windows.
     timed_out = False
     try:
-        proc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "factory.py"),
-                               "--spec", spec, "--out", out],
+        command = [sys.executable, os.path.join(ROOT, "tools", "factory.py"),
+                   "--spec", spec, "--out", out]
+        # The graded checks come from the store when one is named, so the score
+        # is not computed against the checks the run could edit.
+        if answer_store:
+            command += ["--answer-store", answer_store]
+        proc = subprocess.run(command,
                               capture_output=True, text=True, errors="replace",
                               stdin=subprocess.DEVNULL, timeout=limit)
         code, output = proc.returncode, (proc.stdout or "") + (proc.stderr or "")
@@ -400,6 +405,9 @@ def main(argv=None):
     parser.add_argument("--runs", type=int, default=1,
                         help="runs per task (default 1): pass@1 falls and pass^k "
                              "reports the tasks that never flaked")
+    parser.add_argument("--answer-store",
+                        help="the held-out check store, outside the checkout, that every "
+                             "task's factory run grades against (FACTORY_ANSWER_STORE)")
     parser.add_argument("--selftest", action="store_true", help="test the scoring")
     args = parser.parse_args(argv)
 
@@ -414,6 +422,17 @@ def main(argv=None):
         parser.error("--model and --out are required to score a run")
     if args.runs < 1:
         parser.error("--runs must be at least 1")
+    if args.answer_store:
+        store = os.path.abspath(args.answer_store)
+        root = os.path.abspath(ROOT)
+        if store == root or store.startswith(root + os.sep):
+            print("agent-benchmark: the answer store %s is inside the checkout %s, "
+                  "so it is not held out" % (store, root))
+            return 1
+        if not os.path.isdir(store):
+            print("agent-benchmark: the answer store %s is not a directory" % store)
+            return 1
+        print("agent-benchmark: the graded checks are read from %s" % store)
     stale = stale_tasks(tasks, args.max_age_days)
     if stale:
         for entry in stale:
@@ -431,7 +450,7 @@ def main(argv=None):
         matched = []
         for index in range(1, args.runs + 1):
             directory = os.path.join(RUNS, model, task["id"], "run%d" % index)
-            run = run_task(task, directory)
+            run = run_task(task, directory, args.answer_store)
             runs.append(run)
             score = score_task(task, run["report"], run["seconds"],
                                run["timed_out"], run["timeout_s"])
@@ -464,6 +483,8 @@ def main(argv=None):
           "pass^%d %.3f" % (rate["pass@1"], rate["tasks"], rate["low"], rate["high"],
                             args.runs, rate["pass@k"]))
     score_file = {"model": args.model, "environment": environment(runs),
+                  "answer_store": (os.path.abspath(args.answer_store)
+                                   if args.answer_store else None),
                   "runs": args.runs, "pass": rate,
                   "max_age_days": args.max_age_days, "flaky": flaky, "tasks": scores,
                   "totals": summary, "recorded": utcnow()}
