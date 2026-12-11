@@ -321,7 +321,9 @@ plus `tools/bundle-manifest.py` for G10.
 
 The retry rule is the tool's rather than the prose's: the runner tries a failing
 stage at most three times and records the attempt count per gate. G1 refuses a
-blank requirement or `as needed` before any build starts; a specification that
+blank requirement or `as needed` before any build starts, and it stops on an open
+question: a default written beside one is a guess, not an answer, so the run asks
+instead of filling the table; a specification that
 names a host but no evidence stops the run at G8 with `host: NOT RUN` instead of
 claiming one. Exit status: 0 the run completed, 1 a gate failed, 3 the run
 stopped where the specification could not answer a gate, 2 an unusable
@@ -339,13 +341,15 @@ the host with no evidence, whose report is
 `tools/agent-benchmark.py` is the scoring this section describes. The
 repository's other checks measure the artifacts an agent produced; this one scores the agent loop
 itself, which is what the factory ranks work on. The task set is
-`tools/agent-tasks/`, ten specifications whose answers are in no committed log
+`tools/agent-tasks/`, eleven specifications whose answers are in no committed log
 or evidence file, and it is deliberately mixed:
 
 - five tasks the factory completes end to end (Filter and General contexts, a
   waived host and a skipped host gate);
 - two tasks that must stop at G8, because their host has no evidence file;
-- one task that must stop at G1, because its performance budget is blank;
+- two tasks that must stop at G1: one because its performance budget is blank,
+  one because its pixel formats are an open question with a default answer written
+  beside it;
 - one task that must be refused at G2, because it asks for a Generator
   context this tree does not build;
 - one task whose contract names a clip the bundle does not have, so G6 fails
@@ -372,8 +376,8 @@ behind it is [`run.log`](../evidence/2026-12-04-agent-benchmark/run.log), the
 score file [`score.json`](../evidence/2026-12-04-agent-benchmark/score.json) and
 the task set listing [`tasks.log`](../evidence/2026-12-04-agent-benchmark/tasks.log).
 
-What it still does not do: ten tasks are a floor rather than a population -
-a score from ten tasks has a wide interval, and the set is one effect on one
+What it still does not do: eleven tasks are a floor rather than a population -
+a score from eleven tasks has a wide interval, and the set is one effect on one
 CPU path, not a survey of plug-in kinds. A score file is one model's; scoring
 another model needs another run of the ten, and the clock is wall time on this
 machine, so `runtime_s` compares machines only after the recorded environment

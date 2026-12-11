@@ -1,0 +1,45 @@
+{
+  "config": "Release",
+  "contract": {
+    "clips": [
+      "Source",
+      "Output"
+    ],
+    "id": "com.ofxplugindeveloper.referencegain",
+    "params": [
+      "gain:double"
+    ],
+    "version": "1.0"
+  },
+  "decision": {
+    "architecture": "cpu",
+    "rejected": {
+      "cuda": "no device work in the specification, and no stream is required",
+      "onnx": "no model exists to run",
+      "opencl": "the host hands no queue (opencl-backend.md \u00a73), so an OpenCL path would be dead code",
+      "vulkan": "no device work in the specification"
+    }
+  },
+  "host": {
+    "name": "none"
+  },
+  "id": "open-question",
+  "questions": [
+    {
+      "default": "float32 RGBA, four components",
+      "field": "pixel_formats",
+      "question": "Does the host hand alpha inside the same pixel, or in a second one?"
+    }
+  ],
+  "requirements": {
+    "context": "Filter (eContextFilter) and General",
+    "host": "none - the specification waives G8 in writing",
+    "identifier": "com.ofxplugindeveloper.referencegain",
+    "performance_budget": "an 8-bit RGBA 1920x1080 frame within one UI frame",
+    "pixel_formats": "float32 RGBA, four components",
+    "spatial": "no - output(x,y) depends only on input(x,y)",
+    "temporal": "no - only the frame at args.time is read"
+  },
+  "template": "minimal-ofx",
+  "title": "Reference gain, with the pixel formats left as an open question"
+}

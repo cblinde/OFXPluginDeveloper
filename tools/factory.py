@@ -14,7 +14,8 @@ implementation: the build is the template's own script, the artifact check is
 the shared contract harness with the negative control that has to fail, the
 fixture matrix is `tools/check-fixtures.py`, and packaging is
 `tools/bundle-manifest.py`. What this file adds is the refusal: a gate advances
-only on its own artifact, a blank requirement stops the run at G1, a run with no
+only on its own artifact, a blank requirement or an open question stops the run
+at G1, a run with no
 host evidence stops at G8 with `host: NOT RUN`, and a failing stage is retried
 at most three times before the run reports the wall.
 
@@ -94,6 +95,36 @@ def missing_requirements(spec):
             problems.append((key, "<missing>"))
         elif not is_answered(requirements[key]):
             problems.append((key, str(requirements[key]) or "<blank>"))
+    return problems
+
+
+def question_problems(spec):
+    """The open questions a specification asks a person to answer.
+
+    A blank field is refused by `missing_requirements`; a field answered by a
+    guess is not blank. `ai-plugin-factory.md` section 3 gives the interpreter
+    no permission to invent a requirement, and a default written beside an open
+    question is exactly that, so the run stops and asks instead of taking it.
+    """
+    questions = spec.get("questions")
+    if not questions:
+        return []
+    if not isinstance(questions, list):
+        return [("<questions>", "the questions field is not a list")]
+    problems = []
+    for item in questions:
+        if not isinstance(item, dict):
+            problems.append(("<questions>", "an entry is not an object"))
+            continue
+        field = item.get("field") or "<no field>"
+        asked = str(item.get("question") or "").strip()
+        if not asked:
+            problems.append((field, "<no question written>"))
+        elif item.get("default") not in (None, ""):
+            problems.append((field, "open: %s - the default '%s' is not an answer"
+                             % (asked, item["default"])))
+        else:
+            problems.append((field, "open: %s" % asked))
     return problems
 
 
@@ -234,6 +265,7 @@ class Run:
     # ---- G1 / G2: the input -------------------------------------------------
     def gate_requirements(self):
         problems = missing_requirements(self.spec)
+        questions = question_problems(self.spec)
         lines = ["# Requirements", "",
                  "| Field | Answer |", "|---|---|"]
         for key, value in self.spec["requirements"].items():
@@ -241,10 +273,17 @@ class Run:
         if problems:
             lines += ["", "G1 fails: the following fields are not answered:"]
             lines += ["- %s: %s" % (key, value) for key, value in problems]
+        if questions:
+            lines += ["", "G1 stops: a person has to answer the following before any work:"]
+            lines += ["- %s: %s" % (key, value) for key, value in questions]
         log = self.write("G1-requirements", "\n".join(lines))
         if problems:
             self.record("G1", "requirements", "fail",
                         "blank field(s): " + ", ".join(key for key, _ in problems), log)
+            return False
+        if questions:
+            self.record("G1", "requirements", "fail",
+                        "open question: " + questions[0][1], log)
             return False
         self.record("G1", "requirements", "pass",
                     "%d field(s) answered" % len(self.spec["requirements"]), log)
@@ -650,6 +689,10 @@ def execute(spec, spec_path, out_dir):
         json.dump(spec, handle, indent=2)
         handle.write("\n")
     if not run.gate_requirements():
+        reason = run.gates[-1]["reason"] if run.gates else ""
+        if reason.startswith("open question"):
+            return run.finish("stopped",
+                              "G1: an open question stops the run before any work")
         return run.finish("stopped", "G1: a blank requirement stops the run before any work")
     if not run.gate_decision():
         if run.gates and run.gates[-1]["reason"].startswith("refused:"):
@@ -712,6 +755,20 @@ def selftest():
     partial = {"architecture": "cpu", "rejected": {"cuda": "no device work"}}
     check(any("opencl" in problem for problem in decision_problems({"decision": partial})),
           "a rejected alternative without a sentence fails G2")
+    check(not question_problems({"requirements": dict(answered)}),
+          "a specification with no open question passes G1")
+    asked = {"requirements": dict(answered),
+             "questions": [{"field": "pixel_formats",
+                            "question": "Does the host hand alpha separately?",
+                            "default": "float32 RGBA"}]}
+    check(question_problems(asked) == [
+              ("pixel_formats", "open: Does the host hand alpha separately? - the "
+                                "default 'float32 RGBA' is not an answer")],
+          "a question with a default answer stops G1 by name, and says why")
+    check(question_problems({"requirements": dict(answered),
+                             "questions": [{"field": "spatial"}]}) ==
+              [("spatial", "<no question written>")],
+          "an open question with no text is a specification error")
     check(decision_problems({"decision": {"architecture": "metal", "rejected": {}}}),
           "an architecture outside the tree fails G2")
     check(context_refusal({"requirements": {"context": "Generator (eContextGenerator)"}}),

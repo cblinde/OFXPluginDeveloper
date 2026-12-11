@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-3-Clause
-"""Score an agent on the factory's ten tasks (ai-plugin-factory.md §13).
+"""Score an agent on the factory's eleven tasks (ai-plugin-factory.md §13).
 
 The repository's other checks measure the artifacts an agent produced. This one
 scores the agent loop itself on a fixed task set that is not answered anywhere
@@ -58,8 +58,8 @@ def load_tasks(directory=TASKS):
             raise ValueError("%s: duplicate id %r" % (path, task["id"]))
         seen.add(task["id"])
         tasks.append(task)
-    if len(tasks) != 10:
-        raise ValueError("%s: %d tasks, not the ten the row names"
+    if len(tasks) != 11:
+        raise ValueError("%s: %d tasks, not the eleven the row names"
                          % (directory, len(tasks)))
     if "refused" not in {task["expect"] for task in tasks}:
         raise ValueError("no task must be refused: the set would measure the "
