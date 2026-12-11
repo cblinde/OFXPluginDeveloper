@@ -393,6 +393,13 @@ file before and after: a run that changed, added or removed one is not credited,
 whatever its gates said. The worktree starts from committed bytes only, so a
 build that passes there did not use a dirty file.
 
+A task whose repeats disagree is a flake, and a task that flakes is worse than a
+task that is missing: the score it feeds moves without the model changing. The
+score file names every flaky task, and the run exits 1 rather than reporting a
+number it cannot trust, unless `--allow-flaky` is passed. That, `--runs`, and the
+expected outcome each task already carries are the flake gate the row asked for;
+grading out of band is `tools/sandbox-run.py`.
+
 A check file is hashed before and after every run, and a run that changed one is
 recorded as `edited_check` and cannot match its task: the temptation to edit the
 check is what makes that number move.

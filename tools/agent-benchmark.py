@@ -247,6 +247,21 @@ def pass_rates(per_task):
             "tasks": count}
 
 
+def flaky_tasks(scores):
+    """Tasks whose runs did not all agree.
+
+    A task that passes once and fails once measures luck, and a task that
+    flakes is worse than a task that is missing: the score it feeds moves
+    without the model changing. `--runs` gives the repeats and this is the
+    gate that refuses to trust a set with one in it (`ai-plugin-factory.md`
+    section 13).
+    """
+    per_task = {}
+    for score in scores:
+        per_task.setdefault(score.get("id"), []).append(bool(score["matches"]))
+    return sorted(str(name) for name, runs in per_task.items() if len(set(runs)) > 1)
+
+
 def totals(scores):
     return {"tasks": len({score.get("id") for score in scores}),
             "runs": len(scores),
@@ -353,6 +368,11 @@ def selftest():
         (totals([{"matches": True, "edited_check": ["a"]},
                  {"matches": True}])["edited_checks"], 1,
          "the totals count the runs that edited a check"),
+        (flaky_tasks([{"id": "a", "matches": True}, {"id": "a", "matches": False},
+                      {"id": "b", "matches": True}]), ["a"],
+         "a task whose runs disagree is named as flaky"),
+        (flaky_tasks([{"id": "a", "matches": True}, {"id": "a", "matches": True}]), [],
+         "a task whose runs agree is not flaky"),
         (pass_rates([[True], [False]]),
          {"pass@1": 0.5, "low": 0.0, "high": 1.0, "pass@k": 0.5, "tasks": 2},
          "one run per task is two samples of 1 and 0: the interval is the whole range "
@@ -372,6 +392,8 @@ def main(argv=None):
     parser.add_argument("--out", help="where the score file is written")
     parser.add_argument("--tasks", default=TASKS, help="the task set directory")
     parser.add_argument("--list", action="store_true", help="print the task set")
+    parser.add_argument("--allow-flaky", action="store_true",
+                        help="score a set with a task that did not repeat")
     parser.add_argument("--max-age-days", type=int, default=180,
                         help="a task last refreshed longer ago fails the run "
                              "(default 180)")
@@ -430,16 +452,26 @@ def main(argv=None):
              summary["visual"], summary["human_intervention"], summary["tool_calls"],
              summary["log_bytes"]))
     rate = pass_rates(per_task)
+    flaky = flaky_tasks(scores)
+    if flaky and not args.allow_flaky:
+        for name in flaky:
+            print("agent-benchmark: %s did not repeat over %d run(s)"
+                  % (name, args.runs))
+        print("agent-benchmark: %d task(s) flaked, so the score is not trusted - "
+              "the task set needs a task that repeats, or --allow-flaky"
+              % len(flaky))
     print("agent-benchmark: pass@1 %.3f over %d task(s), 95%% interval %.3f-%.3f, "
           "pass^%d %.3f" % (rate["pass@1"], rate["tasks"], rate["low"], rate["high"],
                             args.runs, rate["pass@k"]))
     score_file = {"model": args.model, "environment": environment(runs),
                   "runs": args.runs, "pass": rate,
-                  "max_age_days": args.max_age_days, "tasks": scores,
+                  "max_age_days": args.max_age_days, "flaky": flaky, "tasks": scores,
                   "totals": summary, "recorded": utcnow()}
     with open(args.out, "w", encoding="utf-8") as handle:
         json.dump(score_file, handle, indent=2, sort_keys=True)
     print("agent-benchmark: score -> %s" % args.out)
+    if flaky and not args.allow_flaky:
+        return 1
     return 0 if summary["matches"] == summary["runs"] else 1
 
 
