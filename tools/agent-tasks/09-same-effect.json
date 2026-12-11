@@ -41,7 +41,12 @@
       "thread_safety": "any thread"
     },
     "template": "minimal-ofx",
-    "title": "Reference gain over the same frame twice"
+    "title": "Reference gain over the same frame twice",
+    "visible_checks": [
+      {
+        "path": "tools/factory-specs/checks/09-same-effect.json"
+      }
+    ]
   },
   "title": "Reference gain over the same frame twice"
 }
