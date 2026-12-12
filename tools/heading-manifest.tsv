@@ -31,15 +31,15 @@ AI_MODEL_INTEGRATION.md	6. When CUDA is necessary, helpful, or a waste of time	r
 AI_MODEL_INTEGRATION.md	The three costs CUDA adds, independent of FLOPs	references/ai-architectures-and-runtimes.md	
 AI_MODEL_INTEGRATION.md	The decision procedure	references/ai-architectures-and-runtimes.md	
 AI_MODEL_INTEGRATION.md	Verdicts by workload	references/ai-architectures-and-runtimes.md	
-AI_MODEL_INTEGRATION.md	7. The template: `templates/onnx-inference-ofx`	references/onnx-and-tensorrt.md	
-AI_MODEL_INTEGRATION.md	Adapting it to a real model	references/onnx-and-tensorrt.md	
-AI_MODEL_INTEGRATION.md	What the host hands you is not float RGBA	references/onnx-and-tensorrt.md	
-AI_MODEL_INTEGRATION.md	Models that only accept certain sizes	references/onnx-and-tensorrt.md	
-AI_MODEL_INTEGRATION.md	The halo is measured, not guessed	references/onnx-and-tensorrt.md	
-AI_MODEL_INTEGRATION.md	The provider belongs in the same bundle, and it is the first path	references/onnx-and-tensorrt.md	
-AI_MODEL_INTEGRATION.md	One thread budget per node, and a label that proves it	references/onnx-and-tensorrt.md	
-AI_MODEL_INTEGRATION.md	Detection heads: the four facts that cost a day	references/onnx-and-tensorrt.md	
-AI_MODEL_INTEGRATION.md	Drawing into the frame: the overlay after the model	references/onnx-and-tensorrt.md	
+AI_MODEL_INTEGRATION.md	7. The template: `templates/onnx-inference-ofx`	references/onnx-template.md	
+AI_MODEL_INTEGRATION.md	Adapting it to a real model	references/onnx-template.md	
+AI_MODEL_INTEGRATION.md	What the host hands you is not float RGBA	references/onnx-template.md	
+AI_MODEL_INTEGRATION.md	Models that only accept certain sizes	references/onnx-template.md	
+AI_MODEL_INTEGRATION.md	The halo is measured, not guessed	references/onnx-template.md	
+AI_MODEL_INTEGRATION.md	The provider belongs in the same bundle, and it is the first path	references/onnx-template.md	
+AI_MODEL_INTEGRATION.md	One thread budget per node, and a label that proves it	references/onnx-template.md	
+AI_MODEL_INTEGRATION.md	Detection heads: the four facts that cost a day	references/onnx-template.md	
+AI_MODEL_INTEGRATION.md	Drawing into the frame: the overlay after the model	references/onnx-template.md	
 AI_MODEL_INTEGRATION.md	8. What this document does not know	references/ai-architectures-and-runtimes.md	
 ARCHITECTURE_AND_CUDA_PIPELINE.md	Architecture and the CUDA pipeline	references/ofx-lifecycle-and-threads.md	
 ARCHITECTURE_AND_CUDA_PIPELINE.md	1. Object model in one page	references/ofx-lifecycle-and-threads.md	
@@ -70,12 +70,12 @@ ARCHITECTURE_AND_CUDA_PIPELINE.md	9. AI pipelines: TensorRT and ONNX Runtime on 
 ARCHITECTURE_AND_CUDA_PIPELINE.md	Where the pointers go	references/onnx-and-tensorrt.md	
 ARCHITECTURE_AND_CUDA_PIPELINE.md	Shape and layout mismatch	references/onnx-and-tensorrt.md	
 ARCHITECTURE_AND_CUDA_PIPELINE.md	Lifecycle and the traps	references/onnx-and-tensorrt.md	
-ARCHITECTURE_AND_CUDA_PIPELINE.md	10. Toolchain notes that cause real failures	references/cmake-and-linking.md	
-ARCHITECTURE_AND_CUDA_PIPELINE.md	`nvcc` flags	references/cmake-and-linking.md	
-ARCHITECTURE_AND_CUDA_PIPELINE.md	PTX and first-launch cost	references/cmake-and-linking.md	
-ARCHITECTURE_AND_CUDA_PIPELINE.md	Static vs dynamic `cudart`	references/cmake-and-linking.md	
-ARCHITECTURE_AND_CUDA_PIPELINE.md	Windows specifics	references/cmake-and-linking.md	
-ARCHITECTURE_AND_CUDA_PIPELINE.md	Linux specifics	references/cmake-and-linking.md	
+ARCHITECTURE_AND_CUDA_PIPELINE.md	10. Toolchain notes that cause real failures	references/toolchain-failures.md	
+ARCHITECTURE_AND_CUDA_PIPELINE.md	`nvcc` flags	references/toolchain-failures.md	
+ARCHITECTURE_AND_CUDA_PIPELINE.md	PTX and first-launch cost	references/toolchain-failures.md	
+ARCHITECTURE_AND_CUDA_PIPELINE.md	Static vs dynamic `cudart`	references/toolchain-failures.md	
+ARCHITECTURE_AND_CUDA_PIPELINE.md	Windows specifics	references/toolchain-failures.md	
+ARCHITECTURE_AND_CUDA_PIPELINE.md	Linux specifics	references/toolchain-failures.md	
 ARCHITECTURE_AND_CUDA_PIPELINE.md	11. Profiling and diagnosis	references/debugging-and-symptoms.md	
 ARCHITECTURE_AND_CUDA_PIPELINE.md	Attach points	references/debugging-and-symptoms.md	
 ARCHITECTURE_AND_CUDA_PIPELINE.md	Reading the Nsight Systems timeline	references/debugging-and-symptoms.md	
@@ -271,8 +271,8 @@ TESTING_STRATEGY.md	9. L7: performance, measured or not claimed	references/testi
 TESTING_STRATEGY.md	10. L8: the host acceptance script	references/testing-layers.md	
 TESTING_STRATEGY.md	11. L9: failure injection	references/testing-layers.md	
 TESTING_STRATEGY.md	12. L10: CI and the release gate	references/testing-layers.md	
-TESTING_STRATEGY.md	13. What this repository actually runs	references/testing-layers.md	
-TESTING_STRATEGY.md	13.1 nvcc without a GPU	references/testing-layers.md	
+TESTING_STRATEGY.md	13. What this repository actually runs	references/test-runs-and-tools.md	
+TESTING_STRATEGY.md	13.1 nvcc without a GPU	references/test-runs-and-tools.md	
 TESTING_STRATEGY.md	14. Test smells: passing for the wrong reason	references/testing-layers.md	
 TESTING_STRATEGY.md	15. L3b: observing a feature that leaves no trace	references/testing-layers.md	
 THIRD_PARTY_NOTICES.md	Third-party notices	THIRD_PARTY_NOTICES.md	

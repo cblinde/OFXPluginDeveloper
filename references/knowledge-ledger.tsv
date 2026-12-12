@@ -35,6 +35,10 @@ Projects worth reading	references/reference-projects.md	the review notes and the
 Driving Resolve as a test host	references/resolve-automation.md	the API that works, the milestones and the render runs	17
 RoD, RoI and the render hints	references/roi-tiling-and-render-hints.md	the bounds rules and the 1.5.1 tiled/multi-resolution hints	2
 What the exhaustive suite costs	references/runtime-comparison.md	the suite totals per runtime and the same frame in four runtimes	7
+What this repository actually runs	references/test-runs-and-tools.md	the full run per platform, the counts per route, the interpreter and the tools on their own	1
+The ONNX inference template	references/onnx-template.md	the template's files, adapting it to a model, the halo, the provider and the overlay	1
+The Resolve prototypes	references/resolve-prototypes.md	the nine prototype modules and the warning that none of them has been run	1
+Toolchain failures	references/toolchain-failures.md	OpenCL, Vulkan, nvcc, cudart, Windows and Linux specifics, MSVC traps and extension defines	1
 The test layers	references/testing-layers.md	every layer from the docs gate to a host, and the tools on their own	20
 What is verified	references/verification-status.md	the [B] register and the first document to read for a host claim	11
 What is pinned	references/versions.md	the versions, what the machine supplies and what a run observed	6

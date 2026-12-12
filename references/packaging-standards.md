@@ -217,7 +217,7 @@ message. Two host-facing facts:
   (**[V]**, [`onnx-describe-resolve.log`](../evidence/2026-11-27-windows/onnx-describe-resolve.log)).
   The model path itself no longer needs the project - `ONNX_MODEL_PATH` or a
   `Contents/Resources/model.onnx` beside the binary, which a host render then
-  reports in its own label (`onnx-and-tensorrt.md` §4) - and "uses Resolve's own
+  reports in its own label (`onnx-template.md` §1) - and "uses Resolve's own
   cuDNN" is not claimed here. Neither does a module
   list help settle it on its own: the host loads its own `onnxruntime.dll`, so
   `tasklist /M` names a runtime whether or not the plug-in ever created a session.
@@ -290,7 +290,7 @@ Runtime's and not this repository's: **cuDNN 9**, **cuBLAS/cuBLASLt**, **cuFFT**
 and the **CUDA runtime (cudart)**. Measured on the 1.32.0 bundle: 16 files,
 1540 MB, of which ONNX Runtime contributes exactly two - the provider and
 `onnxruntime_providers_shared` (**[V]**, the bundle row in
-[`testing-layers.md`](testing-layers.md) §13 and its evidence log). ONNX
+[`test-runs-and-tools.md`](test-runs-and-tools.md) §1 and its evidence log). ONNX
 Runtime's GPU package **does not ship** cuDNN, cuBLAS, cuFFT or cudart at all:
 those come from NVIDIA's redistributables, which is why the
 build takes `-DOFXPLUGIN_CUDA_RUNTIME_DIRS` and why the missing-file warnings
@@ -359,8 +359,8 @@ behind them. Both numbers are true of their pair, so quote the pair:
 
 | Runtime beside the `.ofx` | Files | Size | Where |
 |---|---|---|---|
-| ONNX Runtime 1.20.1, cuDNN 9 + cuBLAS 12 + cuFFT | 16 | 2686 MB | [`testing-layers.md`](testing-layers.md) §13, [`onnx-inference-cuda.log`](../evidence/2026-11-25-windows/onnx-inference-cuda.log) **[V]** |
-| ONNX Runtime 1.32.0, cuDNN 9 + cuBLAS 13 + cuFFT 12 + cudart 13 | 16 | 1540 MB | [`testing-layers.md`](testing-layers.md) §13, [`onnx-inference-cuda-1.32.log`](../evidence/2026-11-25-windows/onnx-inference-cuda-1.32.log), re-measured 2026-11-26 **[V]** |
+| ONNX Runtime 1.20.1, cuDNN 9 + cuBLAS 12 + cuFFT | 16 | 2686 MB | [`test-runs-and-tools.md`](test-runs-and-tools.md) §1, [`onnx-inference-cuda.log`](../evidence/2026-11-25-windows/onnx-inference-cuda.log) **[V]** |
+| ONNX Runtime 1.32.0, cuDNN 9 + cuBLAS 13 + cuFFT 12 + cudart 13 | 16 | 1540 MB | [`test-runs-and-tools.md`](test-runs-and-tools.md) §1, [`onnx-inference-cuda-1.32.log`](../evidence/2026-11-25-windows/onnx-inference-cuda-1.32.log), re-measured 2026-11-26 **[V]** |
 
 Where the provider-only bundle's 642 MB sits (**[V]**, measured 2026-11-27). The
 configure line reports "CUDA provider bundle: 2 file(s), 642 MB", and both halves of
@@ -404,7 +404,7 @@ built for fewer `sm_` targets, which is not what the vendor publishes.
 What grows between them is NVIDIA's, not this repository's: in the 1.32.0 bundle
 cuDNN's ten components are 575 MB, cuBLASLt 458 MB and cuFFT 271 MB, while ONNX
 Runtime's own provider is 187 MB and its shared provider 0.02 MB. The 2.4-2.7 GB
-budget in [`onnx-and-tensorrt.md`](onnx-and-tensorrt.md) §4 is the CUDA 12 pair
+budget in [`onnx-template.md`](onnx-template.md) §1 is the CUDA 12 pair
 with a **[B]** provider figure; a bundle built against CUDA 13 is 1.5 GB, and a
 reader who takes 2686 MB for the current build over-reserves by 1.1 GB.
 
@@ -474,7 +474,7 @@ parameter whose default is what the plug-in already did, remember the value each
 session was created with, and print it in the status label in **both** provider
 modes — the label is the only evidence the setting reached the session
 (`--label-param` asserts it). It is a CPU-path control: measured on one RTX 3060
-it changed nothing under CUDA **[B]** (`onnx-and-tensorrt.md` §4).
+it changed nothing under CUDA **[B]** (`onnx-template.md` §1).
 
 **Install locations.**
 
@@ -530,7 +530,7 @@ built Windows bundle **[B]** ([`evidence`](field-evidence.md) §3);
 **CUDA runtime linkage.** Default to `CUDA::cudart` (shared): the host already has
 a GPU stack. `cudart_static` removes the load-time dependency but gives each
 plug-in its own runtime instance, and mixing the two in one process is undefined
-(`cmake-and-linking.md` §6).
+(`toolchain-failures.md` §1).
 
 On **Windows with CUDA 13**, do not claim a `cudart64_*.dll` import without
 checking: `dumpbin /dependents` on a built template lists KERNEL32, MSVCP140,
@@ -659,13 +659,13 @@ Three details, each of which costs a debugging session:
   cwd` ends the argument in one screenshot. A missing file is an error with the
   path in the message, not a silent fallback to a default.
 - **`dladdr` moved into `libc` in glibc 2.34**, so a plain call raises the
-  bundle's `GLIBC_2.x` floor with it; `cmake-and-linking.md` §6 has the 2.2.5
+  bundle's `GLIBC_2.x` floor with it; `toolchain-failures.md` §1 has the 2.2.5
   binding the inference template needed, and `dl_iterate_phdr` as the alternative
   where the old version is not wanted at all.
 
 The inference template is the working example: `ModelRunner` resolves its model
 this way, with `ONNX_MODEL_PATH` and the host property ahead of the working
-directory ([`onnx-and-tensorrt.md`](onnx-and-tensorrt.md) §4). Nothing in this
+directory ([`onnx-template.md`](onnx-template.md) §1). Nothing in this
 section was measured on another host here - the recipe is **[I]** from the API
 and **[B]** from the project that hit the property that was not set.
 

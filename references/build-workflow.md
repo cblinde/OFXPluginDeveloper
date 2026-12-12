@@ -56,7 +56,7 @@ probe is choosing between.
 | CUDA path with CPU fallback | `templates/minimal-cuda-ofx/` | stream contract, pitch arithmetic and `DeviceGuard` already correct |
 | OpenCL path, host queue or its own device | `templates/minimal-opencl-ofx/` | `cl_mem`/image2d lifetime, queue ordering and the no-device fallback are written; the host's queue is the fast path when `opencl=1`, and with `opencl=0` (a CUDA-mode host) the plug-in opens its own context and queue, copies in and out, and loads its kernel from `%TEMP%\ofxplugin-opencl-cache`; `opencl-backend.md` has the gate table and the refusals |
 | Vulkan compute with no host property | `templates/minimal-vulkan-ofx/` | own instance, device and queue; host-visible and device-local staging paths with their barriers; the unload-safe device lifetime is written; the path is six gates in `src/VulkanMode.h`, `OFXPLUGIN_VULKAN_MODE=cpu|gpu|vulkan` forces one (`vulkan` is `gpu`'s synonym), and the policy is tested without a device; `vulkan-compute.md` says when a GPU round trip is the wrong tool |
-| ONNX model per frame | `templates/onnx-inference-ofx/` | session, packing, tiling, goldens; CUDA EP first, CPU fallback (`onnx-and-tensorrt.md` §4) |
+| ONNX model per frame | `templates/onnx-inference-ofx/` | session, packing, tiling, goldens; CUDA EP first, CPU fallback (`onnx-template.md` §1) |
 | Model whose output is not an image | `templates/onnx-inference-ofx/` for session and packaging only | `ModelRunner` requires out shape == in shape; the head decoder is yours |
 
 The same choice, with what each template is *not* for and what it costs, is in
@@ -168,7 +168,7 @@ path in **one** variable at the top (bundle name, target name and output
 directory all derive from it); call `%SystemRoot%\System32\findstr.exe` by full
 path, because Git-for-Windows' `find` shadows `cmd`'s and walks the whole disk;
 and `exit /b 1` when the artifact check fails
-(`cmake-and-linking.md` §6).
+(`toolchain-failures.md` §1).
 
 Then prove the fallback still builds where no toolkit exists:
 

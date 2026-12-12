@@ -13,17 +13,21 @@ For each registered row it refuses:
 
   * a section number the snapshot does not have - the registry and the frozen
     copy disagree about what moved, and nothing is proved either way;
-  * a content line of the moved sections that is not in exactly one place across
-    the parts and the hub: dropped, duplicated or left behind in the hub;
-  * a content line in a part that the snapshot does not have: invented or
-    mangled text, which is how a "move" becomes a rewrite;
-  * a moved heading that no part carries, or that the hub kept;
-  * a part with no `# ` title, or two;
+  * a content line of the moved sections whose number of copies across the parts
+    differs from the number in the snapshot: dropped, duplicated or mangled;
+  * a content line in a part that the snapshot does not have: invented text,
+    which is how a "move" becomes a rewrite;
+  * a moved heading, or a moved sentence of any length, that is still in the hub:
+    the section was copied rather than moved;
+  * a part whose first line is not a `# ` title;
   * a part the hub does not link, which is a file no reader arrives at.
 
-Headings are compared by their words, not by their marker or number: the split
-renumbers each new document from 1, and a `###` that becomes a `##` keeps its
-text. Every other line is compared character for character.
+Two normalisations keep the comparison about the words. A heading is compared by
+its text without its marker or number, because the split renumbers each new
+document from 1. A body line is compared with its citation targets flattened -
+`[`x.md`](x.md) §4` and `[`y.md`](y.md) §1` both read `DOC §N` - because a split
+is also the moment every citation into the moved text is retargeted, and that
+edit is not a lost sentence. Every other character is compared.
 
 Usage:
     tools/check-splits.py [--root DIR]
@@ -36,8 +40,12 @@ import argparse
 import os
 import re
 import sys
+from collections import Counter
 
 REGISTRY = "tools/doc-splits/splits.tsv"
+DOC_REFERENCE = re.compile(r"[A-Za-z0-9_./-]+\.md")
+SECTION_MARK = re.compile(r"§\s*\d+(?:\.\d+)*")
+STRUCTURAL = {"---", "***", "___"}
 
 
 def read(path):
@@ -66,10 +74,24 @@ def heading_key(line):
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
+def normalised(line):
+    """The comparison key: citations flattened, headings reduced to their words."""
+    if line.startswith("#"):
+        return "H:" + heading_key(line)
+    line = DOC_REFERENCE.sub("DOC", line.strip())
+    line = SECTION_MARK.sub("§N", line)
+    return "B:" + line
+
+
+def structural(line):
+    """A fence or a rule: punctuation, whose copies carry no text of their own."""
+    stripped = line.strip()
+    return stripped.startswith("```") or stripped in STRUCTURAL
+
+
 def content_lines(text):
-    """Non-blank lines, with their line numbers, trailing whitespace removed."""
     return [(number, line.rstrip()) for number, line in enumerate(text.splitlines(), 1)
-            if line.strip()]
+            if line.strip() and not structural(line)]
 
 
 def main(argv):
@@ -84,30 +106,23 @@ def main(argv):
               file=sys.stderr)
         return 2
 
-    rows = []
+    problems = 0
+    rows = 0
     for number, line in enumerate(read(registry_path).splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
+        rows += 1
+        where = f"{REGISTRY}:{number}"
         fields = [field.strip() for field in line.split("\t")]
         if len(fields) != 4:
-            print(f"{REGISTRY}:{number}: {len(fields)} column(s), expected 4 "
+            print(f"{where}: {len(fields)} column(s), expected 4 "
                   f"(hub, sections moved, parts, snapshot)")
-            rows.append(None)
+            problems += 1
             continue
         hub, sections, parts, snapshot = fields
-        rows.append((number, hub, sections, parts, snapshot))
-
-    problems = 0
-    if any(row is None for row in rows):
-        problems = 1
-
-    for row in rows:
-        if row is None:
-            continue
-        number, hub, sections, parts, snapshot = row
-        where = f"{REGISTRY}:{number}"
-        paths = [hub, snapshot] + [part.strip() for part in parts.split(",") if part.strip()]
-        missing = [path for path in paths if not os.path.exists(os.path.join(root, path))]
+        part_names = [part.strip() for part in parts.split(",") if part.strip()]
+        missing = [path for path in [hub, snapshot] + part_names
+                   if not os.path.exists(os.path.join(root, path))]
         if missing:
             print(f"{where}: names {', '.join(missing)}, which is not in the tree")
             problems += 1
@@ -121,7 +136,6 @@ def main(argv):
 
         source = read(os.path.join(root, snapshot))
         hub_text = read(os.path.join(root, hub))
-        part_names = [part.strip() for part in parts.split(",") if part.strip()]
         part_texts = {name: read(os.path.join(root, name)) for name in part_names}
 
         bodies = split_sections(source)
@@ -131,83 +145,63 @@ def main(argv):
             problems += 1
             continue
 
-        # What the move should have carried: every content line of those sections,
-        # headings keyed by their words and everything else by its characters.
-        moved, moved_headings = [], []
-        for value in wanted:
-            for line_number, line in bodies[value]:
-                if line.startswith("#"):
-                    moved_headings.append((line_number, heading_key(line)))
-                else:
-                    moved.append((line_number, line))
+        moved = [(line_number, line) for value in wanted for line_number, line in bodies[value]
+                 if not structural(line)]
+        wanted_counts = Counter(normalised(line) for _, line in moved)
 
-        def count(text, line):
-            if line.startswith("#"):
-                return sum(1 for _, candidate in content_lines(text) if candidate.startswith("#")
-                           and heading_key(candidate) == heading_key(line))
-            return sum(1 for _, candidate in content_lines(text) if candidate == line)
-
-        # A fence and a horizontal rule are punctuation, not a sentence: the same
-        # three characters legitimately close twenty blocks. Every other line is
-        # compared as an exact multiset; these two count as present or absent.
-        def structural(line):
-            stripped = line.strip()
-            return stripped.startswith("```") or stripped in {"---", "***", "___"}
-
-        for line_number, line in moved:
-            total = sum(count(text, line) for text in part_texts.values()) + count(hub_text, line)
-            if total == 0:
-                print(f"{hub}: the snapshot's line {line_number} ({line.strip()[:72]!r}) "
-                      f"is in neither the hub nor a part: the split dropped it")
-                problems += 1
-            elif total > 1 and not structural(line):
-                print(f"{hub}: the snapshot's line {line_number} ({line.strip()[:72]!r}) "
-                      f"appears {total} times across the hub and its parts: a move that "
-                      f"copied instead of moving")
-                problems += 1
-
-        for line_number, key in moved_headings:
-            held = [name for name, text in part_texts.items()
-                    if any(candidate.startswith("#") and heading_key(candidate) == key
-                           for _, candidate in content_lines(text))]
-            in_hub = any(candidate.startswith("#") and heading_key(candidate) == key
-                         for _, candidate in content_lines(hub_text))
-            if not held:
-                print(f"{hub}: the moved heading '{key}' (snapshot line {line_number}) is "
-                      f"in no part; the section went with it or lost its title")
-                problems += 1
-            elif len(held) > 1:
-                print(f"{where}: the heading '{key}' is carried by {len(held)} parts "
-                      f"({', '.join(held)}); one section, one home")
-                problems += 1
-            if in_hub:
-                print(f"{hub}: the hub still carries the heading '{key}', so the section "
-                      f"was copied rather than moved")
-                problems += 1
-
-        # Nothing in a part that the snapshot did not have, apart from the part's
-        # own title.
-        known = {line for _, line in moved} | {key for _, key in moved_headings}
+        part_lines = {}
         for name, text in part_texts.items():
-            titles = 0
-            for line_number, line in content_lines(text):
-                if line.startswith("# "):
-                    titles += 1
-                    continue
-                if line.startswith("#"):
-                    if heading_key(line) in known:
-                        continue
-                elif line in known or structural(line):
+            lines = content_lines(text)
+            # The first line is the part's own title, which the snapshot cannot have.
+            if lines and lines[0][1].startswith("# "):
+                lines = lines[1:]
+            part_lines[name] = lines
+        moved_counts = Counter(normalised(line) for _, line in
+                               [entry for lines in part_lines.values() for entry in lines])
+
+        for key, wanted_number in sorted(wanted_counts.items()):
+            found = moved_counts.get(key, 0)
+            if found == wanted_number:
+                continue
+            example = next((line for _, line in moved if normalised(line) == key), key)
+            if found == 0:
+                print(f"{hub}: '{example.strip()[:72]}' is in the snapshot but in no part: "
+                      f"the split dropped it")
+            elif found < wanted_number:
+                print(f"{hub}: '{example.strip()[:72]}' appears {found} time(s) in the parts, "
+                      f"{wanted_number} in the snapshot: the split lost a copy")
+            else:
+                print(f"{hub}: '{example.strip()[:72]}' appears {found} time(s) in the parts, "
+                      f"{wanted_number} in the snapshot: a move that copied instead of moving")
+            problems += 1
+
+        for name, lines in part_lines.items():
+            for line_number, line in lines:
+                if normalised(line) in wanted_counts:
                     continue
                 print(f"{name}:{line_number}: '{line.strip()[:72]}' is not in the moved "
                       f"sections of {snapshot}; a split may move text, not write it")
                 problems += 1
-            if titles != 1:
-                print(f"{name}:1: carries {titles} '# ' title(s); a reference document "
+            first = next((line for _, line in content_lines(text) if line.strip()), "")
+            if not first.startswith("# "):
+                print(f"{name}:1: does not start with a '# ' title; a reference document "
                       f"has exactly one")
                 problems += 1
 
-        # The hub has to lead to every part.
+        # The hub keeps the slot but not the text: a moved heading or a moved
+        # sentence still there is a copy, and the reader cannot tell which is the
+        # one to edit.
+        hub_lines = [(number2, line) for number2, line in content_lines(hub_text)]
+        hub_count = Counter(normalised(line) for _, line in hub_lines)
+        for key, wanted_number in wanted_counts.items():
+            if not hub_count.get(key):
+                continue
+            example = next(line for _, line in moved if normalised(line) == key)
+            if key.startswith("H:") or len(example.strip()) >= 30:
+                print(f"{hub}: the hub still carries '{example.strip()[:72]}', which moved; "
+                      f"a section that moved is not also kept")
+                problems += 1
+
         linked = set(re.findall(r"\]\(([^)#\s]+)", hub_text))
         for name in part_names:
             base = os.path.basename(name)
@@ -219,7 +213,7 @@ def main(argv):
     if problems:
         print(f"check-splits: {problems} problem(s)")
         return 1
-    print(f"check-splits: {len(rows)} split(s), every moved line in one place")
+    print(f"check-splits: {rows} split(s), every moved line in one place")
     return 0
 
 

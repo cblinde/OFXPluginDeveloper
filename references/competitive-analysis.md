@@ -166,7 +166,7 @@ OFX variadic calls; optional `metal` and `cuda` features **[B]**.
 So it is **not** a replacement for Resolve or Natron - it is a second,
 independent host that can run in CI without a GUI, which is exactly the gap
 [`testing-layers.md`](testing-layers.md) §10 leaves between our fake host and the
-host acceptance script. That is the headless case in `testing-layers.md` §13,
+host acceptance script. That is the headless case in `test-runs-and-tools.md` §1,
 with the limitations above as its acceptance criteria rather than as fine print.
 The twelve cases of §5.2 then asked what the 2026-12-05 run could not: a padded row, an origin that is not zero, a render
 window smaller than the project, a frame range split over threads, per-action
@@ -236,7 +236,7 @@ carry.
 | Capability | This tree today (evidence) | Where the external source is ahead | Verdict |
 |---|---|---|---|
 | Scaffolding a new plug-in | `tools/new-template.py` emits a template from a JSON spec, reproduces the reference template byte for byte, refuses a leftover parent identity, and `--verify` builds the emitted plug-in, runs its ladder and rejects a GPU import in a CPU-only bundle **[V]** | the boilerplate's premise (unverifiable) | **done 2026-12-04** (`cmake-and-linking.md` §4): the generator emits, verifies and reproduces |
-| Headless host for rendering | fake host (ours), `testkit/official-host` (the SDK's own `cacheDemo`, load/describe only), Resolve/Natron by hand | `openfx-runner`: scripted render + EXR | **adopted** (`testing-layers.md` §13), with its limits named |
+| Headless host for rendering | fake host (ours), `testkit/official-host` (the SDK's own `cacheDemo`, load/describe only), Resolve/Natron by hand | `openfx-runner`: scripted render + EXR | **adopted** (`test-runs-and-tools.md` §1), with its limits named |
 | Image metrics | MAE and max-pixel against a golden (`tests/resolve/checks.py`), byte-exact contract harness, per-instance IoU (`tools/compare-instances.py`), and since 2026-12-04 PSNR/SSIM with ten committed fixtures and measured floors (`tools/check-fixtures.py`) | - (the prompt's metric list is broader than any of the four sources) | adopted and done 2026-12-04 (`testing-layers.md` §6); not because a source has it |
 | Temporal behaviour | one sequence, in the fake host: a keyed parameter is read at `kOfxPropTime`, the second frame must differ from the first, and a time-blind control must fail (`--sequence`) **[V]**; no host application has rendered more than one frame | - | **done** (`testing-layers.md` §6): the harness models time; a host-side sequence still has no case in `tests/resolve/matrix.py`, which renders one frame per case since 2026-12-05 |
 | Contexts beyond Filter | none exercised (§4.2) | SDK examples | **no row**: a second context is a template's decision, taken when someone needs it |

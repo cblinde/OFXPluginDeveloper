@@ -140,7 +140,7 @@ what is inside its number, because that is the whole argument.
 | Vulkan, host-visible coherent buffer | 95.4 / 102.5-106.7 | 31.6 MiB at 1080p, 126.6 at 4K (`VK_EXT_memory_budget`) | `memcpy` in, dispatch, `memcpy` out - dispatch 5.7-15.5, copies 88.3-91.2 | 20-frame suite runs and three 300-frame runs in [`vulkan-compute.md`](vulkan-compute.md) §3 |
 | Vulkan, device-local + staging | 115.1 / 117.2-117.6 | 63.3 MiB at 1080p, 253.1 at 4K (the same query) | the same frame over PCIe twice; dispatch 26-28, copies 88.7-91.2 | the same runs |
 | CPU loop, in the Vulkan suite | 3.25 | none - no device allocation | the same fallback, measured by another harness | `suite-timings.log` |
-| OpenCL, host queue | not printed | 63.3 MiB in two `cl_mem` (`clGetMemObjectInfo`) | `opencl_suite` has no clock; it asserts pixels and refusals | [`testing-layers.md`](testing-layers.md) §13 |
+| OpenCL, host queue | not printed | 63.3 MiB in two `cl_mem` (`clGetMemObjectInfo`) | `opencl_suite` has no clock; it asserts pixels and refusals | [`test-runs-and-tools.md`](test-runs-and-tools.md) §1 |
 
 ### What each path holds on the device
 
@@ -153,7 +153,7 @@ runs per row ([`../evidence/2026-12-02-windows/vram-footprint.log`](../evidence/
 | CUDA, device pointers (`CUDA_ONLY`) | 64.0 MiB | 256.0 MiB | `cuMemGetInfo`, free-memory delta | the two `cudaMalloc` frames. The primary context is retained and made current before the baseline, so the context's own memory is in the baseline and not in the figure; the delta is taken again before `destroyInstance`, while the buffers are still allocated |
 | Vulkan, host-visible coherent buffer | 31.6 MiB | 126.6 MiB | `VK_EXT_memory_budget`, `heapUsage` delta | the one mapped buffer |
 | Vulkan, device-local + staging | 63.3 MiB | 253.1 MiB | the same query | the storage buffer and the host-visible staging buffer |
-| OpenCL, the host's queue | 63.3 MiB | not measured | `clGetMemObjectInfo(CL_MEM_SIZE)` per object | the two `cl_mem`s the host hands over; the plug-in creates none of its own ([`testing-layers.md`](testing-layers.md) §13) |
+| OpenCL, the host's queue | 63.3 MiB | not measured | `clGetMemObjectInfo(CL_MEM_SIZE)` per object | the two `cl_mem`s the host hands over; the plug-in creates none of its own ([`test-runs-and-tools.md`](test-runs-and-tools.md) §1) |
 
 `heapUsage` is device-wide, so the Vulkan and OpenCL figures are the delta the
 harness took around its own allocation - the process's share, not the machine's -

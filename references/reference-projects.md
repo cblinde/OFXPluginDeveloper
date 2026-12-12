@@ -248,7 +248,7 @@ Writing *into* the frame rather than copying it through repeats all five rules
 against the destination image, which has its own pitch and bounds, and adds
 three drawing-specific traps: placement in frame coordinates, premultiplied
 plates, and a single rasterising origin. That contract is
-[`onnx-and-tensorrt.md`](onnx-and-tensorrt.md) §4, "Drawing into the frame:
+[`onnx-template.md`](onnx-template.md) §1, "Drawing into the frame:
 the overlay after the model".
 
 ### 3.4 Ownership and error surface
@@ -454,7 +454,7 @@ shipped projects each leave partly unanswered.
 ## 8. How the numbers here are reproduced
 
 Figures marked **[V]** were produced in this repository (compiled or measured);
-the commands are in `testing-layers.md` §13. Figures marked **[I]** are
+the commands are in `test-runs-and-tools.md` §1. Figures marked **[I]** are
 inferred and have not been reproduced.
 
 Every number in this guide was produced on the machine that wrote it. These are

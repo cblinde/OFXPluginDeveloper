@@ -45,7 +45,7 @@ templates, the fake host, the contract harness, the test ladder, the sanitizers,
 | 9 | Static analysis | `analysis.log` | cppcheck + shellcheck, in `static-analysis` | - |
 | 10 | Validate the bundle | artifact report | `scripts/check-artifact.sh`, `tools/check-glibc.sh`, `testkit/verify-bundle.bat` | - |
 | 11 | Deploy to an isolated location | install log | `.validation/` convention, `tools/stage-bundle.ps1` | - |
-| 12 | Execute host tests | host log | `tests/resolve/`, `testkit/official-host`, Natron | headless rendering host: **`testing-layers.md` §13**; Nuke/SCRATCH: not in this tree, whose seats are commercial |
+| 12 | Execute host tests | host log | `tests/resolve/`, `testkit/official-host`, Natron | headless rendering host: **`test-runs-and-tools.md` §1**; Nuke/SCRATCH: not in this tree, whose seats are commercial |
 | 13 | Render test sequences | frames | Resolve automation | temporal model: **`testing-layers.md` §11** |
 | 14 | Analyse the results | `metrics.json` | MAE/max-pixel, byte-exact comparisons, IoU, and the harness's PSNR/SSIM with ten committed fixtures and measured floors (`testing-layers.md` §5 and §6, done 2026-12-04) | - |
 | 15 | Repair | diff + a re-run of the failing stage, never a re-run of the whole ladder | - | the loop below |
@@ -159,7 +159,7 @@ The factory's build is reproducible only if it pins what the tree pins:
    |  contract harness        -> checks, negative control |  G6
    |  ASan/UBSan/memcheck/TSan-> sanitizer logs            |  G7
    |  fake host / official-host (loads, describes)         |
-   |  openfx-runner (renders) -> frames/  (`testing-layers.md` §13) |  G8 (headless)
+   |  openfx-runner (renders) -> frames/  (`test-runs-and-tools.md` §1) |  G8 (headless)
    |  Resolve / Natron        -> host.log                 |  G8 (host)
    |  metrics + fixtures      -> metrics.json (`testing-layers.md` §6) |  G9
    |  package.yml             -> bundle + manifest        |  G10
@@ -173,7 +173,7 @@ The factory's build is reproducible only if it pins what the tree pins:
 Every box here is now a job, a script or a tool, except two: the host renders,
 which need a Resolve seat, and the human's decision to ship. Those
 that exist are the generator (`cmake-and-linking.md` §4), the headless rendering
-host and the metrics (`testing-layers.md` §13 and §6), the manifest
+host and the metrics (`test-runs-and-tools.md` §1 and §6), the manifest
 (`packaging-and-install.md` §3) and the agent benchmark that scores the whole
 loop (§13). The generator's own build-and-verify run is
 [`verify.log`](../evidence/2026-12-04-new-template/verify.log).
@@ -187,7 +187,7 @@ list**, the cases where the answer is "not this tree":
 
 - **CUDA** only when a host will hand over a stream or the machine has a GPU that
   CI can reach; the CUDA template's CPU path exists so a machine without a
-  toolkit still builds (`CPU_ONLY=1`, [`testing-layers.md`](testing-layers.md) §13).
+  toolkit still builds (`CPU_ONLY=1`, [`test-runs-and-tools.md`](test-runs-and-tools.md) §1).
 - **OpenCL** when the plug-in may own its context; the template opens one itself,
   and Resolve Studio 21.2.1.7 rendered it on 2026-12-05 while handing no queue
   (`opencl=0`, `pOpenCLCmdQ` null in `verification-status.md` section 6,

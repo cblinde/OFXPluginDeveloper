@@ -124,7 +124,7 @@ pass; no Nsight capture; no multi-resolution performance work.
 Built and checked on Linux x86-64 with GCC 13.3.0, CUDA 12.9.41, CMake 3.31.6 and
 OpenFX `OFX_Release_1.5.1`. Lines marked **[V]** are measurements or artifact
 inspections from that machine; the commands and the full results are in
-`testing-layers.md` §13.
+`test-runs-and-tools.md` §1.
 
 ### What ran in a host
 
@@ -216,7 +216,7 @@ checkout; the measurements themselves are quoted with their logs in
 - The shared contract harness, ported to `LoadLibraryExW`, drives the Windows
   bundle through the whole host protocol with 0 failures (that run predates the
   multi-instance checks this checkout adds, so its check count is not comparable
-  with the ones in `testing-layers.md` §13).
+  with the ones in `test-runs-and-tools.md` §1).
 - `test/gpu-kernel-test.cu` ran the real kernels on the RTX 3060: **28/28 cases
   bit-exact** against the host reference, covering padded and negative pitches,
   4-byte-misaligned bases, render-window offsets, 0-width/0-height, overrun
@@ -367,7 +367,7 @@ Every line below came out of that run; the logs are in
 The ASan+UBSan and TSan rows are the 2026-11-26 measurement; they predate the
 OFX 1.5.1 checks, so a fresh sanitizer run prints 118 / 144 / 168 per profile on
 that Linux route instead of the counts written there - the Windows route prints
-118 / 162 / 148, and [`testing-layers.md`](testing-layers.md) §13 carries both
+118 / 162 / 148, and [`test-runs-and-tools.md`](test-runs-and-tools.md) §1 carries both
 rows. The suites themselves are the same.
 
 Two consequences worth carrying forward:
@@ -389,7 +389,7 @@ nothing spoke to Resolve, Nuke or Natron. valgrind and cppcheck *were* run in th
 end, from packages unpacked into the workspace and pointed at a writable path
 where the compiled-in directory would be; both were clean, and what that leaves
 unproven is the CI job itself, not the tools - that part is
-`testing-layers.md` §13.
+`test-runs-and-tools.md` §1.
 
 ## 5. The 2026-12-05 Windows run of the OpenCL template
 

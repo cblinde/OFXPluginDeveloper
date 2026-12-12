@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-3-Clause
-"""Answer, from the model file alone, what `references/onnx-and-tensorrt.md` §4 asks.
+"""Answer, from the model file alone, what `references/onnx-template.md` §1 asks.
 
     python3 tools/model_probe.py model.onnx
     python3 tools/model_probe.py model.onnx --size 64x64 --json
@@ -13,7 +13,7 @@ multiple of 8/16/32, and which execution providers this runtime has. It loads th
 model once, on the CPU: whether a provider can run the file is
 `tools/bench_ep.py`'s question, not this one.
 
-The alignment probe is the one `references/onnx-and-tensorrt.md` §4 describes: one run
+The alignment probe is the one `references/onnx-template.md` §1 describes: one run
 at 63, 72, 80 and 96 pixels square. A model that reshapes to H/8, H/16 or H/32
 throws at the sizes that are not a multiple, so the smallest size that runs
 names the factor. The factor printed here is the largest power of two dividing

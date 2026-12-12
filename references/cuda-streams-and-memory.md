@@ -216,7 +216,7 @@ one of them has ever been observed:
 The third row was the honest hole until 2026-12-01, and two of its three parts are
 now closed: the fake host allocates with `cudaMalloc`, hands the pointer and the
 stream, reads the frame back, and the plug-in's own label is what the run asserts
-(`testing-layers.md` §13 holds those runs). What is still open is what a harness cannot show. A
+(`test-runs-and-tools.md` §1 holds those runs). What is still open is what a harness cannot show. A
 host *application* has still not been observed: Resolve's script server refused
 every connection on 2026-11-28 (§`resolve-automation.md` 14.4) and Natron is not
 installed here, so "the harness sees CUDA_ONLY" is a statement about this
@@ -477,7 +477,7 @@ comparison:
   is what the contract suite's golden compares exist for.
 
 What has been measured here is one kernel on one device: the throughput figures
-in `performance-model.md` and the OpenCL/CUDA rows in `testing-layers.md` §13.
+in `performance-model.md` and the OpenCL/CUDA rows in `test-runs-and-tools.md` §1.
 No CPU-vs-GPU-vs-hybrid table exists for the same frame, and none is claimed.
 
 ### 4.5 References

@@ -92,7 +92,7 @@ git -C .ofx-ref rev-parse HEAD                # and as a commit
 The suites print the rest as they run: the CUDA harness its `device 0:` and
 `runtime :` lines, `vulkan_suite` its `device:` line, `opencl_suite` its
 `platform:`/`device :` pair. Those lines are the reason
-[`testing-layers.md`](testing-layers.md) §13 can quote a run at all.
+[`test-runs-and-tools.md`](test-runs-and-tools.md) §1 can quote a run at all.
 
 ## 5. What these numbers do not cover
 

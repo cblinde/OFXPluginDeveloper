@@ -2,7 +2,7 @@
 
 **Scope.** What a Vulkan path looks like when the plug-in owns the device, which
 is the only arrangement an OFX host allows. `templates/minimal-vulkan-ofx` is the
-working version of everything here; `cmake-and-linking.md` §6 covers the build
+working version of everything here; `toolchain-failures.md` §1 covers the build
 side (headers yes, import library no) and this file covers the runtime side.
 
 Labels: **[V]** ran in this repository, **[I]** inferred, **[B]** external

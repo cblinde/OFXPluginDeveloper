@@ -697,7 +697,7 @@ the hybrid run ([`run.log`](../evidence/2026-12-06-host-stream/run.log)): the
 diagnostics run that added them printed 186 and 150 before the host-stream probe
 added its four checks ([`suite.log`](../evidence/2026-12-06-cuda-diagnostics/suite.log)),
 with the stages named in [`stages.log`](../evidence/2026-12-06-cuda-diagnostics/stages.log).
-The CPU-only gate (`testing-layers.md` §13) compiles the writer without a CUDA toolchain and its
+The CPU-only gate (`test-runs-and-tools.md` §1) compiles the writer without a CUDA toolchain and its
 contract run asserts the CPU path's record: **134 checks, 0 skipped, 0 failed**
 ([`cpu-only.log`](../evidence/2026-12-06-cuda-diagnostics/cpu-only.log),
 [`cpu-only-contract.log`](../evidence/2026-12-06-cuda-diagnostics/cpu-only-contract.log)),

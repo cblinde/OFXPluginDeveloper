@@ -61,7 +61,7 @@ it is checked here.
 | Path | What it is |
 | --- | --- |
 | `SKILL.md` | The entry point: ground rules, the build workflow, and the routing table |
-| `references/` | 33 single-subject documents, including constants, lifecycle, streams, pixels, RoI, colour, host quirks, CMake, packaging, debugging, performance, ONNX, AI architectures, pattern index, testing, verification status, field evidence, reference projects, checklists, Resolve automation, versions, runtime comparison, generators, the generation workflow, and how this skill itself is maintained |
+| `references/` | 37 single-subject documents, including constants, lifecycle, streams, pixels, RoI, colour, host quirks, CMake, packaging, debugging, performance, ONNX, AI architectures, pattern index, testing, verification status, field evidence, reference projects, checklists, Resolve automation, versions, runtime comparison, generators, the generation workflow, and how this skill itself is maintained |
 | `templates/` | Six complete plug-ins: `minimal-ofx` (CPU filter), `minimal-generator-ofx` (generator: composes a page, optional source, row-order golden), `minimal-cuda-ofx` (CUDA + fallback), `minimal-opencl-ofx` (OpenCL through the host's queue + fallback),
 `minimal-vulkan-ofx` (Vulkan compute the plug-in owns + fallback), `onnx-inference-ofx` (ONNX model per frame; CUDA execution provider first, CPU execution provider as the fallback) |
 | `testkit/` | The host harness: `dlopen` + contract checks, the official OFX host, and the headless Natron render |
@@ -117,7 +117,7 @@ and `image2d_t` images. The point is the path where the host owns the context: t
 plug-in must not create one, must not link `libOpenCL`, and must degrade to the CPU
 loop when the property is null. That last case is measured rather than assumed -
 Resolve in CUDA mode applies the effect and calls render with `opencl=0`
-([`references/testing-layers.md`](references/testing-layers.md) §13). Copy it when
+([`references/test-runs-and-tools.md`](references/test-runs-and-tools.md) §1). Copy it when
 your target host is in OpenCL mode; there is no device here that hands over a
 queue, which is the one verification this template does not have.
 
@@ -292,7 +292,7 @@ counts are not the same on the two routes - a count without its route is a claim
 about the wrong harness: the Linux `.sh` route prints 118 checks per reference
 profile, 144 per CUDA profile and 168 per inference profile plus 90 on the tiled
 pass, the Windows `.bat` route 118, 162 and 148 plus a 150-check shipped-model
-pass and an 84-check tiled pass. `references/testing-layers.md` §13 has both rows.
+pass and an 84-check tiled pass. `references/test-runs-and-tools.md` §1 has both rows.
 
 `./run-tests.sh` notices which platform it is on. On Windows it hands the work to
 those `.bat` runners instead of failing at the first missing `nm`, so one command

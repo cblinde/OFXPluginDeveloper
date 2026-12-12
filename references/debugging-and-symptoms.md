@@ -55,7 +55,7 @@ still not load. Clear it, with the host closed:
 | GPU path gone, label says `cannot load cufftw64_11.dll (error 127)` | A preload of everything beside the module; skip cuFFTW and guard host-owned base names (`packaging-standards.md` §1) |
 | Host crashes in its own `cudnn64_9.dll` after your plugin loads | A second module of the same base name; use the host's stack or `OFXPLUGIN_CUDA_FROM_HOST` |
 | Second instance shows the first instance's value | State in a static/global instead of the instance (`testing-layers.md` §8) |
-| A label says `CPU (8 threads)` but the setting changes nothing | The session was built before the parameter, or with a second options helper (`onnx-and-tensorrt.md` §4) |
+| A label says `CPU (8 threads)` but the setting changes nothing | The session was built before the parameter, or with a second options helper (`onnx-template.md` §1) |
 
 **Profiling.** Start the host *under* the profiler: Nsight Systems
 (`--trace=cuda,nvtx,osrt`) for the timeline, Nsight Compute per kernel, and

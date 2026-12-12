@@ -6,3 +6,7 @@
 # Columns, tab separated: the hub document, the section numbers that moved
 # out of it, the parts that carry them now, and the frozen original.
 references/packaging-and-install.md	2	references/packaging-standards.md	tools/doc-splits/packaging-and-install.before.txt
+references/testing-layers.md	13	references/test-runs-and-tools.md	tools/doc-splits/testing-layers.before.txt
+references/onnx-and-tensorrt.md	4	references/onnx-template.md	tools/doc-splits/onnx-and-tensorrt.before.txt
+references/resolve-automation.md	13	references/resolve-prototypes.md	tools/doc-splits/resolve-automation.before.txt
+references/cmake-and-linking.md	6	references/toolchain-failures.md	tools/doc-splits/cmake-and-linking.before.txt

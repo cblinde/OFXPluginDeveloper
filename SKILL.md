@@ -121,6 +121,10 @@ relative to this file.
 | A frame with no source clip: a generator, a page, a layout, an optional or mask clip, an upside-down page | `references/generators.md`, and `templates/minimal-generator-ofx/` as the worked example | pitch arithmetic (that file points at it) |
 | Which version is pinned where, which the machine supplies, what a run observed | `references/versions.md` | host quirks, performance |
 | Where a fact belongs, how to split a page without losing a sentence, what the docs gate does and does not prove | `references/maintaining-this-skill.md` | the subject documents themselves |
+| What a full run prints, per platform: the routes, the counts and the tools on their own | `references/test-runs-and-tools.md` | how a layer is chosen |
+| The ONNX inference template: its files, adapting it to a model, the halo, the provider, the overlay | `references/onnx-template.md` | the runtime facts, which stay in `references/onnx-and-tensorrt.md` |
+| The Resolve prototypes, and the fact that none of them has been run | `references/resolve-prototypes.md` | the automation that did run |
+| Toolchain failures: OpenCL and Vulkan without an SDK, nvcc, cudart, Windows and Linux specifics, MSVC traps | `references/toolchain-failures.md` | the target and link rules |
 | How fast each runtime is on the same frame, and what the whole suite costs | `references/runtime-comparison.md` | host quirks, colour |
 | Plugin/instance/render lifecycle, what may block, thread safety | `references/ofx-lifecycle-and-threads.md` | colour, packaging |
 | The stream contract, `cudaDeviceSynchronize`, zero-copy, who owns a GPU object | `references/cuda-streams-and-memory.md` | pitch arithmetic |

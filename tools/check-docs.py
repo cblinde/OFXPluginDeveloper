@@ -193,7 +193,8 @@ MEASURED = [
 # the references/ layout are listed so the check holds during the restructure
 # that introduced references/.
 MEASUREMENT_SOURCES = {"TESTING_STRATEGY.md", "BUILD_PLAYBOOK.md",
-                       "references/testing-layers.md", "references/cmake-and-linking.md"}
+                       "references/testing-layers.md", "references/cmake-and-linking.md",
+                       "references/test-runs-and-tools.md"}
 PROVENANCE_MARKS = ("[V]", "[M]")
 
 NUMBER_WORDS = {
@@ -1857,7 +1858,7 @@ def check_tool_inventory(root, files, texts, report):
     tools_dir = os.path.join(root, "tools")
     if not os.path.isdir(tools_dir):
         return
-    listed_where = ("README.md", "references/testing-layers.md")
+    listed_where = ("README.md", "references/test-runs-and-tools.md")
     for name in sorted(os.listdir(tools_dir)):
         if name in TOOL_DATA_FILES or name.startswith(".") or name == "__pycache__":
             continue

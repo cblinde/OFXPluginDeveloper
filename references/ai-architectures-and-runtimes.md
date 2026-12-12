@@ -227,7 +227,7 @@ What would turn it from a candidate into a measurement, in order: a Windows
 plugin-only bundle (the provider-only recipe already exists for CUDA,
 `packaging-standards.md` §1), one model from this repository's matrix run at
 1080p tiles against the CPU EP with the same golden comparison
-(`onnx-and-tensorrt.md` §4), and a host render through `tests/resolve/poc.py`.
+(`onnx-template.md` §1), and a host render through `tests/resolve/poc.py`.
 Until those exist, the shipped path stays the CUDA EP with the CPU fallback, and
 this stays a row in the backlog rather than a promise. What it does change is the
 shape of the claim: "no Vulkan path to a model on this machine" was true of

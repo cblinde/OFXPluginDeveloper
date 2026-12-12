@@ -15,7 +15,7 @@ python3 tools/probe-env.py                  # which toolchain this machine has
 The rest - `check-runtime.py`, `bench_ep.py`, `model_probe.py`, `fetch-ort.ps1`,
 `make-testmodels.py`, `measure-halo.sh`, `sweep-vram.sh` - each with its
 arguments, and the `ONNXRUNTIME_ROOT`, `CPU_ONLY` and `.venv/` rules:
-`references/testing-layers.md` §13, "The tools on their own".
+`references/test-runs-and-tools.md` §1, "The tools on their own".
 
 ## Read order
 
@@ -57,4 +57,4 @@ arguments, and the `ONNXRUNTIME_ROOT`, `CPU_ONLY` and `.venv/` rules:
 6. **No arbitrary sleeps; wait on a condition.** Poll with backoff and exit when the
    target is ready or gone (`resolve_api.poll_delay`, `connect(process=...)`); batch reads and checks.
 
-**Labels:** **[V]** verified here, **[I]** inferred, **[B]** external evidence; definitions in `references/cmake-and-linking.md`. What actually runs, with counts: `references/testing-layers.md` §13. What a build proves, and what it cannot: `references/debugging-and-symptoms.md` §5.
+**Labels:** **[V]** verified here, **[I]** inferred, **[B]** external evidence; definitions in `references/cmake-and-linking.md`. What actually runs, with counts: `references/test-runs-and-tools.md` §1. What a build proves, and what it cannot: `references/debugging-and-symptoms.md` §5.

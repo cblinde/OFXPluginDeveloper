@@ -100,7 +100,7 @@ accessor once per row and reuse it.
 Writing back is the same arithmetic against the **destination** image, which has
 its own base pointer, its own signed pitch and its own bounds, plus traps a copy
 does not have. Short version in [`ai-architectures-and-runtimes.md`](ai-architectures-and-runtimes.md)
-`onnx-and-tensorrt.md` §4, "Drawing into the frame: the overlay after the model"; full rules in
+`onnx-template.md` §1, "Drawing into the frame: the overlay after the model"; full rules in
 [`ofx-lifecycle-and-threads.md`](ofx-lifecycle-and-threads.md) §4.
 
 ### 1.4 Support names for the depths

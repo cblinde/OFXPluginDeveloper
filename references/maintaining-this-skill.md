@@ -64,11 +64,13 @@ from a page whose split was never registered - so a restructure that moves text
 registers the split in the same commit, and `tools/check-docs.py` refuses a hub
 whose part is not linked or a registry row naming a file that is not there.
 
-Measured 2026-12-12 on the first split made this way: a dropped line, a
-duplicated line, an invented one, a heading left in the hub, an unlinked part
-and a registry row naming a missing file each exit 1 by file and line, and the
-clean tree and a clean copy exit 0
-([`fault-injection.md`](../evidence/2026-12-12-splits/fault-injection.md)).
+Measured 2026-12-12: five documents are split this way - the packaging page,
+`testing-layers.md` §13, `onnx-and-tensorrt.md` §4, the `resolve-automation.md`
+appendix and `cmake-and-linking.md` §6 - and a dropped line, a duplicated line,
+an invented one, a heading left in the hub, an unlinked part and a registry row
+naming a missing file each exit 1 by file and line, while the clean tree and a
+clean copy exit 0
+([`fault-injection.md`](../evidence/2026-12-12-splits-complete/fault-injection.md)).
 
 ## 3. The ledger
 
