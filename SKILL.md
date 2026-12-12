@@ -134,7 +134,8 @@ relative to this file.
 | Nuke, SCRATCH, Natron: no GPU buffer path, eager RoD, headless renderer | `references/host-nuke-scratch-natron.md` | Resolve |
 | Capability probing instead of host sniffing; the host acceptance run | `references/host-detection-and-acceptance.md` | per-host tables |
 | CMake, link flags, `-fPIC`, visibility, the artifact contract, toolchain | `references/cmake-and-linking.md` | packaging |
-| Bundle layout, `Contents/<arch>`, RPATH, licence texts, install | `references/packaging-and-install.md` | CMake internals |
+| Bundle layout, `Contents/<arch>`, install, uninstall, the did-it-load check | `references/packaging-and-install.md` | CMake internals |
+| The standards a bundle is built to: the layout, what ships beside the module, finding a bundled file at run time, the packaging build in CI | `references/packaging-standards.md` | the installer |
 | A symptom: black frame, crash, seam, mirror, slow render | `references/debugging-and-symptoms.md` | the design docs |
 | "Is this fast enough", the cost model, measured numbers | `references/performance-model.md` | kernel syntax |
 | ONNX Runtime or TensorRT inside the plug-in: exact API names, tensors, and what a new runtime version's header and provider must have | `references/onnx-and-tensorrt.md` (§7 for a version bump), `tools/check-runtime.py` | which architecture |

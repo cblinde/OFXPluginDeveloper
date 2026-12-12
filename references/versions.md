@@ -18,7 +18,7 @@ developed on; the verbatim output is
 | OpenFX API | tag `OFX_Release_1.5.1` | `GIT_TAG` in all five `templates/*/CMakeLists.txt`; `-DOFX_SOURCE_DIR` points at an existing checkout instead | configure prints the commit it read and writes `openfx-sdk-commit.txt`; `-DOFXPLUGIN_REQUIRE_SDK_COMMIT=ON` stops when no commit can be read ([`cmake-and-linking.md`](cmake-and-linking.md), "A tag is a name") |
 | CMake | 3.21 minimum | `cmake_minimum_required(VERSION 3.21)`, line 1 of all five | older CMake refuses the configure |
 | ONNX Runtime, what CI downloads | 1.32.0 | `inputs.version.default` in [`.github/actions/onnx-runtime/action.yml`](../.github/actions/onnx-runtime/action.yml) | `tools/check-docs.py` fails every other version in a release-layout path |
-| ONNX Runtime, what a bundle ships | 1.20.1 for the CUDA 12 pairing | chosen by `ONNXRUNTIME_ROOT` at configure; the pairing decision is [`packaging-and-install.md`](packaging-and-install.md) §2 | `tools/check-runtime.py` reads `ORT_API_VERSION` and the provider's imports before a render |
+| ONNX Runtime, what a bundle ships | 1.20.1 for the CUDA 12 pairing | chosen by `ONNXRUNTIME_ROOT` at configure; the pairing decision is [`packaging-standards.md`](packaging-standards.md) §1 | `tools/check-runtime.py` reads `ORT_API_VERSION` and the provider's imports before a render |
 | MSVC toolset for `.cu` | 14.44 | `MSVC_PIN` in `templates/minimal-cuda-ofx/build.bat`, passed to `vcvars64 -vcvars_ver` | a Visual Studio generator newer than CUDA 13 accepts stops the configure with the reason ([`cmake-and-linking.md`](cmake-and-linking.md) §5) the pin and what the build does when the installation carries only a newer one: [`msvc-toolset-pin.log`](../evidence/2026-11-26-windows/msvc-toolset-pin.log) |
 | GitHub Actions | commit SHAs, no moving tags | `.github/workflows/*.yml`, `.github/actions/*/action.yml` | `tools/check-workflows.py` |
 | Python for the tools' self-tests | no pin; `.venv/` is local | `tests/`, `tools/` | `python3 tools/probe-env.py` reports what it found |
@@ -103,7 +103,7 @@ The suites print the rest as they run: the CUDA harness its `device 0:` and
   rasteriser, and no macOS at all.
 - **No host application version is pinned**, because none is linked: Resolve
   Studio 21.2 is the host the CUDA-12 decision was made against
-  ([`packaging-and-install.md`](packaging-and-install.md) §2), Nuke 17.1 and
+  ([`packaging-standards.md`](packaging-standards.md) §1), Nuke 17.1 and
   SCRATCH are documented from their release notes only.
 - **The pins are not a lockfile.** OpenFX is fetched at a tag, CUDA and Vulkan
   are whatever the machine has, and the SDK commit is *reported*, not enforced

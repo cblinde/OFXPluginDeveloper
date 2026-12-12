@@ -1,0 +1,8 @@
+# Which document came from which, and where each moved section went.
+#
+# Read by tools/check-splits.py, which compares every registered split
+# against the frozen copy it came from: a moved line has to be in exactly
+# one place, and a part may not carry a line the original did not have.
+# Columns, tab separated: the hub document, the section numbers that moved
+# out of it, the parts that carry them now, and the frozen original.
+references/packaging-and-install.md	2	references/packaging-standards.md	tools/doc-splits/packaging-and-install.before.txt

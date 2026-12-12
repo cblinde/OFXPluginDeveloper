@@ -52,7 +52,7 @@ still not load. Clear it, with the host closed:
 | Crashes on scrub, fine on render | Async work outliving the render action without a stream |
 | Works in Edit page, fails in Color page | Different render window / RoI; see `references/host-resolve.md` |
 | Loading the plugin kills the host at startup | Static initialiser doing CUDA work; a static `cudaMalloc` at load |
-| GPU path gone, label says `cannot load cufftw64_11.dll (error 127)` | A preload of everything beside the module; skip cuFFTW and guard host-owned base names (`packaging-and-install.md` §2) |
+| GPU path gone, label says `cannot load cufftw64_11.dll (error 127)` | A preload of everything beside the module; skip cuFFTW and guard host-owned base names (`packaging-standards.md` §1) |
 | Host crashes in its own `cudnn64_9.dll` after your plugin loads | A second module of the same base name; use the host's stack or `OFXPLUGIN_CUDA_FROM_HOST` |
 | Second instance shows the first instance's value | State in a static/global instead of the instance (`testing-layers.md` §8) |
 | A label says `CPU (8 threads)` but the setting changes nothing | The session was built before the parameter, or with a second options helper (`onnx-and-tensorrt.md` §4) |
@@ -210,7 +210,7 @@ collected in [`performance-model.md`](performance-model.md) §3.
 | TSan: data race in `OFX::Log::indent` with two concurrent renders | not your code: every action increments a plain global counter in the Support library (`ofxsLog.cpp:63`, called from `ofxsImageEffect.cpp:2569`) |
 | `onnxruntime.dll` not found at load, though the bundle has a file by that name | the import library (`onnxruntime.lib`) was copied and renamed; Windows keeps the DLL in `bin\` |
 | Host crashes in `render` on Windows; the minidump names the host's own `onnxruntime.dll` | the import was resolved by base name to the runtime beside the host executable, so `GetApi(ORT_API_VERSION)` returned null |
-| The GPU path is gone and the label says `cannot load cufftw64_11.dll (Windows error 127)`, although that file sits beside the `.ofx` | 127 is `ERROR_PROC_NOT_FOUND`: cuFFTW imports the exact cuFFT build it shipped with, and the host's newer `cufft64_11.dll` was already loaded. The provider never imports cuFFTW, so skip it and preload only what the provider imports — without aborting the whole attempt on one unneeded file (`packaging-and-install.md` §2) |
+| The GPU path is gone and the label says `cannot load cufftw64_11.dll (Windows error 127)`, although that file sits beside the `.ofx` | 127 is `ERROR_PROC_NOT_FOUND`: cuFFTW imports the exact cuFFT build it shipped with, and the host's newer `cufft64_11.dll` was already loaded. The provider never imports cuFFTW, so skip it and preload only what the provider imports — without aborting the whole attempt on one unneeded file (`packaging-standards.md` §1) |
 | Host crashes inside its own `cudnn64_9.dll` after a GPU plug-in loads; the WER faulting module is in the host's folder | an absolute-path load of the bundle's cuDNN succeeds and leaves a **second** module of the same base name, and the provider's imports still bind by base name |
 | An intra-op thread setting changes nothing, or two sessions of one plug-in disagree about it | ONNX Runtime's default is per **session**; a second session built with its own copy of the options keeps its own count |
 | `--param modelChoice:int` fails as `OfxParamTypeChoice (expected OfxParamTypeInteger)` | the type name was not one of the accepted spellings and was passed through verbatim, so the failure reads as a descriptor mismatch |

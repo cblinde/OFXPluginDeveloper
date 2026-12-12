@@ -774,7 +774,7 @@ What that costs at build time, and what it does not:
 | `-G` | Full device debug. Disables most optimisation — debug builds only. |
 | `--use_fast_math` | Off by default. Enables it changes results (denormals, `sin`/`cos` precision). A grading plugin should not silently change numerics. |
 | `-Xptxas -v` | Register/spill report; check it when occupancy is bad. |
-| `-arch=sm_XY` / CMake `CUDA_ARCHITECTURES` | Target list, see `packaging-and-install.md` §2. |
+| `-arch=sm_XY` / CMake `CUDA_ARCHITECTURES` | Target list, see `packaging-standards.md` §1. |
 
 ### PTX and first-launch cost
 
@@ -794,7 +794,7 @@ and PTX for the newest only.
 
 On **Windows with CUDA 13** the packaged runtime is a hybrid: a built template's
 import table lists no `cudart64_*.dll` and uses `cudart_hybrid64.dll`, while the
-device code is present and the module loads (**[B]**, `packaging-and-install.md` §2). "Depends at
+device code is present and the module loads (**[B]**, `packaging-standards.md` §1). "Depends at
 load" is therefore a Linux/older-toolkit statement, not a universal one; check the
 import list of the binary you ship.
 
@@ -837,7 +837,7 @@ Two of them have a second half that is not about the compiler:
   visibly beside the module is a path bug, not a missing DLL.
 - `GetModuleHandleExW` + `GetModuleFileNameW` (and `dladdr` on Linux and macOS)
   are how a bundled file is found without a host property;
-  `packaging-and-install.md` §2 has the recipe, the lookup order and the UTF-16
+  `packaging-standards.md` §1 has the recipe, the lookup order and the UTF-16
   conversion.
 
 **Three rules for the `.bat` scripts**, which follow from the traps above and from
@@ -892,7 +892,7 @@ Two rules follow, and both are checkable in a build:
   instead of assuming the header was compiled in: a missing define is silence,
   not a link error.
 
-The Windows half of the same story is in `packaging-and-install.md` §2: visibility
+The Windows half of the same story is in `packaging-standards.md` §1: visibility
 is an ELF mechanism, so under MSVC the export set comes from `OfxExport` and
 `-fvisibility=hidden` is a no-op.
 

@@ -377,7 +377,7 @@ Two consequences worth carrying forward:
   in the ONNX Runtime it ships, so it cannot load on a CentOS 7 host at all; a
   prebuilt runtime and this container's libstdc++ set that floor, not the
   template's own code. `checklists.md` §6 and
-  `packaging-and-install.md` §2 now say so instead of implying one floor.
+  `packaging-standards.md` §1 now say so instead of implying one floor.
 - **The provider label was observed, not inferred.** The contract output in all
   three host profiles carries `CPU (1 thread) - fallback: CUDA execution provider
   is not enabled in this build.` **[V]** — the format changed on 2026-11-26 and

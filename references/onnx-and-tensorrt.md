@@ -556,7 +556,7 @@ make the choice visible — and the consequence is packaging, not a second build
   1.20.1 package is the one that pairs with Resolve 21.2, since its provider imports
   cuBLAS 12 and ships no CUDA 13 DLL; the 1.32.0 package is a test case whose
   provider needs `cublas64_13.dll` from the process. The full bundle is kept for
-  hosts that carry no CUDA stack of their own; `packaging-and-install.md` section 2
+  hosts that carry no CUDA stack of their own; `packaging-standards.md` section 1
   records the reasoning and the condition to revisit it.
   `cufftw*` is **not** in that list, even though it shares the cuFFT prefix: the
   provider never imports cuFFTW, and it is the file whose 127 cost a whole GPU
@@ -624,11 +624,11 @@ make the choice visible — and the consequence is packaging, not a second build
   plug-in: 16 files with ONNX Runtime 1.20.1 and cuDNN 9 + cuBLAS 12 + cuFFT
   measured 2686 MB, and the same 16 files against 1.32.0 and CUDA 13 measure
   1540 MB (**[V]**, both pairs side by side in
-  [`packaging-and-install.md`](packaging-and-install.md) §2). The 2.4–2.7 GB
+  [`packaging-standards.md`](packaging-standards.md) §1). The 2.4–2.7 GB
   budget this paragraph used to quote is the older pair, whose provider alone is
   642.5 MiB — 597 MiB of that `.nv_fatbin`, 155 kernels each for `sm_60` through
   `sm_80`, so the weight is NVIDIA's fat binary and not the plug-in
-  (**[V]**, [`packaging-and-install.md`](packaging-and-install.md) §2). That is a
+  (**[V]**, [`packaging-standards.md`](packaging-standards.md) §1). That is a
   product decision — one download for everyone, no
   separate GPU build.
 - **The copy is a switch, not a script.** `templates/onnx-inference-ofx` ships

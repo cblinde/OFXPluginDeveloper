@@ -574,7 +574,7 @@ are exactly what no export from this host has carried (§5 measured an empty
 `<EffectFiltersBA/>`), and the delivery route that makes such a file workable is
 outside the project: a model path from the environment or from a sidecar beside
 the bundle rather than from the parameter, and the `.drp` only has to carry the
-effect (§5, `packaging-and-install.md` §2).
+effect (§5, `packaging-standards.md` §1).
 
 | Project | Test | Purpose |
 |---|---|---|

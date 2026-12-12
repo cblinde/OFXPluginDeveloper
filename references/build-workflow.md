@@ -110,7 +110,7 @@ a `StringParam` with a bundled fallback, never as a file chooser the host owns.
 `StringParamDescriptor::setFilePathExists` is a hint to the host's chooser only;
 it does not make the value a file, and a host may ignore it. Resolve the path
 against the module's own directory before the parameter's value, and say in the
-hint which one wins (`packaging-and-install.md` §2).
+hint which one wins (`packaging-standards.md` §1).
 
 ### Phase 4 — Host wrapper
 

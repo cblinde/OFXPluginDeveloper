@@ -48,9 +48,27 @@ Splitting is the sanctioned way to keep a page short. The order matters:
    `../README.md` is checked against the `.md` files in this directory, and
    `llms.txt` is generated (`python3 tools/check-docs.py --write-llms`).
 
-What the gate cannot see: a sentence that was deleted rather than moved. A link
-check proves that what is linked resolves, not that nothing was lost. That is why
-step 1 is a move and not a rewrite.
+6. Register the split in `doc-splits/splits.tsv`: the hub, the section numbers
+   that moved, the parts that carry them, and a frozen copy of the page the split
+   came from. Then run `python3 tools/check-splits.py`. It compares the frozen copy
+   with the parts line by line: a moved line has to appear exactly once across the
+   hub and its parts, a part may not carry a line the original did not have, a
+   moved heading must sit in one part and not in the hub, and the hub has to link
+   every part. A dropped, duplicated, invented or orphaned line fails by file and
+   line.
+
+That closes the gap this page used to admit: a sentence deleted rather than moved
+was invisible to the link and ledger checks, and `tools/check-splits.py` sees it
+for every split that carries a frozen copy. What stays unseen is a sentence cut
+from a page whose split was never registered - so a restructure that moves text
+registers the split in the same commit, and `tools/check-docs.py` refuses a hub
+whose part is not linked or a registry row naming a file that is not there.
+
+Measured 2026-12-12 on the first split made this way: a dropped line, a
+duplicated line, an invented one, a heading left in the hub, an unlinked part
+and a registry row naming a missing file each exit 1 by file and line, and the
+clean tree and a clean copy exit 0
+([`fault-injection.md`](../evidence/2026-12-12-splits/fault-injection.md)).
 
 ## 3. The ledger
 

@@ -443,6 +443,14 @@ run_tool_self_tests() {
   "${documentation_python}" "${ROOT}/tools/check-hosts.py"
   "${documentation_python}" "${ROOT}/tools/check-hosts.py" --selftest
 
+  # A document split is a move, and a move and a cut look the same in a diff. The
+  # registry and the frozen copies are compared line by line here, so a dropped
+  # line, a duplicated one, an invented one or a heading left behind in the hub
+  # fails by file and line.
+  echo
+  echo "== document splits: every moved line is in exactly one place =="
+  "${documentation_python}" "${ROOT}/tools/check-splits.py"
+
   # The generator's two ladders carry the same nine stages, written twice - once in
   # a .bat and once in a .sh. They diverged once and nothing failed, so the two
   # lists are compared here, stage by stage, before either ladder runs.
@@ -598,6 +606,7 @@ summary_tool_tests() {
   echo "  host property table              (tools/check-hosts.py, table vs profiles vs docs)"
   echo "  plug-in patterns                 (tools/check-patterns.py, testkit/patterns)"
   echo "  generator ladders agree          (tools/check-generator-stages.py)"
+  echo "  document splits lossless         (tools/check-splits.py, tools/doc-splits)"
   echo "  one bundle path, install + load (tools/check-bundles.py --depth-probe)"
   echo "  factory self-test               (tools/factory.py --selftest)"
   echo "  agent benchmark self-test       (tools/agent-benchmark.py --selftest)"

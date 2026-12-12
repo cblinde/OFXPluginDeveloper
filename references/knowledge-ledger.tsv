@@ -26,6 +26,7 @@ API constants	references/ofx-api-constants.md	the suites, status codes and heade
 The OFX lifecycle	references/ofx-lifecycle-and-threads.md	the layer contract, instance lifetime and thread safety	7
 ONNX Runtime and TensorRT in a bundle	references/onnx-and-tensorrt.md	the provider, the bundle layout, the failover and the measured cost	10
 The OpenCL path a plug-in owns	references/opencl-backend.md	queues, programs, buffers and the host that hands over a queue	6
+The packaging standards a bundle is built to	references/packaging-standards.md	the layout, what ships beside the module, the run-time search and the CI build	3
 Bundle layout and install	references/packaging-and-install.md	the bundle tree, the manifest, the licence ledger and the installer	5
 Symptom and task routes	references/pattern-index.md	the one-line route from a task or a symptom to the owning document	3
 What a frame costs	references/performance-model.md	the measured kernel, the copy cost and the model that follows	10

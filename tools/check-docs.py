@@ -2770,6 +2770,58 @@ def check_llms_txt(root, report):
                      "out of date with the tree (regenerate: `python3 tools/check-docs.py --write-llms`)")
 
 
+SPLITS_TSV = "tools/doc-splits/splits.tsv"
+SPLIT_RULE_DOC = "references/maintaining-this-skill.md"
+
+
+def check_document_splits(root, files, texts, report):
+    """A registered split stays a move: the hub links each part, and the registry is real.
+
+    `references/maintaining-this-skill.md` §2 step 6 says a restructure that moves
+    text registers the split and shows the frozen copy it came from. The line-by-line
+    comparison is `tools/check-splits.py`, which runs in `run-tests.sh`; this is the
+    part the documentation gate can hold on its own, and it fails on the three shapes
+    a split decays into:
+
+    * the page no longer says where a split is registered, so the next pass has no
+      instruction to follow and the registry silently becomes optional;
+    * a hub that links no part: the text moved and the reader never arrives;
+    * a registry row naming a file that is not in the tree, which is a split that
+      was claimed and then undone by a rename or a delete.
+    """
+    rule_text = texts.get(SPLIT_RULE_DOC, "")
+    for token in ("tools/check-splits.py", "doc-splits/splits.tsv"):
+        if token not in rule_text:
+            report.error(SPLIT_RULE_DOC, 1,
+                         f"no longer names {token}; the instruction that makes a split "
+                         f"registered is the one this rule enforces")
+    path = os.path.join(root, SPLITS_TSV)
+    if not os.path.exists(path):
+        report.error(SPLITS_TSV, 1,
+                     "missing; it is the record of which sections moved where")
+        return
+    for number, line in enumerate(read(path).splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = [field.strip() for field in line.split("	")]
+        if len(fields) != 4:
+            report.error(SPLITS_TSV, number,
+                         f"{len(fields)} column(s), expected 4 (hub, sections, parts, snapshot)")
+            continue
+        hub, _, parts, snapshot = fields
+        for named in [hub, snapshot] + [part.strip() for part in parts.split(",") if part.strip()]:
+            if not os.path.exists(os.path.join(root, named)):
+                report.error(SPLITS_TSV, number, f"names {named}, which is not in the tree")
+        hub_text = texts.get(hub, "")
+        if hub and hub_text:
+            for part in parts.split(","):
+                base = os.path.basename(part.strip())
+                if base and f"]({base})" not in hub_text:
+                    report.error(hub, 1,
+                                 f"links no part named {base}; the section moved and the "
+                                 f"reader never arrives at it")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -2802,6 +2854,7 @@ def main():
     check_knowledge_ledger(root, files, texts, report)
     check_plugin_patterns(root, files, texts, report)
     check_staging_runs_always(root, files, texts, report)
+    check_document_splits(root, files, texts, report)
     check_empty_tables(root, files, texts, report)
     check_link_numbers(root, files, texts, report)
     check_absence_claims(root, files, texts, report)

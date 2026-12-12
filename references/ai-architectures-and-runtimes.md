@@ -225,7 +225,7 @@ What it claims, and what that is worth here:
 What would turn it from a candidate into a measurement, in order: a Windows
 `onnxruntime_ep_vulkan.dll` built and loaded by an ORT >= 1.23 runtime next to a
 plugin-only bundle (the provider-only recipe already exists for CUDA,
-`packaging-and-install.md` §2), one model from this repository's matrix run at
+`packaging-standards.md` §1), one model from this repository's matrix run at
 1080p tiles against the CPU EP with the same golden comparison
 (`onnx-and-tensorrt.md` §4), and a host render through `tests/resolve/poc.py`.
 Until those exist, the shipped path stays the CUDA EP with the CPU fallback, and

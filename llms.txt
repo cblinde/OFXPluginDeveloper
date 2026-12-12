@@ -34,6 +34,7 @@
 - [ONNX Runtime and TensorRT inside a plug-in](references/onnx-and-tensorrt.md)
 - [The OpenCL backend a plug-in owns](references/opencl-backend.md)
 - [Packaging, bundle layout and install](references/packaging-and-install.md)
+- [Packaging standards: from the build tree to the bundle](references/packaging-standards.md)
 - [Pattern index: task and property routes](references/pattern-index.md)
 - [The performance model](references/performance-model.md)
 - [Pixel formats, pitch and image properties](references/pixel-formats-and-pitch.md)
@@ -80,6 +81,7 @@
 - `tools/check-provenance.py`
 - `tools/check-runtime.py`
 - `tools/check-shell.sh`
+- `tools/check-splits.py`
 - `tools/check-workflows.py`
 - `tools/compare-instances.py`
 - `tools/coverage-check.py`

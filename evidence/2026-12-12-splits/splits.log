@@ -1,0 +1,56 @@
+# A document split proven lossless, 2026-12-12
+
+Host: this Windows machine, Python 3.10. Tools: tools/check-splits.py and
+tools/check-docs.py. Each fault is one edit in its own real copy (cp -r, no
+hard links) under the system temp folder; nothing writes into the tree.
+
+## the tree as it stands
+check-splits: 1 split(s), every moved line in one place
+exit=0
+check-docs: 49 documents, 0 problems
+exit=0
+
+## a clean copy of the whole tree
+check-docs: 49 documents, 0 problems
+exit=0
+check-splits: 1 split(s), every moved line in one place
+exit=0
+
+== fault: dropped-line
+references/packaging-and-install.md: the snapshot's line 39 ('**Bundle layout.** Hosts scan `NAME.ofx.bundle/Contents/<ARCH>/NAME.ofx`') is in neither the hub nor a part: the split dropped it
+check-splits: 1 problem(s)
+exit=1
+
+== fault: duplicated-line
+references/packaging-and-install.md: the snapshot's line 40 ('`ARCH` is `Win64`, `Win-arm64ec`, `Linux-x86-64`, `Linux-aarch64` or `Ma') appears 2 times across the hub and its parts: a move that copied instead of moving
+check-splits: 1 problem(s)
+exit=1
+
+== fault: invented-line
+references/packaging-standards.md:724: 'This paragraph was never in the original page, and a move that writes it' is not in the moved sections of tools/doc-splits/packaging-and-install.before.txt; a split may move text, not write it
+check-splits: 1 problem(s)
+exit=1
+
+== fault: heading-left-behind
+references/packaging-and-install.md: the hub still carries the heading 'finding a bundled file at run time', so the section was copied rather than moved
+check-splits: 1 problem(s)
+exit=1
+
+== fault: hub-link-removed
+references/packaging-and-install.md:1: links no part named packaging-standards.md; the section moved and the reader never arrives at it
+check-docs exit=1
+references/packaging-and-install.md: links no part named packaging-standards.md; a reader of the hub never arrives at it
+check-splits: 1 problem(s)
+check-splits exit=1
+
+== fault: registry-names-a-missing-part
+tools/doc-splits/splits.tsv:8: names references/packaging-gone.md, which is not in the tree
+check-docs exit=1
+tools/doc-splits/splits.tsv:8: names references/packaging-gone.md, which is not in the tree
+check-splits: 1 problem(s)
+check-splits exit=1
+scratch copies removed
+
+Note: this run predates fault-injection.md and the citation from
+maintaining-this-skill.md, so it counted 49 documents; the suite log in
+run-tests.log is the run on the finished tree, 50 documents, exit 0.

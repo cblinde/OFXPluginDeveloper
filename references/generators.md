@@ -280,8 +280,8 @@ Three subjects a generator meets first, each with its own document:
   same anti-pattern at different levels.
 - **Finding a bundled asset** - a font, a LUT, a texture. OFX has no file
   parameter and `kOfxPluginPropFilePath` is not set by every host, so the module's
-  own directory is the anchor ([`packaging-and-install.md`](packaging-and-install.md)
-  §2, "Finding a bundled file at run time"). A font path arrives as a string
+  own directory is the anchor ([`packaging-standards.md`](packaging-standards.md) §2,
+  "Finding a bundled file at run time"). A font path arrives as a string
   parameter with a bundled fallback; `StringParamDescriptor::setFilePathExists` is
   a hint to the host's file chooser and nothing more.
 

@@ -327,7 +327,7 @@ Copy this into the pull request. "N/A" needs the reason next to it.
       `signtool sign /fd sha256 /tr <timestamp-url> /td sha256`, and every DLL
       the bundle ships, because a host that enforces signed plug-ins checks what
       it loads **(I)**. The OFX spec says nothing about either; the operating
-      system does ([`packaging-and-install.md`](packaging-and-install.md) §2).
+      system does ([`packaging-standards.md`](packaging-standards.md) §1).
       Nothing in this repository is signed or notarised - no certificate exists
       here - so this box stays open until it is done on the release machine.
 - [ ] Every `kOfx*` property is read with its declared type, and every pre-ship
