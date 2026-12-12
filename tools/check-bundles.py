@@ -147,9 +147,12 @@ def depth_probe(templates_dir, templates):
     One skeleton root serves all of them: a copy of `cmake/` at its root, a copy
     of `testkit/` where `..\\..\\testkit` expects it, and every template at
     x/y/<name> - deeper than templates/<name>, so the upward search is the only
-    thing that can find the module. The builds run in parallel because each is a
-    full compile; the probe is what makes the text rule a first line and not the
-    only line.
+    thing that can find the module. The builds run one at a time: they share the
+    one `x/testkit` copy, and three parallel compiles of the artifact check raced
+    on its temp files under load - `OfxGetPlugin is not exported` on a module that
+    exports it, twice in three suite runs and never when the probe ran alone. The
+    probe is what makes the text rule a first line and not the only line, so it
+    has to be the same answer every time.
 
     `templates_dir` is where the copies come from: the real tree, or a mutated
     copy that `--templates` names, so a refusal can be measured the same way.
@@ -172,7 +175,7 @@ def depth_probe(templates_dir, templates):
         source = environment.get("OFX_SOURCE_DIR") or os.path.join(ROOT, ".ofx-ref")
         if os.path.isdir(source):
             environment["OFX_SOURCE_DIR"] = source
-        workers = min(3, len(templates)) or 1
+        workers = 1
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
             results = list(pool.map(lambda name: probe_one(root, name, environment), templates))
     for name, bundle, reason in results:

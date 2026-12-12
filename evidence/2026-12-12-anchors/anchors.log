@@ -1,0 +1,61 @@
+# The two verification gaps closed, 2026-12-12
+
+Host: this Windows machine, Python 3.10. Tools: tools/check-anchors.py and
+tools/check-splits.py, both driven by bash run-tests.sh.
+
+## the tree as it stands
+check-anchors: 51 in-file and cross-document anchor(s) in 55 documents, all resolve
+exit=0
+hub.md:1: anchor #not-a-heading does not exist in references/target.md
+check-anchors: 1 broken anchor(s) in 2 documents
+selftest case 3: a line inside a fence is not a heading ... ok (exit 1, expected 1)
+exit=0
+references/testing-layers.md: '| `python3 tools/check-splits.py` | every registered document split, aga' is in the snapshot but in no part: the split dropped it
+references/test-runs-and-tools.md:155: '| `python3 tools/check-splits.py` | every registered document split, aga' is not in the moved sections of tools/doc-splits/testing-layers.before.txt; a split may move text, not write it
+references/test-runs-and-tools.md:156: '| `python3 tools/check-anchors.py` | every `path.md#anchor` in the tree ' is not in the moved sections of tools/doc-splits/testing-layers.before.txt; a split may move text, not write it
+check-splits: 3 problem(s)
+exit=1
+selftest case 1: a clean split passes ... ok (exit 0, expected 0)
+selftest case 2: two moved headings swapped are refused ... ok (exit 1, expected 1)
+selftest case 3: a heading moved to the later part is refused ... ok (exit 1, expected 1)
+exit=0
+check-docs: 3 problem(s) in 55 documents
+exit=1
+
+## a clean copy of the whole tree
+check-docs: 3 problem(s) in 55 documents
+exit=1
+check-anchors: 51 in-file and cross-document anchor(s) in 55 documents, all resolve
+exit=0
+references/testing-layers.md: '| `python3 tools/check-splits.py` | every registered document split, aga' is in the snapshot but in no part: the split dropped it
+references/test-runs-and-tools.md:155: '| `python3 tools/check-splits.py` | every registered document split, aga' is not in the moved sections of tools/doc-splits/testing-layers.before.txt; a split may move text, not write it
+references/test-runs-and-tools.md:156: '| `python3 tools/check-anchors.py` | every `path.md#anchor` in the tree ' is not in the moved sections of tools/doc-splits/testing-layers.before.txt; a split may move text, not write it
+check-splits: 3 problem(s)
+exit=1
+
+== fault: broken-anchor (one link fragment in the testing contents list)
+references/testing-layers.md:46: anchor #1-what-it-used-to-run does not exist in references/test-runs-and-tools.md
+check-anchors: 1 broken anchor(s) in 55 documents
+check-anchors exit=1
+references/testing-layers.md:46: anchor #1-what-it-used-to-run does not exist in references/test-runs-and-tools.md
+check-docs exit=1
+
+== fault: heading-in-the-wrong-part (the packaging split, given two parts)
+references/packaging-standards-ci.md:3: carries the heading 'the packaging build in ci', but the snapshot's next heading is 'finding a bundled file at run time'; a heading changed part or order
+references/packaging-standards-ci.md:53: carries the heading 'finding a bundled file at run time', but the snapshot's next heading is 'the packaging build in ci'; a heading changed part or order
+references/packaging-and-install.md: links no part named packaging-standards-ci.md; a reader of the hub never arrives at it
+references/testing-layers.md: '| `python3 tools/check-splits.py` | every registered document split, aga' is in the snapshot but in no part: the split dropped it
+references/test-runs-and-tools.md:155: '| `python3 tools/check-splits.py` | every registered document split, aga' is not in the moved sections of tools/doc-splits/testing-layers.before.txt; a split may move text, not write it
+references/test-runs-and-tools.md:156: '| `python3 tools/check-anchors.py` | every `path.md#anchor` in the tree ' is not in the moved sections of tools/doc-splits/testing-layers.before.txt; a split may move text, not write it
+check-splits: 6 problem(s)
+check-splits exit=1
+
+== fault: headings-reordered (the same two parts, the blocks swapped in one part)
+references/packaging-and-install.md: links no part named packaging-standards-ci.md; a reader of the hub never arrives at it
+references/testing-layers.md: '| `python3 tools/check-splits.py` | every registered document split, aga' is in the snapshot but in no part: the split dropped it
+references/test-runs-and-tools.md:155: '| `python3 tools/check-splits.py` | every registered document split, aga' is not in the moved sections of tools/doc-splits/testing-layers.before.txt; a split may move text, not write it
+references/test-runs-and-tools.md:156: '| `python3 tools/check-anchors.py` | every `path.md#anchor` in the tree ' is not in the moved sections of tools/doc-splits/testing-layers.before.txt; a split may move text, not write it
+check-splits: 4 problem(s)
+check-splits exit=1
+
+scratch copies removed

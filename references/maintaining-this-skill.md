@@ -53,9 +53,17 @@ Splitting is the sanctioned way to keep a page short. The order matters:
    came from. Then run `python3 tools/check-splits.py`. It compares the frozen copy
    with the parts line by line: a moved line has to appear exactly once across the
    hub and its parts, a part may not carry a line the original did not have, a
-   moved heading must sit in one part and not in the hub, and the hub has to link
-   every part. A dropped, duplicated, invented or orphaned line fails by file and
-   line.
+   moved heading must sit in one part and not in the hub, the parts in registry
+   order must carry the snapshot's headings in the snapshot's order and at the
+   snapshot's nesting level, and the hub has to link every part. A dropped,
+   duplicated, invented or orphaned line fails by file and line, and so does a
+   heading that changed part, order or level (`--selftest` prints the last two).
+7. Run `python3 tools/check-anchors.py`. A moved section takes its anchors with
+   it: `x.md#13-what-it-ran` still resolves to the file after the split and lands
+   on no heading, which the file check cannot see. The tool drives the link check
+   of `tools/check-docs.py` and its GitHub slug rule, so a heading inside a fenced
+   block is not an anchor and a repeated heading is `-1`; `--selftest` proves a
+   real anchor passes, a broken one is refused, and fence text is not a heading.
 
 That closes the gap this page used to admit: a sentence deleted rather than moved
 was invisible to the link and ledger checks, and `tools/check-splits.py` sees it

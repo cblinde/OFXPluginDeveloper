@@ -617,7 +617,7 @@ rule existing in one place.
 
 ---
 
-## 2. Finding a bundled file at run time
+### Finding a bundled file at run time
 
 
 The bundle decides where a file is; the plug-in has to find it again from a
@@ -671,7 +671,7 @@ and **[B]** from the project that hit the property that was not set.
 
 ---
 
-## 3. The packaging build in CI
+### The packaging build in CI
 
 
 A bundle that ships must not be a developer build that happened to be green:

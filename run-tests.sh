@@ -451,6 +451,21 @@ run_tool_self_tests() {
   echo "== document splits: every moved line is in exactly one place =="
   "${documentation_python}" "${ROOT}/tools/check-splits.py"
 
+  # A heading's part is part of the move, and its order and nesting are the
+  # reader's only map. Two swapped headings, or one that drifted into the next
+  # part, read as a rewrite; the selftest shows the rule refusing both.
+  echo
+  echo "== split headings: a moved heading keeps its part, its order and its level =="
+  "${documentation_python}" "${ROOT}/tools/check-splits.py" --selftest
+
+  # A link that resolves to a file but lands on no heading is the failure a
+  # restructure leaves behind. The rule is the link check in check-docs; this
+  # drives it and shows a broken anchor and a fence line being refused.
+  echo
+  echo "== markdown anchors: every path.md#anchor names a heading in the target =="
+  "${documentation_python}" "${ROOT}/tools/check-anchors.py"
+  "${documentation_python}" "${ROOT}/tools/check-anchors.py" --selftest
+
   # The generator's two ladders carry the same nine stages, written twice - once in
   # a .bat and once in a .sh. They diverged once and nothing failed, so the two
   # lists are compared here, stage by stage, before either ladder runs.
@@ -607,6 +622,8 @@ summary_tool_tests() {
   echo "  plug-in patterns                 (tools/check-patterns.py, testkit/patterns)"
   echo "  generator ladders agree          (tools/check-generator-stages.py)"
   echo "  document splits lossless         (tools/check-splits.py, tools/doc-splits)"
+  echo "  split heading order and level    (tools/check-splits.py --selftest)"
+  echo "  markdown anchors resolve         (tools/check-anchors.py)"
   echo "  one bundle path, install + load (tools/check-bundles.py --depth-probe)"
   echo "  factory self-test               (tools/factory.py --selftest)"
   echo "  agent benchmark self-test       (tools/agent-benchmark.py --selftest)"

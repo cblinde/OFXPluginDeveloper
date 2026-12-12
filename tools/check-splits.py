@@ -39,7 +39,9 @@ missing.
 import argparse
 import os
 import re
+import shutil
 import sys
+import tempfile
 from collections import Counter
 
 REGISTRY = "tools/doc-splits/splits.tsv"
@@ -97,7 +99,11 @@ def content_lines(text):
 def main(argv):
     parser = argparse.ArgumentParser(prog="check-splits.py")
     parser.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    parser.add_argument("--selftest", action="store_true",
+                        help="prove the heading rules refuse a swapped and a misplaced heading")
     arguments = parser.parse_args(argv)
+    if arguments.selftest:
+        return selftest()
     root = arguments.root
 
     registry_path = os.path.join(root, REGISTRY)
@@ -188,6 +194,43 @@ def main(argv):
                       f"has exactly one")
                 problems += 1
 
+        # A heading's part is part of the move. The parts, read in the order the
+        # registry lists them, must carry the snapshot's headings in the snapshot's
+        # order and at the snapshot's nesting level: a heading that drifted into
+        # the next part, or two that swapped, read as a section that was rewritten
+        # rather than moved, and the pointer in the hub then sends the reader to
+        # the wrong page.
+        levels = []
+        for line_number, line in moved:
+            if line.startswith("#"):
+                levels.append((line_number, len(re.match(r"^#+", line).group(0)), heading_key(line)))
+        carried = {}
+        for name in part_names:
+            carried[name] = [(line_number, len(re.match(r"^#+", line).group(0)), heading_key(line))
+                             for line_number, line in part_lines.get(name, [])
+                             if line.startswith("#")]
+        index = 0
+        for name in part_names:
+            for line_number, level, key in carried[name]:
+                where = levels[index][2] if index < len(levels) else None
+                if where == key:
+                    if level != levels[index][1]:
+                        print(f"{name}:{line_number}: the heading '{key}' is level {level} here "
+                              f"and level {levels[index][1]} in the snapshot; the nesting "
+                              f"changed in the move")
+                        problems += 1
+                    index += 1
+                else:
+                    print(f"{name}:{line_number}: carries the heading '{key}', but the "
+                          f"snapshot's next heading is '{where or 'none'}'; a heading "
+                          f"changed part or order")
+                    problems += 1
+                    index += 1 if index < len(levels) else 0
+        for line_number, _, key in levels[index:]:
+            print(f"{hub}: the snapshot's heading '{key}' (line {line_number}) is in no part "
+                  f"at its position; the parts stop before it")
+            problems += 1
+
         # The hub keeps the slot but not the text: a moved heading or a moved
         # sentence still there is a copy, and the reader cannot tell which is the
         # one to edit.
@@ -215,6 +258,90 @@ def main(argv):
         return 1
     print(f"check-splits: {rows} split(s), every moved line in one place")
     return 0
+
+
+SELF_SNAPSHOT = """# Doc
+
+## 1. One
+
+alpha, the first sentence.
+
+### Sub a
+
+beta, a sentence under the first section.
+
+## 2. Two
+
+gamma, the second section.
+
+### Sub b
+
+delta, a sentence under the second section.
+"""
+
+SELF_HUB = """# Hub
+
+## 1. Where it went
+
+The text is [`p1.md`](p1.md) and [`p2.md`](p2.md).
+"""
+
+
+def selftest_tree(scratch, *, swapped=False, misplaced=False):
+    os.makedirs(os.path.join(scratch, "tools", "doc-splits"))
+    registry = "hub.md\t1,2\tp1.md,p2.md\ttools/doc-splits/before.txt\n"
+    files = {
+        "hub.md": SELF_HUB,
+        "tools/doc-splits/before.txt": SELF_SNAPSHOT,
+    }
+    first = ("# P1\n\n## 1. One\n\nalpha, the first sentence.\n\n### Sub a\n\nbeta, a sentence under the first section.\n\n"
+             "## 2. Two\n\ngamma, the second section.\n\n")
+    second = "# P2\n\n### Sub b\n\ndelta, a sentence under the second section.\n"
+    if swapped:
+        first = ("# P1\n\n## 2. Two\n\ngamma, the second section.\n\n## 1. One\n\nalpha, the first sentence.\n\n"
+                  "### Sub a\n\nbeta, a sentence under the first section.\n\n")
+    if misplaced:
+        first = "# P1\n\n## 1. One\n\nalpha, the first sentence.\n\n"
+        second = ("# P2\n\n## 2. Two\n\ngamma, the second section.\n\n### Sub a\n\n"
+                  "beta, a sentence under the first section.\n\n### Sub b\n\n"
+                  "delta, a sentence under the second section.\n")
+    files["p1.md"] = first
+    files["p2.md"] = second
+    for name, text in files.items():
+        path = os.path.join(scratch, name)
+        os.makedirs(os.path.dirname(path) or scratch, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+    with open(os.path.join(scratch, "tools", "doc-splits", "splits.tsv"), "w",
+              encoding="utf-8") as handle:
+        handle.write(registry)
+
+
+def selftest():
+    """A clean split passes; a swapped pair and a misplaced heading are refused.
+
+    The three cases are the rule this check exists for, printed the way a suite
+    reads them. They run on a five-file tree in the system temp folder, so the
+    rule is shown failing without touching the repository.
+    """
+    scratch = tempfile.mkdtemp(prefix="check-splits-")
+    failures = 0
+    try:
+        for index, (label, flags, wanted) in enumerate(
+                [("a clean split passes", {}, 0),
+                 ("two moved headings swapped are refused", {"swapped": True}, 1),
+                 ("a heading moved to the later part is refused", {"misplaced": True}, 1)], 1):
+            shutil.rmtree(scratch, ignore_errors=True)
+            os.makedirs(scratch)
+            selftest_tree(scratch, **flags)
+            status = main(["--root", scratch])
+            ok = status == wanted
+            failures += 0 if ok else 1
+            print(f"selftest case {index}: {label} ... {'ok' if ok else 'FAILED'} "
+                  f"(exit {status}, expected {wanted})")
+        return 1 if failures else 0
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 if __name__ == "__main__":

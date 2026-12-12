@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: BSD-3-Clause
 # The fault-injection run behind splits.log. Every fault is one edit in its own
 # real copy of the tree (cp -r, no hard links) under the system temp folder; the
 # tree itself is never written to.

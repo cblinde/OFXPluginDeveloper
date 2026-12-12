@@ -38,7 +38,7 @@ repository root **[B]**.
 
 The layout a host scans, what ships beside the module, the run-time search for
 a bundled file and the packaging build in CI are
-[`packaging-standards.md`](packaging-standards.md) §1, §2 and §3. The numbers of
+[`packaging-standards.md`](packaging-standards.md) §1. The numbers of
 the other sections here did not move, so `packaging-and-install.md` §3 and §4
 still mean what they meant; this section is a pointer now.
 

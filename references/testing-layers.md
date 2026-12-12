@@ -1052,6 +1052,15 @@ both the frame still equals the golden - so "the host said no and the plug-in
 carried on" is a run rather than a row in the table above
 ([`report.json`](../evidence/2026-12-08-openfx-runner/report.json)).
 
+The tools this ladder runs, and the table that names each one, are in
+[`test-runs-and-tools.md`](test-runs-and-tools.md) §1 - that file is the move of
+§13 and is frozen against it, so a tool added after the split is named here as
+well: `tools/check-anchors.py` (every `path.md#anchor` against the headings the
+target really has, a fence line counting as no heading, with `--selftest`) and
+`tools/check-splits.py` (a split proven lossless and in the snapshot's heading
+order and level, with `--selftest`)
+([`anchors.log`](../evidence/2026-12-12-anchors/anchors.log)).
+
 ---
 
 ## 12. L10: CI and the release gate

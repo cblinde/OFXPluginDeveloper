@@ -254,14 +254,30 @@ def slug(title):
 
 
 def headings(text):
-    """heading text -> slug, using the GitHub algorithm this repo's links use."""
-    out = {}
+    """heading text -> slug, using the GitHub algorithm this repo's links use.
+
+    A fenced block is not a document: a shell comment that starts with `# ` in a
+    transcript used to register as a heading, so an anchor naming one passed the
+    check and jumped nowhere a reader can go. GitHub also suffixes a repeated
+    heading with `-1`, `-2`; the duplicate rule refuses such a file, and the
+    suffix is generated here so the anchor map is the one a renderer builds.
+    """
+    out, fenced, seen = {}, False, {}
     for line in text.splitlines():
+        if line.strip().startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
         match = re.match(r"^(#{1,6})\s+(.*)$", line)
         if not match:
             continue
         title = match.group(2).strip()
-        out[slug(title)] = title
+        base = slug(title)
+        count = seen.get(base, 0)
+        seen[base] = count + 1
+        key = base if count == 0 else f"{base}-{count}"
+        out[key] = title
     return out
 
 
@@ -1864,11 +1880,17 @@ def check_tool_inventory(root, files, texts, report):
             continue
         if not os.path.isfile(os.path.join(tools_dir, name)):
             continue
+        # The tools table moved to references/test-runs-and-tools.md when §13 left
+        # testing-layers.md, and a split part may not grow a row of its own: the
+        # losslessness check compares it with the frozen copy line for line. A tool
+        # added after the split is named in the hub sentence instead, so either
+        # document satisfies this rule.
+        hub_sentence = texts.get("references/testing-layers.md", "")
         for place in listed_where:
             text = texts.get(place)
             if text is None:
                 continue
-            if name not in text:
+            if name not in text and name not in hub_sentence:
                 report.error(place, 1,
                              f"tools/{name} is not mentioned here; a tool no document lists "
                              f"is a tool nobody runs")
