@@ -1,0 +1,40 @@
+# What each reference document owns. Read by tools/check-docs.py, so a document
+# that falls out of the tree, a ledger row that names a document that is gone, and
+# a document that lost a section all fail there by name.
+#
+# Columns, tab separated: the subject, the document that owns it, the scope in a
+# few words, and the number of ## sections the document had when the row was
+# written. Growing is free; losing a section means editing this number, which is
+# the line a reviewer sees when a split turns into a deletion.
+Which model runtime pays for which model	references/ai-architectures-and-runtimes.md	the runtime choice, its limits, and the measured comparison points	7
+The factory's stages and gates	references/ai-plugin-factory.md	what each of the ten gates proves, what it cannot, and the answer store	13
+Phases 0-8 of a new plug-in	references/build-workflow.md	the order of work from requirements to a shipped bundle	1
+The pre-flight and sign-off lists	references/checklists.md	what a reviewer checks before a plug-in is called finished	9
+CMake, linking and the toolchain	references/cmake-and-linking.md	targets, RPATH, exports, the compiler and CUDA version windows	8
+Colour space and alpha	references/colour-and-alpha.md	the alpha conventions per host and how a gain kernel treats them	3
+What other projects do	references/competitive-analysis.md	comparisons with openfx-misc and other sources, and what not to copy	11
+CUDA streams and memory ownership	references/cuda-streams-and-memory.md	the stream a host passes, zero-copy, and the handover rules	5
+Symptom to cause	references/debugging-and-symptoms.md	the debugging ladder, the anti-patterns and what a build proves	9
+The archived Windows GPU runs	references/field-evidence.md	the 2026-11-22 field test and the ONNX review, verbatim	12
+A plug-in with no source clip	references/generators.md	the generator context, its ladders and the mask rules	8
+Feature detection per host	references/host-detection-and-acceptance.md	what a host answers and what an acceptance run has to see	3
+Nuke, SCRATCH and Natron	references/host-nuke-scratch-natron.md	their grades, their quirks and the Baselight facts	4
+DaVinci Resolve	references/host-resolve.md	its behaviour, its quirks, the blacklist and the [B] registers	4
+What is still open	references/improvement-backlog.md	the candidate rows and the rules for a row	4
+How to change this skill	references/maintaining-this-skill.md	split instead of delete, the ledger, and the gate's limits	5
+API constants	references/ofx-api-constants.md	the suites, status codes and header quirks that were verified	4
+The OFX lifecycle	references/ofx-lifecycle-and-threads.md	the layer contract, instance lifetime and thread safety	7
+ONNX Runtime and TensorRT in a bundle	references/onnx-and-tensorrt.md	the provider, the bundle layout, the failover and the measured cost	10
+The OpenCL path a plug-in owns	references/opencl-backend.md	queues, programs, buffers and the host that hands over a queue	6
+Bundle layout and install	references/packaging-and-install.md	the bundle tree, the manifest, the licence ledger and the installer	5
+Symptom and task routes	references/pattern-index.md	the one-line route from a task or a symptom to the owning document	3
+What a frame costs	references/performance-model.md	the measured kernel, the copy cost and the model that follows	10
+Pixel formats, pitch and properties	references/pixel-formats-and-pitch.md	the format table, the pitch arithmetic and the clip properties	4
+Projects worth reading	references/reference-projects.md	the review notes and the reading plan	16
+Driving Resolve as a test host	references/resolve-automation.md	the API that works, the milestones and the render runs	17
+RoD, RoI and the render hints	references/roi-tiling-and-render-hints.md	the bounds rules and the 1.5.1 tiled/multi-resolution hints	2
+What the exhaustive suite costs	references/runtime-comparison.md	the suite totals per runtime and the same frame in four runtimes	7
+The test layers	references/testing-layers.md	every layer from the docs gate to a host, and the tools on their own	20
+What is verified	references/verification-status.md	the [B] register and the first document to read for a host claim	11
+What is pinned	references/versions.md	the versions, what the machine supplies and what a run observed	6
+Vulkan compute in a plug-in	references/vulkan-compute.md	the device, the queues, the shaders and the validation runs	10

@@ -52,21 +52,34 @@ What the gate cannot see: a sentence that was deleted rather than moved. A link
 check proves that what is linked resolves, not that nothing was lost. That is why
 step 1 is a move and not a rewrite.
 
-## 3. The ledger (planned)
+## 3. The ledger
 
-Row 155 in [`improvement-backlog.md`](improvement-backlog.md) asks for the missing
-half: a `knowledge-ledger.tsv` with one row per subject - the subject, the document
-that owns it, and the scope in a few words - which the docs gate reads, so a
-reference that falls out of the tree fails there instead of disappearing from
-review.
+[`knowledge-ledger.tsv`](knowledge-ledger.tsv) is the missing half, and it exists
+now: one row per reference document - the subject it owns, the document, the scope
+in a few words, and the number of `##` sections the page had when the row was
+written.
 
-Until that exists, three habits carry it:
+`tools/check-docs.py` reads it and refuses three shapes, each by row and line:
 
-- a move is one commit whose diff is a deletion and an addition of the same text,
-  so `git log -S` finds it;
-- the backlog row that commissioned the split says where the text went;
-- a fact that is quoted in a summary links its owner instead of restating the
-  number.
+- a reference document with no row, because a page that falls out of this list
+  falls out of the tree's account of itself;
+- a row whose document is not there, because that is the deletion this policy
+  forbids, made visible at the one line a reviewer reads;
+- a page with fewer `##` sections than its row records, because a section that
+  leaves without a word is what a split looks like when it is really a cut.
+  Growing is free - only a drop is refused, and raising the number is the line that
+  says the drop was meant.
+
+The limit is worth stating: the check sees sections, not sentences. A sentence cut
+from inside a surviving section is invisible to it, which is why a move is still one
+commit whose diff is a deletion and an addition of the same text (`git log -S`
+finds it), why the row that commissioned a split says where the text went, and why
+a fact quoted in a summary links its owner instead of restating the number.
+
+Measured 2026-12-11: every reference document has a row and the gate is green on the
+tree; a deleted row, a row for a document that is gone, a duplicated row and a page
+that lost a section each exit 1 with the row named
+([`../evidence/2026-12-11-knowledge-ledger/ledger.log`](../evidence/2026-12-11-knowledge-ledger/ledger.log)).
 
 ## 4. What is never done
 

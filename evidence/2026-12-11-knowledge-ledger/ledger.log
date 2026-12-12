@@ -1,0 +1,39 @@
+# The knowledge ledger: what each reference owns, 2026-12-11
+
+Host: this Windows machine, Python 3.10. Tool: tools/check-docs.py --root.
+Each fault is one edit in a separate real copy of the tree (git archive of HEAD plus
+this working copy's changed and untracked files), so the check runs on a tree that
+differs from this one only by the injected line.
+
+## the tree as it stands
+check-docs: 47 documents, 0 problems
+exit=0
+
+## one fault per copy
+== clean copy of the tree
+   exit 0
+   check-docs: 47 documents, 0 problems
+
+== a reference with no ledger row
+   exit 1
+   references/knowledge-ledger.tsv:1: references/vulkan-compute.md has no ledger row, so nothing in the tree says what it owns
+   check-docs: 1 problem(s) in 47 documents
+
+== a ledger row whose document is gone
+   exit 1
+   references/knowledge-ledger.tsv:41: the row for references/gone.md outlives its document: 'A subject with no document' has nowhere to live, which is the deletion this ledger exists to make visible
+   check-docs: 1 problem(s) in 47 documents
+
+== the same document twice
+   exit 1
+   references/knowledge-ledger.tsv:42: references/testing-layers.md has a second row; one document, one subject
+   check-docs: 1 problem(s) in 47 documents
+
+== a page that lost a section
+   exit 1
+   references/knowledge-ledger.tsv:39: references/versions.md has 5 ## section(s), the ledger records 6; a section left the page - split it and retarget the ledger, or say here why it went
+   references/versions.md:14: sections run [2, 3, 4, 5], not 1..4 in order; number them by position so Â§ references mean one thing
+   evidence/2026-11-26-windows/msvc-toolset-pin.log:1: no tracked text names this file: cite it where it backs a claim, or delete it - an evidence file nobody names is one nobody finds
+   check-docs: 3 problem(s) in 47 documents
+
+scratch trees removed

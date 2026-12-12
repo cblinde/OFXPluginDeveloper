@@ -127,6 +127,16 @@ What it checks, and why each one exists:
     functions" was a claim about a header that is not tracked, so nothing read
     it; an SDK release that adds a member would leave the document claiming
     coverage it no longer has. Silent without `.ofx-ref`, like the anchors.
+22. The skill contract. `SKILL.md`'s front-matter description has to say when to
+    use the skill, its H1 may not be the skill's name repeated, and no reference
+    may be reachable only through a sibling document. A 2026 audit of 138,133
+    public `SKILL.md` files found 89.3% breaking at least one spec rule, and this
+    tree broke the H1 one until the rule was written.
+23. The knowledge ledger. `references/knowledge-ledger.tsv` names the subject,
+    document, scope and `##` section count of every reference, so the split-never-
+    delete policy of `maintaining-this-skill.md` is a refusal rather than a habit: a
+    page with no row, a row whose document is gone, a duplicated row and a page
+    that lost a section each fail by row and line.
 """
 
 import argparse
@@ -1126,6 +1136,87 @@ def check_skill_contract(root, files, texts, report):
                              f"names {document} but SKILL.md does not, so the document is "
                              f"reachable only through a sibling reference")
                 break
+
+
+LEDGER_TSV = "references/knowledge-ledger.tsv"
+
+
+def check_knowledge_ledger(root, files, texts, report):
+    """Every reference document has one ledger row, and no row outlives its document (row 155).
+
+    The rule this guards is `maintaining-this-skill.md` §4: a page is split, never
+    shortened by deletion, so a fact that took a run to find keeps an owner. Prose
+    could not enforce it - a restructure pass and a loss look the same in a diff -
+    so the ledger says what each document owns, and this check refuses three
+    shapes:
+
+    * a reference document with no ledger row: it fell out of the tree's account of
+      itself, and the next reader has no list that would notice;
+    * a ledger row naming a document that is not there: the subject was dropped,
+      which is the deletion the policy forbids, made visible at the one line a
+      reviewer reads;
+    * a document with fewer ## sections than its row records: a section left the
+      page without the ledger saying so. Growing is free - only a drop is refused,
+      because a drop is what a split looks like when it is really a cut.
+
+    What it cannot see is a sentence removed from inside a surviving section, and
+    the ledger does not pretend otherwise: `maintaining-this-skill.md` says so.
+    """
+    path = os.path.join(root, LEDGER_TSV)
+    if not os.path.exists(path):
+        report.error(LEDGER_TSV, 1, "there is no knowledge ledger, so nothing lists what each "
+                                    "reference document owns")
+        return
+    rows = {}
+    with open(path, "r", encoding="utf-8-sig", newline="") as handle:
+        for line_number, line in enumerate(handle, 1):
+            line = line.rstrip("\r\n")
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            fields = line.split("\t")
+            if len(fields) != 4:
+                report.error(LEDGER_TSV, line_number,
+                             f"{len(fields)} column(s), expected 4 (subject, document, scope, sections)")
+                continue
+            subject, document, scope, count = (field.strip() for field in fields)
+            row_number = line_number
+            if not subject:
+                report.error(LEDGER_TSV, row_number, "a row with no subject owns nothing")
+            if not scope:
+                report.error(LEDGER_TSV, row_number, "a row with no scope does not say what the "
+                                                     "document covers")
+            if not document.startswith("references/") or not document.endswith(".md"):
+                report.error(LEDGER_TSV, row_number,
+                             f"{document!r} is not a reference document (references/<name>.md)")
+                continue
+            if document in rows:
+                report.error(LEDGER_TSV, row_number,
+                             f"{document} has a second row; one document, one subject")
+                continue
+            if not count.isdigit():
+                report.error(LEDGER_TSV, row_number,
+                             f"the sections column is {count!r}, which is not a number")
+                continue
+            rows[document] = (row_number, subject, int(count))
+    for document, (row_number, subject, count) in rows.items():
+        full = os.path.join(root, document)
+        if not os.path.exists(full):
+            report.error(LEDGER_TSV, row_number,
+                         f"the row for {document} outlives its document: {subject!r} has nowhere "
+                         f"to live, which is the deletion this ledger exists to make visible")
+            continue
+        actual = len([line for line in texts.get(document, "").splitlines() if line.startswith("## ")])
+        if actual < count:
+            report.error(LEDGER_TSV, row_number,
+                         f"{document} has {actual} ## section(s), the ledger records {count}; a "
+                         f"section left the page - split it and retarget the ledger, or say here "
+                         f"why it went")
+    for document in files:
+        if not document.startswith("references/") or not document.endswith(".md"):
+            continue
+        if document not in rows:
+            report.error(LEDGER_TSV, 1,
+                         f"{document} has no ledger row, so nothing in the tree says what it owns")
 
 
 def check_measurements(root, files, texts, report):
@@ -2591,6 +2682,7 @@ def main():
     check_duplicate_anchors(root, files, texts, report)
     check_routing_table(root, files, texts, report)
     check_skill_contract(root, files, texts, report)
+    check_knowledge_ledger(root, files, texts, report)
     check_empty_tables(root, files, texts, report)
     check_link_numbers(root, files, texts, report)
     check_absence_claims(root, files, texts, report)
