@@ -9,7 +9,7 @@
 
 - [OFXPluginDeveloper](README.md)
 - [AGENTS.md](AGENTS.md)
-- [OFX + CUDA plugin development](SKILL.md)
+- [OpenFX image effects, from bundle to host render](SKILL.md)
 
 ## Reference documents
 

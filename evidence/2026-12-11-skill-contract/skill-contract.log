@@ -1,0 +1,35 @@
+# The skill contract: description, H1 and reachability, 2026-12-11
+
+Host: this Windows machine, Python 3.10. Tool: tools/check-docs.py --root.
+Each fault is one edit in a separate copy of the tree (git archive of HEAD plus this
+working copy's changed and untracked files), so the check runs on a tree that differs
+from this one only by the injected line.
+
+## the tree as it stands
+check-docs: 47 documents, 0 problems
+exit=0
+
+## one fault per copy
+== clean tree
+   exit 0
+   check-docs: 47 documents, 0 problems
+
+== no Use when clause in the description
+   exit 1
+   SKILL.md:2: the description never says when to use the skill (no 'Use when' clause)
+   check-docs: 1 problem(s) in 47 documents
+
+== H1 repeats the skill name
+   exit 1
+   SKILL.md:6: the H1 repeats the skill's name; the name is already the folder and the description, so the first line says nothing new
+   tools/heading-manifest.tsv:228: 'OFX + CUDA plugin development' (from the pre-split SKILL.md) is no longer a heading of SKILL.md; if it was renamed, put the new text in the fourth column, otherwise the section was lost
+   llms.txt:12: out of date with the tree (regenerate: `python3 tools/check-docs.py --write-llms`)
+   check-docs: 3 problem(s) in 47 documents
+
+== reference reachable only via a sibling
+   exit 1
+   SKILL.md:1: references/colour-and-alpha.md is named by no row of the routing table, so no question routes to it
+   references/pattern-index.md:1: names references/colour-and-alpha.md but SKILL.md does not, so the document is reachable only through a sibling reference
+   check-docs: 2 problem(s) in 47 documents
+
+scratch trees removed

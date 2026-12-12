@@ -225,7 +225,7 @@ REFERENCE_READING_GUIDE.md	6. A seven-step reading plan	references/reference-pro
 REFERENCE_READING_GUIDE.md	7. Twelve questions to ask of any OFX code	references/reference-projects.md	
 REFERENCE_READING_GUIDE.md	8. How the numbers here are reproduced	references/reference-projects.md	
 REFERENCE_READING_GUIDE.md	9. What this guide does not cover	references/reference-projects.md	
-SKILL.md	OFX + CUDA plugin development	SKILL.md	
+SKILL.md	OFX + CUDA plugin development	SKILL.md	OpenFX image effects, from bundle to host render
 SKILL.md	1. Ground rules	SKILL.md	
 SKILL.md	2. Repository map	SKILL.md	2. Routing: which file to load
 SKILL.md	3. The layer contract	references/ofx-lifecycle-and-threads.md	

@@ -3,7 +3,7 @@ name: ofx-cuda-plugin-development
 description: Build, review and debug CUDA-accelerated OpenFX (OFX) plugins for DaVinci Resolve Studio, Nuke, SCRATCH and Natron on Windows and Linux. Use when creating a new OFX plugin, adding a CUDA or GPU render path to an existing one, diagnosing a black frame, mirrored image, shear, seam or host crash, fixing pitch/stride or rowBytes arithmetic, packaging a .ofx bundle (Contents/<arch>, RPATH, exports), putting an ONNX model or TensorRT engine inside a plug-in, or reviewing OFX+CUDA code against the 1.5.1 spec. Entry point routes to references/ for constants, streams, pixels, RoI, colour, host quirks, CMake, packaging, debugging, performance, ONNX, testing and checklists.
 ---
 
-# OFX + CUDA plugin development
+# OpenFX image effects, from bundle to host render
 
 Master reference and agent workflow for CUDA-accelerated OpenFX image effects
 that render correctly in DaVinci Resolve Studio, Nuke, SCRATCH and Natron, on

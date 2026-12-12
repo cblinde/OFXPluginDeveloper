@@ -1040,6 +1040,94 @@ def check_routing_table(root, files, texts, report):
                          f"({', '.join(str(n) for n in owners)}); one row answers one question")
 
 
+def check_skill_contract(root, files, texts, report):
+    """SKILL.md against the three rules the skill ecosystem now measures (row 151).
+
+    A 2026 audit of 138,133 public SKILL.md files found 89.3% breaking at least one
+    spec rule and 91.8% carrying a reusability defect: no "use when" guidance 52.3%,
+    the skill's name repeated as the H1 44.3%, and defect density rising with length
+    (arXiv 2608.08453). The vendor guidance says the same thing in prose (platform
+    .claude.com skill best practices, 2026). This repository already had links,
+    anchors and counts under check; it had nothing measuring those three.
+
+    The rules, and what each is for:
+
+    * the front-matter `description` says when to use the skill, because that string
+      is what an agent reads before deciding to load the file at all;
+    * the document's H1 is not the name repeated - the name is already the folder,
+      and an H1 that repeats it spends the first line saying nothing new;
+    * no reference document is reachable only through a sibling. A reference found
+      only from another reference is a document a reader arrives at by luck; the
+      routing table in SKILL.md is the one index that has to name it (the table
+      rule above enforces one row per document - this rule catches the case where
+      the row is missing and a sibling link is the only path left).
+    """
+    relative = "SKILL.md"
+    text = texts.get(relative)
+    if text is None:
+        return
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        report.error(relative, 1, "there is no YAML front matter, so the skill has no "
+                                  "description for an agent to read before loading it")
+        return
+    try:
+        closing = lines.index("---", 1)
+    except ValueError:
+        report.error(relative, 1, "the front matter is not closed by a second ---")
+        return
+    fields = {}
+    for line in lines[1:closing]:
+        match = re.match(r"^([A-Za-z_][A-Za-z0-9_-]*):\s*(.*)$", line)
+        if match:
+            fields[match.group(1).lower()] = match.group(2).strip()
+    name = fields.get("name", "")
+    description = fields.get("description", "")
+    if not name:
+        report.error(relative, 1, "the front matter has no name")
+    if not description:
+        report.error(relative, 1, "the front matter has no description")
+    else:
+        if len(description) < 40:
+            report.error(relative, 2, "the description is %d characters; it has no room to "
+                                      "say what the skill is for" % len(description))
+        if not re.search(r"\buse (?:this |it )?when\b|\bwhen to use\b|\buse (?:this|it) for\b",
+                         description, re.IGNORECASE):
+            report.error(relative, 2, "the description never says when to use the skill "
+                                      "(no 'Use when' clause)")
+    heading = None
+    for line_number, line in enumerate(lines[closing + 1:], closing + 2):
+        if line.startswith("# "):
+            heading = (line_number, line[2:].strip())
+            break
+    if heading is None:
+        report.error(relative, 1, "there is no H1 after the front matter")
+    elif name:
+        normal = lambda value: re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+        if normal(heading[1]) == normal(name):
+            report.error(relative, heading[0],
+                          "the H1 repeats the skill's name; the name is already the folder "
+                          "and the description, so the first line says nothing new")
+    body = "\n".join(lines[closing + 1:])
+    directory = os.path.join(root, "references")
+    if not os.path.isdir(directory):
+        return
+    for entry in sorted(os.listdir(directory)):
+        if not entry.endswith(".md"):
+            continue
+        document = "references/" + entry
+        if document in body:
+            continue
+        for other in files:
+            if not other.startswith("references/") or other == document:
+                continue
+            if document in texts.get(other, ""):
+                report.error(other, 1,
+                             f"names {document} but SKILL.md does not, so the document is "
+                             f"reachable only through a sibling reference")
+                break
+
+
 def check_measurements(root, files, texts, report):
     for pattern, label, what in MEASURED:
         owners = [p for p in files if pattern.search(strip_comments(texts[p]))]
@@ -2502,6 +2590,7 @@ def main():
     check_links(root, files, texts, report)
     check_duplicate_anchors(root, files, texts, report)
     check_routing_table(root, files, texts, report)
+    check_skill_contract(root, files, texts, report)
     check_empty_tables(root, files, texts, report)
     check_link_numbers(root, files, texts, report)
     check_absence_claims(root, files, texts, report)
