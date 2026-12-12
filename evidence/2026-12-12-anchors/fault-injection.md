@@ -29,7 +29,7 @@ Two fix-ups the rules forced, rather than a weakened rule:
 | clean tree and clean copy of the whole tree | 0 | `check-anchors: 51 in-file and cross-document anchor(s) in 55 documents, all resolve`; `check-splits: 5 split(s), every moved line in one place`; `check-docs: 55 documents, 0 problems` |
 | one link fragment changed in `testing-layers.md` (`#1-what-it-used-to-run`) | 1 | `references/testing-layers.md:46: anchor #1-what-it-used-to-run does not exist in references/test-runs-and-tools.md` (check-anchors and check-docs) |
 | the packaging split given two parts, with a heading moved into the later one | 1 | `references/packaging-standards-<part>.md:3: carries the heading 'the packaging build in ci', but the snapshot's next heading is 'finding a bundled file at run time'; a heading changed part or order` |
-| the same two parts, with two moved headings swapped | 1 | `references/packaging-standards-<part>.md:3` and `:53`, each naming the heading that changed part or order |
+| two moved headings swapped inside one part | 1 | `references/packaging-standards.md:620` and `:670`, each naming the heading that changed part or order |
 | selftest, a clean split | 0 | `selftest case 1: a clean split passes ... ok (exit 0, expected 0)` |
 | selftest, two moved headings swapped | 1 | `selftest case 2: two moved headings swapped are refused ... ok (exit 1, expected 1)` |
 | selftest, a heading moved to the later part | 1 | `selftest case 3: a heading moved to the later part is refused ... ok (exit 1, expected 1)` |

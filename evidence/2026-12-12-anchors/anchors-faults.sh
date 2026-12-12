@@ -75,17 +75,16 @@ PYEOF
 $PY tools/check-splits.py --root "$SCRATCH/wrong-part"; echo "check-splits exit=$?"
 echo
 
-echo "== fault: headings-reordered (the same two parts, the blocks swapped in one part)"
-cp -r "$SCRATCH/wrong-part" "$SCRATCH/reordered"
+echo "== fault: headings-reordered (two moved headings swapped inside one part)"
+cp -r "$SCRATCH/clean" "$SCRATCH/reordered"
 $PY - "$SCRATCH/reordered" <<'PYEOF'
 import sys
 root = sys.argv[1]
-path = root + "/references/packaging-standards-ci.md"
+path = root + "/references/packaging-standards.md"
 data = open(path, "rb").read().decode("utf-8").replace("\r\n", "\n")
 lines = data.split("\n")
-marks = [i for i, line in enumerate(lines) if line.startswith("### ")]
-first = next(i for i, line in enumerate(lines) if "The packaging build in CI" in line)
-second = next(i for i, line in enumerate(lines) if "Finding a bundled file" in line)
+first = next(i for i, line in enumerate(lines) if line.startswith("### Finding a bundled file"))
+second = next(i for i, line in enumerate(lines) if line.startswith("### The packaging build in CI"))
 head, block_a, block_b = lines[:first], lines[first:second], lines[second:]
 open(path, "wb").write(("\n".join(head + block_b + block_a).rstrip() + "\n")
                        .replace("\n", "\r\n").encode("utf-8"))
