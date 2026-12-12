@@ -832,6 +832,19 @@ writes `.ofx-install.json` in the target folder with every file it copied. It go
 through a `.installing` directory and a rename, so a failed copy leaves the previous
 bundle in place, and `--force` is required to replace one already there.
 
+**An upgrade mirrors the binary folder and merges the data folder.** `Contents/<arch>`
+is exactly what the build produced, so a module the new bundle no longer ships must
+not survive the install: the installed `Contents/<arch>` is replaced, not merged.
+`Contents/Resources` is not the build's property - a user's converted assets live
+there - so an upgrade copies the bundle's files over and keeps anything else,
+printing `kept N file(s) in Contents/Resources that the bundle does not ship`. A
+reinstall that only added and overwrote would leave a stale module installed
+forever, which is the `robocopy /E` failure the third feedback pass reported
+(**B**, [`SKILL_FEEDBACK.md`](../evidence/2026-12-10-feedback/SKILL_FEEDBACK.md)
+section 8.7). Measured 2026-12-12: a corrupted installed module comes back as the
+bundle's bytes and a user file in Resources survives, in one check
+([`install-check.log`](../evidence/2026-12-12-installer-mirror/install-check.log)).
+
 **`uninstall` removes exactly what the record lists**, not a guess from the bundle
 name, and refuses with `nothing installed: no .ofx-install.json in <dir>` when the
 folder was populated some other way - a folder it did not write to is a folder it
@@ -853,10 +866,12 @@ bundle's, or no module at all each print `NOT LOADED:` with that reason and exit
 Every refusal is a line, which is the point - the state this replaces is a host that
 shows nothing and a user with nothing to read.
 
-`tools/check-install.py` is the harness, and `run-tests.sh` runs it: eight checks that
-reject an emptied folder and a module that is not a library, and that pass a real
-install, a load and an uninstall. It reads the verbs from the tool's own usage line,
-so deleting `check` fails the harness instead of leaving a green run.
+`tools/check-install.py` is the harness, and `run-tests.sh` runs it: nine checks that
+reject an emptied folder and a module that is not a library, pass a real install, a
+load and an uninstall, and reinstall over an installed tree - a corrupted module
+must come back as the bundle's bytes while a user file in `Contents/Resources`
+stays. It reads the verbs from the tool's own usage line, so deleting `check` fails
+the harness instead of leaving a green run.
 
 **What none of this proves.** No host scanned that folder here. `check` says the
 module loads and carries the API a host calls first; whether the host lists it is a

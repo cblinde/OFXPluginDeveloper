@@ -1,0 +1,31 @@
+# The installer's upgrade path: mirror the binaries, merge the data, 2026-12-12
+
+Host: this Windows machine, Python 3.10. Tool: tools/check-install.py, run against
+the reference bundle built by templates/minimal-ofx/build.bat.
+
+## the tree as it stands (nine checks)
+  ok   the tool offers `install`
+  ok   the tool offers `uninstall`
+  ok   the tool offers `check`
+  ok   install copies the bundle and writes the record
+  ok   check on the installed folder loads the module
+  ok   uninstall removes the bundle and the record
+  ok   check on the emptied folder says nothing is installed
+  ok   check refuses a module that is not a library
+  ok   reinstall mirrors the binary folder and keeps the user's Resources files
+check-install: 9 checks, 0 failed
+exit=0
+
+## the same harness against a real copy of tools/ with the merge removed
+   (one edit: kept = carry_user_resources(...) becomes kept = [])
+  ok   the tool offers `install`
+  ok   the tool offers `uninstall`
+  ok   the tool offers `check`
+  ok   install copies the bundle and writes the record
+  ok   check on the installed folder loads the module
+  ok   uninstall removes the bundle and the record
+  ok   check on the emptied folder says nothing is installed
+  ok   check refuses a module that is not a library
+  FAIL reinstall mirrors the binary folder and keeps the user's Resources files: exit 0: module restored True, user file kept False: installed ReferenceGain.ofx.bundle into C:\Users\cblinde\AppData\Local\Temp\tmpcnken67y\upgrade (2 file(s))
+check-install: 9 checks, 1 failed
+exit=1

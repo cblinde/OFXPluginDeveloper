@@ -38,6 +38,7 @@ import shutil
 import sys
 
 RECORD = ".ofx-install.json"
+RESOURCES = os.path.join("Contents", "Resources")
 ARCHS = ("Win64", "Win-arm64ec", "Linux-x86-64", "Linux-aarch64", "MacOS")
 
 
@@ -159,6 +160,32 @@ def write_record(directory, record):
         handle.write("\n")
 
 
+def carry_user_resources(installed, staging):
+    """Merge the data folder: copy across what the bundle does not ship, return the names.
+
+    Only Contents/Resources is merged. Every other directory under Contents is a
+    binary folder, and a file there that the new bundle does not ship is a stale
+    module, not the user's property - it is left behind, which is what mirroring
+    means and what an upgrade needs.
+    """
+    source_root = os.path.join(installed, RESOURCES)
+    target_root = os.path.join(staging, RESOURCES)
+    kept = []
+    if not os.path.isdir(source_root):
+        return kept
+    for base, _dirs, names in os.walk(source_root):
+        for name in names:
+            path = os.path.join(base, name)
+            relative = os.path.relpath(path, source_root)
+            destination = os.path.join(target_root, relative)
+            if os.path.exists(destination):
+                continue
+            os.makedirs(os.path.dirname(destination), exist_ok=True)
+            shutil.copy2(path, destination)
+            kept.append(relative.replace(os.sep, "/"))
+    return kept
+
+
 def install(bundle, directory, force):
     problem = layout_problem(bundle)
     if problem:
@@ -172,7 +199,15 @@ def install(bundle, directory, force):
     if os.path.exists(staging):
         shutil.rmtree(staging)
     shutil.copytree(bundle, staging)
+    kept = []
     if os.path.exists(target):
+        # Mirror the binary folders, merge the data folder (packaging-and-install.md
+        # §3): Contents/<arch> is exactly what the build produced, so a module the
+        # new bundle no longer ships must not survive here, while Contents/Resources
+        # also holds the user's own assets and those must not be deleted by an
+        # upgrade. The staging tree is the mirror; this loop carries the user's
+        # files across before the old tree goes.
+        kept = carry_user_resources(target, staging)
         shutil.rmtree(target)
     os.replace(staging, target)
     record = read_record(directory) or {"schema": 1, "items": []}
@@ -181,6 +216,9 @@ def install(bundle, directory, force):
                             "files": relative_files(target)})
     write_record(directory, record)
     print(f"installed {name} into {directory} ({len(relative_files(target))} file(s))")
+    if kept:
+        print(f"kept {len(kept)} file(s) in {RESOURCES} that the bundle does not ship: "
+              + ", ".join(kept))
     return 0
 
 
