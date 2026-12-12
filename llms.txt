@@ -70,6 +70,7 @@
 - `tools/check-deps.py`
 - `tools/check-docs.py`
 - `tools/check-fixtures.py`
+- `tools/check-generator-stages.py`
 - `tools/check-glibc.sh`
 - `tools/check-hosts.py`
 - `tools/check-install.py`

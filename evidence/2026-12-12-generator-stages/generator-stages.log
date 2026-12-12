@@ -1,0 +1,36 @@
+# The generator's two ladders, 2026-12-12
+
+Host: this Windows machine, Python 3.10. Tool: tools/check-generator-stages.py.
+Each fault is one edit in its own real copy of the ladder files (cp -r, no hard
+links), made under the system temp folder; nothing here writes into the tree.
+
+## the tree as it stands
+check-generator-stages: 9 stage(s), the two ladders agree
+exit=0
+
+## a clean copy of the whole tree, and check-docs on it
+check-docs: 47 documents, 0 problems
+exit=0
+check-generator-stages: 9 stage(s), the two ladders agree
+exit=0
+
+== fault: missing-stage
+C:/Users/cblinde/AppData/Local/Temp/gen-stages/missing-stage/test/run-tests.bat:23: stages run [1, 2, 3, 4, 5, 6, 8, 9], not 1..8 in order
+C:/Users/cblinde/AppData/Local/Temp/gen-stages/missing-stage/test/run-tests.bat:23: 8 stage(s) carry a different total in the [n/N] label
+C:/Users/cblinde/AppData/Local/Temp/gen-stages/missing-stage/test/run-tests.sh:105: stage 7 ('the mask clip: bounds inset, so the window has pixels no mask covers') exists on one platform only
+check-generator-stages: 3 problem(s)
+exit=1
+
+== fault: renumbered-ladder
+C:/Users/cblinde/AppData/Local/Temp/gen-stages/renumbered-ladder/test/run-tests.sh:31: stages run [1, 2, 3, 4, 4, 6, 7, 8, 9], not 1..9 in order
+C:/Users/cblinde/AppData/Local/Temp/gen-stages/renumbered-ladder/test/run-tests.bat:57: stage 4 is 'the frame in the two legal image layouts' here and 'the two controls must not match' in C:/Users/cblinde/AppData/Local/Temp/gen-stages/renumbered-ladder/test/run-tests.sh; the run logs cannot be compared
+C:/Users/cblinde/AppData/Local/Temp/gen-stages/renumbered-ladder/test/run-tests.bat:61: stage 5 ('the two controls must not match') exists on one platform only
+check-generator-stages: 3 problem(s)
+exit=1
+
+== fault: renamed-stage
+C:/Users/cblinde/AppData/Local/Temp/gen-stages/renamed-stage/test/run-tests.bat:46: stage 3 is 'compiling the shared harness' here and 'compiling the shared contract harness (sanitizer: ${SANITIZE:-none})' in C:/Users/cblinde/AppData/Local/Temp/gen-stages/renamed-stage/test/run-tests.sh; the run logs cannot be compared
+check-generator-stages: 1 problem(s)
+exit=1
+
+scratch copies removed

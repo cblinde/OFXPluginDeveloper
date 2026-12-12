@@ -40,7 +40,7 @@ if not defined HALF (
   echo FAIL: the binary16 conversion test was not built
   exit /b 1
 )
-echo [2/9] the binary16 conversion snippet against the platform conversion
+echo [2/9] the binary16 conversion against the platform conversion
 "%HALF%" || exit /b 1
 
 echo [3/9] compiling the shared contract harness

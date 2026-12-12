@@ -306,6 +306,26 @@ Windows, 2026-12-10, this machine (MSVC 19.50, OpenFX 1.5.1 at the pinned commit
 The two measured runs are the reason this document can state the row mapping as a
 rule instead of advice: the comparison names the pixel row it found wrong.
 
+## 8. The two ladders, and the check that keeps them one list
+
+`templates/minimal-generator-ofx/test/run-tests.bat` and `run-tests.sh` carry the
+same nine stages, one for Windows and one for POSIX, and each is written by hand.
+They have already diverged once: the top-origin control lived only in the `.sh`,
+while the `.bat` printed "both controls are refused" after running one, and
+nothing failed, because the platform that ran was the platform with the gap.
+
+`tools/check-generator-stages.py` reads both files and refuses a ladder that is not
+numbered 1..9 in order, a stage that exists on one platform only, and a stage whose
+text differs between the ladders after the Windows `^` escapes and a trailing
+parenthetical are removed - the `.sh` names the sanitizer it compiled with, and the
+`.bat` has none, which is the one legitimate difference. The comparison is of the
+printed text because that text is the stage name in the run log: two ladders that
+print different names are two logs a reader cannot compare, and a matching count
+proves nothing when one of them lies. Measured 2026-12-12: nine stages, the two
+ladders agree, and the check found the `[2/9]` label worded two ways before this
+pass made it one sentence
+([`generator-stages.log`](../evidence/2026-12-12-generator-stages/generator-stages.log)).
+
 ## Provenance labels
 
 **[V]** verified here, by the command in the row: compiled, run or measured in

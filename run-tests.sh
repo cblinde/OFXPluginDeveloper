@@ -443,6 +443,13 @@ run_tool_self_tests() {
   "${documentation_python}" "${ROOT}/tools/check-hosts.py"
   "${documentation_python}" "${ROOT}/tools/check-hosts.py" --selftest
 
+  # The generator's two ladders carry the same nine stages, written twice - once in
+  # a .bat and once in a .sh. They diverged once and nothing failed, so the two
+  # lists are compared here, stage by stage, before either ladder runs.
+  echo
+  echo "== generator ladders: the .bat and the .sh must print the same nine stages =="
+  "${documentation_python}" "${ROOT}/tools/check-generator-stages.py"
+
   # Six plug-in rules lived only in one project's notes. Each is code with a check
   # now, and the check prints its name, so a behaviour reverted in the source
   # fails here rather than being argued about in prose.
@@ -590,6 +597,7 @@ summary_tool_tests() {
   echo "  install / uninstall / load check (tools/check-install.py, 8 checks)"
   echo "  host property table              (tools/check-hosts.py, table vs profiles vs docs)"
   echo "  plug-in patterns                 (tools/check-patterns.py, testkit/patterns)"
+  echo "  generator ladders agree          (tools/check-generator-stages.py)"
   echo "  one bundle path, install + load (tools/check-bundles.py --depth-probe)"
   echo "  factory self-test               (tools/factory.py --selftest)"
   echo "  agent benchmark self-test       (tools/agent-benchmark.py --selftest)"

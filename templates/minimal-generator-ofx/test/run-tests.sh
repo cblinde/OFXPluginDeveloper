@@ -38,7 +38,7 @@ HARNESS="${TPL}/build/contract_test"
 
 HALF_TEST="$(find "${TPL}/build" -name 'SolidGradient-half-test' -type f | head -1)"
 [[ -n "${HALF_TEST}" ]] || { echo "FAIL: the binary16 conversion test was not built" >&2; exit 1; }
-echo "[2/9] the documented binary16 conversion against the platform conversion"
+echo "[2/9] the binary16 conversion against the platform conversion"
 "${HALF_TEST}"
 
 echo "[3/9] compiling the shared contract harness (sanitizer: ${SANITIZE:-none})"
