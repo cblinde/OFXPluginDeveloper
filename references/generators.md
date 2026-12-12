@@ -324,7 +324,9 @@ print different names are two logs a reader cannot compare, and a matching count
 proves nothing when one of them lies. Measured 2026-12-12: nine stages, the two
 ladders agree, and the check found the `[2/9]` label worded two ways before this
 pass made it one sentence
-([`generator-stages.log`](../evidence/2026-12-12-generator-stages/generator-stages.log)).
+([`generator-stages.log`](../evidence/2026-12-12-generator-stages/generator-stages.log),
+and the three faults in
+[`fault-injection.md`](../evidence/2026-12-12-generator-stages/fault-injection.md)).
 
 ## Provenance labels
 
