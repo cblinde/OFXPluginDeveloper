@@ -149,7 +149,9 @@ import sys
 # vocabulary, never a copy of a sentence that lives in the docs.
 # ---------------------------------------------------------------------------
 
-SKIP_DIRS = {".git", ".ofx-ref", "build", "__pycache__", "node_modules"}
+# `.validation` is the scratch tree the fault-injection passes write; scanning it
+# made this tool walk 13 GB of copies and take 78 s instead of a few.
+SKIP_DIRS = {".git", ".ofx-ref", "build", "__pycache__", "node_modules", ".validation"}
 
 # `path/file.cpp:123` inside backticks: an anchor into a real file.
 ANCHOR_RE = re.compile(
@@ -1217,6 +1219,121 @@ def check_knowledge_ledger(root, files, texts, report):
         if document not in rows:
             report.error(LEDGER_TSV, 1,
                          f"{document} has no ledger row, so nothing in the tree says what it owns")
+
+
+PATTERNS_TSV = "references/plugin-patterns.tsv"
+PATTERN_TESTS = {"testkit/patterns/main.cpp": "testkit/patterns/main.cpp",
+                 "tools/check-install.py": "tools/check-install.py",
+                 "tools/check-docs.py": "tools/check-docs.py"}
+
+
+def check_plugin_patterns(root, files, texts, report):
+    """Each plug-in pattern the third feedback pass reported has a test that names it (row 134).
+
+    A rule in prose is a rule that survives until the next restructure; `references/
+    plugin-patterns.tsv` binds each pattern to the document that states it and to the
+    check that proves it, and this reads all three sides: the document has to carry
+    the pattern's own token, and a check has to print the test's name. A pattern whose
+    test is renamed or deleted fails here rather than quietly becoming prose again.
+    """
+    path = os.path.join(root, PATTERNS_TSV)
+    if not os.path.exists(path):
+        report.error(PATTERNS_TSV, 1, "there is no table of plug-in patterns, so nothing binds a "
+                                      "rule to the check that proves it")
+        return
+    tests = {name: texts.get(name, "") for name in PATTERN_TESTS}
+    for source in PATTERN_TESTS:
+        full = os.path.join(root, source)
+        if os.path.exists(full) and source not in texts:
+            with open(full, "r", encoding="utf-8", errors="replace") as handle:
+                tests[source] = handle.read()
+    seen = set()
+    with open(path, "r", encoding="utf-8-sig", newline="") as handle:
+        for line_number, line in enumerate(handle, 1):
+            line = line.rstrip("\r\n")
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            fields = line.split("\t")
+            if len(fields) != 4:
+                report.error(PATTERNS_TSV, line_number,
+                             f"{len(fields)} column(s), expected 4 (pattern, document, token, test)")
+                continue
+            pattern, document, token, test = (field.strip() for field in fields)
+            if not pattern or not token or not test:
+                report.error(PATTERNS_TSV, line_number, "a row with an empty field binds nothing")
+                continue
+            if pattern in seen:
+                report.error(PATTERNS_TSV, line_number, f"{pattern!r} has a second row")
+                continue
+            seen.add(pattern)
+            if document not in texts:
+                report.error(PATTERNS_TSV, line_number,
+                             f"{document} is not a document in the tree, so the rule has no owner")
+                continue
+            if token not in texts[document]:
+                report.error(PATTERNS_TSV, line_number,
+                             f"{document} never says {token!r}, so the table claims a rule the "
+                             f"prose does not state")
+            where = [source for source, body in tests.items() if test in body]
+            if not where:
+                report.error(PATTERNS_TSV, line_number,
+                             f"no check prints {test!r}; the pattern is prose again")
+
+
+def check_staging_runs_always(root, files, texts, report):
+    """A file staged into a bundle comes from a target that runs on every build (row 134, 8.6).
+
+    `add_custom_command(... POST_BUILD ...)` hangs off one target, so it fires when
+    that target relinks and not when the staged file's content changes: a docs-only
+    edit left a stale text file inside a bundle and nothing noticed, because the
+    plug-in never reads it (third feedback pass, section 8.6). The rule is structural
+    because the only template here that stages non-source files is the ONNX one,
+    which this machine cannot build without ONNXRUNTIME_ROOT - so the check reads the
+    instructions instead of trusting a bundle nobody built.
+    """
+    directory = os.path.join(root, "templates")
+    if not os.path.isdir(directory):
+        return
+    # A CMakeLists.txt is not a Markdown document, so it is read from the tree
+    # rather than from `texts`: a rule that watches a file nobody loads watches
+    # nothing, which is how this check passed its first draft.
+    for entry in sorted(os.listdir(directory)):
+        document = "templates/%s/CMakeLists.txt" % entry
+        full = os.path.join(directory, entry, "CMakeLists.txt")
+        if not os.path.isfile(full):
+            continue
+        with open(full, "r", encoding="utf-8", errors="replace") as handle:
+            lines = handle.read().splitlines()
+        start = None
+        depth = 0
+        block = []
+        for line_number, line in enumerate(lines, 1):
+            if start is None and re.search(r"add_custom_command\s*\(", line):
+                start = line_number
+                block = []
+                depth = line.count("(") - line.count(")")
+                block.append(line)
+                if depth <= 0:
+                    start, block = None, []
+                continue
+            if start is not None:
+                block.append(line)
+                depth += line.count("(") - line.count(")")
+                if depth <= 0:
+                    body = "\n".join(block)
+                    # Only the bundle matters: a copy next to a test executable is a
+                    # build-tree file the test reads itself, and it is rebuilt when the
+                    # test is. The failure this rule exists for is a file inside the
+                    # bundle, which is what a user's copy of the plug-in ships.
+                    into_bundle = ("$<TARGET_FILE_DIR:${PLUGIN_TARGET}>" in body
+                                   or "Contents/" in body)
+                    if ("POST_BUILD" in body and re.search(r"-E\s+copy(_if_different)?\b", body)
+                            and into_bundle):
+                        report.error(document, start,
+                                     "stages a file into the bundle from a POST_BUILD step, which "
+                                     "fires on relink and not on a content change; use an "
+                                     "add_custom_target(... ALL) with add_dependencies")
+                    start, block = None, []
 
 
 def check_measurements(root, files, texts, report):
@@ -2683,6 +2800,8 @@ def main():
     check_routing_table(root, files, texts, report)
     check_skill_contract(root, files, texts, report)
     check_knowledge_ledger(root, files, texts, report)
+    check_plugin_patterns(root, files, texts, report)
+    check_staging_runs_always(root, files, texts, report)
     check_empty_tables(root, files, texts, report)
     check_link_numbers(root, files, texts, report)
     check_absence_claims(root, files, texts, report)

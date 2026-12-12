@@ -832,6 +832,14 @@ writes `.ofx-install.json` in the target folder with every file it copied. It go
 through a `.installing` directory and a rename, so a failed copy leaves the previous
 bundle in place, and `--force` is required to replace one already there.
 
+**A file staged into a bundle comes from a target that always runs.** A
+`POST_BUILD` step hangs off one target, so it fires when that target relinks and not
+when the staged file's content changes: a docs-only edit left a stale instructions
+file inside a bundle and nothing noticed (**B**, section 8.6). Both staging steps in
+`templates/onnx-inference-ofx/CMakeLists.txt` are `add_custom_target(... ALL)` with
+`add_dependencies` on the plug-in now, and `tools/check-docs.py`'s
+`check_staging_runs_always` refuses a `POST_BUILD` step that copies into a bundle.
+
 **An upgrade mirrors the binary folder and merges the data folder.** `Contents/<arch>`
 is exactly what the build produced, so a module the new bundle no longer ships must
 not survive the install: the installed `Contents/<arch>` is replaced, not merged.

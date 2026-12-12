@@ -1,0 +1,23 @@
+# The six plug-in patterns, each with a check, 2026-12-12
+
+Host: this Windows machine (MSVC 18.4, CMake), Python 3.10.
+Tool: tools/check-patterns.py, which builds testkit/patterns/ and runs it.
+
+## the tree as it stands
+ok   choice menu is frozen after describe
+  ok   the frozen menu keeps its own options
+  ok   the listing travels in the status field
+  ok   a failed render writes no parameter
+  ok   a failed render leaves the destination untouched
+  ok   a render cannot write a parameter at all
+  ok   the default write target is per-user and outside the install folder
+  ok   the default write target's folder is created first
+  ok   a derived value is reused for the same source pointer
+  ok   a new source pointer rebuilds the derived value
+  ok   the reader accepts a valid asset
+  ok   the reader refuses truncated assets
+  ok   the reader refuses random bytes
+  ok   the reader refuses trailing bytes
+  ok   a drag clamps to the descriptor range
+patterns: 15 checks, 0 failed
+exit=0

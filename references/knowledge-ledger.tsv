@@ -14,7 +14,7 @@ CMake, linking and the toolchain	references/cmake-and-linking.md	targets, RPATH,
 Colour space and alpha	references/colour-and-alpha.md	the alpha conventions per host and how a gain kernel treats them	3
 What other projects do	references/competitive-analysis.md	comparisons with openfx-misc and other sources, and what not to copy	11
 CUDA streams and memory ownership	references/cuda-streams-and-memory.md	the stream a host passes, zero-copy, and the handover rules	5
-Symptom to cause	references/debugging-and-symptoms.md	the debugging ladder, the anti-patterns and what a build proves	9
+Symptom to cause	references/debugging-and-symptoms.md	the debugging ladder, the anti-patterns and what a build proves	10
 The archived Windows GPU runs	references/field-evidence.md	the 2026-11-22 field test and the ONNX review, verbatim	12
 A plug-in with no source clip	references/generators.md	the generator context, its ladders and the mask rules	8
 Feature detection per host	references/host-detection-and-acceptance.md	what a host answers and what an acceptance run has to see	3

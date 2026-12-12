@@ -1,0 +1,18 @@
+# What each of the third feedback pass's rules is, where it is stated, and the
+# check that proves it (row 134 of improvement-backlog.md).
+#
+# Read by tools/check-docs.py: the document has to carry the token, and one of
+# testkit/patterns/main.cpp, tools/check-install.py or tools/check-docs.py has to
+# print the test's name. A rule whose test is renamed or deleted fails there.
+#
+# Columns, tab separated: the pattern, the document that states it, the token that
+# document must carry, and the name of the check that proves it.
+a choice menu cannot grow options after describe	references/debugging-and-symptoms.md	choice menu cannot grow	choice menu is frozen after describe
+a failing render writes no parameter	references/debugging-and-symptoms.md	writes no parameter	a failed render writes no parameter
+a failing render writes no pixel	references/debugging-and-symptoms.md	writes no pixel	a failed render leaves the destination untouched
+the default write target is per-user and created first	references/debugging-and-symptoms.md	per-user, and the folder is created first	the default write target is per-user and outside the install folder
+a derived value is cached by the pointer that owns its source	references/debugging-and-symptoms.md	pointer	a derived value is reused for the same source pointer
+a reader reached with arbitrary bytes is fuzzed	references/debugging-and-symptoms.md	fuzzed	the reader refuses random bytes
+an overlay drag clamps to the descriptor's range	references/debugging-and-symptoms.md	clamps to the descriptor	a drag clamps to the descriptor range
+the installer mirrors the binaries and merges the data	references/packaging-and-install.md	mirrors the binary folder	reinstall mirrors the binary folder and keeps the user's Resources files
+a bundle's non-source files are staged by a target that always runs	references/packaging-and-install.md	always runs	check_staging_runs_always

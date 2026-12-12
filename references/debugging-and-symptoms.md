@@ -355,6 +355,56 @@ Then, in this order, before any code change:
    a process with, force the CPU path. A crash that follows the neighbour is not
    ours, and no log will ever say so.
 
+## 9. The six plug-in patterns, each with a test
+
+The third feedback pass found six rules that lived only in one project's notes
+(`../evidence/2026-12-10-feedback/SKILL_FEEDBACK.md` sections 8.1-8.11). They are
+here because they are symptoms with a known cause, and every one of them is now
+code with a check: `testkit/patterns/main.cpp` is the reference implementation a
+template copies from, and `tools/check-patterns.py` builds and runs it. No host and
+no OFX headers are needed, because the rules are about the plug-in's own state,
+files and buffers.
+
+- **A choice menu cannot grow after `describe`.** A host builds its menu from the
+  descriptor once and never asks again, so an option added later is invisible
+  everywhere. Keep a `StringParam` for the selection and write the listing into the
+  (disabled) Status field, refreshed by a push button; an empty value means "the
+  first one found". Check: `choice menu is frozen after describe`.
+- **A failing render writes no parameter.** A `setValue` from `render` marks the
+  instance dirty, and a host that answers by re-requesting the frame loops forever.
+  Parameter writes belong to creation, `instanceChanged`, push buttons and overlay
+  drags. Check: `a failed render writes no parameter`.
+- **A failing render writes no pixel.** The host hands over an uninitialised
+  buffer, so a plug-in that cannot draw must fail the frame instead of painting
+  over it. Test with a destination filled with a sentinel that no legitimate render
+  produces. Check: `a failed render leaves the destination untouched`.
+- **Anything the plug-in writes is per-user, and the folder is created first.** The
+  install directory is under Program Files (or `/usr/OFX`) and is read-only, so a
+  default save target resolves under the user's Documents and
+  `create_directories` runs before the first write. When one file has a binary twin
+  (`.bin` + `.json`), derive the second path instead of reusing the variable.
+  Check: `the default write target is per-user and outside the install folder`.
+- **A derived value is cached by the pointer that owns its source.** When a library
+  returns the same `shared_ptr` until the file changes, holding that pointer makes
+  it a safe key: the address cannot be reused by another file while the cache holds
+  it. A by-path read stays uncached on purpose. Check: `a derived value is reused
+  for the same source pointer`.
+- **A reader reached with arbitrary bytes is fuzzed.** Validate magic, version,
+  count limits, per-coordinate limits and trailing bytes, and return `false` with
+  the reason rather than a half-loaded set; then fuzz it with truncations and random
+  samples, half of them carrying the magic. Check: `the reader refuses random bytes`
+  and `the reader refuses truncated assets`.
+- **An overlay drag clamps to the descriptor's range.** A drag past the frame edge
+  must store the parameter's own limit, not the box's idea of it, or a host that
+  clamps on read makes the overlay jump back. Check: `a drag clamps to the
+  descriptor range`.
+
+The table in [`plugin-patterns.tsv`](plugin-patterns.tsv) binds each pattern to this
+document and to its check, and `tools/check-docs.py` refuses a row whose document
+does not name the rule or whose check no longer prints that name. Measured
+2026-12-12: fifteen checks, 0 failed
+([`patterns.log`](../evidence/2026-12-12-plugin-patterns/patterns.log)).
+
 ## Provenance labels
 
 Tags in this document mean exactly what they meant in the document it came from:

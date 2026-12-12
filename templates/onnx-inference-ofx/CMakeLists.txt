@@ -453,15 +453,21 @@ if(OFXPLUGIN_BUNDLE_ONNX_RUNTIME)
     set(_onnx_copy "${ONNXRUNTIME_LIBRARY}")
     set(_onnx_bundled_name "libonnxruntime.so.1")
   endif()
-  add_custom_command(TARGET ${PLUGIN_TARGET} POST_BUILD
-    # `copy`, not `copy_if_different`: that one compares timestamps, so pointing
-    # ONNXRUNTIME_ROOT at a package unpacked earlier than the last build leaves
-    # the previous package's DLLs in place - a 1.32.0 provider stayed in a bundle
-    # the configure line reported as 642 MB of 1.20.1 (measured 2026-11-27).
+  # A target that always runs, not POST_BUILD on the plug-in: POST_BUILD fires on
+  # relink, so re-pointing ONNXRUNTIME_ROOT at a package with the same file names
+  # left the old runtime in the bundle until something relinked (third feedback
+  # pass, section 8.6; `packaging-and-install.md` §2). `copy`, not
+  # `copy_if_different`: that one compares timestamps, so a package unpacked
+  # earlier than the last build leaves the previous package's DLLs in place - a
+  # 1.32.0 provider stayed in a bundle the configure line reported as 642 MB of
+  # 1.20.1 (measured 2026-11-27). VERBATIM keeps the generator expression literal.
+  add_custom_target(onnx_stage_runtime ALL
     COMMAND "${CMAKE_COMMAND}" -E copy
             "${_onnx_copy}"
             "$<TARGET_FILE_DIR:${PLUGIN_TARGET}>/${_onnx_bundled_name}"
-    COMMENT "Bundling ONNX Runtime next to the .ofx as ${_onnx_bundled_name}")
+    COMMENT "Bundling ONNX Runtime next to the .ofx as ${_onnx_bundled_name}"
+    VERBATIM)
+  add_dependencies(onnx_stage_runtime ${PLUGIN_TARGET})
 endif()
 
 # ---------------------------------------------------------------------------
@@ -786,14 +792,14 @@ if(OFXPLUGIN_BUNDLE_CUDA_PROVIDER)
       file(SIZE "${_file}" _size)
       math(EXPR _cuda_bytes "${_cuda_bytes} + ${_size}")
       math(EXPR _cuda_count "${_cuda_count} + 1")
-      add_custom_command(TARGET ${PLUGIN_TARGET} POST_BUILD
-    # `copy`, not `copy_if_different`: that one compares timestamps, so pointing
-    # ONNXRUNTIME_ROOT at a package unpacked earlier than the last build leaves
-    # the previous package's DLLs in place - a 1.32.0 provider stayed in a bundle
-    # the configure line reported as 642 MB of 1.20.1 (measured 2026-11-27).
+      # Same rule as the runtime above: an always-run target, so a provider that
+      # changed on disk is staged without waiting for a relink (section 8.6).
+      add_custom_target(onnx_stage_cuda_${_cuda_count} ALL
         COMMAND "${CMAKE_COMMAND}" -E copy "${_file}"
                 "$<TARGET_FILE_DIR:${PLUGIN_TARGET}>/${_name}"
-        COMMENT "Bundling ${_name} for the CUDA execution provider")
+        COMMENT "Bundling ${_name} for the CUDA execution provider"
+        VERBATIM)
+      add_dependencies(onnx_stage_cuda_${_cuda_count} ${PLUGIN_TARGET})
     endforeach()
     if(_cuda_count GREATER 0)
       # Say the size at configure time: the number is the reason this is a

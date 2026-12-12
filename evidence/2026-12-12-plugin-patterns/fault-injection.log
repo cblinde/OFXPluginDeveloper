@@ -1,0 +1,55 @@
+# The eight row-134 behaviours, and a fault for each, 2026-12-12
+
+Host: this Windows machine (MSVC 18.4, CMake), Python 3.10.
+Every fault is one edit in its own real copy of the tree (shutil.copytree, no hard
+links, build outputs and .git excluded, and the one build artifact a document cites
+copied in), so nothing here writes into the working tree.
+The install-mirror trap's own fault is in
+evidence/2026-12-12-installer-mirror/install-check.log, beside this file.
+
+## the working tree, the clean copy, and one fault per behaviour
+
+the real tree:
+check-docs: 47 documents, 0 problems
+exit=0
+
+clean copy of the tree
+  check-docs --root clean: exit 0
+  check-docs: 47 documents, 0 problems
+  the clean copy's pattern checks: exit 0 | patterns: 15 checks, 0 failed
+== reverted behaviour: choice menu frozen after describe
+   exit 1, the check that must fire: choice menu is frozen after describe
+   FAIL choice menu is frozen after describe: add_option after freeze returned true
+   names the reverted behaviour: True
+== reverted behaviour: no parameter write from a render
+   exit 1, the check that must fire: a render cannot write a parameter at all
+   FAIL a render cannot write a parameter at all: write_param during a render was accepted
+   names the reverted behaviour: True
+== reverted behaviour: per-user write target
+   exit 1, the check that must fire: the default write target is per-user and outside the install folder
+   FAIL the default write target is per-user and outside the install folder: C:\Users\cblinde\OFX/Plugins\ofx-plugin-assets\saved.ofxasset
+   names the reverted behaviour: True
+== reverted behaviour: pointer-keyed cache
+   exit 1, the check that must fire: a derived value is reused for the same source pointer
+   FAIL a derived value is reused for the same source pointer: builds 2
+   names the reverted behaviour: True
+== reverted behaviour: reader refuses trailing bytes
+   exit 1, the check that must fire: the reader refuses trailing bytes
+   FAIL the reader refuses trailing bytes
+   names the reverted behaviour: True
+== reverted behaviour: overlay drag clamps to the range
+   exit 1, the check that must fire: a drag clamps to the descriptor range
+   FAIL a drag clamps to the descriptor range: -2000.000000 1.000000 0.250000
+   names the reverted behaviour: True
+== injected fault: staging a bundle file from a POST_BUILD step
+   exit 1
+   templates/onnx-inference-ofx/CMakeLists.txt:464: stages a file into the bundle from a POST_BUILD step, which fires on relink and not on a content change; use an add_custom_target(... ALL) with add_dependencies
+
+== injected fault: a check that no longer prints its name
+   exit 1
+   references/plugin-patterns.tsv:10: no check prints 'choice menu is frozen after describe'; the pattern is prose again
+
+== injected fault: a document that lost the rule
+   exit 1
+   references/plugin-patterns.tsv:13: references/debugging-and-symptoms.md never says 'per-user, and the folder is created first', so the table claims a rule the prose does not state
+scratch trees removed

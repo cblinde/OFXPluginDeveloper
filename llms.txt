@@ -75,6 +75,7 @@
 - `tools/check-install.py`
 - `tools/check-model-canary.py`
 - `tools/check-parity.py`
+- `tools/check-patterns.py`
 - `tools/check-provenance.py`
 - `tools/check-runtime.py`
 - `tools/check-shell.sh`
