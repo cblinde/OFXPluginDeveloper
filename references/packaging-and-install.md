@@ -108,7 +108,8 @@ did build, which is why the completeness question stays with the build's switch.
 A build folder is not a plugin folder, and a host that cannot load a plug-in usually
 says nothing: Resolve skips a plug-in whose last load crashed or hung before the next
 start, and Nuke loads every bundle in its default folder whether or not it was built
-for Nuke (**[B]**, `improvement-backlog.md` row 149's sources). `tools/ofx-install.py`
+for Nuke (**[B]**, the folder table in `packaging-standards.md` and the blacklist in
+`host-resolve.md`). `tools/ofx-install.py`
 answers both halves - the copy into the folder a host scans, and the line that says
 whether the module loads. Measured on 2026-12-11 against the reference bundle
 ([`install-check.log`](../evidence/2026-12-11-install/install-check.log)).

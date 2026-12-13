@@ -301,6 +301,8 @@ proves what a host's allocator does with a write past the end.
 
 ---
 
+The rules behind those rows - what may cross the C entry point, what may never be freed or synchronised, which stride, depth and window is refused rather than trusted - are collected in [`hardening-and-crash-safety.md`](hardening-and-crash-safety.md), each with the check in this tree that measures it. Read that page before a plug-in is called hardened; read this one when one of them has already gone wrong.
+
 ## 7. Anti-patterns and their tells
 
 Reviewing someone else's plug-in is mostly a grep exercise: each tell below is a

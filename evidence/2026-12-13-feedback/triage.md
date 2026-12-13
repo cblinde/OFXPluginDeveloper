@@ -93,7 +93,11 @@ describes another project and not this repository.
 | 151 | A partition, mask or merge stage can pass a colour-bar suite | `references/testing-layers.md` section 11 |
 | 152 | Review the plug-in before the host test | `references/checklists.md` section 1 |
 
+Row 148 is closed in this pass: the document is
+`references/temporal-effects.md`, routed from SKILL.md section 2.
 
+Row 149 is closed in this pass: the rules are in
+`references/hardening-and-crash-safety.md`, linked from the debugging page.
 
 Two more items have a home and no row, because a sentence is enough and the
 sentence is not yet written: `cudaMemcpy2DAsync` refuses a negative stride (walk
