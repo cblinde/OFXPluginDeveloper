@@ -68,6 +68,11 @@ function(ofx_bundle_layout target)
 endfunction()
 
 function(ofx_bundle_install_rule target)
+  # `_ofx_arch_dir` arrives only through PARENT_SCOPE from ofx_bundle_layout; an
+  # empty one installs into Contents/, where no host looks, and both steps succeed.
+  if(NOT _ofx_arch_dir)
+    message(FATAL_ERROR "ofx_bundle_install_rule(${target}): call ofx_bundle_layout(${target}) first")
+  endif()
   # Both destinations are given on every platform: a MODULE target is a RUNTIME
   # artefact on Windows and a LIBRARY artefact elsewhere, and CMake rejects a
   # MODULE install that names only one of the two even where the other is unused.

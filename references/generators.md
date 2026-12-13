@@ -328,6 +328,29 @@ pass made it one sentence
 and the three faults in
 [`fault-injection.md`](../evidence/2026-12-12-generator-stages/fault-injection.md)).
 
+## 9. The controls the host cannot store: a preset file, and its round trip
+
+A generator has no source clip to carry its settings, and a host has no preset
+browser for one, so a `name=value` file the plug-in writes and reads is the only
+way a user keeps a look. The rules that make it a feature rather than a text dump:
+
+- **Every parameter that reaches the engine appears in the file, with its kind.**
+  A control that changes the picture and is missing from the table is lost on the
+  next load, silently.
+- **A choice is written as its option text, not its index.** A hand id survives a
+  menu that gains an entry; an index does not.
+- **Trim the name only, never the value.** A prompt that ends in spaces must
+  round-trip; trimming the whole line loses them.
+- **An integer that does not fit `int` is skipped and counted**, not wrapped.
+- **The check is a round trip, and it covers a control the node only shows after
+  another is set** (a mix that is hidden while its mode is None). The load path
+  must refresh that visibility too, so the check sets the values, saves, changes
+them, loads, and asserts every one - including the hidden one.
+
+`templates/minimal-generator-ofx` has no preset file yet: its two canvas
+parameters are the only state, and the backlog row for the round trip names the
+owner when it lands.
+
 ## Provenance labels
 
 **[V]** verified here, by the command in the row: compiled, run or measured in

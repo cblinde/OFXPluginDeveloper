@@ -97,6 +97,15 @@ for renders that must not move pixels (LUT generation, some scopes), and your
 If you leave it `"false"`, the host **bypasses** the effect for those renders —
 correct for a blur, wrong for a gain, and invisible until a user generates a LUT.
 
+**The contract harness needs `--spatial-aware` to grade one.** The default
+contract run expects the property to read `"true"`, which is the right
+expectation for a per-pixel effect and the wrong one for a blur: it would pass
+only through `--reject-property`, which grades the guard around the write, not
+the declaration. With the flag the run expects the property unset (or `"false"`)
+and skips the thumbnail-render comparison *by name*, because that hint asks a
+spatial effect to leave its neighbourhood out and a different frame is then the
+answer rather than a defect.
+
 **`kOfxImageEffectPropThumbnailRender` (1.5.1).** The host marks low-resolution
 UI renders. For a model plug-in this is the difference between a responsive
 timeline and a stall: return identity (or draw a badge) instead of running

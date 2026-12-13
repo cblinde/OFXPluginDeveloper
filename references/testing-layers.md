@@ -1313,3 +1313,144 @@ that exports the graph, as a gate that must pass before any C++ is written.
 project that built a model-backed OFX generator; the templates here run L0-L6
 and do not carry a sampler, so no part of this section is a measurement of this
 repository.
+
+---
+
+## 18. The Vulkan SDK: why the suite needs `VULKAN_SDK`, and how to remake it
+
+`.validation/` is scratch, and `.gitignore:41` ignores it. A fresh clone therefore
+has no Vulkan SDK, and `./run-tests.sh` reads exactly one condition to decide
+whether `templates/minimal-vulkan-ofx` is built at all: `VULKAN_SDK` or
+`VULKAN_INCLUDE_DIR` is set, or `OFXPLUGIN_VULKAN=OFF` asks for the CPU-only path
+(`plan_vulkan()` in `run-tests.sh`). With none of the three it does not configure
+that template: the run prints `[vulkan] no VULKAN_SDK or VULKAN_INCLUDE_DIR`, the
+summary's first line counts "the Vulkan template was not built" among its holes,
+and a `NOT VERIFIED: templates/minimal-vulkan-ofx` block says the counts above do
+not cover it. Nothing fails. A template is simply unbuilt, and a green run that
+leaves it that way says less than it looks like it says.
+
+What the SDK supplies at configure time, and what the build must not need:
+
+| Supplied by the SDK | Why the build needs it |
+|---|---|
+| `Include/vulkan/vulkan.h`, and `Include/vk_video/`, which `vulkan_core.h` includes from line 9621 | the structs and the `PFN_` types `src/VulkanGain.cpp` compiles against |
+| `Bin/glslc` or `Bin/glslang` | `shaders/gain.comp` is compiled to SPIR-V during the build, and `cmake/spv-header.cmake` embeds the bytes |
+
+| Deliberately not needed | Why |
+|---|---|
+| `vulkan-1.lib` | every entry point is resolved with `LoadLibraryW(L"vulkan-1.dll")` and `vkGetInstanceProcAddr`, so the artifact step asserts the import library is absent |
+| the loader, the validation layers, `VK_LAYER_PATH` | the loader belongs to the driver; the layers only change what the device suite can report |
+| a device | the path policy test and the contract suite run on any machine; only the device suite needs a driver, and without one it reports NOT VERIFIED rather than passing |
+| the compiler at run time | the SPIR-V is inside the `.ofx`; no `.spv` ships and the compiler never does |
+
+One variable is enough because both build scripts read the SDK's own layout:
+`Include/` or `include/`, then `Bin/` for the shader compiler.
+`VULKAN_INCLUDE_DIR` and `VULKAN_SHADER_COMPILER` override one input at a time,
+which is what the scripts fall back to when the folder is not SDK-shaped.
+
+### 18.1 Remake the folder from two downloads
+
+No LunarG install is needed: the two pieces the build reads are a tagged set of
+headers and one release zip. Measured 2026-12-12
+([`rebuild.log`](../evidence/2026-12-12-vulkan-sdk/rebuild.log)):
+
+```bash
+sdk=.validation/vulkan-sdk
+curl -LSo /tmp/vh.zip https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v1.4.371.zip
+curl -LSo /tmp/glslang.zip https://github.com/KhronosGroup/glslang/releases/download/16.7.0/glslang-16.7.0-windows-x86_64-release.zip
+unzip -q /tmp/vh.zip -d /tmp/vh
+unzip -q /tmp/glslang.zip -d /tmp/glslang
+mkdir -p "$sdk/Include" "$sdk/Bin"
+cp -r /tmp/vh/Vulkan-Headers-1.4.371/include/vulkan \
+      /tmp/vh/Vulkan-Headers-1.4.371/include/vk_video "$sdk/Include/"
+cp /tmp/glslang/bin/glslang.exe "$sdk/Bin/"
+```
+
+Four checks, each with the value measured here, so a rebuilt folder is compared
+rather than trusted:
+
+| Check | Value |
+|---|---|
+| `sha256sum /tmp/vh.zip` | `791a7d846705dd8e910882e9e31362eb467cb6eabe0fb0df08bf9b2ab1ba72fd` |
+| `sha256sum /tmp/glslang.zip` | `33ac52645145fe2f31f4d7bd451d9b5b8843a38d43efb8945aab49cc9fe28ae1`, the hash Scoop's manifest pins for the same asset |
+| `grep VK_HEADER_VERSION "$sdk/Include/vulkan/vulkan_core.h"` | `#define VK_HEADER_VERSION 371` (headers 1.4.371) |
+| `"$sdk/Bin/glslang.exe" --version` | `Glslang Version: 11:16.7.0` |
+| `du -sh "$sdk"` | `28M` in 51 files, out of archives of 3.4 MB and 12.7 MB |
+
+The folder is flat on purpose: `Include/vulkan`, `Include/vk_video`, `Bin/glslang.exe`.
+Anything else in the two archives is not copied, and nothing here is committed.
+
+On Linux the same two inputs are packages, and `linux.yml`'s `vulkan` job is the
+worked example: `libvulkan-dev` for the headers, `glslc` for the compiler,
+`mesa-vulkan-drivers` for lavapipe and `vulkan-validationlayers` for the layers.
+There the compiler is found on `PATH`, so `VULKAN_SDK` alone is enough.
+
+### 18.2 Run the suite against it
+
+```bash
+VULKAN_SDK="$PWD/.validation/vulkan-sdk" ./run-tests.sh
+# no device on the machine: build and test the CPU path, and say so
+VULKAN_SDK="$PWD/.validation/vulkan-sdk" OFXPLUGIN_VULKAN=OFF ./run-tests.sh
+```
+
+On Windows the same variable reaches `build.bat`, which looks for `Include\` and
+then `include\`, and for `Bin\glslc.exe` and then `glslang.exe` on `PATH`. The
+capitalised folder names of a LunarG-shaped SDK and the lower-case ones of the
+suite both work; that is why the folder above keeps the capital letters.
+
+### 18.3 The two ways this folder failed, measured
+
+1. **`glslang` and no `glslc`.** The compiler search listed
+   `${VULKAN_SDK}/bin/glslc` and `${VULKAN_SDK}/Bin/glslc.exe` only, so a folder
+   built from glslang's release zip printed `shader compiler <not found>`. CMake
+   then found `$VULKAN_SDK/Bin/glslang.exe` through its own `HINTS`, which made a
+   correct build look like a broken search. Both `glslang` spellings are now
+   candidates in `build.sh`, before the `PATH` ones.
+2. **An extensionless `PATH` entry.** With the folder's `Bin` on `PATH` and
+   `VULKAN_SHADER_COMPILER` unset, `command -v glslang` answered
+   `.../Bin/glslang` with no `.exe`, `build.sh` passed that path, and CMake's
+   `EXISTS` refused it: `OFXPLUGIN_VULKAN=ON but the toolchain is incomplete: no
+   shader compiler`. The shell cannot see the difference either - `[[ -e
+   .../Bin/glslang ]]` is true through the Windows layer - so `build.sh` now puts
+   the extension back by name on MINGW, MSYS and CYGWIN. With that fix, and
+   `VULKAN_SDK` the only variable set, the same configure built
+   `VulkanGain.ofx.bundle/Contents/Win64/VulkanGain.ofx` from the rebuilt folder
+   ([`rebuild.log`](../evidence/2026-12-12-vulkan-sdk/rebuild.log)).
+
+On Windows, `build.sh`'s last step still needs `nm` or `readelf` to read the
+artifact, and Git Bash has neither: that step ends `FAIL: artifact verification
+needs nm/readelf`, which is the reason the Windows route is
+`test/run-tests.bat`. It is not a property of the SDK.
+
+---
+
+## 19. Harness traps: the four that grade the harness, not the plug-in
+
+A contract harness can be wrong in ways that look like a plug-in defect. Four
+seen in this tree or in a project that used it; each one is a page of debugging
+and one line to avoid.
+
+**A parameter is set by value, never through a pointer.** OFX's parameter suite
+passes `double`, `int` and `const char*` as varargs (`paramSetValue(p, 1.0)`),
+and `testkit/fake_host.cpp` reads them that way; a harness built on pointers
+crashes the first time a plug-in writes a parameter.
+
+**A write reaches `changedParam` only through the host.** Setting a value and
+rendering is not the same event as a host reporting the change, and a visibility
+refresh runs in the notification, nowhere else. This harness sends
+`kOfxActionInstanceChanged` from `FakeHost::setParam` (`fake_host.cpp:3093`), so
+a scenario gets it for free; a hand-written host that sets the value alone
+renders a plug-in that never saw the change.
+
+**`kOfxActionDescribe` may answer `kOfxStatReplyDefault`.** The Support library
+leaves an overlay's describe status unset, so the contract accepts OK or
+ReplyDefault and still stops on a failing status. Requiring OK refuses a
+conforming plug-in for its honesty - and the strict-host run, which expects
+`kOfxStatErrMissingHostFeature` from a plug-in without a guard, is unaffected.
+
+**A build and a running harness cannot overlap.** A second `cmake --build`
+started while the contract ran could not remove the bundle directory; the harness
+then read `model file not found` and every later check failed for a reason that
+did not exist. One build at a time, and a caught failure means re-running the
+gate, not reading the failure **[B]**
+([`SKILL_FEEDBACK.md`](../evidence/2026-12-13-feedback/SKILL_FEEDBACK.md) §4).

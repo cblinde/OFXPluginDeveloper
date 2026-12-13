@@ -49,7 +49,11 @@ which is what Resolve 21.2.0.5 answers `kOfxImageEffectPropCPURenderSupported`.
 The run prints each name it will refuse before the plug-in loads, so a typo is a
 loud no-op rather than a green run that proves nothing, and the reference
 template's suite passes it once to execute the guard around the capability
-writes (`../references/testing-layers.md` §5).
+writes (`../references/testing-layers.md` §5). `--spatial-aware` is the other
+side of the same declaration: the plug-in is a neighbourhood effect, so
+`kOfxImageEffectPropNoSpatialAwareness` is expected unset (or `"false"`) and the
+thumbnail-render comparison is skipped by name, because that hint asks a spatial
+effect to leave its neighbourhood out (`../references/roi-tiling-and-render-hints.md` §2).
 
 ## 2. Two-tier host verification
 

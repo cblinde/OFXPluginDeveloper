@@ -103,6 +103,33 @@ stateless kernel. Claiming `FullySafe` without auditing shared allocations is a
 race inside the host process — it will not be caught by sanitizers you cannot
 run on the host.
 
+**What the promise costs once the instance holds an engine.** A gain is
+stateless and `eRenderInstanceSafe` is nearly free for it. A plug-in whose
+instance holds a model, a session, a prompt and a last product is a different
+claim, and the honest declaration is the one a review of its own members can
+support. Before declaring it, answer these seven:
+
+1. Is there **one lock around the load**, so two render threads cannot open two
+   graphs for one instance?
+2. Does every **small mutable member a query reads** have a lock or an atomic -
+   the loaded flag, the model name, the error text?
+3. Is a **timestamp** an atomic count, not a `time_point` written by one thread
+   and read by another?
+4. Is the **last product** behind a mutex or an atomic `shared_ptr`?
+5. Is the **process-wide runtime slot** - the one shared by two engines - behind
+   one lock, since two instances can load at the same time?
+6. Is the **describe guard** atomic? A `static bool` set from two threads is a
+   data race even though its value never matters.
+7. Does **unload clear everything that belonged to the model** - the stamp, the
+   writer table, the path table and the metadata? A `stamp()` that promises
+   "empty before load" and keeps answering with the previous model's
+   fingerprint after an unload is a bug the picture never shows.
+
+None of these produces a wrong frame; each produces a crash on a machine that is
+not yours. A mutex around the load itself is nearly free: one project measured
+930 ms per page before and after adding it **[B]**
+([`SKILL_FEEDBACK.md`](../evidence/2026-12-13-feedback/skill-feedback-2026-12-13.txt) §2).
+
 The claim is now exercised, not assumed: `testkit/` holds several live instances
 with separate parameter values and renders one frame per instance from one thread
 per instance, repeating the comparison for a `FullySafe` plug-in on a single

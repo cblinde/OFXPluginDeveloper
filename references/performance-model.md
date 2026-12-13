@@ -278,6 +278,15 @@ The rule is a cache with a key, and the key is the whole design:
   reads. A timer cannot tell a cache hit from a fast rebuild, and a check that
   only renders once cannot tell a cache from no cache at all.
 
+The counting check has four renders, and the third one is the one that finds a
+key which holds the control but rounds it: set the control so the first frame
+must build (`builds=1`, hit 0), change that one control and render (`builds=2`,
+a different output), render again (`builds=2`, the same bytes), and put the
+control back (`builds=3`, the first bytes again). A key that stores milli-units
+and a wobble of 0.0004 must not be a new product; a key that ignores the control
+turns the second render into a hit and fails the second step. Assert the build
+count and the bytes, never the clock.
+
 **[I]** The rule follows from the render contract — a host may call `render`
 again for the same time at any point — rather than from a measurement in this
 repository; the templates rebuild their (empty) per-frame setup and none of them

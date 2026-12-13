@@ -196,6 +196,9 @@ struct Spec {
   // capability write actually runs. A plug-in without the guard fails describe
   // here; with it, every check still has to pass.
   std::vector<std::string> rejectedProperties;
+  // --spatial-aware: the plug-in is a neighbourhood effect, so its descriptor
+  // leaves kOfxImageEffectPropNoSpatialAwareness unset (or says "false").
+  bool spatialAware = false;
   int apiVersion = 1;
   int versionMajor = 1;
   int versionMinor = 0;
@@ -1973,9 +1976,12 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     }
     const bool noSpatialRefused = refused(kOfxImageEffectPropNoSpatialAwareness);
     const std::string noSpatial = host.descriptorString(kOfxImageEffectPropNoSpatialAwareness);
+    // A spatial effect leaves the property unset, or answers "false"
+    // (references/roi-tiling-and-render-hints.md section 2).
+    const bool declaresNoSpatial = spec.spatialAware ? noSpatial != "true" : noSpatial == "true";
     if (!check(noSpatialRefused ? "descriptor: NoSpatialAwareness refused by this host, the plug-in still described"
                                 : "descriptor declares NoSpatialAwareness",
-               noSpatialRefused ? noSpatial != "false" : noSpatial == "true",
+               noSpatialRefused ? noSpatial != "false" : declaresNoSpatial,
                "\"" + noSpatial + "\"")) {
       return failCycle(host);
     }
@@ -1988,10 +1994,14 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     }
     const std::vector<float> thumbnailPixels = host.destination();
     const bool sameSize = thumbnailPixels.size() == plainPixels.size();
-    if (!check("thumbnail render produces the same frame as a full render",
-               sameSize && std::equal(plainPixels.begin(), plainPixels.end(), thumbnailPixels.begin()),
-               sameSize ? "the destination changed when the host asked for a thumbnail"
-                        : "the destination changed size")) {
+    // The hint asks a spatial effect to leave its neighbourhood out, so a
+    // different frame is the answer, not a defect.
+    if (spec.spatialAware) {
+      skip("thumbnail render produces the same frame as a full render (NOT RUN: --spatial-aware)");
+    } else if (!check("thumbnail render produces the same frame as a full render",
+                      sameSize && std::equal(plainPixels.begin(), plainPixels.end(), thumbnailPixels.begin()),
+                      sameSize ? "the destination changed when the host asked for a thumbnail"
+                               : "the destination changed size")) {
       return failCycle(host);
     }
   }
@@ -2880,6 +2890,8 @@ int main(int argc, char** argv) {
                  "       [--concurrency-param name] [--concurrency-threads N]\n"
                  "       [--host-profile nuke|resolve|natron] (tiles + multi-resolution;\n"
                  "        neither; or tiles as a background renderer)\n"
+                 "       [--spatial-aware] (a neighbourhood effect: NoSpatialAwareness\n"
+                 "        unset or \"false\")\n"
                  "       [--reject-property NAME]... (this host answers a write of that\n"
                  "        property with kOfxStatErrUnknown, the way Resolve 21.2.0.5\n"
                  "        answers kOfxImageEffectPropCPURenderSupported; both the kOfx\n"
@@ -2918,6 +2930,8 @@ int main(int argc, char** argv) {
       spec.context = next("--context");
     } else if (a == "--reject-property") {
       spec.rejectedProperties.push_back(next("--reject-property"));
+    } else if (a == "--spatial-aware") {
+      spec.spatialAware = true;
     } else if (a == "--host-profile") {
       const std::string v = next("--host-profile");
       if (v == "nuke" || v == "tiles") {

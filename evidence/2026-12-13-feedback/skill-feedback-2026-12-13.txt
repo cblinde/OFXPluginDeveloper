@@ -1,0 +1,221 @@
+# Skill feedback - `cblinde/OFXPluginDeveloper`
+
+Written after using the skill to build and review **PenGPT**, an OpenFX plug-in for
+DaVinci Resolve Studio on Windows that writes handwriting and sketches with two
+generated ONNX models, CPU only.
+
+Evidence below comes from this one project. The numbers are from its build log on
+2026-12-13: `build.bat` **815 PASS, 0 FAIL, 0 `warning C`** - 519 checks through the
+handwriting node, 105 through the sketch node, 191 in the console suites. A
+read-only review of the whole tree found 39 defects; 35 were real and are fixed.
+
+---
+
+## 1. Verdict
+
+The rules that decided whether the plug-in works at all were correct, and they were
+the ones this project could not have guessed:
+
+- the bundle layout and the two exported symbols,
+- one private ONNX Runtime DLL, loaded by full path, never by base name,
+- the log file, the model stamp and the page cache as separate things,
+- "never write a parameter from a render callback".
+
+The gaps are in **the last mile of a still-image generator**: a host that renders on
+several threads, a parameter that must stay out of the cache key until it is
+visible, and a test harness that has to pass for the right reason.
+
+Four additions would pay for themselves at once:
+
+1. a **threading checklist for `eRenderInstanceSafe`** (§2),
+2. a **cache-key review checklist**, including "a new control that changes the ink
+   is a page-format bump" (§3),
+3. the **harness traps** that cost the most time here (§4),
+4. a **preset round-trip rule**: any parameter that reaches the engine must appear
+   in the preset file and in a save/load check (§5).
+
+---
+
+## 2. The gap that matters most: a generator that renders on several threads
+
+`SKILL.md` and the templates say `eRenderInstanceSafe` is allowed for a plug-in that
+is thread-safe, and that is right. What is missing is what "thread-safe" costs for a
+plug-in whose instance holds an engine, a session, a prompt and a last page.
+
+The review found six unsynchronized members in one instance: the loaded model name
+(written by the load and cleared by a parameter change), a
+`steady_clock::time_point` written by the host thread and read by a render, a
+`shared_ptr` page written on render threads, a `static bool` describe guard, and the
+process-wide runtime slot shared by the handwriting and the sketch engine. Each one
+is a data race, and none of them shows up as a wrong picture - they show up as a
+crash on a machine that is not yours.
+
+What the skill should carry, as a list to tick before declaring the promise:
+
+- one lock for the load (`ensureEngine`): two render threads must not open two
+  graphs;
+- one lock for every small mutable member that a query reads: loaded flag, model
+  name, error text;
+- an atomic count of the steady clock for a timestamp, not a `time_point`;
+- a mutex around the last page, or an atomic `shared_ptr`;
+- one lock around the process-wide runtime slot, because two engine instances can
+  load at the same time;
+- an atomic describe guard;
+- "unload clears everything that belongs to the model": the stamp, the writer
+  table, the path table and the metadata. This project's `weightsStamp()` promised
+  "empty before load" and kept answering with the previous model's fingerprint
+  after an unload.
+
+Measured here: a mutex around `load()` did not move the page cost (930 ms before
+and after), so the honesty of the promise is nearly free.
+
+---
+
+## 3. Cache key: a control is not in the key until it changes the ink
+
+The project had a good rule - the key holds every input that changes the ink, and a
+change to the key bumps the page-file version. What the skill does not say is how
+to **prove** a new control is in the key.
+
+The proof that worked here, and that belongs in `references/testing`:
+
+- a harness scenario that sets the node's own prompt first, so the first frame must
+  generate: `miss=1 hit=0`;
+- change the one control, render: `miss=1 hit=0` and a different page hash;
+- render again: `hit=1`, same hash;
+- put the control back: `hit=1` and the first hash again.
+
+The last line is the one that catches a key that holds the control but rounds it -
+this project stores milli-units, and a wobble of 0.0004 must not be a new page.
+
+Two defects fit on the same page and the skill should name them:
+
+- a cache whose **replacement** path did not evict: a regenerated page larger than
+  the old one left the byte budget exceeded until the next new key;
+- a page store that wrote `ys[i]` while counting `xs.size()`: any `StrokeSet` with
+  unequal vectors was read past its end.
+
+---
+
+## 4. Test-host fidelity: four traps that each cost a build
+
+The repository's `testkit/` idea is right and the skill should keep it. These are
+the traps this project hit while building its own harness.
+
+1. **The OFX parameter suite passes values by value.** `paramSetValue(p, 1.0)` and
+   `(p, 1)`, not pointers. A harness that reads an address crashes the first time
+   the plug-in writes a parameter. Correct the emulation, not the plug-in.
+2. **A parameter write reaches `changedParam` only through the host.** Setting a
+   value and rendering is not the same as the host reporting a change. The harness
+   needs `notifyInstanceChanged(name)`; a visibility refresh happens there and
+   nowhere else. One new check failed until the scenario learned this.
+3. **An overlay's `kOfxActionDescribe` may answer `kOfxStatReplyDefault`.** The
+   support library assigns no status there, so a harness that requires
+   `kOfxStatOK` refuses a correct plug-in.
+4. **`_putenv_s` in the harness does not reach the module.** It is a DLL with its
+   own static CRT. Set the variable with `SetEnvironmentVariableA` and read it with
+   `GetEnvironmentVariableA`, or the plug-in silently sees nothing.
+
+And one that is a build rule, not a host rule: **a bundle packaging step and a
+running harness cannot overlap.** Here a second `cmake --build` started while
+`host_render` was running; the packaging step could not remove the bundle directory,
+the running harness then saw `model file not found`, and 47 checks failed for a
+reason that does not exist. Say plainly: one build at a time, and a caught failure
+means re-run the gate, not read the failure.
+
+---
+
+## 5. Presets: the round trip is a check, not a feature
+
+"A host has no preset browser for generators" is a good reason to write a
+`name=value` file. The rule the skill should add:
+
+- every parameter that reaches the engine appears in the preset table, with its
+  kind;
+- a choice is written as its **option text** (a hand id survives a menu that
+  grows), not its index;
+- **only the name is trimmed**, never the value: a prompt that ends in spaces must
+  round-trip. This project trimmed the whole line and lost them;
+- an integer outside `int` is skipped and counted, not wrapped;
+- the harness check sets the values, saves, changes them, loads, asserts every one
+  of them - including a control the node only **shows** after another is set (Blend
+  mix is hidden while Blend hand is None), because the load path must refresh that
+  visibility too.
+
+Here that check now covers three controls the later features added
+(`writer_b`, `writer_mix`, `line_wobble`) and it is the only place that proves the
+file carries them.
+
+---
+
+## 6. Small things that belong in the checklists
+
+- **`GetTempPathW` counts its terminating null.** `std::wstring(tmp, n)` puts a NUL
+  inside the path; the name cuts back to the bare folder and every `fopen` fails,
+  so the plug-in's whole log is empty and nothing says so. Use `n - 1`, and open
+  with `_wfopen_s` so a non-ASCII temp path still works.
+- **Metadata integers need upper bounds, not only `> 0`.** A corrupted graph with
+  `n_head > n_embd` makes `hd == 0`, and the decode then divides by zero - an SEH
+  crash, not an exception. Reject `n_embd % n_head != 0` at load.
+- **A `max_words` of 0 must not reach a `resize`.** Clamp in the engine; do not
+  trust the parameter UI.
+- **A hidden counter that drives re-renders must wrap.** A tick with range
+  `0..1000000` that stops changing stops the host rendering; wrap it, skip 0.
+- **A worker thread body needs `try/catch`.** An exception leaving a thread
+  function calls `std::terminate` and takes the host with it.
+- **A missing name file degrades a menu silently.** If `writers.txt` cannot be
+  read, the menu keeps one entry while a saved project still stores a menu index.
+  Say it in the Status field at creation.
+- **A non-finite transform or point is not "undefined but harmless".** Check
+  `std::isfinite` on the layout scale and offsets, and skip a stroke with a NaN
+  point; otherwise every box bound is an implementation-defined integer.
+- **Log the render window against the source bounds.** Copying the window assumes
+  it lies inside the source image; a host whose source bounds are smaller is
+  legal, and the copy reads past the buffer.
+
+---
+
+## 7. Parity with a reference implementation is the best gate here
+
+Keeping a Python reference of the model and comparing token by token found a real
+defect: the harness truncated the prompt by `text_end` where `pen.py` truncates by
+`bool(hint)`, so a long prompt would compare two different contexts. The gate passed
+because no case was long enough - so the fix came with a rule the skill should
+state: **one context builder, shared by the reference and the gate, and at least one
+case long enough to hit every truncation and padding path.**
+
+The other half of that idea is worth copying: when a graph grows an input (here a
+second writer and its mix), pin the new input in the parity cases at 0, 0.5 and 1,
+and print the call count, so a silent skip is visible.
+
+---
+
+## 8. What to keep
+
+- The bundle layout, the export list, and "the build inspects the artifact it
+  produced". A wiped bundle was caught by the harness, not by the build.
+- "The exact file list" check. It is cheap, and it caught nothing here - which is
+  the point.
+- The provider label, and the rule to decide the provider with a measurement. This
+  project measured 0.4 s on CPU against 3.0 s on an RTX 3060 for a 6M model, and
+  the provider DLL was 712 MB of a 1.5 GB bundle, so CPU only is a decision with
+  numbers behind it, not an omission.
+- The docs set (architecture, parameters, code map, testing, backlog) and a link
+  check in the build. Two doc numbers went stale in one session; the check found
+  the links, the review found the numbers.
+- "Say what was not verified." Here: the panel inside Resolve was never looked at,
+  and the report says so.
+
+---
+
+## 9. Suggested edits, by file
+
+- `SKILL.md` §1: add the threading checklist of §2 as a ground rule with a
+  one-line test ("does a query read it? then it needs a lock or it is atomic").
+- `references/testing` (or the testing layer): add §3's miss/hit/miss/hit proof as
+  the required shape of a cache-key test, and §4's four harness traps.
+- `references/checklists`: add §6 as a pre-ship list; each line is one failure.
+- `SKILL.md` §3 routing table: a row for "a generator that holds a model and a
+  page" pointing at the threading and cache pages.
+- `templates/onnx-inference-ofx`: the preset round trip of §5 is not in the
+  template; a plug-in with ten parameters needs it more than a gain needs two.

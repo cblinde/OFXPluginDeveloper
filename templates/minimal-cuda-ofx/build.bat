@@ -38,6 +38,11 @@ rem compile check in the repository's run-tests.sh uses it so a CPU_ONLY=1
 rem configure cannot flip the cache of the CUDA build beside it.
 if defined OFXPLUGIN_BUILD_DIR (set "BUILD_DIR=%OFXPLUGIN_BUILD_DIR%") else (set "BUILD_DIR=%HERE%build")
 if "%~1"=="" (set "CONFIG=Release") else (set "CONFIG=%~1")
+if /I not "%CONFIG%"=="Release" if /I not "%CONFIG%"=="Debug" if /I not "%CONFIG%"=="RelWithDebInfo" if /I not "%CONFIG%"=="MinSizeRel" (
+  echo error: unknown configuration "%CONFIG%"
+  echo        use Release, Debug, RelWithDebInfo or MinSizeRel
+  exit /b 2
+)
 
 rem ---- CUDA discovery -------------------------------------------------------
 set "CUDA_FOUND="
