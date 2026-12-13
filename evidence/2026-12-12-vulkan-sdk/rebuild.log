@@ -1,0 +1,83 @@
+== Vulkan stand-in SDK: rebuilt from two downloads, and the build.sh failure it found (2026-12-12, Windows) ==
+# Machine: Windows, MSVC 14.50 through the VS 18 build tools, NVIDIA RTX 3060 with
+# a Vulkan driver, Git Bash. No LunarG Vulkan SDK is installed. .validation/ is
+# gitignored (.gitignore:41), so a fresh clone has no VULKAN_SDK at all and
+# ./run-tests.sh reports templates/minimal-vulkan-ofx as NOT RUN.
+#
+# Everything below happened in the system temp folder: the folder was rebuilt
+# from scratch there, and the template was built from a copy, so nothing in the
+# repository's .validation/ or templates/*/build was written.
+
+$ curl -LSo vh.zip https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v1.4.371.zip
+$ curl -LSo glslang.zip https://github.com/KhronosGroup/glslang/releases/download/16.7.0/glslang-16.7.0-windows-x86_64-release.zip
+$ sha256sum vh.zip glslang.zip
+791a7d846705dd8e910882e9e31362eb467cb6eabe0fb0df08bf9b2ab1ba72fd *vh.zip
+33ac52645145fe2f31f4d7bd451d9b5b8843a38d43efb8945aab49cc9fe28ae1 *glslang.zip
+# the second hash is the one Scoop's manifest pins for the same asset
+
+$ unzip -q vh.zip; unzip -q glslang.zip -d glslang
+$ mkdir -p sdk/Include sdk/Bin
+$ cp -r Vulkan-Headers-1.4.371/include/vulkan Vulkan-Headers-1.4.371/include/vk_video sdk/Include/
+$ cp glslang/bin/glslang.exe sdk/Bin/
+$ sdk/Bin/glslang.exe --version | head -2
+Glslang Version: 11:16.7.0
+ESSL Version: OpenGL ES GLSL 3.20 glslang Khronos. 16.7.0
+$ grep -m1 VK_HEADER_VERSION sdk/Include/vulkan/vulkan_core.h
+#define VK_HEADER_VERSION 371
+$ du -sh sdk; find sdk -type f | wc -l
+28M     sdk
+51
+
+--- failure 1: an extensionless PATH entry, before the fix ---
+# The old SDK Bin was on PATH, so build.sh took its `command -v glslang` answer
+# and passed it to CMake, which refuses a path with no .exe. The candidate list
+# held glslc under VULKAN_SDK and nothing else, so this PATH hit was the only one.
+
+$ VULKAN_SDK=<temp>/sdk OFX_SOURCE_DIR=<repo>/.ofx-ref bash build.sh Release
+      vulkan: headers <temp>/sdk/include, shader compiler <repo>/.validation/vulkan-sdk/Bin/glslang
+CMake Error at CMakeLists.txt:277 (message):
+  OFXPLUGIN_VULKAN=ON but the toolchain is incomplete: no shader compiler
+  (set VULKAN_SHADER_COMPILER).
+
+--- failure 2: glslang added to the candidates, still with no .exe ---
+# `[[ -e .../sdk/bin/glslang ]]` is true through the Windows layer, so the
+# existence test kept the extensionless path and the error stayed the same.
+
+$ VULKAN_SDK=<temp>/sdk OFX_SOURCE_DIR=<repo>/.ofx-ref bash build.sh Release
+      vulkan: headers <temp>/sdk/include, shader compiler <temp>/sdk/bin/glslang
+CMake Error at CMakeLists.txt:277 (message):
+  OFXPLUGIN_VULKAN=ON but the toolchain is incomplete: no shader compiler
+  (set VULKAN_SHADER_COMPILER).
+
+--- after the fix in templates/minimal-vulkan-ofx/build.sh ---
+# One candidate list: glslc and glslang under VULKAN_SDK in both spellings of the
+# folder, then PATH. On MINGW/MSYS/CYGWIN a candidate with no suffix gets its
+# .exe back, because the shell cannot tell the two apart.
+
+$ VULKAN_SDK=<temp>/sdk OFX_SOURCE_DIR=<repo>/.ofx-ref bash build.sh Release
+      vulkan: headers <temp>/sdk/include, shader compiler <temp>/sdk/bin/glslang.exe
+[3/4] compiling
+  Compiling shaders/gain.comp to SPIR-V and embedding it
+  VulkanGain.vcxproj -> ...\build\bundle\VulkanGain.ofx.bundle\Contents\Win64\VulkanGain.ofx
+[4/4] verifying .../VulkanGain.ofx.bundle/Contents/Win64/VulkanGain.ofx
+...: PE32+ executable for MS Windows 6.00 (DLL), x86-64, 9 sections
+FAIL: artifact verification needs nm/readelf, or dumpbin through testkit/check-ofx-artifact.bat on Windows
+# configure, the shader compile, the link and the bundle all succeeded. The last
+# step is the Windows artifact reader, and on Windows that is the .bat route.
+
+$ VULKAN_SDK=<temp>/sdk VULKAN_SHADER_COMPILER=<temp>/sdk/Bin/glslang.exe \
+  OFX_SOURCE_DIR=<repo>/.ofx-ref cmd //c "test\run-tests.bat Release"
+== [1/6] build (Release) ==
+      vulkan: headers "<temp>/sdk\Include", shader compiler "<temp>/sdk/Bin/glslang.exe"
+-- OpenFX SDK: ab779510b265 from '<repo>/.ofx-ref'
+-- Vulkan     : <temp>/sdk/Include, shader compiler <temp>/sdk/Bin/glslang.exe
+-- Bundle     : ...\build\bundle\VulkanGain.ofx.bundle
+  Compiling shaders/gain.comp to SPIR-V and embedding it
+  VulkanGain.vcxproj -> ...\Contents\Win64\VulkanGain.ofx
+  no CUDA dependency: the Vulkan loader is opened at run time.
+Das System kann den angegebenen Pfad nicht finden.
+BUILD FAILED
+# The runner stopped at its artifact step. That tree carried only templates/,
+# cmake/ and testkit/ from this repository, so the dumpbin checker it calls was
+# not reachable from it. The SDK side of the build had already passed, which is
+# what this log covers; the contract suite and the device suite were not run.

@@ -1,0 +1,49 @@
+{
+  "started": "2026-12-06T10:11:11+00:00",
+  "mode": "run",
+  "steps": [
+    {
+      "name": "validate",
+      "status": "pass",
+      "detail": "1 .ofx, decoders ['ffmpeg']",
+      "seconds": 0.03
+    },
+    {
+      "name": "install",
+      "status": "pass",
+      "detail": "C:\\Program Files\\Common Files\\OFX\\Plugins\\MinimalCudaGain.ofx.bundle",
+      "seconds": 0.0
+    },
+    {
+      "name": "launch",
+      "status": "pass",
+      "detail": "pid 25960"
+    },
+    {
+      "name": "error",
+      "status": "fail",
+      "detail": "RuntimeError: the host exited (code 0) and nothing answered the scripting API; last error: None"
+    },
+    {
+      "name": "quit",
+      "status": "pass",
+      "detail": "API quit, then the recorded PID",
+      "seconds": 0.0
+    }
+  ],
+  "facts": {
+    "ofx": [
+      "templates\\minimal-cuda-ofx\\build\\bundle\\MinimalCudaGain.ofx.bundle\\Contents\\Win64\\MinimalCudaGain.ofx"
+    ],
+    "source": "build\\resolve\\source.png",
+    "effect": "Minimal CUDA Gain",
+    "upstream_effect": null,
+    "decoders": [
+      "ffmpeg"
+    ],
+    "ofx_dir": "C:\\Program Files\\Common Files\\OFX\\Plugins",
+    "reference": "build\\resolve\\source.png",
+    "resolve": "E:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\Resolve.exe"
+  },
+  "result": "fail"
+}

@@ -1,0 +1,110 @@
+# External feedback, two reviews, consolidated 2026-12-10.
+
+Two projects used this skill end to end and wrote their findings down:
+
+  evidence/2026-12-10-feedback/SKILL_FEEDBACK.md
+      PenGPT.ofx - an OpenFX generator on ONNX Runtime, Windows, 2026-12-06
+      to 2026-12-10. Gaps G1-G7, eight proposed sections, a verification
+      matrix, and a third pass whose user-data feature was later removed.
+
+  evidence/2026-12-10-feedback/skill-feedback-wordmosaic.md
+      WordMosaic - a generator built from templates/minimal-ofx, 2026-12-10.
+      Eleven items in the order they cost time.
+
+Both are kept verbatim. This log is what happened to each item; a claim about
+*this* tree was checked before it was written, not taken from the review.
+
+# What is new in the tree in this pass
+
+1. references/generators.md - the generator document the reviews asked for,
+   seven sections: the four differences from a filter; the output, optional
+   source and mask clip; the region of definition from the project; the row
+   mapping; how to run the template's ladder; the three subjects a composed
+   frame meets first; and what has actually run.
+
+2. templates/minimal-generator-ofx/ - a working generator scaffold
+   (SolidGradient): generator context, optional source clip, RoD from
+   getProjectSize() with two canvas parameters, top-down composition with the
+   y2-1-r blit, and test/run-tests.{sh,bat} with a committed golden gradient.
+   Verified on Windows 2026-12-10: build + artifact check exit 0, 88 contract
+   checks in two image layouts with 0 failed, and both controls refused (the
+   upside-down golden fails at pixel 0,0; a top-origin host fails the same
+   comparison). The Linux script has never been run.
+
+3. SKILL.md - ground rule 13 (row 0 of your own buffer is the top) and rule 14
+   (a seed is not reproducible across compilers); a routing row and a scaffold
+   row for the generator; the generator context in Phase 0; "OFX has no file
+   parameter" and setFilePathExists in Phase 3; the three build-script rules in
+   Phase 6; and section 4 is now conditional on the project being a repository.
+
+4. references/onnx-and-tensorrt.md section 9 - building an ONNX graph from NumPy
+   weights: split the graph where the cache is, the transposed value path, the
+   initializer and dim_param discipline, metadata_props, int8 via
+   DequantizeLinear, per-layer bisection, and the parity gate before any C++.
+
+5. references/testing-layers.md section 17 - the three-layer model-backed
+   pyramid: graph parity, a committed driver golden (exact counts, ~1% length),
+   and a per-depth raster self-test, with the repeated-word bug as the reason the
+   middle layer exists.
+
+6. references/pixel-formats-and-pitch.md section 3 - the four write paths
+   (float, half, byte, short) with a round-to-nearest-even binary16 conversion,
+   and the rule that the depth is read per render, not assumed.
+
+7. references/performance-model.md section 2.8 - the cache key for a computed
+   per-frame product, and a build-count assertion instead of a timing one.
+
+8. references/packaging-and-install.md section 2 - finding a bundled file at run
+   time by the module's own address (GetModuleHandleExW/GetModuleFileNameW,
+   dladdr), and the order of lookups when kOfxPluginPropFilePath is unset.
+
+9. references/cmake-and-linking.md section 6 - the MSVC and agent-shell traps
+   (the far macro, Ort::Value's missing default constructor, Ort::Session::Run's
+   argument order, error 87 on a relative LoadLibraryExW, dumpbin absent) and
+   the three build-script rules.
+
+# Items the tree already covered, and where
+
+  WordMosaic 2  the contract harness *does* drive a generator. No code change
+                was needed: Support maps the context string, and the harness
+                accepts --context. What was missing is the constant's spelling -
+                "--context OfxImageEffectContextGenerator", not "generator",
+                which fails at DescribeInContext with kOfxStatFailed before the
+                plug-in runs. testkit/README.md section 3 now says so, and the
+                template's runner passes it.
+  WordMosaic 10 minimal-ofx/build.bat already names the artifact in one variable
+                (PLUGIN_OFX), calls testkit/check-ofx-artifact.bat --strict, and
+                exits 1 on failure; findstr is already the tool, never find.
+  PenGPT G3     the 712 MiB provider and the small-graph reversal are in
+                onnx-and-tensorrt.md section 4 ("the provider belongs in the same
+                bundle", measured) and section 5; the LOAD_LIBRARY_SEARCH error
+                87 is now a row in cmake-and-linking.md section 6.
+  PenGPT G6     host-less artifact checks are testkit/check-ofx-artifact.bat and
+                testkit/verify-bundle.bat, called by every build.bat.
+  PenGPT G7     the tile-window offsets, negative rowBytes and
+                setSupportsTiles(false) are in roi-tiling-and-render-hints.md
+                and pixel-formats-and-pitch.md; the generator-specific half (no
+                source clip, RoD, row order) is generators.md.
+  PenGPT 8.2    eRenderInstanceSafe as a contract, not a permission slip:
+                ofx-lifecycle-and-threads.md and testing-layers.md section 8.
+  PenGPT 8.4    setPersistentMessage as the host-visible channel:
+                debugging-and-symptoms.md section 1.
+  PenGPT 8.6    POST_BUILD refreshes only on relink: packaging-and-install.md
+                section 2, including the copy_if_different target.
+
+# What became a backlog row instead of a change
+
+  134  the third-pass behaviours that no document owns yet: a choice menu cannot
+       grow options after describe (string plus status), a failing render must
+       write no parameter and no pixels, per-user write paths created before use,
+       robocopy /E keeps a file a later build stopped shipping, a reader fuzzed
+       with truncations, a derived cache keyed by pointer identity, and an
+       overlay drag clamped to the descriptor's range.
+  135  the generator template in a real host, and in Linux CI: its ladder ran on
+       Windows only, and no host has rendered it.
+
+# Deliberately not done
+
+- No new gate and no new check-docs rule: the reviews ask for content, and a
+  rule nobody approved is a policy change, not a fix.
+- tests/resolve/poc.py stays as the user left it (modified, unstaged).

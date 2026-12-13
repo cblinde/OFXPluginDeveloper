@@ -1,0 +1,9 @@
+resolve proof of concept (run)
+  validate  pass     1 .ofx, decoders ['ffmpeg']
+  install   pass     C:\Program Files\Common Files\OFX\Plugins\MinimalCudaGain.ofx.bundle
+  launch    pass     pid 25960
+  error     fail     RuntimeError: the host exited (code 0) and nothing answered the scripting API; last error: None
+  quit      pass     API quit, then the recorded PID
+report: Z:\Tools-DEV\OFXPluginDeveloper_Local\tests\resolve\reports\poc-2026-12-06T10-11-11+00-00.json
+report: evidence\2026-12-06-render-log\report.json
+exit=1

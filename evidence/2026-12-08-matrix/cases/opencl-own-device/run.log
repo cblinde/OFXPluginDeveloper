@@ -1,0 +1,21 @@
+resolve proof of concept (run)
+  validate  pass     1 .ofx, decoders ['ffmpeg']
+  install   pass     E:\Program Files\Common Files\OFX\Plugins\OpenCLGain.ofx.bundle
+  launch    pass     pid 21216
+  connect   retry    no Resolve after 420s (last error: None)
+  the host log ends with:
+    Failed to connect to script server, retrying
+    Started script server: 18864
+    Failed to connect to script server
+    Script server log:
+    309.156 [ 23076] ScriptServerMain
+    309.156 [ 23076] ScriptServerApp construct
+    309.156 [ 23076] ScriptServerApp::Main() enter
+    309.156 [ 23076] Script Server Started
+    309.546 [ 23076] Incoming connection
+    309.546 [ 23076] HostApp create
+    309.546 [ 23076] RemoteApp::Connect (00000000000002B0) - ioctlsocket(block) err 1
+    309.546 [ 3036] HostApp::AppThreadFunc()
+    309.656 [ 23076] HostApp destroy
+    309.656 [ 23076] Script Server Terminated: done: 1, err: 0
+    309.656 [ 23076] ScriptServerApp::Main() exit
