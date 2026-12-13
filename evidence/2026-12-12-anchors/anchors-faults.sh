@@ -92,5 +92,28 @@ PYEOF
 $PY tools/check-splits.py --root "$SCRATCH/reordered"; echo "check-splits exit=$?"
 echo
 
+echo "== fault: anchor-rule-removed (the anchor comparison deleted from check-docs.py)"
+cp -r "$SCRATCH/clean" "$SCRATCH/rule-removed"
+$PY - "$SCRATCH/rule-removed" <<'PYEOF'
+import sys
+root = sys.argv[1]
+path = root + "/tools/check-docs.py"
+data = open(path, "rb").read().decode("utf-8")
+for old, new in (("target[1:] not in own_headings", "False"),
+                 ("anchor not in headings(texts[relative])", "False")):
+    assert old in data, old
+    data = data.replace(old, new)
+open(path, "wb").write(data.encode("utf-8"))
+PYEOF
+sed -i 's#test-runs-and-tools.md\#1-what-this-repository-actually-runs#test-runs-and-tools.md\#1-what-it-used-to-run#' \
+       "$SCRATCH/rule-removed/references/testing-layers.md"
+echo "-- the same broken anchor, in the copy, run by the copy's own tools (a silent"
+echo "   pass is the defect a reader has to be able to see):"
+(cd "$SCRATCH/rule-removed" && $PY tools/check-anchors.py); echo "check-anchors exit=$?"
+echo "-- the rule's own selftest, which is the stage the suite runs:"
+(cd "$SCRATCH/rule-removed" && $PY tools/check-anchors.py --selftest | grep "selftest case")
+(cd "$SCRATCH/rule-removed" && $PY tools/check-anchors.py --selftest > /dev/null); echo "check-anchors --selftest exit=$?"
+echo
+
 rm -rf "$SCRATCH"
 echo "scratch copies removed"

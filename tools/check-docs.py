@@ -2346,7 +2346,9 @@ def check_doc_paths(root, files, texts, report):
     as a sketch in the document.
 
     A citation may carry a `:line` suffix, and a directory is a path too, so both
-    are accepted. Evidence folders are skipped: what lives there is another
+    are accepted. A path under build/ is accepted without looking, because a build
+    output cannot exist in a fresh checkout, and each one is named by the document
+    that says how to make it. Evidence folders are skipped: what lives there is another
     project's text, quoted, and its paths are not this tree's claims.
     """
     for path in files:
@@ -2360,6 +2362,12 @@ def check_doc_paths(root, files, texts, report):
             target = re.sub(r":\d+(?:-\d+)?$", "", span)
             target = target.rstrip(".,;:")
             if not target or target.endswith("..."):
+                continue
+            # A build output is named by the document that says how to make it, and
+            # a fresh checkout - which is where the suite has to pass - has none of
+            # them. The rule is about a source reference a reader can follow, so a
+            # path under a build/ directory counts as produced, not as missing.
+            if "/build/" in "/" + target or target.startswith("build/"):
                 continue
             candidates = [os.path.join(root, target),
                           os.path.join(root, os.path.dirname(path), target)]

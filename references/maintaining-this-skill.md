@@ -43,7 +43,9 @@ Splitting is the sanctioned way to keep a page short. The order matters:
 3. Name the new owner in the backlog row that asked for the split, so the next
    pass knows where the text went.
 4. Run `python3 tools/check-docs.py`. It proves every link and anchor resolves,
-   every backticked path exists, and the counts still match the tree.
+   every backticked path exists (a path under `build/` is accepted: a fresh
+   checkout has none, and the document that names it says how to make it), and the
+   counts still match the tree.
 5. Update the counts this page does not own: the document count in
    `../README.md` is checked against the `.md` files in this directory, and
    `llms.txt` is generated (`python3 tools/check-docs.py --write-llms`).
@@ -79,6 +81,15 @@ an invented one, a heading left in the hub, an unlinked part and a registry row
 naming a missing file each exit 1 by file and line, while the clean tree and a
 clean copy exit 0
 ([`fault-injection.md`](../evidence/2026-12-12-splits-complete/fault-injection.md)).
+
+A fresh `cp -r` copy of the tree on 2026-12-12 found a defect this tree could not
+show: a document names a build output, so the path rule passed here and failed in
+any checkout. That copy did **not** reach the three-run goal it was made for - the
+first full run stopped at the factory selftest (40 checks, 4 failed) and the two
+runs that would have followed wrote nothing - so no three-run claim is made here,
+and [`stability.md`](../evidence/2026-12-12-stability/stability.md) records the
+logs as they are. The factory selftest passes now (`40 checks, 0 failed`,
+2026-12-13); the run itself is backlog row 153.
 
 ## 3. The ledger
 

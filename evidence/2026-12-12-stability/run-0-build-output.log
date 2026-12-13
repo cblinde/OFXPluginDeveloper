@@ -1,0 +1,7 @@
+
+== docs: check-docs ==
+
+== docs ==
+references/pixel-formats-and-pitch.md:263: names 'templates/minimal-generator-ofx/build/Release/SolidGradient-half-test.exe', which does not exist in the tree
+check-docs: 1 problem(s) in 56 documents
+exit=1
