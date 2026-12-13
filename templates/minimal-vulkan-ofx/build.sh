@@ -123,7 +123,11 @@ cmake -S "${here}" -B "${here}/build" \
   -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
 
 echo "[3/4] compiling"
-cmake --build "${here}/build" --parallel
+# --config is what the multi-config generators (the Visual Studio one on Windows)
+# read; CMAKE_BUILD_TYPE is ignored there, so without it a `build.sh Release`
+# compiled Debug, linked the debug CRT and the artifact check refused
+# ucrtbased.dll at load time. Single-config generators ignore the flag.
+cmake --build "${here}/build" --config "${config}" --parallel
 
 # ---------------------------------------------------------------------------
 # 3. Find the artifact
