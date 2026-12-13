@@ -87,8 +87,23 @@ if [[ "${OFXPLUGIN_VULKAN:-ON}" != "OFF" ]]; then
   if [[ -z "${VULKAN_SHADER_COMPILER:-}" ]]; then
     for candidate in "${VULKAN_SDK:-/nonexistent}/bin/glslc" \
                      "${VULKAN_SDK:-/nonexistent}/Bin/glslc.exe" \
+                     "${VULKAN_SDK:-/nonexistent}/bin/glslang" \
+                     "${VULKAN_SDK:-/nonexistent}/Bin/glslang.exe" \
                      "$(command -v glslc 2>/dev/null || true)" \
                      "$(command -v glslang 2>/dev/null || true)"; do
+      # Git Bash resolves a PATH entry to `.../glslang` with no extension, and
+      # CMake's EXISTS check then rejects the path the shell would have run:
+      # measured, with the SDK's Bin on PATH and no VULKAN_SHADER_COMPILER, the
+      # configure failed as "no shader compiler". The shell cannot tell the two
+      # apart (`[[ -e .../glslang ]]` is true through the Windows layer), so the
+      # extension is put back by name on the platforms that hide it.
+      case "$(uname -s 2>/dev/null)" in
+        MINGW*|MSYS*|CYGWIN*)
+          if [[ -n "${candidate}" && "${candidate}" != *.exe ]]; then
+            candidate="${candidate}.exe"
+          fi
+          ;;
+      esac
       if [[ -n "${candidate}" && -x "${candidate}" ]]; then
         VULKAN_SHADER_COMPILER="${candidate}"
         break
