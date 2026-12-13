@@ -340,6 +340,13 @@ struct Spec {
   int concurrencyThreads = 4;
   int concurrencyIterations = 3;
   std::string scaleParam;
+  // --temporal-neighbours: grade the picture of a temporal effect. The fake host
+  // serves source frame t as the base frame times (1 + t), the plug-in asks for
+  // frames t-1..t, and each render must be the mean of those two frames. A host
+  // that dropped the time made every request the same frame, which is why the
+  // temporal checks before this one graded a parameter read and never the picture
+  // (references/temporal-effects.md section 3).
+  bool temporalNeighbours = false;
   // --sequence NAME: key a gain-like numeric parameter at times 0, 1 and 2 with
   // 1, 2 and 3 and render each frame on the same instance. The check a still
   // cannot make: a plug-in (or host) that reads the parameter's current value
@@ -1616,6 +1623,9 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
   if (!check("mainEntry is non-null", p->mainEntry != nullptr)) return failCycle(host);
 
   // ---- the fake host ------------------------------------------------------
+  // Before any image is built: the temporal run needs a source that moves with
+  // time, and every frame of it carries the base frame's layout.
+  if (spec.temporalNeighbours) host.setSourceTimeScale(1.0);
   host.setImageSize(spec.width, spec.height);
   host.setPaddedRows(true);
   host.setNegativePitch(spec.negativePitch);
@@ -2112,6 +2122,63 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
                "max deviation " + std::to_string(betweenWorst) +
                    (betweenWhere.empty() ? std::string() : " at " + betweenWhere))) {
       return failCycle(host);
+    }
+  }
+
+  if (spec.temporalNeighbours) {
+    stage("temporal neighbours");
+    // A plug-in that reads another frame has to declare it, or the host may
+    // legally hand it the frame being rendered and nothing else.
+    const std::string access = host.descriptorString(kOfxImageEffectPropTemporalClipAccess);
+    if (!check("temporal: descriptor declares temporal clip access", access == "true",
+               "\"" + access + "\"")) {
+      return failCycle(host);
+    }
+    // The picture, not the parameter read: the neighbour frame at t-1 and the one
+    // at t, so the answer is the source times (1 + t - 0.5). A host that dropped
+    // the time made both fetches the same frame, and this is the check that would
+    // have passed on a still.
+    const std::vector<double> times{1.0, 2.0};
+    for (const double time : times) {
+      const std::string at = " at time " + std::to_string(time);
+      const testkit::FakeHost::FramesNeeded requested =
+          host.getFramesNeeded(time, kOfxImageEffectSimpleSourceClipName);
+      std::string ranges;
+      for (size_t i = 0; i < requested.ranges.size(); ++i) {
+        if (i != 0) ranges += ", ";
+        ranges += std::to_string(requested.ranges[i].start) + ".." +
+                  std::to_string(requested.ranges[i].end);
+      }
+      const bool asksNeighbour =
+          requested.ranges.size() == 1 &&
+          requested.ranges[0].start <= time - 1.0 + 1e-9 &&
+          requested.ranges[0].end >= time - 1e-9;
+      if (!check("temporal: the plug-in asks for frames " + std::to_string(time - 1.0) +
+                     " to " + std::to_string(time) + at,
+                 asksNeighbour, ranges.empty() ? "no range" : ranges)) {
+        return failCycle(host);
+      }
+      const OfxStatus status = host.render(time, window);
+      if (!check("temporal: render" + at, status == kOfxStatOK, statusName(status))) {
+        return failCycle(host);
+      }
+      const std::vector<float> pixels = host.destination();
+      std::string where;
+      // The mean of two float frames is not bit-exact against a double product,
+      // so the bound is 1e-6; a plug-in that fetched the current frame twice is
+      // off by half the frame's value, which is nowhere near it.
+      const double mean = 1.0 + time - 0.5;
+      const double worst = pixels.size() == srcRGBA.size()
+                               ? deviationFromScaledSource(pixels, srcRGBA, mean, &where)
+                               : std::numeric_limits<double>::infinity();
+      if (!check("temporal: the frame" + at + " is the mean of source frames " +
+                     std::to_string(time - 1.0) + " and " + std::to_string(time) +
+                     " (within 1e-6)",
+                 worst <= 1e-6,
+                 "max deviation " + std::to_string(worst) +
+                     (where.empty() ? std::string() : " at " + where))) {
+        return failCycle(host);
+      }
     }
   }
 
@@ -2884,6 +2951,9 @@ int main(int argc, char** argv) {
                  "        contain TEXT, for a label whose text is evidence)\n"
                  "       [--clip-prop NAME=VALUE] [--clip-prop-change NAME=VALUE]\n"
                  "       [--sequence NAME] (key a gain-like parameter at 0/1/2 and render each time)\n"
+                 "       [--temporal-neighbours] (the source is a sequence: frame t is the\n"
+                 "        base frame times 1+t, and each render must be the mean of\n"
+                 "        frames t-1 and t)\n"
                  "         (string properties on the source clip; the change is written\n"
                  "          after the first render and rendered again, so a plug-in\n"
                  "          that caches on the clip handle has to re-read)\n"
@@ -3126,6 +3196,8 @@ int main(int argc, char** argv) {
       spec.concurrencyIterations = std::atoi(next("--concurrency-iterations").c_str());
     } else if (a == "--concurrency-param") {
       spec.scaleParam = next("--concurrency-param");
+    } else if (a == "--temporal-neighbours") {
+      spec.temporalNeighbours = true;
     } else if (a == "--sequence") {
       spec.sequenceParam = next("--sequence");
     } else {

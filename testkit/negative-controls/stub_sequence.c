@@ -17,6 +17,15 @@
  * harness's --set and --sequence comparisons assume: RGB times gain, alpha
  * copied. No spatial parameter, no tiles, no device: the fault under test is
  * the parameter read, and nothing else should be able to make it fail.
+ *
+ * -DNEIGHBOURS is the picture half, and it needs a host that serves more than
+ * one frame: the plug-in fetches the source at t-1 and at t and writes their
+ * mean, so the frame it produces can only be right if the two fetches returned
+ * different pixels. -DTIME_BLIND with -DNEIGHBOURS fetches t twice, the fault a
+ * host that ignored the time of a fetch made invisible: both fetches came back
+ * with the same frame and the result looked plausible. The harness's
+ * --temporal-neighbours checks grade that picture against the source times
+ * (1 + t - 0.5).
  */
 #include <string.h>
 
@@ -26,7 +35,11 @@
 #include "ofxParam.h"
 #include "ofxProperty.h"
 
-#if defined(TIME_BLIND)
+#if defined(NEIGHBOURS) && defined(TIME_BLIND)
+#define PLUGIN_ID "com.testkit.negative.neighbourblind"
+#elif defined(NEIGHBOURS)
+#define PLUGIN_ID "com.testkit.control.neighbours"
+#elif defined(TIME_BLIND)
 #define PLUGIN_ID "com.testkit.negative.timeblind"
 #else
 #define PLUGIN_ID "com.testkit.control.sequence"
@@ -55,6 +68,86 @@ static void fetchSuites(void)
   }
 }
 
+#ifdef NEIGHBOURS
+/* The picture control: the neighbour frame and the current one, averaged. The
+ * two fetches are the only thing between an honest plug-in and a blind one, so
+ * nothing else here can make the harness fail. */
+static OfxStatus renderTwoFrames(void* handle, double time, const int window[4])
+{
+#ifdef TIME_BLIND
+  const double other = time; /* the fault: the same frame asked for twice */
+#else
+  const double other = time - 1.0;
+#endif
+  OfxImageClipHandle srcClip = 0;
+  OfxImageClipHandle dstClip = 0;
+  OfxPropertySetHandle curProps = 0;
+  OfxPropertySetHandle otherProps = 0;
+  OfxPropertySetHandle dstProps = 0;
+  if (g_effects->clipGetHandle((OfxImageEffectHandle)handle,
+                               kOfxImageEffectSimpleSourceClipName, &srcClip, 0) != kOfxStatOK ||
+      !srcClip) {
+    return kOfxStatFailed;
+  }
+  if (g_effects->clipGetHandle((OfxImageEffectHandle)handle, kOfxImageEffectOutputClipName,
+                               &dstClip, 0) != kOfxStatOK ||
+      !dstClip) {
+    return kOfxStatFailed;
+  }
+  if (g_effects->clipGetImage(srcClip, time, 0, &curProps) != kOfxStatOK) return kOfxStatFailed;
+  if (g_effects->clipGetImage(srcClip, other, 0, &otherProps) != kOfxStatOK) {
+    g_effects->clipReleaseImage(curProps);
+    return kOfxStatFailed;
+  }
+  if (g_effects->clipGetImage(dstClip, time, 0, &dstProps) != kOfxStatOK) {
+    g_effects->clipReleaseImage(curProps);
+    g_effects->clipReleaseImage(otherProps);
+    return kOfxStatFailed;
+  }
+
+  void* curData = 0;
+  void* otherData = 0;
+  void* dstData = 0;
+  int curRowBytes = 0;
+  int otherRowBytes = 0;
+  int dstRowBytes = 0;
+  int cb[4] = {0, 0, 0, 0};
+  int ob[4] = {0, 0, 0, 0};
+  int db[4] = {0, 0, 0, 0};
+  g_props->propGetPointer(curProps, kOfxImagePropData, 0, &curData);
+  g_props->propGetInt(curProps, kOfxImagePropRowBytes, 0, &curRowBytes);
+  g_props->propGetIntN(curProps, kOfxImagePropBounds, 4, cb);
+  g_props->propGetPointer(otherProps, kOfxImagePropData, 0, &otherData);
+  g_props->propGetInt(otherProps, kOfxImagePropRowBytes, 0, &otherRowBytes);
+  g_props->propGetIntN(otherProps, kOfxImagePropBounds, 4, ob);
+  g_props->propGetPointer(dstProps, kOfxImagePropData, 0, &dstData);
+  g_props->propGetInt(dstProps, kOfxImagePropRowBytes, 0, &dstRowBytes);
+  g_props->propGetIntN(dstProps, kOfxImagePropBounds, 4, db);
+
+  for (int y = window[1]; y < window[3]; ++y) {
+    const float* cur = (const float*)((const char*)curData +
+                                      (long long)(y - cb[1]) * curRowBytes +
+                                      (long long)(window[0] - cb[0]) * 16);
+    const float* prev = (const float*)((const char*)otherData +
+                                       (long long)(y - ob[1]) * otherRowBytes +
+                                       (long long)(window[0] - ob[0]) * 16);
+    float* out = (float*)((char*)dstData + (long long)(y - db[1]) * dstRowBytes +
+                          (long long)(window[0] - db[0]) * 16);
+    for (int x = window[0]; x < window[2]; ++x, cur += 4, prev += 4, out += 4) {
+      out[0] = (prev[0] + cur[0]) * 0.5f;
+      out[1] = (prev[1] + cur[1]) * 0.5f;
+      out[2] = (prev[2] + cur[2]) * 0.5f;
+      out[3] = cur[3];
+    }
+  }
+
+  g_effects->clipReleaseImage(curProps);
+  g_effects->clipReleaseImage(otherProps);
+  g_effects->clipReleaseImage(dstProps);
+  return kOfxStatOK;
+}
+#endif
+
 static OfxStatus render(void* handle, OfxPropertySetHandle inArgs)
 {
   double time = 0.0;
@@ -78,6 +171,12 @@ static OfxStatus render(void* handle, OfxPropertySetHandle inArgs)
     return kOfxStatFailed;
   }
 #endif
+#ifdef NEIGHBOURS
+  (void)gainParam;
+  (void)gain;
+  return renderTwoFrames(handle, time, window);
+#endif
+
   const float scale = (float)gain;
 
   OfxImageClipHandle srcClip = 0;
@@ -149,6 +248,10 @@ static OfxStatus mainEntry(const char* action, const void* handle, OfxPropertySe
                            kOfxImageEffectRenderInstanceSafe);
     g_props->propSetString(props, kOfxImageEffectPropCPURenderSupported, 0, "true");
     g_props->propSetString(props, kOfxImageEffectPropNoSpatialAwareness, 0, "true");
+#ifdef NEIGHBOURS
+    /* It reads a frame other than the one being rendered, so it has to say so. */
+    g_props->propSetString(props, kOfxImageEffectPropTemporalClipAccess, 0, "true");
+#endif
     return kOfxStatOK;
   }
 
@@ -177,6 +280,22 @@ static OfxStatus mainEntry(const char* action, const void* handle, OfxPropertySe
     }
     return kOfxStatOK;
   }
+
+#ifdef NEIGHBOURS
+  if (strcmp(action, kOfxImageEffectActionGetFramesNeeded) == 0) {
+    double time = 0.0;
+    if (!outArgs ||
+        g_props->propGetDouble(inArgs, kOfxPropTime, 0, &time) != kOfxStatOK) {
+      return kOfxStatFailed;
+    }
+    /* The neighbour and this frame. -DTIME_BLIND declares the same range and
+     * then fetches t twice, because the range is what the plug-in says and the
+     * picture is where that answer is checked. */
+    double range[2] = {time - 1.0, time};
+    g_props->propSetDoubleN(outArgs, "OfxImageClipPropFrameRange_Source", 2, range);
+    return kOfxStatOK;
+  }
+#endif
 
   if (strcmp(action, kOfxImageEffectActionRender) == 0) {
     return render((void*)handle, inArgs);

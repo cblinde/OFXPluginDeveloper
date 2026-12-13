@@ -30,7 +30,7 @@ here links the plug-in: the binary under test is whatever `build.sh` produced.
 | `build-contract-test.bat` | the same build under MSVC; the loader path in `contract_main.cpp` is `LoadLibraryExW` there |
 | `check-ofx-artifact.bat` | Windows counterpart of the `nm`/`readelf` checks: `dumpbin /exports` must show the two entry points (or three with the optional `OfxSetHost`), `dumpbin /dependents` must stay on the load-time allowlist, and `cuobjdump -lelf` must find the cubins. It finds both tools itself (PATH, `VCToolsInstallDir`, vswhere, `CUDA_PATH`); every `build.bat` calls it with `--strict`, so a tool it cannot find fails the build instead of skipping. It counts lines with `set /a` and matches export rows on the eight-digit RVA column, never with the legacy `find` or a loose `[0-9A-Fa-f]*`, which Git-for-Windows' GNU `find` and dumpbin's `00000000 characteristics` header respectively turn into a hung build and a miscount ([`../references/cmake-and-linking.md`](../references/cmake-and-linking.md) §5) |
 | `negative-controls/` | three deliberately broken plug-ins (describe answers `ReplyDefault`, `gain` declared as an integer, and a gain read at the current settings instead of the frame's time) plus one ROI stub built twelve ways (plain or internally tiled with the context read or ignored, two for the label check — one that never writes the label, one that does — one that draws a mark at a fixed position, two that echo the source clip's `mediaID` label, one re-reading it per render and one caching the first answer, one that declares no context region at all, one that answers `NoSpatialAwareness` with `false`, one that fails its first device allocation with `kOfxStatGPUOutOfMemory` and a `-DSILENT` twin that fails it silently, and one that registers two plug-ins), plus `library_helper.c`, the shared object the unloadable-library control corrupts to make its module unloadable, so the harness is shown to fail when it should and to pass a plug-in that follows the pattern |
-| `run-negative-controls.sh` | builds those twenty-six controls, asserts each fault is rejected with the right message, and that the context-reading, label-writing, clip-re-reading, time-aware and spatial builds pass while the mark build passes only in both bottom-up layouts, the clip-caching build fails on the second media id and the time-blind build's second frame is bit-identical to its first |
+| `run-negative-controls.sh` | builds those twenty-eight controls, asserts each fault is rejected with the right message, and that the context-reading, label-writing, clip-re-reading, time-aware and spatial builds pass while the mark build passes only in both bottom-up layouts, the clip-caching build fails on the second media id and the time-blind build's second frame is bit-identical to its first |
 | `selftest-compare.sh` / `.bat` | the comparator's own test: `contract_test --selftest-compare` runs the truth table of the golden comparison (identical, sub-LSB, over the bound, size mismatch, NaN, infinity, a reference corrupt at one pixel) plus the reference lookup (platform variant, `.fuzz` sidecar, CLI override). A comparison that cannot fail is not a test, so this one is shown failing on each defect it exists to catch |
 
 ### Host profiles, references and thread counts
@@ -53,7 +53,7 @@ writes (`../references/testing-layers.md` §5). `--spatial-aware` is the other
 side of the same declaration: the plug-in is a neighbourhood effect, so
 `kOfxImageEffectPropNoSpatialAwareness` is expected unset (or `"false"`) and the
 thumbnail-render comparison is skipped by name, because that hint asks a spatial
-effect to leave its neighbourhood out (`../references/roi-tiling-and-render-hints.md` §2).
+effect to leave its neighbourhood out (`../references/roi-tiling-and-render-hints.md` §2). `--temporal-neighbours` is the picture half of the temporal checks: it turns the source clip into a sequence (`FakeHost::setSourceTimeScale`, frame *t* is the base frame times *(1 + t)*, one image per time) and requires each render to be the mean of frames *t-1* and *t*, so an effect that reads another frame is graded on the picture and not only on the parameter it read (`../references/temporal-effects.md` §9).
 
 ## 2. Two-tier host verification
 
@@ -407,7 +407,7 @@ and device-code claims are checked on the platform too - and a missing `dumpbin`
 fails the build rather than turning the check into a skip.
 
 `testkit/run-negative-controls.sh` proves the harness is not a rubber stamp, and
-`testkit/run-negative-controls.bat` is the same twenty-six controls on Windows;
+`testkit/run-negative-controls.bat` is the same twenty-eight controls on Windows;
 the 2026-12-05 run is [`negative-controls-bat.log`](../evidence/2026-12-05-review/tools/negative-controls-bat.log). The
 `.bat` runs there. `./run-tests.sh` runs both, each on its own platform, as the
 last stage before the summary, and skips the stage by name when there is no C

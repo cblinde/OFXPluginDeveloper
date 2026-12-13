@@ -3,7 +3,7 @@
 #
 # Proves that contract_test detects faults instead of merely passing.
 #
-# Twenty-six controls are fed to the same harness the templates use. Three are
+# Twenty-eight controls are fed to the same harness the templates use. Three are
 # separate broken plug-ins (stub_bad_status.c answers describe with ReplyDefault,
 # stub_bad_type.c declares the wrong parameter type, and stub_sequence.c built
 # with -DTIME_BLIND reads its gain at the current settings instead of at the
@@ -29,7 +29,7 @@
 # variant without needing the ONNX template's model or bundle.
 #
 # ../run-tests.sh runs this after the template suites, and its Windows
-# counterpart - run-negative-controls.bat, the same twenty-six controls built with
+# counterpart - run-negative-controls.bat, the same twenty-eight controls built with
 # MSVC - after them on that platform. Both exit 0 when every fault is caught, so
 # neither turns a green run red; run-tests.sh skips this stage by name when no C
 # compiler is installed rather than pretending it ran. Run it directly to read
@@ -59,6 +59,14 @@ cc -shared -fPIC -std=c99 -I "${INC}" \
    -o "${TMP}/sequence_ok.ofx" "${HERE}/negative-controls/stub_sequence.c"
 cc -shared -fPIC -std=c99 -I "${INC}" \
    -o "${TMP}/sequence_blind.ofx" -DTIME_BLIND "${HERE}/negative-controls/stub_sequence.c"
+# The picture half of the temporal pair: the plug-in fetches the source at t-1 and
+# at t and writes their mean, which is only right if the host served two different
+# frames. -DNEIGHBOURS -DTIME_BLIND asks for the current frame twice.
+cc -shared -fPIC -std=c99 -I "${INC}" \
+   -o "${TMP}/neighbours.ofx" -DNEIGHBOURS "${HERE}/negative-controls/stub_sequence.c"
+cc -shared -fPIC -std=c99 -I "${INC}" \
+   -o "${TMP}/neighbours_blind.ofx" -DNEIGHBOURS -DTIME_BLIND \
+   "${HERE}/negative-controls/stub_sequence.c"
 # Same source, one decision apart: clamp the filter taps to the published
 # source bounds (the context the plug-in asked for) or to the window it was
 # told to render.
@@ -233,6 +241,20 @@ run_control "time-blind plug-in reads the current value, not the frame's" \
 
 run_pass "gain read at the frame's time follows the animation" \
   "${TMP}/sequence_ok.ofx" --id com.testkit.control.sequence "${SEQ_ARGS[@]}"
+
+# The picture, not the parameter read: the fake host serves source frame t as the
+# base frame times (1 + t), and the mean of frames t-1 and t is what the harness
+# must find. A host that dropped the time of a fetch made both fetches one frame,
+# which is why this half of --temporal-neighbours had nothing behind it before.
+NB_ARGS=(--clip Source --clip Output --concurrency-threads 0 --size 64x48
+         --temporal-neighbours)
+
+run_pass "a temporal effect's frame is the mean of its neighbour frames" \
+  "${TMP}/neighbours.ofx" --id com.testkit.control.neighbours "${NB_ARGS[@]}"
+
+run_control "a plug-in that fetches the current frame twice" \
+  "FAIL temporal: the frame at time 1.000000 is the mean of source frames 0.000000 and 1.000000" \
+  "${TMP}/neighbours_blind.ofx" --id com.testkit.negative.neighbourblind "${NB_ARGS[@]}"
 
 run_control "parameter declared with the wrong type" "FAIL param 'gain' type: OfxParamTypeInteger (expected OfxParamTypeDouble)" \
   "${TMP}/bad_type.ofx" --id com.testkit.negative.badtype --param gain:double

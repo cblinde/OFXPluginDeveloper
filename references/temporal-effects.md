@@ -8,9 +8,11 @@ page is the other side: what the suite requires, what a host is allowed to
 answer, and what this repository has actually measured.
 
 The short version: the harness models **time** well enough to catch a plug-in
-that ignores it, and it models **frames** not at all - one image per clip. A
-temporal plug-in built here can be graded on its time handling and its contract,
-not on the picture the neighbouring frames make.
+that ignores it, and it now models **frames** too, on request: with
+`--temporal-neighbours` the fake host serves source frame *t* as the base frame
+times *(1 + t)*, so a two-frame effect can be graded on the picture as well as on
+its contract. What no run in this tree has done is grade a multi-frame effect
+inside a real host.
 
 ---
 
@@ -197,15 +199,18 @@ cost. `kOfxImageEffectPropThumbnailRender` asks for a cheap render: do not run a
 
 | Check | What it proves | Status |
 |---|---|---|
-| `contract_test … --sequence gain` | the harness keys a parameter at 0, 1 and 2 and the render reads the frame's time; the time-blind control is refused (`the two frames are bit-identical`) | **[V]**, the twenty-six negative controls, run 2026-12-13 |
+| `contract_test … --sequence gain` | the harness keys a parameter at 0, 1 and 2 and the render reads the frame's time; the time-blind control is refused (`the two frames are bit-identical`) | **[V]**, the twenty-eight negative controls, run 2026-12-13 |
 | the same run's first check | the plug-in's descriptor declares **no** temporal access. It is what lets a suite say "this plug-in is not temporal" as a fact | **[V]**, `contract_test` check "sequence: descriptor declares no temporal access" |
 | `--host-profile nuke\|resolve\|natron` | the host's own temporal-access answer changes with the profile (Nuke and Natron 1, Resolve 0), so a plug-in that branches on it meets both shapes | **[V]** in `testkit/fake_host.h`, recorded in `hosts-properties.tsv` |
-| a second frame from the source clip | **nothing**: `FakeHost`'s `clipGetImage` ignores the time argument and returns the one image the host holds (`fake_host.cpp:1633`) | not available - a temporal plug-in cannot be graded frame-to-frame here |
+| a second frame from the source clip | `FakeHost::setSourceTimeScale` makes the source a sequence: `clipGetImage` honours its time argument and serves frame *t* as the base frame times *(1 + t)*, one image per time, because a plug-in holds two at once. `--temporal-neighbours` then grades the picture: frames 0 and 1 must average to the source times 1.5, and the control that fetches the current frame twice is refused (`max deviation 0.375` against a 1e-6 bound) | **[V]**, `testkit/run-negative-controls.bat` 2026-12-13, controls `com.testkit.control.neighbours` and `com.testkit.negative.neighbourblind` |
+| a sequence longer than two frames, and the sequence-start rule | **nothing**: the host serves any time, but no control reads three frames or a missing neighbour, so `clamp`, `shorter window` and `single-frame` (§6) are unwritten choices, not measured ones | not available |
 | a multi-frame effect in a host | **nothing**: no host in this tree has rendered an effect that reads another frame | **[U]**, see `verification-status.md` |
 
 **So the honest claim a plug-in built from this page can make** is: its contract
-holds, its time handling is checked, and its integration is unmeasured until a
-host renders a sequence. What a host render proves, and what it cannot, is
+holds, its time handling is checked, and a two-frame integration is graded on the
+picture and on the frames it asks for. Anything wider - more samples, a missing
+neighbour at the sequence start, motion estimation - is unmeasured until a host
+renders a sequence. What a host render proves, and what it cannot, is
 [`debugging-and-symptoms.md`](debugging-and-symptoms.md) §5.
 
 ---

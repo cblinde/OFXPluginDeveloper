@@ -4,7 +4,7 @@ rem
 rem Windows counterpart of run-negative-controls.sh: proves that contract_test
 rem detects faults instead of merely passing.
 rem
-rem Twenty-six controls are fed to the same harness the templates use. Three are
+rem Twenty-eight controls are fed to the same harness the templates use. Three are
 rem separate broken plug-ins (stub_bad_status.c answers describe with
 rem ReplyDefault, stub_bad_type.c declares the wrong parameter type, and stub_sequence.c
 rem built with /DTIME_BLIND reads its gain at the current settings instead of at the
@@ -93,6 +93,10 @@ rem reads gain at the frame's time; /DTIME_BLIND reads the current value, which
 rem a still-only harness cannot tell apart from the aware build.
 call :stub sequence_ok "" stub_sequence.c || goto :bad_stub
 call :stub sequence_blind "/DTIME_BLIND" stub_sequence.c || goto :bad_stub
+rem The picture half: the plug-in fetches the source at t-1 and at t and writes
+rem their mean, which is only right if the host served two different frames.
+call :stub neighbours "/DNEIGHBOURS" stub_sequence.c || goto :bad_stub
+call :stub neighbours_blind "/DNEIGHBOURS /DTIME_BLIND" stub_sequence.c || goto :bad_stub
 rem Same source, one decision apart: clamp the filter taps to the published
 rem source bounds (the context the plug-in asked for) or to the window it was
 rem told to render.
@@ -144,7 +148,7 @@ for %%I in ("%TMPDIR%\roi_source.bin") do set "FIXSIZE=%%~zI"
 if not "%FIXSIZE%"=="36864" goto :bad_fixture
 echo   3 x 48 x 64 float32 = %FIXSIZE% bytes
 
-echo == [4/4] twenty-six controls ==
+echo == [4/4] twenty-eight controls ==
 set "SRC=%TMPDIR%\roi_source.bin"
 set "ROI=--clip Source --clip Output --concurrency-threads 0 --roi-context --size 64x48 --src ""%SRC%"""
 set "TILED=--clip Source --clip Output --concurrency-threads 0 --roi-context-tolerance 0.02 --size 64x48 --src ""%SRC%"""
@@ -167,6 +171,13 @@ call :control fail "a time-blind plug-in reads the current value, not the frame'
 
 set ARGV="%TMPDIR%\sequence_ok.ofx" --id com.testkit.control.sequence %SEQ%
 call :control pass "gain read at the frame's time follows the animation" ""
+
+set NBR=--clip Source --clip Output --concurrency-threads 0 --size 64x48 --temporal-neighbours
+set ARGV="%TMPDIR%\neighbours.ofx" --id com.testkit.control.neighbours %NBR%
+call :control pass "a temporal effect's frame is the mean of its neighbour frames" ""
+
+set ARGV="%TMPDIR%\neighbours_blind.ofx" --id com.testkit.negative.neighbourblind %NBR%
+call :control fail "a plug-in that fetches the current frame twice" "FAIL temporal: the frame at time 1.000000 is the mean of source frames 0.000000 and 1.000000"
 
 set ARGV="%TMPDIR%\roi_ignored.ofx" --id com.testkit.negative.roiignored %ROI%
 call :control fail "declared context region ignored by render" "FAIL roi context: the inset window matches the whole frame bit for bit"

@@ -302,6 +302,20 @@ public:
   void setSourcePixels(const std::vector<float>& rgba, int width, int height);
   std::vector<float> sourcePixels() const;
 
+  // Teaches the host that its source clip is a sequence, not a still: with a
+  // non-zero `scale`, the frame served for the source clip at time t is the base
+  // frame times (1 + scale * t), so the frame at t-1 differs from the frame at t.
+  // That is what a temporal effect needs before its picture can be graded frame
+  // to frame - the clip fetch honoured no time before this, so a plug-in asking
+  // for its neighbour frame got the current one and only its parameter reads
+  // could be graded (references/temporal-effects.md section 3).
+  //
+  // One image per time is built on first request and kept until the layout
+  // changes, because a plug-in holds two frames at once. Host thread only, and
+  // not for renderConcurrently: one image per time is shared, not per worker.
+  // 0, the default, leaves every existing run on the still it had.
+  void setSourceTimeScale(double scale);
+
   // Hands the plug-in a real OpenCL device: `on` opens the loader named by
   // OPENCL_LOADER_LIB (default libOpenCL.so.1), creates one context and one
   // command queue, and from then on every image is carried by a cl_mem handed

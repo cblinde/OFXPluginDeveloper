@@ -526,6 +526,12 @@ struct Impl {
   std::vector<float> srcRGBA; // tight, top-down
   ImageObj* srcImage = nullptr;
   ImageObj* dstImage = nullptr;
+  // See FakeHost::setSourceTimeScale. Non-zero makes the source clip a sequence:
+  // the frame at time t is the base frame times (1 + sourceTimeScale * t), and
+  // each time asked for keeps its own image, because a temporal plug-in holds the
+  // neighbour frame and the current one at the same time.
+  double sourceTimeScale = 0.0;
+  std::map<double, ImageObj*> sourceFrames;
   // The mask clip: see FakeHost::setMaskConnected. One image, shared by every
   // render and never written by the host after it is built.
   bool maskOn = false;
@@ -567,6 +573,13 @@ struct Impl {
 
   // Deletes an image and the cl_mem it carried. Every path that throws an image
   // away goes through here, so a device buffer cannot outlive its host copy.
+  // Frees the per-time source frames a temporal run asked for. Every path that
+  // throws the layout away goes through it, for the same reason as releaseImage.
+  void releaseSourceFrames() {
+    for (auto& entry : sourceFrames) releaseImage(entry.second);
+    sourceFrames.clear();
+  }
+
   void releaseImage(ImageObj*& img) {
     if (!img) return;
     releaseCudaMirror(img);
@@ -1276,7 +1289,10 @@ void attachClBuffer(ImageObj* img, bool seed)
 // publishes exactly that rect as the bounds. The full frame is the ordinary
 // case; the render window is what a host that ignores the declared region
 // hands over.
-void buildSourceImage(ImageObj* img, const OfxRectI& rect) {
+// `colourScale` multiplies the three colour channels and leaves alpha alone: it
+// is how the host builds the frame at another time (see FakeHost::setSourceTimeScale),
+// through the same depth, pitch and origin code as the frame at the current one.
+void buildSourceImage(ImageObj* img, const OfxRectI& rect, float colourScale = 1.0f) {
   // New host storage below: the old mirror mirrors bytes nobody will read again.
   releaseCudaMirror(img);
   const int x0 = rect.x1;
@@ -1302,8 +1318,9 @@ void buildSourceImage(ImageObj* img, const OfxRectI& rect) {
     const size_t framePixel = (static_cast<size_t>(y0 + y) * g->imgW + static_cast<size_t>(x0));
     for (int x = 0; x < img->w; ++x) {
       for (int c = 0; c < 4; ++c) {
+        const float value = g->srcRGBA[(framePixel + static_cast<size_t>(x)) * 4 + c];
         encodeComponent(row + static_cast<long long>(x) * img->bpp + c * unit, img->depth,
-                        g->srcRGBA[(framePixel + static_cast<size_t>(x)) * 4 + c]);
+                        c < 3 ? value * colourScale : value);
       }
     }
     // Poison the padding so a plug-in that steps by width instead of rowBytes
@@ -1516,6 +1533,26 @@ ImageObj* imageFor(ClipObj* clip) {
   return img;
 }
 
+// The frame the source clip serves at `time`: the base frame times
+// (1 + sourceTimeScale * time). Built once per time and kept, because a plug-in
+// asks for the neighbour frame and the current one before it renders either.
+ImageObj* sourceFrameAtTime(double time) {
+  auto found = g->sourceFrames.find(time);
+  if (found != g->sourceFrames.end()) return found->second;
+  OfxRectI rect{0, 0, g->imgW, g->imgH};
+  if (g->cropSource) {
+    rect = g->lastWindow;
+    rect.x1 = std::max(rect.x1, 0);
+    rect.y1 = std::max(rect.y1, 0);
+    rect.x2 = std::min(rect.x2, g->imgW);
+    rect.y2 = std::min(rect.y2, g->imgH);
+  }
+  ImageObj* frame = new ImageObj();
+  buildSourceImage(frame, rect, static_cast<float>(1.0 + g->sourceTimeScale * time));
+  g->sourceFrames[time] = frame;
+  return frame;
+}
+
 void publishImageProps(ImageObj* img, ClipObj* clip) {
   // kOfxImagePropData addresses the pixel at (bounds.x1, bounds.y1), so an inset
   // source publishes a buffer pointer that moves with the inset. Anything outside
@@ -1630,7 +1667,7 @@ OfxStatus clipGetPropertySetFn(OfxImageClipHandle clip, OfxPropertySetHandle* pr
   return kOfxStatOK;
 }
 
-OfxStatus clipGetImageFn(OfxImageClipHandle clipHandle, OfxTime, const OfxRectD*,
+OfxStatus clipGetImageFn(OfxImageClipHandle clipHandle, OfxTime time, const OfxRectD*,
                          OfxPropertySetHandle* imageHandle) {
   ClipObj* clip = clipOf(clipHandle);
   if (!clip || !imageHandle) return kOfxStatErrBadHandle;
@@ -1639,6 +1676,13 @@ OfxStatus clipGetImageFn(OfxImageClipHandle clipHandle, OfxTime, const OfxRectD*
   // contract for a fetch that fails, which a plug-in must report instead of
   // rendering without the input (references/generators.md section 2).
   if (img == nullptr) return kOfxStatFailed;
+  // The time the plug-in asked for, not the one it happens to be rendering:
+  // before this the argument was dropped, so a temporal effect asking for its
+  // neighbour frame got the current one and its picture could not be graded
+  // (references/temporal-effects.md section 3).
+  if (g->sourceTimeScale != 0.0 && clip->name == kOfxImageEffectSimpleSourceClipName) {
+    img = sourceFrameAtTime(time);
+  }
   publishImageProps(img, clip);
   // A host updates the clip instance's declared depth/components to match the
   // image it is about to hand over; a plug-in that checks the clip and then the
@@ -1982,6 +2026,8 @@ void Impl::reset() {
   // those handles on the floor.
   releaseImage(srcImage);
   releaseImage(dstImage);
+  releaseSourceFrames();
+  sourceTimeScale = 0.0;
   pluginDesc.props.props.clear();
   pluginDesc.params.clear();
   pluginDesc.paramSet.props.clear();
@@ -2499,6 +2545,7 @@ void FakeHost::invalidateImages() {
   impl_->releaseImage(impl_->srcImage);
   impl_->releaseImage(impl_->dstImage);
   impl_->releaseImage(impl_->maskImage);
+  impl_->releaseSourceFrames();
 }
 
 bool FakeHost::setOpenCL(bool on) {
@@ -2684,6 +2731,12 @@ bool FakeHost::openclBufferFootprint(unsigned long long* bytes, int* objects) co
   if (bytes != nullptr) *bytes = total;
   if (objects != nullptr) *objects = count;
   return true;
+}
+
+void FakeHost::setSourceTimeScale(double scale) {
+  impl_->sourceTimeScale = scale;
+  // Frames built for the old answer are not this host's frames any more.
+  invalidateImages();
 }
 
 void FakeHost::setSourcePixels(const std::vector<float>& rgba, int width, int height) {
