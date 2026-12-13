@@ -4,7 +4,7 @@ rem
 rem Windows counterpart of run-negative-controls.sh: proves that contract_test
 rem detects faults instead of merely passing.
 rem
-rem Twenty-three controls are fed to the same harness the templates use. Three are
+rem Twenty-six controls are fed to the same harness the templates use. Three are
 rem separate broken plug-ins (stub_bad_status.c answers describe with
 rem ReplyDefault, stub_bad_type.c declares the wrong parameter type, and stub_sequence.c
 rem built with /DTIME_BLIND reads its gain at the current settings instead of at the
@@ -98,6 +98,9 @@ rem source bounds (the context the plug-in asked for) or to the window it was
 rem told to render.
 call :stub roi_ignored "/DIGNORE_CONTEXT" stub_roi_context.c || goto :bad_stub
 call :stub roi_honoured "" stub_roi_context.c || goto :bad_stub
+rem The spatial half of the contract: the same box filter answers
+rem NoSpatialAwareness "false", which a host accepts only with --spatial-aware.
+call :stub roi_spatial "/DSPATIAL_FALSE" stub_roi_context.c || goto :bad_stub
 rem The same two decisions again, with the stub tiling internally: /DTILED splits
 rem the window into 32-pixel cores, so dropping the context shows up at a
 rem boundary the whole-frame render does not have. This is the pair behind
@@ -141,7 +144,7 @@ for %%I in ("%TMPDIR%\roi_source.bin") do set "FIXSIZE=%%~zI"
 if not "%FIXSIZE%"=="36864" goto :bad_fixture
 echo   3 x 48 x 64 float32 = %FIXSIZE% bytes
 
-echo == [4/4] twenty-four controls ==
+echo == [4/4] twenty-six controls ==
 set "SRC=%TMPDIR%\roi_source.bin"
 set "ROI=--clip Source --clip Output --concurrency-threads 0 --roi-context --size 64x48 --src ""%SRC%"""
 set "TILED=--clip Source --clip Output --concurrency-threads 0 --roi-context-tolerance 0.02 --size 64x48 --src ""%SRC%"""
@@ -170,6 +173,15 @@ call :control fail "declared context region ignored by render" "FAIL roi context
 
 set ARGV="%TMPDIR%\roi_honoured.ofx" --id com.testkit.control.roiok %ROI%
 call :control pass "declared context region honoured by render" ""
+
+rem The spatial half: with --spatial-aware the cycle must pass and the thumbnail
+rem comparison must be skipped; without the flag the same build is refused.
+set SPATIAL=%TMPDIR%\roi_spatial.ofx --id com.testkit.control.spatialfalse --clip Source --clip Output --concurrency-threads 0 --roi-context --spatial-aware --size 64x48 --src "%TMPDIR%\roi_source.bin"
+set ARGV=%SPATIAL%
+call :control mention "spatial effect passes the cycle with --spatial-aware" "thumbnail render produces the same frame as a full render (NOT RUN: --spatial-aware)"
+
+set ARGV="%TMPDIR%\roi_spatial.ofx" --id com.testkit.control.spatialfalse --clip Source --clip Output --concurrency-threads 0 --size 64x48
+call :control fail "spatial effect refused when the run did not ask for one" "FAIL descriptor declares NoSpatialAwareness"
 
 set ARGV="%TMPDIR%\roi_global.ofx" --id com.testkit.control.globalroi %ROI%
 call :control mention "global effect declares no context" "second half skipped - the plug-in declares no context region"

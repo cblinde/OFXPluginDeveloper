@@ -3,7 +3,7 @@
 #
 # Proves that contract_test detects faults instead of merely passing.
 #
-# Twenty-three controls are fed to the same harness the templates use. Three are
+# Twenty-six controls are fed to the same harness the templates use. Three are
 # separate broken plug-ins (stub_bad_status.c answers describe with ReplyDefault,
 # stub_bad_type.c declares the wrong parameter type, and stub_sequence.c built
 # with -DTIME_BLIND reads its gain at the current settings instead of at the
@@ -29,7 +29,7 @@
 # variant without needing the ONNX template's model or bundle.
 #
 # ../run-tests.sh runs this after the template suites, and its Windows
-# counterpart - run-negative-controls.bat, the same twenty-four controls built with
+# counterpart - run-negative-controls.bat, the same twenty-six controls built with
 # MSVC - after them on that platform. Both exit 0 when every fault is caught, so
 # neither turns a green run red; run-tests.sh skips this stage by name when no C
 # compiler is installed rather than pretending it ran. Run it directly to read
@@ -71,6 +71,8 @@ cc -shared -fPIC -std=c99 -I "${INC}" \
 # boundary the whole-frame render does not have. This is the pair behind
 # --roi-context-tolerance, which the ONNX template exercises only with its own
 # bundle.
+cc -shared -fPIC -std=c99 -I "${INC}" \
+   -o "${TMP}/roi_spatial.ofx" -DSPATIAL_FALSE "${HERE}/negative-controls/stub_roi_context.c"
 cc -shared -fPIC -std=c99 -I "${INC}" \
    -o "${TMP}/roi_tiled_ignored.ofx" -DTILED -DIGNORE_CONTEXT \
    "${HERE}/negative-controls/stub_roi_context.c"
@@ -242,6 +244,24 @@ run_control "declared context region ignored by render" \
   --size 64x48 --src "${TMP}/roi_source.bin"
 
 run_pass "declared context region honoured by render" "${ROI_ARGS[@]}"
+
+# The spatial half: the same box filter answers NoSpatialAwareness "false". With
+# --spatial-aware the cycle must pass, and the thumbnail comparison must be
+# skipped rather than demanded - a hint that asks a neighbourhood effect to leave
+# its neighbourhood out cannot be satisfied bit for bit. Without the flag the
+# same build must be refused by name, so the pass above is the flag's doing.
+SPATIAL_ARGS=("${TMP}/roi_spatial.ofx" --id com.testkit.control.spatialfalse
+              --clip Source --clip Output --concurrency-threads 0 --roi-context
+              --spatial-aware --size 64x48 --src "${TMP}/roi_source.bin")
+
+run_pass_mentioning "spatial effect passes the cycle with --spatial-aware" \
+  "thumbnail render produces the same frame as a full render (NOT RUN: --spatial-aware)" \
+  "${SPATIAL_ARGS[@]}"
+
+run_control "spatial effect refused when the run did not ask for one" \
+  'FAIL descriptor declares NoSpatialAwareness: "false"' \
+  "${TMP}/roi_spatial.ofx" --id com.testkit.control.spatialfalse \
+  --clip Source --clip Output --concurrency-threads 0 --size 64x48
 
 run_pass_mentioning "global effect declares no context" \
   "second half skipped - the plug-in declares no context region" \

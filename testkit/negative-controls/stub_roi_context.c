@@ -56,6 +56,13 @@
  * 0xa5 guard bytes are the only thing that sees it - the harness must abort with
  * "destination canary broken", naming the side and the byte.
  *
+ * -DSPATIAL_FALSE answers kOfxImageEffectPropNoSpatialAwareness with "false"
+ * instead of "true". This stub is a box filter, so it is a neighbourhood
+ * effect, and "false" is the honest answer. The harness must accept that answer
+ * only under --spatial-aware and refuse the same build without the flag: the
+ * pair is what proves the flag's accepting half, which had no plug-in behind it
+ * before this build existed.
+ *
  * The render window is read with -1 pixel of context on every side and no
  * intermediate rounding, so the arithmetic per pixel does not depend on where
  * the tile or window starts.
@@ -87,6 +94,8 @@
 #define PLUGIN_ID "com.testkit.negative.nolabel"
 #elif defined(WITH_LABEL)
 #define PLUGIN_ID "com.testkit.control.labelok"
+#elif defined(SPATIAL_FALSE)
+#define PLUGIN_ID "com.testkit.control.spatialfalse"
 #elif defined(TILED) && defined(IGNORE_CONTEXT)
 #define PLUGIN_ID "com.testkit.negative.roiignoredtiled"
 #elif defined(TILED)
@@ -396,10 +405,15 @@ static OfxStatus mainEntry(const char* action, const void* handle, OfxPropertySe
     g_props->propSetString(props, kOfxImageEffectPluginRenderThreadSafety, 0,
                            kOfxImageEffectRenderInstanceSafe);
     /* The three 1.5.1 capability properties the contract asserts: this stub is
-     * a CPU plug-in with no spatial parameter, so both answers are "true". The
-     * control has to fail for the fault under test, not for a missing property. */
+     * a CPU plug-in, and a per-pixel effect unless -DSPATIAL_FALSE says what the
+     * box filter really is. The control has to fail for the fault under test,
+     * not for a missing property. */
     g_props->propSetString(props, kOfxImageEffectPropCPURenderSupported, 0, "true");
+#ifdef SPATIAL_FALSE
+    g_props->propSetString(props, kOfxImageEffectPropNoSpatialAwareness, 0, "false");
+#else
     g_props->propSetString(props, kOfxImageEffectPropNoSpatialAwareness, 0, "true");
+#endif
 #ifdef ROI_SELF
     /* A global effect: it does not need the host to cut it into tiles. */
     g_props->propSetInt(props, kOfxImageEffectPropSupportsTiles, 0, 0);
