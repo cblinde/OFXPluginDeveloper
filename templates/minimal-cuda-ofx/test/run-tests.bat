@@ -284,6 +284,10 @@ if "%CPU_ONLY%"=="1" (
   echo   skipped: CPU_ONLY=1 ^(a wait on the stream needs the device^)
   goto :execution_modes
 )
+rem Built fresh every run: the twin carries a CMakeCache that names the path it
+rem was configured in, so a cache left by an earlier run - or carried into a copy
+rem of this tree - makes cmake refuse to configure at all.
+if exist "%BUILD_DIR%-sync-twin" rmdir /s /q "%BUILD_DIR%-sync-twin"
 set "TWIN_DIR=%BUILD_DIR%-sync-twin"
 set "TWIN_SRC=%OFX_INC%"
 if /I "!TWIN_SRC:~-8!"=="\include" set "TWIN_SRC=!TWIN_SRC:~0,-8!"
