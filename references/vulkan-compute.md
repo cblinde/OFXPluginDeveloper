@@ -362,6 +362,13 @@ pointed at a directory that holds no layer JSON: the instance then fails with
 layer loading, not the variable being set (**[V]**,
 [`../evidence/2026-12-14-windows/vulkan-validation-layer-installed-sdk.log`](../evidence/2026-12-14-windows/vulkan-validation-layer-installed-sdk.log)).
 
+A plain run gets the layer without the reader typing `VK_LAYER_PATH`: the suite
+looks for `VkLayer_khronos_validation.json` on `VK_LAYER_PATH` first, then in the
+SDK the build used, then under `$HOME/VulkanSDK/*/Bin`, `/opt/vulkansdk/*/lib`
+and `C:/VulkanSDK/*/Bin`, and sets the variable to what it finds. A machine with
+no layer anywhere still prints `validation layer NOT VERIFIED`, so the line
+still means what it says.
+
 The same suite, run after `build.sh` on the folder that script made - the order
 this section's block is for - is
 [`../evidence/2026-12-14-windows/vulkan-buildsh-then-suite.log`](../evidence/2026-12-14-windows/vulkan-buildsh-then-suite.log)

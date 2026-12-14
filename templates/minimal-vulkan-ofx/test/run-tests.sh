@@ -322,15 +322,41 @@ run_device_suite() {
 
 run_device_suite "${TPL}/build/self-test/vulkan_suite" || exit 1
 
+# The directory holding the layer's JSON: VK_LAYER_PATH when it already names
+# one, then the SDK this build used, then the usual install roots, in version
+# order so the newest wins. A plain run gets the layer without the reader typing
+# VK_LAYER_PATH; a machine with no layer still has nothing to find.
+ofx_layer_dir() {
+  local candidates=() directory
+  if [[ -n "${VK_LAYER_PATH:-}" ]]; then
+    candidates+=("${VK_LAYER_PATH}")
+  fi
+  if [[ -n "${VULKAN_SDK:-}" ]]; then
+    candidates+=("${VULKAN_SDK}/Bin" "${VULKAN_SDK}/bin" "${VULKAN_SDK}/lib")
+  fi
+  while IFS= read -r directory; do
+    candidates+=("${directory}")
+  done < <(ls -d "${HOME}/VulkanSDK"/*/Bin /opt/vulkansdk/*/lib \
+             /c/VulkanSDK/*/Bin 2>/dev/null | sort -V)
+  for directory in "${candidates[@]}"; do
+    if [[ -f "${directory}/VkLayer_khronos_validation.json" ]]; then
+      echo "${directory}"
+      return 0
+    fi
+  done
+  return 1
+}
+
 # The same suite under the Khronos validation layer, when this machine has one.
 # Every barrier in VulkanGain.cpp is hand-written and the layer is the only thing
-# that checks them; VK_LAYER_PATH is the loader's own search path, so a layer
-# installed anywhere can be named without rebuilding. No layer means NOT
-# VERIFIED, not a green line nobody earned. The summary line is indented so the
-# count walk in tools/check-docs.py, which adds up lines starting with the
-# suite's name, does not count the same 28 checks twice.
-if [[ "${VULKAN}" != "OFF" && -n "${VK_LAYER_PATH:-}" && \
-      -f "${VK_LAYER_PATH}/VkLayer_khronos_validation.json" ]]; then
+# that checks them; the directory above is the loader's own search path, so an
+# installed layer is used without a rebuild. No layer means NOT VERIFIED, not a
+# green line nobody earned. The summary line is indented so the count walk in
+# tools/check-docs.py, which adds up lines starting with the suite's name, does
+# not count the same 28 checks twice.
+if [[ "${VULKAN}" != "OFF" ]] && ofx_layer_dir >/dev/null; then
+  export VK_LAYER_PATH="$(ofx_layer_dir)"
+  echo "  validation layer: ${VK_LAYER_PATH}/VkLayer_khronos_validation.json"
   validation_log="$(mktemp)"
   validation_status=0
   OFXPLUGIN_VULKAN_VALIDATION=1 "${TPL}/build/self-test/vulkan_suite" \
@@ -350,7 +376,7 @@ if [[ "${VULKAN}" != "OFF" && -n "${VK_LAYER_PATH:-}" && \
   echo "  $(grep -E '^vulkan_suite:' "${validation_log}") - no VUID message"
   rm -f "${validation_log}"
 else
-  echo "  validation layer NOT VERIFIED - no VK_LAYER_PATH with VkLayer_khronos_validation.json"
+  echo "  validation layer NOT VERIFIED - no VkLayer_khronos_validation.json on VK_LAYER_PATH or in an installed SDK"
 fi
 
 echo

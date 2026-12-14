@@ -296,9 +296,13 @@ if not exist "%BUILD_DIR%\parity\vulkan-cpu.frame" (
 
 rem The same suite under the Khronos validation layer, when this machine has it.
 rem Every barrier in VulkanGain.cpp is hand-written and the layer is the only
-rem thing that checks them; VK_LAYER_PATH is the loader's own search path, so a
-rem layer installed anywhere can be named without rebuilding. No layer means the
-rem step says NOT VERIFIED instead of a green line nobody earned.
+rem thing that checks them. VK_LAYER_PATH wins when it names a layer; otherwise
+rem the SDK the build used, then the usual install roots are searched, so a plain
+rem run gets the layer without the reader typing VK_LAYER_PATH. No layer means
+rem the step says NOT VERIFIED instead of a green line nobody earned.
+if not defined VK_LAYER_PATH if exist "%VULKAN_SDK%\Bin\VkLayer_khronos_validation.json" set "VK_LAYER_PATH=%VULKAN_SDK%\Bin"
+if not defined VK_LAYER_PATH for /d %%D in ("C:\VulkanSDK\*") do if exist "%%D\Bin\VkLayer_khronos_validation.json" set "VK_LAYER_PATH=%%D\Bin"
+if not defined VK_LAYER_PATH if exist "%LOCALAPPDATA%\vulkan-sdk\Bin\VkLayer_khronos_validation.json" set "VK_LAYER_PATH=%LOCALAPPDATA%\vulkan-sdk\Bin"
 if not defined VK_LAYER_PATH goto :validation_absent
 if not exist "%VK_LAYER_PATH%\VkLayer_khronos_validation.json" goto :validation_absent
 echo   validation layer: %VK_LAYER_PATH%\VkLayer_khronos_validation.json
@@ -326,7 +330,7 @@ for /f "tokens=*" %%L in ('findstr /B /C:"vulkan_suite:" "%VALIDATION_LOG%"') do
 del "%VALIDATION_LOG%" 2>nul
 goto :selftest_done
 :validation_absent
-echo   validation layer NOT VERIFIED - no VK_LAYER_PATH with VkLayer_khronos_validation.json
+echo   validation layer NOT VERIFIED - no VkLayer_khronos_validation.json on VK_LAYER_PATH or in an installed SDK
 goto :selftest_done
 :selftest_absent
 echo   NOT VERIFIED no device suite binary - configured with OFXPLUGIN_VULKAN=OFF
