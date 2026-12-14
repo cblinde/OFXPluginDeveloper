@@ -2873,6 +2873,14 @@ def main():
         return 0
 
     root = os.path.abspath(args.root)
+    # Three rules below list templates/ to count it; a root without the directory
+    # raised a FileNotFoundError and the reader got a traceback naming a Windows
+    # path. A root that is not this tree is a named error, the way
+    # check-splits.py refuses a missing registry (exit 2, nothing checked).
+    if not os.path.isdir(os.path.join(root, "templates")):
+        print(f"check-docs: no templates/ under {root}; that directory is part of "
+              "the tree this reads", file=sys.stderr)
+        return 2
 
     files = markdown_files(root)
     texts = {path: read(os.path.join(root, path)) for path in files}

@@ -302,7 +302,7 @@ still means every build and every suite the machine can run.
 
 | Script | Argument | Effect |
 | --- | --- | --- |
-| `build.sh` | `Debug`, `Release`, `RelWithDebInfo`, `MinSizeRel` | Sets `CMAKE_BUILD_TYPE`. Default `Release`. |
+| `build.sh` | `Debug`, `Release`, `RelWithDebInfo`, `MinSizeRel` | Sets `CMAKE_BUILD_TYPE` and passes the same name to `cmake --build --config`, which is the flag a multi-config generator reads. Default `Release`. |
 | `build.sh` | `install` | After building, runs the `install-bundle` target, which copies the bundle into `OFX_INSTALL_DIR`. Needs write permission there. |
 | `build.sh` | `--bootstrap-cuda` | When no toolkit is found, downloads and unpacks the CUDA packages, then builds with CUDA. |
 | `build.sh` | `-h`, `--help` | Prints the usage header. |
@@ -310,10 +310,15 @@ still means every build and every suite the machine can run.
 | `build.bat` | `%2` equal to `install` | Runs the `install-bundle` target, which `minimal-cuda-ofx` and `onnx-inference-ofx` define. |
 
 `build.sh` accepts these in any order and rejects anything else with exit code 2.
-`build.bat` picks the newest Visual Studio instance that actually has the C++
-toolset (through `vswhere`), reuses the generator a previous run left in
-`build\CMakeCache.txt`, and falls back to Ninja when that instance has no NVIDIA
-CUDA build customisations. Set `CMAKE_GENERATOR` to override it.
+On the reference, OpenCL, generator and Vulkan templates it also reads
+`build/CMakeCache.txt` first and reuses the generator and platform it finds, which
+is how `build.sh` and the suite can share one `build/` folder;
+[`testing-layers.md`](references/testing-layers.md) §18.3 owns that rule and its
+evidence. `build.bat` picks the newest Visual Studio
+instance that actually has the C++ toolset (through `vswhere`), reuses the
+generator a previous run left in `build\CMakeCache.txt`, and falls back to Ninja
+when that instance has no NVIDIA CUDA build customisations. Set `CMAKE_GENERATOR`
+to override it.
 
 #### Options and environment variables
 

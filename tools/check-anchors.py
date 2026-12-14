@@ -61,6 +61,15 @@ def anchor_problems(root):
 
 def run(root):
     problems, anchors, documents = anchor_problems(root)
+    if documents == 0:
+        # A root with no markdown is not a tree whose anchors resolve, and
+        # "0 anchors in 0 documents, all resolve" reads like a pass beside the
+        # gates that refuse the same shape (check-splits exits 2 on a missing
+        # registry). A moved path or a broken glob has to fail here, or the
+        # gate is green with nothing checked.
+        print(f"check-anchors: no markdown under {root}; nothing was checked",
+              file=sys.stderr)
+        return 2
     if problems:
         for path, line, text in problems:
             print(f"{path}:{line}: {text}")

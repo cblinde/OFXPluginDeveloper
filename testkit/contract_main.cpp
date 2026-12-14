@@ -723,7 +723,12 @@ bool runMultiInstance(const Spec& spec, testkit::FakeHost& host, const std::stri
   const bool fullySafe = safety == kOfxImageEffectRenderFullySafe;
   const bool instanceSafe = safety == kOfxImageEffectRenderInstanceSafe || fullySafe;
   if (!instanceSafe) {
-    ok("declared " + safety + ": no concurrent render is promised, test skipped by name");
+    // skip(), not ok(): the concurrency check did not run, and a check that did
+    // not run is not a check that passed (the rule this file states at the top).
+    // No template here declares an unsafe render today, so this line was
+    // latent - the first plug-in that did would have gained a green check.
+    skip("concurrent renders (declared " + safety +
+         ": the plug-in promises no safe concurrent render)");
   } else {
     const int threads = std::max(2, spec.concurrencyThreads);
     std::vector<int> used;

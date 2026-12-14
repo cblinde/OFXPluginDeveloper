@@ -1436,9 +1436,9 @@ needs nm/readelf`, which is the reason the Windows route is
 folder keeps the generator and platform it was made with. A `build.sh` that let
 CMake choose left a cache with a generator and no platform, and the suite that
 followed died at its own build step with `generator platform: x64 / Does not
-match the platform used previously`. `build.sh` now reads
-`build/CMakeCache.txt` first, reuses what it finds, and adds `-A x64` when the
-generator is a Visual Studio one, which is what `build.bat` passes; both orders -
+match the platform used previously`. Each `build.sh` that carries this block reads `build/CMakeCache.txt` first,
+reuses what it finds, and adds `-A x64` when the generator is a Visual Studio
+one, which is what `build.bat` passes; both orders -
 script then suite, suite then script - pass in one folder
 ([`shared-build-folder.log`](../evidence/2026-12-13-vulkan-config/shared-build-folder.log)).
 The same pair holds for `minimal-ofx`, `minimal-opencl-ofx`,
@@ -1446,17 +1446,18 @@ The same pair holds for `minimal-ofx`, `minimal-opencl-ofx`,
 each was run as `bash build.sh Release` then `test/run-tests.bat Release` in the
 folder the first script left behind, with no deletion between them
 ([`same-build-folder.log`](../evidence/2026-12-13-vulkan-config/same-build-folder.log)),
-which the first three named here repeated on 2026-12-14 with the same result - exit
-0 twice each, and a cache left as `Visual Studio 18 2026 / x64`
+which `minimal-ofx`, `minimal-opencl-ofx` and `minimal-generator-ofx` repeated on
+2026-12-14 with the same result - exit 0 twice each, and a cache left as
+`Visual Studio 18 2026 / x64`
 ([`same-build-folder-2026-12-14.log`](../evidence/2026-12-14-windows/same-build-folder-2026-12-14.log)),
 and in the reverse order the suite configured the folder first and `build.sh`
 printed `generator from build/CMakeCache.txt: Visual Studio 18 2026 (x64)` -
 the pair `build.bat` had just written - and built in it
 ([`suite-first.log`](../evidence/2026-12-13-vulkan-config/suite-first.log)).
 It also passes `--config` to `cmake --build`, because a multi-config generator
-ignores `CMAKE_BUILD_TYPE` and compiled Debug for `build.sh Release`: the
-`--config` runs above link `MSVCP140.dll` and `VCRUNTIME140.dll`, and not the
-`ucrtbased.dll` that earlier named the defect.
+ignores `CMAKE_BUILD_TYPE` and compiled Debug for `build.sh Release`. The runs in
+both logs above link `MSVCP140.dll` and `VCRUNTIME140.dll`, and not the
+`ucrtbased.dll` that named the defect in the first place.
 
 ---
 
