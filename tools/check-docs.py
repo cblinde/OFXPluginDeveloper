@@ -185,7 +185,11 @@ MEASURED = [
     (re.compile(r"\b1,464\b"), "1,464", "components compared"),
     (re.compile(r"\b100 checks\b"), "100", "generator contract checks, in-bounds mask run"),
     (re.compile(r"\b124 checks\b"), "124", "MinimalCudaGain contract checks"),
-    (re.compile(r"\b154 checks\b"), "154", "OnnxInference contract checks"),
+    # No entry for the inference suite's 154: every document writes it as
+    # `154 x 3 + 156 + 88`, a run record in the table that owns it. A row
+    # matching "154 checks" guarded a phrase nobody writes - it matched no
+    # document at all until the stale-entry rule below was added to say so
+    # (backlog row 138).
     (re.compile(r"\b647\b"), "647", "default-visibility exports"),
     (re.compile(r"\b663\b"), "663", "CUDA template default-visibility exports"),
 ]
@@ -1356,6 +1360,19 @@ def check_staging_runs_always(root, files, texts, report):
 def check_measurements(root, files, texts, report):
     for pattern, label, what in MEASURED:
         owners = [p for p in files if pattern.search(strip_comments(texts[p]))]
+        # An entry that matches nothing is the failure this table keeps having: the
+        # suite's count moved, the document was corrected, and the row now guards
+        # a number nobody states - so a second copy of the real figure is not
+        # caught, and the row reads as coverage. The table is hand-kept and this
+        # is the cheapest half of a derived one (backlog row 138): a stale row is
+        # reported instead of sitting there silently.
+        if not owners:
+            report.error("tools/check-docs.py", 0,
+                         "MEASURED entry '%s' (%s) matches no document, so the "
+                         "duplicate rule guards nothing: the suite's count moved, "
+                         "or the document that stated it links somewhere else; "
+                         "update the entry or delete it" % (label, what))
+            continue
         if len(owners) < 2:
             continue
         for path in owners:
