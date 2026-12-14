@@ -113,6 +113,17 @@ def probe_one(root, template, environment):
     if template == "onnx-inference-ofx" and not environment.get("ONNXRUNTIME_ROOT"):
         return template, None, ("skip", "NOT RUN: ONNXRUNTIME_ROOT is unset")
     destination = os.path.join(root, "x", "y", template)
+    # The copy can be gone by the time the build starts. It happened on
+    # 2026-12-14, in the third of three gate runs: CreateProcess answered
+    # "NotADirectoryError: [WinError 267] The directory name is invalid" for the
+    # working directory, raised a traceback inside the thread pool and took the
+    # whole gate down instead of failing one line. The probe builds in the system
+    # temp folder, and something there is allowed to remove a directory under it
+    # (a temp cleanup, or a second gate run on the same machine). A gate reports
+    # that; it does not crash on it.
+    if not os.path.isdir(destination):
+        return template, None, ("the copy at x/y/%s was gone before its build started - "
+                                "the temp folder under the probe was removed" % template)
     if os.name == "nt":
         command = [os.environ.get("COMSPEC", "cmd.exe"), "/c",
                    os.path.join(destination, "build.bat"), "Release"]
@@ -125,6 +136,11 @@ def probe_one(root, template, environment):
                                capture_output=True, text=True, errors="replace", timeout=1800)
     except subprocess.TimeoutExpired:
         return template, None, "the copy at x/y/%s did not finish in 1800 s" % template
+    except OSError as error:
+        # Same fault, one line later: the launcher itself can fail when the folder
+        # it was handed is removed while the probe runs.
+        return template, None, ("the copy at x/y/%s could not be launched: %s"
+                                % (template, error))
     output = (built.stdout or "") + (built.stderr or "")
     if built.returncode != 0:
         tail = output.strip().splitlines()[-6:]
