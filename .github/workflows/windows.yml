@@ -106,7 +106,7 @@ jobs:
         # fail (`references/generators.md` §5-§7).
         shell: cmd
         run: |
-                    call templates\minimal-generator-ofx\test\run-tests.bat || exit /b 1
+          call templates\minimal-generator-ofx\test\run-tests.bat || exit /b 1
 
       - name: CUDA template through its CPU path
         # `call` for the same reason as the step above: this is the ladder that
@@ -124,7 +124,7 @@ jobs:
         shell: cmd
         run: |
           where ninja >nul 2>&1 || python -m pip install --quiet ninja
-          templates\minimal-cuda-ofx\test\run-cpu-only.bat || exit /b 1
+          call templates\minimal-cuda-ofx\test\run-cpu-only.bat || exit /b 1
 
       - name: CUDA toolkit
         # windows-latest ships no CUDA toolkit, which is why the step above only
@@ -268,8 +268,12 @@ jobs:
           EOF
 
       - name: ONNX template, CPU session
+        # `call`, like every step that runs a batch file: without it the script
+        # takes over the step's own shell, so `|| exit /b 1` never runs and a
+        # later line added here would be skipped in silence. The step's exit
+        # code is the suite's either way - the trap is for the next edit.
         shell: cmd
-        run: templates\onnx-inference-ofx\test\test.bat Release || exit /b 1
+        run: call templates\onnx-inference-ofx\test\test.bat Release || exit /b 1
 
       - name: The CUDA provider matches the host's CUDA major
         # The provider DLL names its CUDA major in its imports - cublas64_12.dll for
@@ -341,8 +345,9 @@ jobs:
           if errorlevel 1 exit /b 1
 
       - name: Negative controls
+        # `call` for the same reason as the steps above.
         shell: cmd
-        run: testkit\run-negative-controls.bat || exit /b 1
+        run: call testkit\run-negative-controls.bat || exit /b 1
 
       - name: What this job did not run
         shell: bash

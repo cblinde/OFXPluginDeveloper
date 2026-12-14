@@ -1122,13 +1122,18 @@ are made of, so it runs in `docs.yml` as the fast gate **and** as the first step
 of `linux.yml`'s `suites` job - where the file it validates is the one whose
 broken pin would stop the job from starting, and the only report would be a
 `check-docs` failure for a reason nobody looking for missing suites reads. Each
-run costs a second and neither downloads anything. All five workflows carry
+run costs a second and neither downloads anything. All six workflows carry
 `permissions: contents: read`, a `concurrency` group that cancels a superseded
 pull-request run and leaves `main` alone, and pinned actions by commit SHA with
 the tag in a trailing comment (`actions/checkout` v4.4.0,
 `actions/upload-artifact` v4.6.2). `actionlint` 1.7.7 reads
 `.github/workflows/*.yml` in `docs.yml`, after checking the digest of its own
-tarball; it reports nothing on the current tree (run here, 2026-11-26).
+tarball, and reports nothing on this tree (checked here on 2026-12-14; the
+2026-11-26 check predates `factory.yml`). One thing it cannot know is a runner
+label: `factory.yml` asks for the self-hosted `cuda` label, which
+`.github/actionlint.yaml` declares, because actionlint reads `runs-on:` against
+its own list of hosted images and calls an unknown label an error. A new custom
+label has to be added there, or the `docs` job fails naming the label.
 
 A third workflow, `canary.yml`, runs on a schedule and installs nothing pinned:
 `tools/check-model-canary.py` loads the shipped model on the newest ONNX Runtime

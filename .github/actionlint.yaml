@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# The labels this repository's self-hosted runner carries and GitHub does not
+# know: actionlint reads `runs-on:` against its own list of hosted images, and a
+# label it does not recognise is an error. Without this file the `docs` job's
+# "Workflow syntax" step fails on factory.yml - the workflow is correct, and the
+# checker is the one that has to be told.
+#
+# `self-hosted`, `Windows` and `X64` are built in and need no entry here. A new
+# custom label on a runner (backlog row 73 registered this one) must be added
+# below, or the next push turns the docs job red with a message that names the
+# label rather than the cause.
+self-hosted-runner:
+  labels:
+    - cuda

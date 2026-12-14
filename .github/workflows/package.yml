@@ -99,11 +99,14 @@ jobs:
           ninja --version
 
       - name: CUDA bundle, compiled with nvcc and the switch on
+        # `call` before every batch file, because one invoked by name transfers
+        # control instead of returning: the artifact check would then never run
+        # and its `|| exit /b 1` would be a line nobody reaches.
         shell: cmd
         run: |
           rmdir /s /q templates\minimal-cuda-ofx\build 2>nul
           call templates\minimal-cuda-ofx\build.bat Release || exit /b 1
-          testkit\check-ofx-artifact.bat templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx --cuda --strict || exit /b 1
+          call testkit\check-ofx-artifact.bat templates\minimal-cuda-ofx\build\bundle\MinimalCudaGain.ofx.bundle\Contents\Win64\MinimalCudaGain.ofx --cuda --strict || exit /b 1
 
       - name: Inference bundle, CPU-only by declaration
         # The provider is off on purpose and by name: this job fetches the CPU
@@ -115,7 +118,7 @@ jobs:
           rmdir /s /q templates\onnx-inference-ofx\build 2>nul
           set "OFXPLUGIN_BUNDLE_CUDA_PROVIDER=OFF"
           call templates\onnx-inference-ofx\build.bat Release || exit /b 1
-          testkit\check-ofx-artifact.bat templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx --strict || exit /b 1
+          call testkit\check-ofx-artifact.bat templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx --strict || exit /b 1
 
       - name: The switch reached the configure
         # A job that thinks it set an option and a job that set it look the same
