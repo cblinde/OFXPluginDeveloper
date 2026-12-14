@@ -362,6 +362,11 @@ pointed at a directory that holds no layer JSON: the instance then fails with
 layer loading, not the variable being set (**[V]**,
 [`../evidence/2026-12-14-windows/vulkan-validation-layer-installed-sdk.log`](../evidence/2026-12-14-windows/vulkan-validation-layer-installed-sdk.log)).
 
+The same suite, run after `build.sh` on the folder that script made - the order
+this section's block is for - is
+[`../evidence/2026-12-14-windows/vulkan-buildsh-then-suite.log`](../evidence/2026-12-14-windows/vulkan-buildsh-then-suite.log)
+(**V**).
+
 The first run was not clean, and the finding was real: the shader was built with
 `--target-env vulkan1.2`, which writes SPIR-V 1.5, while the plug-in asks for a
 Vulkan 1.1 instance - `VUID-VkShaderModuleCreateInfo-pCode-08737`, "Invalid

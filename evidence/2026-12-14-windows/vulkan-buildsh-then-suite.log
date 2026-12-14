@@ -1,0 +1,68 @@
+# The Vulkan template: build.sh, then the suite, in that order
+
+2026-12-14. Windows 11 10.0.26300, RTX 3060, Vulkan 1.4.357, driver 621.40.
+
+The layer installed, its size and hash, and the control that proves the layer
+really loads are in
+[`vulkan-validation-layer-installed-sdk.log`](vulkan-validation-layer-installed-sdk.log);
+this log records only the order and what the suite printed under it.
+
+    VULKAN_SDK=C:\VulkanSDK\1.4.363.1
+    VK_LAYER_PATH=C:\VulkanSDK\1.4.363.1\Bin
+    OFX_SOURCE_DIR=<repo>/.ofx-ref
+
+## Step 1: build.sh, on an empty build/ folder
+
+    $ rm -rf build
+    $ bash build.sh Release
+    exit 0
+
+    OK: <template>/build/bundle/VulkanGain.ofx.bundle/Contents/Win64/VulkanGain.ofx
+        bundle: <template>/build/bundle/VulkanGain.ofx.bundle
+
+## Step 2: the suite, reusing the folder step 1 made
+
+`test/run-tests.sh` calls `build.sh` itself, and its artifact step needs `nm`,
+which this Git Bash has not got: with the same folder, `bash test/run-tests.sh
+nobuild` reached `[3/6] artifact` and stopped at
+`FAIL: nm is not on PATH, so the artifact cannot be read here`, exit 1. So the
+suite ran through its Windows entry point, which reads the artifact with dumpbin
+and reuses a folder built by `build.sh` (it reads `OFX_SOURCE_DIR` from the
+cache, and falls back to `.ofx-ref/include/ofxCore.h` - `test/run-tests.bat`
+lines 93-97):
+
+    $ cmd //c test\run-tests.bat Release nobuild
+    exit 0
+
+    == [1/6] build skipped (nobuild)
+    == [2/6] path policy (six gates, no device needed) ==
+    == [3/6] artifact (exports, dependents) ==
+    == [4/6] host contract (LoadLibraryExW + fake host) ==
+    == [5/6] install and load the installed copy ==
+    == [6/6] device suite (Vulkan vs CPU) ==
+
+Step 2 is the one the layer is about:
+
+    device: NVIDIA GeForce RTX 3060 (Vulkan 1.4.357, queue family 0,
+            4294967040 px per dispatch)
+    memory: auto picks device-local storage + host-visible staging
+      validation layer: C:\VulkanSDK\1.4.363.1\Bin\VkLayer_khronos_validation.json
+      vulkan_suite: 28 checks, 0 failed - no VUID message
+    all Windows checks passed
+
+`NOT VERIFIED` does not appear in that run (0 matching lines): the suite found
+the manifest on `VK_LAYER_PATH`, so it ran the device suite under the layer
+instead of printing the line it prints on a machine without one.
+
+## What this proves, and what it does not
+
+Proves: on this tree, `build.sh` configured and built the template into `build/`
+with the installed SDK, and the suite that followed on that same folder - all
+six steps, artifact check included - passed, with the 28 device checks executed
+under `VkLayer_khronos_validation` and no `VUID-` message. It also proves the
+line `validation layer NOT VERIFIED` is gone from a run that has a layer, which
+is what a machine with only the headers cannot show.
+
+Does not prove: a second GPU or driver, a host render, tiling, or throughput.
+The install facts and the control (a `VK_LAYER_PATH` without the manifest gives
+`VK_ERROR_LAYER_NOT_PRESENT`) are in the log linked above, not repeated here.
