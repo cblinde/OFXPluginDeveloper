@@ -1,0 +1,5 @@
+fetching https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.gpu.windows/1.32.0/microsoft.ml.onnxruntime.gpu.windows.1.32.0.nupkg
+onnxruntime 1.32.0 (gpu): sha256 ok
+  headers : 16 .h from buildTransitive\native\include
+  dlls    : 4 under bin\ -> .validation/ort-1.32.0
+  next    : set ONNXRUNTIME_ROOT=.validation/ort-1.32.0 and run templates\onnx-inference-ofx\test\test.bat
