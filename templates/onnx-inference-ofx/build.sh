@@ -99,7 +99,8 @@ fi
 # still let CMake choose. The cache is read first, so whichever script ran
 # first fixes the pair for both; with no cache, the generator CMake would
 # default to gets the same platform build.bat gives it. The same block is in
-# the other four templates' build.sh.
+# every other template's build.sh; the CUDA one adds that on Windows only
+# build.bat's Ninja branch can pin the MSVC toolset nvcc accepts.
 gen="${CMAKE_GENERATOR:-}"
 platform=""
 if [[ -f "${BUILD_DIR}/CMakeCache.txt" ]]; then
