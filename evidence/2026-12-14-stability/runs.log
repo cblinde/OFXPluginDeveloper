@@ -1,0 +1,7 @@
+=== three-run goal, commit 10a1d34, started 2026-12-14T16:08:22Z
+run 1 started 16:08:22Z
+run 1 exit: 0 16:18:25Z
+run 2 started 16:18:25Z
+run 2 exit: 0 16:26:29Z
+run 3 started 16:26:29Z
+run 3 exit: 0 16:35:03Z

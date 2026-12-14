@@ -65,10 +65,11 @@ the defect, not the copy. Read the fault rows, not those two lines.
 ## What this still does not prove
 
 - **The three-run goal.** No run in this folder is the whole suite, from a fresh
-  copy, to the end.
+  copy, to the end. It was reached on 2026-12-14, in its own folder:
+  [`../2026-12-14-stability/stability.md`](../2026-12-14-stability/stability.md).
 - The runs share one machine, one compiler and one copy. A different host (Linux,
   a clean container, a machine with no MSVC) is still unproven - the same gap rows
-  135, 140 and 147 name, and backlog row 153.
+  135, 140 and 147 name.
 - `check-anchors.py --root DIR` reads the documents of `DIR` with the rules of the
   tree it is run from, so a fault has to be run inside the copy, not against it.
   The selftest is what the suite runs, and it loads the tree's own `check-docs.py`.

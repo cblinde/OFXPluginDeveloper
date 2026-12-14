@@ -89,7 +89,9 @@ first full run stopped at the factory selftest (40 checks, 4 failed) and the two
 runs that would have followed wrote nothing - so no three-run claim is made here,
 and [`stability.md`](../evidence/2026-12-12-stability/stability.md) records the
 logs as they are. The factory selftest passes now (`40 checks, 0 failed`,
-2026-12-13); the run itself is backlog row 153.
+2026-12-13). The goal was reached on 2026-12-14: three full runs in a row from a
+fresh checkout of that day's commit, all exit 0, recorded in
+[`stability.md`](../evidence/2026-12-14-stability/stability.md).
 
 ## 3. The ledger
 
