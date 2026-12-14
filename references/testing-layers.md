@@ -1441,7 +1441,11 @@ needs nm/readelf`, which is the reason the Windows route is
 folder keeps the generator and platform it was made with. A `build.sh` that let
 CMake choose left a cache with a generator and no platform, and the suite that
 followed died at its own build step with `generator platform: x64 / Does not
-match the platform used previously`. Every `build.sh` gets that pair from one helper, `testkit/cmake-generator.sh`:
+match the platform used previously`. Every `build.sh` reads its folder from the same variable, `OFXPLUGIN_BUILD_DIR`
+(default `build/`), which is what `build.bat`, `testkit` and `run-tests.sh`
+already honour; the printed line names the folder as `build/` when it is the
+default one and in full otherwise. It gets the generator and platform pair from
+one helper, `testkit/cmake-generator.sh`:
 it reads `build/CMakeCache.txt` first and reuses the generator it finds, and the
 platform is `-A x64` for a Visual Studio generator - the one value `build.bat`
 passes. The platform is a constant on both sides on purpose: a folder configured

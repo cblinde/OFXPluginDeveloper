@@ -18,6 +18,9 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "${here}/../.." && pwd)"
+# OFXPLUGIN_BUILD_DIR is the one variable all six templates and their .bat twins
+# read to move the folder.
+build_dir="${OFXPLUGIN_BUILD_DIR:-${here}/build}"
 config="${1:-Release}"
 
 case "$config" in
@@ -71,9 +74,9 @@ echo "[2/4] configuring (${config})"
 # The generator and platform build.bat also asks for: testkit/cmake-generator.sh,
 # whose header says why (references/testing-layers.md §18.3).
 . "${here}/../../testkit/cmake-generator.sh"
-ofx_generator_args "${here}/build" "build"
+ofx_generator_args "${build_dir}" "$(ofx_build_label "${here}" "${build_dir}")"
 
-cmake -S "${here}" -B "${here}/build" "${OFX_GENERATOR_ARGS[@]}" \
+cmake -S "${here}" -B "${build_dir}" "${OFX_GENERATOR_ARGS[@]}" \
   -DCMAKE_BUILD_TYPE="${config}" \
   -DOFX_SOURCE_DIR="${ofx_dir}" \
   -DOPENCL_GAIN_DEFAULT="${OPENCL_GAIN_DEFAULT:-1.0}" \
@@ -84,13 +87,13 @@ echo "[3/4] compiling"
 # read; CMAKE_BUILD_TYPE is ignored there, so without it a `build.sh Release`
 # compiled Debug, linked the debug CRT and the artifact check refused
 # ucrtbased.dll at load time. Single-config generators ignore the flag.
-cmake --build "${here}/build" --config "${config}" --parallel
+cmake --build "${build_dir}" --config "${config}" --parallel
 
 # ---------------------------------------------------------------------------
 # 3. Find the artifact
 # ---------------------------------------------------------------------------
-ofx_file="$(find "${here}/build/bundle" -name '*.ofx' -type f | head -1)"
-[[ -n "${ofx_file}" ]] || die "the build produced no .ofx inside build/bundle"
+ofx_file="$(find "${build_dir}/bundle" -name '*.ofx' -type f | head -1)"
+[[ -n "${ofx_file}" ]] || die "the build produced no .ofx inside ${build_dir}/bundle"
 
 # ---------------------------------------------------------------------------
 # 4. Prove the artifact, not the source

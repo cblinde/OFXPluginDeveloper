@@ -10,7 +10,8 @@
 #                      lib/libonnxruntime.so (required; see below)
 #   OFX_SOURCE_DIR     existing OpenFX checkout (default: fetch OFX_Release_1.5.1)
 #   OFX_INSTALL_DIR    host plug-in directory for the `install` step
-#   BUILD_DIR          build directory (default: ./build)
+#   OFXPLUGIN_BUILD_DIR build directory (default: ./build) - the same variable
+#                      the other five templates' build.sh reads
 #
 # Where to get ONNX Runtime:
 #   * release tarball, the documented C/C++ route:
@@ -59,7 +60,7 @@ if [[ ! -f "${ONNXRUNTIME_ROOT}/include/onnxruntime_cxx_api.h" &&
   exit 2
 fi
 
-BUILD_DIR="${BUILD_DIR:-${HERE}/build}"
+BUILD_DIR="${OFXPLUGIN_BUILD_DIR:-${HERE}/build}"
 CMAKE_ARGS=(-S "${HERE}" -B "${BUILD_DIR}" "-DCMAKE_BUILD_TYPE=${BUILD_TYPE}"
             "-DONNXRUNTIME_ROOT=${ONNXRUNTIME_ROOT}")
 if [[ -n "${OFX_SOURCE_DIR:-}" ]]; then
