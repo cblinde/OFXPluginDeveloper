@@ -310,7 +310,7 @@ still means every build and every suite the machine can run.
 | `build.bat` | `%2` equal to `install` | Runs the `install-bundle` target, which `minimal-cuda-ofx` and `onnx-inference-ofx` define. |
 
 `build.sh` accepts these in any order and rejects anything else with exit code 2.
-On the reference, OpenCL, generator and Vulkan templates it also reads
+On every template it also reads
 `build/CMakeCache.txt` first and reuses the generator and platform it finds, which
 is how `build.sh` and the suite can share one `build/` folder;
 [`testing-layers.md`](references/testing-layers.md) §18.3 owns that rule and its

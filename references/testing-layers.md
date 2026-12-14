@@ -1447,10 +1447,18 @@ one, which is what `build.bat` passes; both orders -
 script then suite, suite then script - pass in one folder
 ([`shared-build-folder.log`](../evidence/2026-12-13-vulkan-config/shared-build-folder.log)).
 The same pair holds for `minimal-ofx`, `minimal-opencl-ofx`,
-`minimal-generator-ofx` and `minimal-vulkan-ofx`, which now carry this block:
-each was run as `bash build.sh Release` then `test/run-tests.bat Release` in the
-folder the first script left behind, with no deletion between them
-([`same-build-folder.log`](../evidence/2026-12-13-vulkan-config/same-build-folder.log)),
+`minimal-generator-ofx`, `minimal-vulkan-ofx` and, since 2026-12-14,
+`onnx-inference-ofx`: each was run as `bash build.sh Release` then
+`test/run-tests.bat Release` in the folder the first script left behind, with no
+deletion between them
+([`same-build-folder.log`](../evidence/2026-12-13-vulkan-config/same-build-folder.log)).
+The ONNX template was the last script without the block, and the defect was the
+same one: on an empty folder it wrote `CMAKE_GENERATOR_PLATFORM=` empty and the
+suite that followed stopped at `generator platform: x64 / Does not match the
+platform used previously`, while with the block it writes `x64` and both orders
+pass in one folder - script then suite and suite then script, with the script
+ending at its `nm` check as it always does on Windows
+([`onnx-buildsh-generator.log`](../evidence/2026-12-14-windows/onnx-buildsh-generator.log)),
 which `minimal-ofx`, `minimal-opencl-ofx` and `minimal-generator-ofx` repeated on
 2026-12-14 with the same result - exit 0 twice each, and a cache left as
 `Visual Studio 18 2026 / x64`

@@ -1,0 +1,58 @@
+# The ONNX template's build.sh and its suite in one build folder
+
+Date: 2026-12-14. Machine: Windows, MSVC 18.4 (`Visual Studio 18 2026`), CMake
+with the Visual Studio generator, ONNX Runtime 1.32.0 from the CPU-only root.
+`templates/onnx-inference-ofx/build.sh` was the one script that still let CMake
+choose its generator; the other four read `build/CMakeCache.txt` first
+(`references/testing-layers.md` §18.3 owns the rule).
+
+## Before the block: the script left a cache the suite cannot use
+
+    $ rm -rf build && bash build.sh Release
+    [build] compiling
+    error: nm is not installed, and this step proves the artifact with it;
+           on Windows run build.bat (dumpbin) or test/test.bat
+    build.sh exit: 1                      # the build itself succeeded
+
+    CMAKE_GENERATOR:INTERNAL=Visual Studio 18 2026
+    CMAKE_GENERATOR_PLATFORM:INTERNAL=
+
+    $ cmd //c test\test.bat Release
+    [build] generator: Visual Studio 18 2026
+    CMake Error: Error: generator platform: x64
+    Does not match the platform used previously:
+    suite exit: 1
+
+## Suite first, then the script, in the folder the suite made
+
+    $ rm -rf build && cmd //c test\test.bat Release
+    all checks passed
+    suite exit: 0
+    CMAKE_GENERATOR:INTERNAL=Visual Studio 18 2026
+    CMAKE_GENERATOR_PLATFORM:INTERNAL=x64
+
+    $ bash build.sh Release
+          generator from .../build/CMakeCache.txt: Visual Studio 18 2026 (x64)
+    [build] compiling
+    error: nm is not installed, and this step proves the artifact with it; ...
+    build.sh exit: 1                      # compile passed; the nm step is POSIX-only
+
+## Script first, then the suite, on an empty folder
+
+    $ rm -rf build && bash build.sh Release
+          generator from .../build/CMakeCache.txt: ...   (no cache yet: CMake's default)
+    CMAKE_GENERATOR_PLATFORM:INTERNAL=x64
+    error: nm is not installed, and this step proves the artifact with it; ...
+
+    $ cmd //c test\test.bat Release
+    all checks passed
+    suite exit: 0
+
+## What this proves, and what it does not
+
+Both orders pass in one folder, which is the whole claim: the suite's
+`-A x64` and the script's configure can no longer disagree. It does not prove
+`build.sh` finishes on Windows - it stops at the `nm` check, because Git Bash has
+no `nm` or `readelf`, which is why the Windows route is `test/test.bat`
+(`references/testing-layers.md` §18.3). The compile it performs is real: the
+suite that followed reused the tree it built and passed against it.
