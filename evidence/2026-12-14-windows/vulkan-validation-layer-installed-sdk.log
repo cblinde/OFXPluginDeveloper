@@ -1,0 +1,56 @@
+# The Khronos validation layer, running on this machine
+
+2026-12-14. Windows 11 10.0.26300, RTX 3060, Vulkan 1.4.357, driver 621.40.
+
+The LunarG Vulkan SDK 1.4.363.1 was installed to `C:\VulkanSDK\1.4.363.1` from
+`vulkan-sdk.exe`, 303,066,832 bytes, SHA-256
+`c02932bd9a968b22d404536108adaacac908c081cd6b0113f5bfefc523dd0a6a`. The layer
+it ships:
+
+    Bin\VkLayer_khronos_validation.json   132,582 bytes
+    Bin\VkLayer_khronos_validation.dll    21,867,448 bytes
+
+    VK_LAYER_PATH=C:\VulkanSDK\1.4.363.1\Bin
+
+## The device suite under the layer
+
+    $ VK_LAYER_PATH=C:\VulkanSDK\1.4.363.1\Bin OFXPLUGIN_VULKAN_VALIDATION=1 \
+        build/self-test/vulkan_suite.exe --frames 1 --passes 1
+    device: NVIDIA GeForce RTX 3060 (Vulkan 1.4.357, queue family 0,
+            4294967040 px per dispatch, validation layer on)
+    memory: auto picks device-local storage + host-visible staging
+    vulkan_suite: 28 checks, 0 failed
+
+No line of that output contains `VUID-` or `Validation Error`.
+
+## The template's own suite, step 6
+
+    $ VK_LAYER_PATH=C:\VulkanSDK\1.4.363.1\Bin \
+        cmd //c test\run-tests.bat Release nobuild
+      validation layer: C:\VulkanSDK\1.4.363.1\Bin\VkLayer_khronos_validation.json
+      vulkan_suite: 28 checks, 0 failed - no VUID message
+    all Windows checks passed
+
+## The control: the same switch with no layer to load
+
+    $ VK_LAYER_PATH=...\.validation\vulkan-sdk\Bin OFXPLUGIN_VULKAN_VALIDATION=1 \
+        build/self-test/vulkan_suite.exe --frames 1 --passes 1
+    NOT VERIFIED no Vulkan device: vkCreateInstance failed:
+    VK_ERROR_LAYER_NOT_PRESENT (OFXPLUGIN_VULKAN_VALIDATION asked for
+    VK_LAYER_KHRONOS_validation; is the layer on VK_LAYER_PATH?)
+    exit 2
+
+That is what makes `, validation layer on` a claim about the layer rather than
+about the variable: the instance only exists when the layer really loads.
+
+## What this proves, and what it does not
+
+Proves: the 28 device checks - both memory arrangements, 1/61/256/257/4096 px,
+1080p, 4K, buffer reuse after 4K, four passes on one upload, the two refusals -
+run with the layer loaded and report no message, so the hand-written barriers
+and both transfer paths of `references/vulkan-compute.md` §4 are layer-clean on
+this driver.
+
+Does not prove: a second GPU or a second driver (nothing here is AMD or Intel),
+a host render, tiling, or throughput. The Linux half is the `vulkan` job's
+lavapipe run (§9), which is a conformant implementation and not a GPU.

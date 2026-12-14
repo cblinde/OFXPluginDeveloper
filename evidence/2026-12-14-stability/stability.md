@@ -61,8 +61,10 @@ took the third run to find it: the first two saw nothing.
   the POSIX branch of `run-tests.sh`, the sanitizer jobs and the glibc stage are
   unproven on this tree (backlog row 154).
 - `RUN_VALGRIND`, `SANITIZE` and the glibc bound are POSIX-only and were not run.
-- The Vulkan validation layer stays `NOT VERIFIED` on Windows: no
-  `VK_LAYER_PATH` with `VkLayer_khronos_validation.json`.
+- The Vulkan validation layer stays `NOT VERIFIED` in these runs: no
+  `VK_LAYER_PATH` with `VkLayer_khronos_validation.json`. The SDK was installed
+  later the same day and the layer then ran clean
+  ([`../2026-12-14-windows/vulkan-validation-layer-installed-sdk.log`](../2026-12-14-windows/vulkan-validation-layer-installed-sdk.log)).
 - The inference template's CUDA halves stay `NOT RUN`: the bundle ships no
   provider, because cuDNN 9 and the NVIDIA licence texts are not on this machine.
 - Three runs say the same answer three times. They do not say the machine is the

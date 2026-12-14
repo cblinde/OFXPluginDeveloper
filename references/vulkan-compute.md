@@ -349,6 +349,19 @@ named through `VK_LAYER_PATH` (**[V]**,
   fails when the layer cannot be enabled, so that line means it loaded), like the
   rest of that runner (§8).
 
+Measured again on 2026-12-14, with the SDK installed on this machine rather than
+extracted into a scratch directory: LunarG 1.4.363.1 at
+`C:\VulkanSDK\1.4.363.1`, `VK_LAYER_PATH=C:\VulkanSDK\1.4.363.1\Bin`. The device
+suite again reports `vulkan_suite: 28 checks, 0 failed` with no `VUID-` or
+`Validation Error` line and the label `, validation layer on`, and the
+plug-in's own suite prints `validation layer: …VkLayer_khronos_validation.json`
+and `vulkan_suite: 28 checks, 0 failed - no VUID message`, then
+`all Windows checks passed`. The control is the same switch with `VK_LAYER_PATH`
+pointed at a directory that holds no layer JSON: the instance then fails with
+`VK_ERROR_LAYER_NOT_PRESENT` and the suite exits 2, so the clean line is the
+layer loading, not the variable being set (**[V]**,
+[`../evidence/2026-12-14-windows/vulkan-validation-layer-installed-sdk.log`](../evidence/2026-12-14-windows/vulkan-validation-layer-installed-sdk.log)).
+
 The first run was not clean, and the finding was real: the shader was built with
 `--target-env vulkan1.2`, which writes SPIR-V 1.5, while the plug-in asks for a
 Vulkan 1.1 instance - `VUID-VkShaderModuleCreateInfo-pCode-08737`, "Invalid
