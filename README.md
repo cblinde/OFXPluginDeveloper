@@ -311,8 +311,10 @@ still means every build and every suite the machine can run.
 
 `build.sh` accepts these in any order and rejects anything else with exit code 2.
 On every template it also reads
-`build/CMakeCache.txt` first and reuses the generator and platform it finds, which
-is how `build.sh` and the suite can share one `build/` folder;
+`build/CMakeCache.txt` first and reuses the generator it finds, adding `-A x64`
+for a Visual Studio generator - the same generator and platform `build.bat` asks
+for, which is how `build.sh` and the suite can share one `build/` folder. One
+helper does it for all six templates, `testkit/cmake-generator.sh`;
 [`testing-layers.md`](references/testing-layers.md) §18.3 owns that rule and its
 evidence. `build.bat` picks the newest Visual Studio
 instance that actually has the C++ toolset (through `vswhere`), reuses the

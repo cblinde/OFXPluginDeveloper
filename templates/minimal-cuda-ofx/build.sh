@@ -249,41 +249,12 @@ fi
 # neutral settings, which a tree configured for a host proof then fails.
 cmake_args+=("-DGAIN_DEFAULT=${GAIN_DEFAULT:-1.0}")
 
-# ---- generator and platform ------------------------------------------------
-# A build folder is configured once: CMake refuses it when the generator or its
-# platform changes afterwards. build.bat picks Ninja for a CUDA build - the only
-# branch that can run vcvars64 -vcvars_ver and pin the MSVC toolset nvcc 13
-# accepts - and otherwise names a Visual Studio generator with `-A x64`. Before
-# this block, a build.sh that let CMake choose could leave a cache whose
-# generator or platform build.bat then had to argue with. The cache is read
-# first, so whichever script ran first fixes the pair for both; with no cache,
-# the generator CMake would default to gets the same platform build.bat gives
-# it. What this does not change: on Windows the CUDA path itself is build.bat's,
-# because only its Ninja branch can pin the toolset (see the hint above).
-gen="${CMAKE_GENERATOR:-}"
-platform=""
-if [[ -f "${build_dir}/CMakeCache.txt" ]]; then
-  cached_gen="$(sed -n 's/^CMAKE_GENERATOR:INTERNAL=//p' "${build_dir}/CMakeCache.txt" | head -1)"
-  cached_platform="$(sed -n 's/^CMAKE_GENERATOR_PLATFORM:INTERNAL=//p' "${build_dir}/CMakeCache.txt" | head -1)"
-  if [[ -n "${cached_gen}" ]]; then
-    gen="${cached_gen}"
-    platform="${cached_platform}"
-    echo "      generator from ${build_dir}/CMakeCache.txt: ${gen}${platform:+ (${platform})}"
-  fi
-fi
-if [[ -z "${gen}" ]]; then
-  # `cmake --help` marks the default with a leading '*', then pads the line with
-  # "= Generates ..." - keep the name only.
-  gen="$(cmake --help 2>/dev/null | sed -n 's/^\* //p' | head -1 | sed 's/[[:space:]]*=.*//')"
-fi
-case "${gen}" in
-  Visual\ Studio*) platform="${platform:-x64}" ;;
-esac
-gen_args=()
-if [[ -n "${gen}" ]]; then gen_args+=(-G "${gen}"); fi
-if [[ -n "${platform}" ]]; then gen_args+=(-A "${platform}"); fi
+# The generator and platform build.bat also asks for: testkit/cmake-generator.sh,
+# whose header says why (references/testing-layers.md §18.3).
+. "${here}/../../testkit/cmake-generator.sh"
+ofx_generator_args "${build_dir}"
 
-cmake "${cmake_args[@]}" "${gen_args[@]}"
+cmake "${cmake_args[@]}" "${OFX_GENERATOR_ARGS[@]}"
 cmake --build "${build_dir}" --config "${config}" --parallel
 
 if [[ "$do_install" == "1" ]]; then

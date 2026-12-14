@@ -113,39 +113,12 @@ if [[ "${OFXPLUGIN_VULKAN:-ON}" != "OFF" ]]; then
   echo "      vulkan: headers ${VULKAN_INCLUDE_DIR:-<not found>}, shader compiler ${VULKAN_SHADER_COMPILER:-<not found>}"
 fi
 
-# ---- generator and platform ------------------------------------------------
-# A build folder is configured once: CMake refuses it when the generator or its
-# platform changes afterwards. build.bat names the Visual Studio generator and
-# passes -A x64, so a build.sh that let CMake choose left a cache with no
-# platform, and the suite that followed died at its build step with
-# "generator platform: x64 / Does not match the platform used previously".
-# The cache is read first, so whichever script ran first fixes the pair for
-# both; with no cache, the generator CMake would default to gets the same
-# platform build.bat gives it.
-gen="${CMAKE_GENERATOR:-}"
-platform=""
-if [[ -f "${here}/build/CMakeCache.txt" ]]; then
-  cached_gen="$(sed -n 's/^CMAKE_GENERATOR:INTERNAL=//p' "${here}/build/CMakeCache.txt" | head -1)"
-  cached_platform="$(sed -n 's/^CMAKE_GENERATOR_PLATFORM:INTERNAL=//p' "${here}/build/CMakeCache.txt" | head -1)"
-  if [[ -n "${cached_gen}" ]]; then
-    gen="${cached_gen}"
-    platform="${cached_platform}"
-    echo "      generator from build/CMakeCache.txt: ${gen}${platform:+ (${platform})}"
-  fi
-fi
-if [[ -z "${gen}" ]]; then
-  # `cmake --help` marks the default with a leading '*', then pads the line with
-  # "= Generates ..." - keep the name only.
-  gen="$(cmake --help 2>/dev/null | sed -n 's/^\* //p' | head -1 | sed 's/[[:space:]]*=.*//')"
-fi
-case "${gen}" in
-  Visual\ Studio*) platform="${platform:-x64}" ;;
-esac
-gen_args=()
-if [[ -n "${gen}" ]]; then gen_args+=(-G "${gen}"); fi
-if [[ -n "${platform}" ]]; then gen_args+=(-A "${platform}"); fi
+# The generator and platform build.bat also asks for: testkit/cmake-generator.sh,
+# whose header says why (references/testing-layers.md §18.3).
+. "${here}/../../testkit/cmake-generator.sh"
+ofx_generator_args "${here}/build" "build"
 
-cmake -S "${here}" -B "${here}/build" "${gen_args[@]}" \
+cmake -S "${here}" -B "${here}/build" "${OFX_GENERATOR_ARGS[@]}" \
   -DCMAKE_BUILD_TYPE="${config}" \
   -DOFX_SOURCE_DIR="${ofx_dir}" \
   -DREFERENCE_GAIN_DEFAULT="${REFERENCE_GAIN_DEFAULT:-1.0}" \

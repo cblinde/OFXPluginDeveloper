@@ -89,43 +89,13 @@ if [[ -n "${OFXPLUGIN_CUDA_FROM_HOST:-}" ]]; then
   CMAKE_ARGS+=("-DOFXPLUGIN_CUDA_FROM_HOST=${OFXPLUGIN_CUDA_FROM_HOST}")
 fi
 
-# ---- generator and platform ------------------------------------------------
-# A build folder is configured once: CMake refuses it when the generator or its
-# platform changes afterwards. build.bat names the Visual Studio generator and
-# passes -A x64, so a build.sh that let CMake choose left a cache with no
-# platform, and the suite that followed died at its build step with
-# "generator platform: x64 / Does not match the platform used previously" -
-# measured here on 2026-12-14 on an empty folder, this script being the one that
-# still let CMake choose. The cache is read first, so whichever script ran
-# first fixes the pair for both; with no cache, the generator CMake would
-# default to gets the same platform build.bat gives it. The same block is in
-# every other template's build.sh; the CUDA one adds that on Windows only
-# build.bat's Ninja branch can pin the MSVC toolset nvcc accepts.
-gen="${CMAKE_GENERATOR:-}"
-platform=""
-if [[ -f "${BUILD_DIR}/CMakeCache.txt" ]]; then
-  cached_gen="$(sed -n 's/^CMAKE_GENERATOR:INTERNAL=//p' "${BUILD_DIR}/CMakeCache.txt" | head -1)"
-  cached_platform="$(sed -n 's/^CMAKE_GENERATOR_PLATFORM:INTERNAL=//p' "${BUILD_DIR}/CMakeCache.txt" | head -1)"
-  if [[ -n "${cached_gen}" ]]; then
-    gen="${cached_gen}"
-    platform="${cached_platform}"
-    echo "      generator from ${BUILD_DIR}/CMakeCache.txt: ${gen}${platform:+ (${platform})}"
-  fi
-fi
-if [[ -z "${gen}" ]]; then
-  # `cmake --help` marks the default with a leading '*', then pads the line with
-  # "= Generates ..." - keep the name only.
-  gen="$(cmake --help 2>/dev/null | sed -n 's/^\* //p' | head -1 | sed 's/[[:space:]]*=.*//')"
-fi
-case "${gen}" in
-  Visual\ Studio*) platform="${platform:-x64}" ;;
-esac
-gen_args=()
-if [[ -n "${gen}" ]]; then gen_args+=(-G "${gen}"); fi
-if [[ -n "${platform}" ]]; then gen_args+=(-A "${platform}"); fi
+# The generator and platform build.bat also asks for: testkit/cmake-generator.sh,
+# whose header says why (references/testing-layers.md §18.3).
+. "${HERE}/../../testkit/cmake-generator.sh"
+ofx_generator_args "${BUILD_DIR}"
 
 echo "[build] configuring (${BUILD_TYPE})"
-cmake "${CMAKE_ARGS[@]}" "${gen_args[@]}"
+cmake "${CMAKE_ARGS[@]}" "${OFX_GENERATOR_ARGS[@]}"
 
 echo "[build] compiling"
 cmake --build "${BUILD_DIR}" --config "${BUILD_TYPE}" -j "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"

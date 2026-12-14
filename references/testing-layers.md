@@ -1441,9 +1441,12 @@ needs nm/readelf`, which is the reason the Windows route is
 folder keeps the generator and platform it was made with. A `build.sh` that let
 CMake choose left a cache with a generator and no platform, and the suite that
 followed died at its own build step with `generator platform: x64 / Does not
-match the platform used previously`. Each `build.sh` that carries this block reads `build/CMakeCache.txt` first,
-reuses what it finds, and adds `-A x64` when the generator is a Visual Studio
-one, which is what `build.bat` passes; both orders -
+match the platform used previously`. Every `build.sh` gets that pair from one helper, `testkit/cmake-generator.sh`:
+it reads `build/CMakeCache.txt` first and reuses the generator it finds, and the
+platform is `-A x64` for a Visual Studio generator - the one value `build.bat`
+passes. The platform is a constant on both sides on purpose: a folder configured
+with another platform then stops at the configure instead of being followed into
+a build the suite refuses. Both orders -
 script then suite, suite then script - pass in one folder
 ([`shared-build-folder.log`](../evidence/2026-12-13-vulkan-config/shared-build-folder.log)).
 The same pair holds for `minimal-ofx`, `minimal-opencl-ofx`,
