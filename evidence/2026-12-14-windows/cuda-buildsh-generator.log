@@ -1,0 +1,79 @@
+# The CUDA template's build.sh and its suite in one build folder
+
+Date: 2026-12-14. Windows, `Visual Studio 18 2026` with CMake, CUDA toolkit 13.0
+on `PATH`, Python 3.10. `templates/minimal-cuda-ofx/build.sh` was the last script
+that let CMake choose its generator; `references/testing-layers.md` §18.3 owns the
+rule this proves.
+
+## Before the block: what the script left behind
+
+`build.sh` ran a plain `cmake -S . -B <dir>`, which is the same configure the old
+script made:
+
+    $ cmake -S . -B build-pair3 -DCMAKE_BUILD_TYPE=Release \
+        -DOFXPLUGIN_ENABLE_CUDA=OFF -DGAIN_DEFAULT=1.0 -DOFX_SOURCE_DIR=...
+    CMAKE_GENERATOR:INTERNAL=Visual Studio 18 2026
+    CMAKE_GENERATOR_PLATFORM:INTERNAL=
+
+    $ OFXPLUGIN_BUILD_DIR=.../build-pair3 cmd //c build.bat Release
+    [build] generator: Visual Studio 18 2026
+    CMake Error: Error: generator platform: x64
+    Does not match the platform used previously:
+    build.bat exit: 1
+
+## Order A: the suite first, then the script
+
+    $ OFXPLUGIN_BUILD_DIR=.../build-pair cmd //c test\run-tests.bat Release
+    execution_mode_test: 38 cases, 0 failed
+    all Windows checks passed
+    suite exit: 0
+    CMAKE_GENERATOR:INTERNAL=Ninja
+    CMAKE_GENERATOR_PLATFORM:INTERNAL=
+
+    $ OFXPLUGIN_BUILD_DIR=.../build-pair bash build.sh Release
+          generator from .../build-pair/CMakeCache.txt: Ninja
+    CMake Error at CMakeLists.txt:3 (project):
+      No CMAKE_CXX_COMPILER could be found.
+    build.sh exit: 1
+
+The generator was reused - the label names it - and the configure then failed for
+a different reason: Ninja needs `cl.exe` on `PATH`, and Git Bash has no compiler.
+`build.bat`'s Ninja branch calls `vcvars64 -vcvars_ver` first, which is exactly
+why the CUDA path is `build.bat`'s on Windows and why this script cannot be the
+Windows route. That is unchanged by the block and was true before it.
+
+## Order B: the script first, then the suite
+
+    $ OFXPLUGIN_BUILD_DIR=.../build-pair2 CPU_ONLY=1 bash build.sh Release
+    [build] CPU_ONLY=1: building without the CUDA path
+    build.sh exit: 0
+    CMAKE_GENERATOR:INTERNAL=Visual Studio 18 2026
+    CMAKE_GENERATOR_PLATFORM:INTERNAL=x64        # the block added this
+
+    $ OFXPLUGIN_BUILD_DIR=.../build-pair2 CPU_ONLY=1 cmd //c test\run-tests.bat Release nobuild
+      skipped: no execution_mode_test.exe in "...build-pair2" (run build.bat first)
+    all Windows checks passed
+    suite exit: 0
+
+    $ OFXPLUGIN_BUILD_DIR=.../build-pair2 CPU_ONLY=1 cmd //c build.bat Release
+    [build] generator: Visual Studio 18 2026
+    build.bat exit: 0                            # accepted the folder build.sh made
+
+    $ OFXPLUGIN_BUILD_DIR=.../build-pair2 CPU_ONLY=1 cmd //c test\run-tests.bat Release nobuild
+    all Windows checks passed
+    suite exit: 0
+
+`execution_mode_test` is skipped after a `build.sh` build because that target is
+`build.bat`'s; the suite names the skip instead of counting it.
+
+## What this proves, and what it does not
+
+Proves: the folder `build.sh` creates now carries the platform `build.bat` passes,
+`build.bat` accepts it, and the suite passes in it; and the cache from a suite run
+is what `build.sh` reads, so the pair cannot be argued with in that direction
+either.
+
+Does not prove: that `build.sh` can build the CUDA path on Windows - it cannot,
+because only `build.bat` runs `vcvars64 -vcvars_ver`, and the toolset nvcc 13
+accepts is the reason that branch exists. The CUDA compile in order A was never
+attempted by the script.

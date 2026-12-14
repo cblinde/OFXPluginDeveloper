@@ -1448,11 +1448,22 @@ script then suite, suite then script - pass in one folder
 ([`shared-build-folder.log`](../evidence/2026-12-13-vulkan-config/shared-build-folder.log)).
 The same pair holds for `minimal-ofx`, `minimal-opencl-ofx`,
 `minimal-generator-ofx`, `minimal-vulkan-ofx` and, since 2026-12-14,
-`onnx-inference-ofx`: each was run as `bash build.sh Release` then
+`onnx-inference-ofx` and `minimal-cuda-ofx`: each was run as
+`bash build.sh Release` then
 `test/run-tests.bat Release` in the folder the first script left behind, with no
 deletion between them
 ([`same-build-folder.log`](../evidence/2026-12-13-vulkan-config/same-build-folder.log)).
-The ONNX template was the last script without the block, and the defect was the
+The ONNX and CUDA templates were the last two scripts without the block. For
+`minimal-cuda-ofx` the defect was the same one - a plain configure wrote
+`CMAKE_GENERATOR_PLATFORM=` empty and the suite's `build.bat`, which passes
+`-A x64`, then stopped at `Does not match the platform used previously` - and
+with the block `build.sh` writes `x64`, `build.bat` accepts the folder and the
+suite passes in it. What the block does not change there: on Windows the CUDA
+path is `build.bat`'s, because only its Ninja branch calls `vcvars64 -vcvars_ver`
+and pins the toolset nvcc 13 accepts, so a `build.sh` run that reads a Ninja
+cache compiles nothing - it stops at `No CMAKE_CXX_COMPILER` in Git Bash
+([`cuda-buildsh-generator.log`](../evidence/2026-12-14-windows/cuda-buildsh-generator.log)).
+For the ONNX template the defect was the
 same one: on an empty folder it wrote `CMAKE_GENERATOR_PLATFORM=` empty and the
 suite that followed stopped at `generator platform: x64 / Does not match the
 platform used previously`, while with the block it writes `x64` and both orders
