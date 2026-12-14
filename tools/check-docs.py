@@ -183,9 +183,9 @@ SHARED = {"B"}
 MEASURED = [
     (re.compile(r"\b3,240\b"), "3,240", "grid launches"),
     (re.compile(r"\b1,464\b"), "1,464", "components compared"),
-    (re.compile(r"\b98 checks\b"), "98", "generator contract checks, in-bounds mask run"),
+    (re.compile(r"\b100 checks\b"), "100", "generator contract checks, in-bounds mask run"),
     (re.compile(r"\b124 checks\b"), "124", "MinimalCudaGain contract checks"),
-    (re.compile(r"\b116 checks\b"), "116", "OnnxInference contract checks"),
+    (re.compile(r"\b154 checks\b"), "154", "OnnxInference contract checks"),
     (re.compile(r"\b647\b"), "647", "default-visibility exports"),
     (re.compile(r"\b663\b"), "663", "CUDA template default-visibility exports"),
 ]

@@ -130,12 +130,12 @@ test the pointer and `isConnected()` at render. The mask clip of the generator
 template is the worked example (`generators.md` §2).
 
 **How it was checked here.** Four mask runs in
-`templates/minimal-generator-ofx/test/run-tests.bat`, each with its own count:
-`--mask alpha` in bounds (100 checks), the mask's bounds inset inside the frame
-(104), `--mask rgba` reading alpha rather than the marker in channel 0 (102), and
-an unsupported `--mask rgb` refused with `kOfxStatErrUnsupported` and the
-destination byte-identical to the unmasked render (76) - all 0 failed **[V]**
-(`generators.md` §7). No host has loaded a plug-in with an optional clip, so the
+`templates/minimal-generator-ofx/test/run-tests.bat`: `--mask alpha` in bounds,
+the mask's bounds inset inside the frame, `--mask rgba` reading alpha rather than
+the marker in channel 0, and an unsupported `--mask rgb` refused with
+`kOfxStatErrUnsupported` and the destination byte-identical to the unmasked
+render - all 0 failed **[V]**. The four counts and their stage are in
+`generators.md` §7, which owns them. No host has loaded a plug-in with an optional clip, so the
 Resolve behaviour stays **[B]**.
 
 ---

@@ -1007,6 +1007,16 @@ Each of these has a defined correct answer; test that you produce it.
 The pattern behind all of them: **log what happened and return a code the host
 understands.** Silence is the only wrong answer.
 
+A stage that produces labels, a mask, a matte or a segmentation is a second
+case, and a colour bar cannot see it: its output is a picture, so the suite
+compares pixels and passes, while the answer the stage exists to give is wrong.
+Two merge defects did exactly that - a one-step relabel that ignored a two-hop
+chain, and statistics that stayed at their pre-pass values - and both survived
+71 contract checks and five scenario bars. What catches them is a check that
+feeds a known image and asserts the labels themselves: one per class, plus one
+on a boundary between two classes. `checklists.md` §3 F is the question that
+asks for it.
+
 The last row is the one a still cannot express, and it was the fake host's own
 fault until 2026-12-04: `paramGetValueAtTimeFn` took the time and dropped it
 (`(void)time;`), so an animated parameter read the same at every frame. It now

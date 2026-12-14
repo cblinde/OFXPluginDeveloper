@@ -21,6 +21,13 @@ Three ground rules:
    property type for years and then validate it in a point release.
 3. **If an item does not apply to your plug-in, write down why.** "N/A" with no
    reason is how a checklist turns into decoration.
+4. **A read-only review of the change comes before the host run.** Every round
+   of feedback on this skill so far found its defects in corners no suite
+   entered - a stride that is not a whole number of pixels, a sequence start
+   with one neighbour, a NaN vector, a staged view that failed to allocate - and
+   each was cheaper to read than to lose a host to. When the suites are green and
+   before the plug-in goes into Resolve, Natron or Nuke, have someone read the
+   diff against §3, or read it yourself as if it were someone else's.
 
 Run [the probe](#probe-the-machine-then-choose-a-template) first: it takes
 seconds, and it is what stops a run from starting with a template the machine
@@ -202,6 +209,14 @@ Stated plainly, because a checklist that overclaims is worse than none:
 | E3 | Do you advertise CUDA only when every op in the model runs on the GPU provider? | `ofxGPURender.h:547-553`: the capability is opt-in ("Default - `"false"` for a plug-in") and the host's descriptor is read-only. | Check the provider's supported-op list for the exact ops in your graph; a single CPU fallback op makes the "GPU" path slower than the CPU one, and the host cannot see that. |
 | E4 | Is the tile halo at least the model's receptive-field radius? | Measured in `templates/onnx-inference-ofx`: `halo=0` differs from whole-frame inference by 0.263 on a single 3×3 convolution; `halo=1` is bit-identical. | Run `./test/run-tests.sh` in that template with your model and your tile size; the negative control tells you whether your halo is doing anything. |
 | E5 | Are channel order, value range and colour space documented next to the model? | The model's training contract, not OFX: see `onnx-and-tensorrt.md` §2. The LTX plug-in converts through OCIO before inference for exactly this reason. | Put the three facts in the parameter hint or a README beside the weights. A wrong range is a silent grade error, not a crash. |
+
+---
+
+### F. Stages that produce labels, masks or mattes
+
+| # | Question | Settled by | How to confirm |
+|---|---|---|---|
+| F1 | Does a check assert the **partition** the stage produces - which label each pixel got, which pixels are inside the mask - and not only that the picture looks right? | Two merge defects shipped past the existing checks: a one-step relabel that ignored a two-hop chain, and statistics that stayed at their pre-pass values. Both survived 71 contract checks and five scenario bars, because a colour bar grades the picture and a mislabelled merge still looks like a picture (`testing-layers.md` §11). | Feed an image whose correct labels you can write down by hand, then compare the labels: one check per class, plus one pixel on a boundary between two classes. A stage that produces only a picture needs no such check. |
 
 ---
 
