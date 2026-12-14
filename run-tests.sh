@@ -135,6 +135,30 @@ plan_gpu() {
   fi
 }
 
+# ---------------------------------------------------------------------------
+# Platform
+# ---------------------------------------------------------------------------
+# Decided here, before the plan is printed, because the plan has to describe the
+# branch this machine will take: the generator template's ladder is Windows only,
+# and a plan that promised it on Linux described a run that does not exist
+# (backlog row 155).
+#
+# Everything in the POSIX branch wants nm, readelf, g++, dlopen and valgrind. A
+# Windows developer shell has none of them, and the suite used to die at the
+# first missing tool - after building the plug-in successfully - which reads as
+# a broken build. The same checks are written a second time as .bat runners
+# (dumpbin, cuobjdump, MSVC, LoadLibraryExW), so on Windows this command hands
+# the work to them instead of failing. What is promised stays the same: every
+# template built, every suite that can run on this machine run.
+case "$(uname -s 2>/dev/null || echo unknown)" in
+  MINGW*|MSYS*|CYGWIN*|Windows_NT)
+    windows=1
+    ;;
+  *)
+    windows=0
+    ;;
+esac
+
 DRY_RUN=0
 for argument in "$@"; do
   case "${argument}" in
@@ -168,7 +192,11 @@ if [[ "${DRY_RUN}" == "1" ]]; then
   echo "  docs drift, provenance, shell, workflows   check-docs.py, check-provenance.py, check-shell.sh, check-workflows.py"
   echo "  templates emitted or held to a spec        new-template.py --check-spec, --check-fork, --selftest"
   echo "  minimal-ofx                                build, artifact, contract, install"
-  echo "  minimal-generator-ofx                      build, artifact, contract, binary16, four mask runs"
+  if [[ "${windows}" == "1" ]]; then
+    echo "  minimal-generator-ofx                      build, artifact, contract, binary16, four mask runs"
+  else
+    echo "  NOT RUN: minimal-generator-ofx             its ladder is Windows-only (no POSIX runner yet)"
+  fi
   echo "  minimal-cuda-ofx                           build, artifact, contract ($(plan_gpu))"
   echo "  minimal-cuda-ofx, CPU_ONLY=1               compile + artifact + contract, no device"
   echo "  minimal-opencl-ofx                         build, artifact, contract, opencl_suite (a device, or NOT RUN)"
@@ -311,6 +339,10 @@ summary_headline() {
   [[ "${onnx}" == "1" ]] || holes+=("one template was not built")
   [[ "${vulkan:-ran}" == "ran" ]] || holes+=("the Vulkan template was not built")
   [[ "${gpu_mode}" == "CUDA" ]] || holes+=("the GPU step did not run")
+  # The generator's ladder has never run on Linux (row 135), so a POSIX run has
+  # that hole too - and an unbuilt template is what this headline exists to name
+  # (row 155).
+  [[ "${windows}" == "1" ]] || holes+=("the generator template was not built")
   for ((i = 0; i < ${#holes[@]}; i++)); do
     if ((i > 0)); then
       if ((i == ${#holes[@]} - 1)); then text+=" and "; else text+=", "; fi
@@ -411,6 +443,13 @@ run_tool_self_tests() {
   echo
   echo "== release manifest self-test: an unlisted file must be reported =="
   "${documentation_python}" "${ROOT}/tools/bundle-manifest.py" --selftest
+
+  # The one download CI makes is the ONNX Runtime package, and its digest is the
+  # only thing that says the bytes are the ones this repository measured. The
+  # pin is shown refusing a package that does not match it.
+  echo
+  echo "== NuGet pin self-test: a package that does not match its pin must be refused =="
+  "${documentation_python}" "${ROOT}/tools/unpack-ort-nuget.py" --selftest
 
   # The staging step of a release bundle is PowerShell, so this one runs only
   # where PowerShell is. Its 25 checks cover a missing file, a mid-copy read
@@ -629,6 +668,7 @@ summary_tool_tests() {
   echo "  agent benchmark self-test       (tools/agent-benchmark.py --selftest)"
   echo "  parity self-test                (tools/check-parity.py --selftest)"
   echo "  dependency allowlist self-test   (tools/check-deps.py --selftest)"
+  echo "  NuGet package pin self-test      (tools/unpack-ort-nuget.py --selftest)"
   echo "  mutation scoring self-test       (tools/mutate.py --selftest)"
   echo "  sandbox self-test                (tools/sandbox-run.py --selftest)"
   echo "  environment probe self-test     (tools/probe-env.py --self-test)"
@@ -682,25 +722,8 @@ require_opencl_in_ci() {
   exit 1
 }
 
-# ---------------------------------------------------------------------------
-# Platform
-# ---------------------------------------------------------------------------
-# Everything below is POSIX: nm, readelf, g++, dlopen, valgrind. A Windows
-# developer shell has none of them, and the suite used to die at the first
-# missing tool - after building the plug-in successfully - which reads as a
-# broken build. The same checks are written a second time as .bat runners
-# (dumpbin, cuobjdump, MSVC, LoadLibraryExW), so on Windows this command hands
-# the work to them instead of failing. What is promised stays the same: every
-# template built, every suite that can run on this machine run.
-case "$(uname -s 2>/dev/null || echo unknown)" in
-  MINGW*|MSYS*|CYGWIN*|Windows_NT)
-    windows=1
-    ;;
-  *)
-    windows=0
-    ;;
-esac
-
+# The platform was decided above, before the plan was printed, so --dry-run and
+# the run itself read the same branch.
 if [[ "${windows}" == "1" ]]; then
   echo
   echo "[platform] Windows: using the .bat runners (no nm, readelf or g++ here)"
@@ -770,13 +793,17 @@ if [[ "${windows}" == "1" ]]; then
 
   echo
   echo "== negative controls: broken plug-ins must fail, the pattern must pass =="
-  cmd //c "$(cygpath -w "${ROOT}/testkit/run-negative-controls.bat")"
+  # Through run_template, like every suite: a bare call under `set -e` ended the
+  # run at the first failure, before the summary that lists it (row 155).
+  run_template "negative controls" \
+    cmd //c "$(cygpath -w "${ROOT}/testkit/run-negative-controls.bat")"
 
-  run_tool_self_tests
+  run_template "tool self-tests" run_tool_self_tests
 
   echo
   echo "== comparator self-test: the golden comparison must fail on a corrupt reference =="
-  cmd //c "$(cygpath -w "${ROOT}/testkit/selftest-compare.bat")"
+  run_template "comparator self-test" \
+    cmd //c "$(cygpath -w "${ROOT}/testkit/selftest-compare.bat")"
   echo
   echo
   echo "=================================================================="
@@ -785,6 +812,10 @@ if [[ "${windows}" == "1" ]]; then
   echo "  reference build + artifact      (minimal-ofx, dumpbin)"
   echo "  artifact + fake host            (minimal-ofx, minimal-cuda-ofx)"
   echo "  CPU-only compile check          (minimal-cuda-ofx with CPU_ONLY=1: compiles, no device)"
+  # The ladder no other line here named: it runs on this branch, and a summary
+  # that listed neither it nor the inference suite read as if two templates had
+  # not been built (row 155).
+  echo "  generator ladder                (minimal-generator-ofx, binary16 + four mask runs)"
   # All four templates now have a .bat runner: the OpenCL one loads its module
   # with LoadLibraryA and the driver's OpenCL.dll where the POSIX script uses
   # dlopen and libOpenCL.so.1, so the suite that used to be named "POSIX-only"
@@ -810,7 +841,9 @@ if [[ "${windows}" == "1" ]]; then
   echo "  negative controls               (testkit/run-negative-controls.bat)"
   summary_tool_tests
   echo "  comparator self-test            (testkit/selftest-compare.bat)"
-  if [[ "${onnx}" == "0" ]]; then
+  if [[ "${onnx}" == "1" ]]; then
+    echo "  inference suite                 (onnx-inference-ofx, contract x3 + shipped model + tiling)"
+  else
     echo "  NOT RUN: onnx-inference-ofx     (ONNXRUNTIME_ROOT unset)"
   fi
   echo "RUN_VALGRIND, SANITIZE and the glibc bound are POSIX-only: no valgrind,"
@@ -1061,20 +1094,27 @@ rm -rf "${MANIFEST_TMP}"
 echo
 if command -v cc >/dev/null 2>&1; then
   echo "== negative controls: broken plug-ins must fail, the pattern must pass =="
-  "${ROOT}/testkit/run-negative-controls.sh"
-  negative_controls="ran"
+  # Through run_template, so --keep-going records a broken control and still
+  # prints the summary; the summary line then says FAILED, not ran (row 155).
+  before_controls=${#failed_stages[@]}
+  run_template "negative controls" "${ROOT}/testkit/run-negative-controls.sh"
+  if [[ ${#failed_stages[@]} -eq ${before_controls} ]]; then
+    negative_controls="ran"
+  else
+    negative_controls="failed"
+  fi
 else
   echo "== negative controls (skipped: no cc) =="
   negative_controls="skipped"
 fi
 
-run_tool_self_tests
+run_template "tool self-tests" run_tool_self_tests
 
 # The comparator's own test: the suites trust it, so it has to be shown failing
 # on a corrupt reference before it is credited with passing a good one.
 echo
 echo "== comparator self-test: the golden comparison must fail on a corrupt reference =="
-"${ROOT}/testkit/selftest-compare.sh"
+run_template "comparator self-test" "${ROOT}/testkit/selftest-compare.sh"
 
 echo
 echo "=================================================================="
@@ -1097,6 +1137,7 @@ if [[ "${vulkan}" == "ran" ]]; then
 else
   echo "  NOT RUN: minimal-vulkan-ofx     (no Vulkan SDK: set VULKAN_SDK)"
 fi
+echo "  NOT RUN: minimal-generator-ofx  (its ladder is Windows-only: no POSIX runner yet)"
 echo "  glibc bound per bundle          (2.17 x${glibc_217} / 2.32, cmake-and-linking.md §5)"
 echo "  artifact check per bundle       (exports, dependents, device code)"
 if [[ "${gpu_mode}" == "CUDA" ]]; then
@@ -1109,6 +1150,8 @@ if [[ "${onnx}" == "0" ]]; then
 fi
 if [[ "${negative_controls}" == "ran" ]]; then
   echo "  negative controls               (testkit/run-negative-controls.sh)"
+elif [[ "${negative_controls}" == "failed" ]]; then
+  echo "  FAILED: negative controls       (testkit/run-negative-controls.sh)"
 else
   echo "  NOT RUN: negative controls      (no cc)"
 fi

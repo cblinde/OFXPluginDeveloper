@@ -55,15 +55,37 @@ runs:
         ORT_PLATFORM: ${{ inputs.platform }}
       run: |
         set -euo pipefail
+        # `python3` is not enough on a Windows runner: Git Bash resolves the name
+        # to the Microsoft Store stub, which prints an install advert and exits
+        # non-zero, so the unpack would fail with a message about the Store. Same
+        # rule run-tests.sh applies - ask each candidate to run.
+        py=""
+        for candidate in python3 python; do
+          if command -v "${candidate}" >/dev/null 2>&1 &&
+             "${candidate}" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 6) else 1)' >/dev/null 2>&1; then
+            py="${candidate}"
+            break
+          fi
+        done
+        if [ -z "${py}" ]; then
+          echo "::error title=No Python::the ONNX Runtime action needs python3 or python on PATH to unpack the package"
+          exit 1
+        fi
         root="${GITHUB_WORKSPACE}/.ort/${ORT_PACKAGE}-${ORT_VERSION}-${ORT_PLATFORM}"
         marker="${root}/lib/libonnxruntime.so"
         if [ "${ORT_PLATFORM}" = "win-x64" ]; then marker="${root}/bin/onnxruntime.dll"; fi
         if [ -f "${marker}" ] && [ -f "${root}/include/onnxruntime_cxx_api.h" ]; then
           echo "reusing cached tree at ${root}"
         else
+          # The bytes are checked before they are used: unpack-ort-nuget.py reads
+          # the package's own id and version and compares its SHA-256 with the pin
+          # in its PINS table, and refuses a package with no pin by name. Until
+          # 2026-12-14 this `curl` wrote whatever nuget.org served straight into a
+          # build, while tools/fetch-ort.ps1 refused an unpinned version - the same
+          # package, two fetch paths, two different guarantees.
           curl -fsSL -o /tmp/ort.nupkg \
             "https://www.nuget.org/api/v2/package/${ORT_PACKAGE}/${ORT_VERSION}"
-          python3 tools/unpack-ort-nuget.py /tmp/ort.nupkg "${root}" "${ORT_PLATFORM}"
+          "${py}" tools/unpack-ort-nuget.py /tmp/ort.nupkg "${root}" "${ORT_PLATFORM}"
         fi
         test -f "${root}/include/onnxruntime_cxx_api.h"
         test -f "${marker}"

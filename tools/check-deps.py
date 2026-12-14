@@ -21,6 +21,10 @@ What this checks, against the allowlist:
 - every declared source carries a pin: `GIT_TAG` or `URL_HASH SHA256=`;
 - every package id in `tools/fetch-ort.ps1`'s hash table is listed, and its
   SHA-256 is a full 64 hex characters;
+- every package id in `tools/unpack-ort-nuget.py`'s pin table is listed, with a
+  full SHA-256, and a package both tables pin carries the same digest in both -
+  a digest in one file and not the other is a fetch path with a weaker
+  guarantee, which is what the CI action had until 2026-12-14;
 - every `Microsoft.*` default in `.github/actions/onnx-runtime/action.yml` is
   listed.
 
@@ -45,6 +49,10 @@ SOURCE = re.compile(r"(GIT_REPOSITORY|URL)\s+(\S+)")
 TAG = re.compile(r"GIT_TAG\s+(\S+)")
 HASH = re.compile(r"URL_HASH\s+(?:SHA256=)?([0-9a-fA-F]+)")
 NUGET_PIN = re.compile(r'"([a-z0-9.\-]+)/([^"]+)"\s*=\s*"([0-9a-fA-F]+)"')
+# The Python table spells a key as a tuple, the PowerShell one as a string with a
+# slash, so the same pin reads differently in each file.
+UNPACK_PIN = re.compile(r'\(\s*"([A-Za-z0-9.\-]+)"\s*,\s*"([^"]+)"\s*\)\s*:\s*'
+                        r'\s*"([0-9a-fA-F]+)"')
 DEFAULT = re.compile(r'^\s+default:\s*"(Microsoft\.[^"]+)"', re.MULTILINE)
 
 
@@ -123,6 +131,40 @@ def check_runtime(root, packages, report):
             if package.lower() not in packages:
                 report.append(".github/actions/onnx-runtime/action.yml: %s is not on "
                               "the allowlist" % package)
+    unpacker = os.path.join(root, "tools", "unpack-ort-nuget.py")
+    if os.path.isfile(unpacker):
+        with open(unpacker, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+        # Only the module-level table: the file's own self-test builds dicts of
+        # the same shape out of fake packages, and reading those as pins would
+        # report a package that does not exist.
+        table = text.split("PINS = {", 1)
+        table = table[1].split("\n}", 1)[0] if len(table) == 2 else ""
+        unpacked = {}
+        if not table:
+            report.append("tools/unpack-ort-nuget.py: no PINS table to read")
+        for package, version, digest in UNPACK_PIN.findall(table):
+            if package.lower() not in packages:
+                report.append("tools/unpack-ort-nuget.py: %s is not on the allowlist"
+                              % package)
+            if len(digest) != 64:
+                report.append("tools/unpack-ort-nuget.py: %s %s has a %d-character "
+                              "hash, not SHA-256" % (package, version, len(digest)))
+            unpacked[(package.lower(), version)] = digest.lower()
+        if not unpacked:
+            report.append("tools/unpack-ort-nuget.py: no NuGet package carries a "
+                          "SHA-256 pin")
+        ps1 = os.path.join(root, "tools", "fetch-ort.ps1")
+        if os.path.isfile(ps1):
+            with open(ps1, encoding="utf-8", errors="replace") as handle:
+                pinned = {(name.lower(), version): digest.lower()
+                          for name, version, digest in NUGET_PIN.findall(handle.read())}
+            for key, digest in sorted(unpacked.items()):
+                other = pinned.get(key)
+                if other and other != digest:
+                    report.append("tools/unpack-ort-nuget.py: %s %s pins %s, but "
+                                  "tools/fetch-ort.ps1 pins %s"
+                                  % (key[0], key[1], digest, other))
 
 
 def check(root, report):
@@ -140,7 +182,7 @@ def check(root, report):
 def selftest():
     checks = []
 
-    def build(directory, template, nuget):
+    def build(directory, template, nuget, unpack):
         os.makedirs(os.path.join(directory, "templates", "demo"), exist_ok=True)
         os.makedirs(os.path.join(directory, "tools"), exist_ok=True)
         os.makedirs(os.path.join(directory, ".github", "actions", "onnx-runtime"),
@@ -155,6 +197,9 @@ def selftest():
         with open(os.path.join(directory, "tools", "fetch-ort.ps1"), "w",
                   encoding="utf-8") as handle:
             handle.write(nuget)
+        with open(os.path.join(directory, "tools", "unpack-ort-nuget.py"), "w",
+                  encoding="utf-8") as handle:
+            handle.write(unpack)
         with open(os.path.join(directory, ".github", "actions", "onnx-runtime",
                                "action.yml"), "w", encoding="utf-8") as handle:
             handle.write('inputs:\n  package:\n    default: "Microsoft.ML.OnnxRuntime"\n')
@@ -164,11 +209,13 @@ def selftest():
                      "    GIT_TAG        OFX_Release_1.5.1)\nendif()\n")
     good_nuget = ('$Hashes = @{\n  "microsoft.ml.onnxruntime/1.32.0" = "%s"\n}\n'
                   % ("a" * 64))
+    good_unpack = ('PINS = {\n    ("microsoft.ml.onnxruntime", "1.32.0"):\n        "%s",\n}\n'
+                    % ("a" * 64))
 
-    def run(text_template, text_nuget):
+    def run(text_template, text_nuget, text_unpack=good_unpack):
         directory = tempfile.mkdtemp(prefix="check-deps-")
         try:
-            build(directory, text_template, text_nuget)
+            build(directory, text_template, text_nuget, text_unpack)
             return check(directory, [])
         finally:
             import shutil
@@ -195,6 +242,22 @@ def selftest():
                    "tools/fetch-ort.ps1: microsoft.ml.onnxruntime 1.32.0 has a "
                    "3-character hash, not SHA-256",
                    "a short hash is not a pin"))
+    checks.append((run(good_template, good_nuget,
+                       good_unpack.replace("a" * 64, "abc"))[0],
+                   "tools/unpack-ort-nuget.py: microsoft.ml.onnxruntime 1.32.0 has "
+                   "a 3-character hash, not SHA-256",
+                   "a short hash in the unpacker's table is not a pin"))
+    checks.append((run(good_template, good_nuget,
+                       good_unpack.replace("a" * 64, "b" * 64))[0],
+                   "tools/unpack-ort-nuget.py: microsoft.ml.onnxruntime 1.32.0 pins "
+                   + "b" * 64 + ", but tools/fetch-ort.ps1 pins " + "a" * 64,
+                   "the two pin tables have to agree about one package"))
+    checks.append((run(good_template, good_nuget,
+                       good_unpack.replace("microsoft.ml.onnxruntime",
+                                           "microsoft.ml.onnxruntme"))[0],
+                   "tools/unpack-ort-nuget.py: microsoft.ml.onnxruntme is not on the "
+                   "allowlist",
+                   "an invented id in the unpacker's table is refused"))
 
     failed = [why for got, want, why in checks
               if (got != want if isinstance(want, list) else (want not in got))]
