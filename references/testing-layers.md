@@ -1436,6 +1436,9 @@ The same pair holds for `minimal-ofx`, `minimal-opencl-ofx`,
 each was run as `bash build.sh Release` then `test/run-tests.bat Release` in the
 folder the first script left behind, with no deletion between them
 ([`same-build-folder.log`](../evidence/2026-12-13-vulkan-config/same-build-folder.log)),
+which the first three named here repeated on 2026-12-14 with the same result - exit
+0 twice each, and a cache left as `Visual Studio 18 2026 / x64`
+([`same-build-folder-2026-12-14.log`](../evidence/2026-12-14-windows/same-build-folder-2026-12-14.log)),
 and in the reverse order the suite configured the folder first and `build.sh`
 printed `generator from build/CMakeCache.txt: Visual Studio 18 2026 (x64)` -
 the pair `build.bat` had just written - and built in it
