@@ -215,7 +215,9 @@ if(ONNXRUNTIME_ROOT)
   if(WIN32)
     string(TOLOWER "${_ort_root}" _ort_root)
   endif()
-  foreach(_ort_cached ONNXRUNTIME_INCLUDE_DIR ONNXRUNTIME_LIBRARY ONNXRUNTIME_DLL)
+  foreach(_ort_cached ONNXRUNTIME_INCLUDE_DIR ONNXRUNTIME_LIBRARY ONNXRUNTIME_DLL
+                      _test_cuda_onnxruntime_providers_cuda.dll
+                      _test_cuda_onnxruntime_providers_shared.dll)
     if(DEFINED ${_ort_cached})
       file(TO_CMAKE_PATH "${${_ort_cached}}" _ort_value)
       if(WIN32)
@@ -277,12 +279,14 @@ endif()
 set(OFXPLUGIN_OWN_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/src/Plugin.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/AiCore.cpp"
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/ModelRunner.cpp")
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/ModelRunner.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/Preset.cpp")
 add_library(${PLUGIN_TARGET} MODULE
   ${OFXPLUGIN_OWN_SOURCES}
   "${CMAKE_CURRENT_SOURCE_DIR}/src/Plugin.h"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/AiCore.h"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/ModelRunner.h"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/Preset.h"
   ${OFX_SUPPORT_SOURCES})
 
 # ---------------------------------------------------------------------------
@@ -370,7 +374,7 @@ endif()
 
 # One bundle path for all six templates: cmake/OpenFXBundle.cmake owns the
 # architecture directory, the output properties and the install side
-# (improvement-backlog row 150). A template that writes any of them itself
+# (see tools/check-bundles.py). A template that writes any of them itself
 # is refused by tools/check-bundles.py.
 # The shared bundle module is found by walking up from this file, so a template at
 # any depth - templates/<name>, plugins/<name>, or a copy three directories deeper -
@@ -398,6 +402,7 @@ if(NOT EXISTS "${OFX_BUNDLE_MODULE}")
 endif()
 include("${OFX_BUNDLE_MODULE}")
 ofx_bundle_layout(${PLUGIN_TARGET})
+ofx_bundle_install_rule(${PLUGIN_TARGET})
 
 
 if(ONNXRUNTIME_LIBRARY)
@@ -411,6 +416,10 @@ if(WIN32)
   # a file the loader rejects - a bundle that looks complete and fails at load.
   # Resolved here rather than in the bundling block below: the test executable
   # needs the same DLL beside it even when OFXPLUGIN_BUNDLE_ONNX_RUNTIME is OFF.
+  # Not cached across configures: the value depends only on ONNXRUNTIME_ROOT,
+  # and a cached hit from a previous root is exactly the stale-DLL failure the
+  # root-change cleanup above exists to avoid.
+  unset(ONNXRUNTIME_DLL CACHE)
   find_file(ONNXRUNTIME_DLL NAMES onnxruntime.dll
     HINTS "${ONNXRUNTIME_ROOT}/bin" "${ONNXRUNTIME_ROOT}/lib" "${_onnx_dir}"
     NO_DEFAULT_PATH)
@@ -609,9 +618,27 @@ if(OFXPLUGIN_BUNDLE_CUDA_PROVIDER)
       endforeach()
       list(REMOVE_DUPLICATES _cuda_cudnn_list)
     else()
-      ofx_pick_cuda_file(_cudnn_hit ${_cudnn_patterns})
-      if(_cudnn_hit)
-        list(APPEND _cuda_cudnn_list "${_cudnn_hit}")
+      # cuDNN 9 on Linux is also more than one file: the dispatcher and its
+      # component libraries (libcudnn_ops, libcudnn_graph, ...). Take every
+      # SONAME-style file (one major component after .so) so the provider's
+      # dlopen calls find the components, not only the dispatcher.
+      foreach(_dir IN LISTS _cuda_dirs)
+        if(IS_DIRECTORY "${_dir}")
+          file(GLOB _cudnn_hits "${_dir}/libcudnn*.so.*")
+          foreach(_hit IN LISTS _cudnn_hits)
+            get_filename_component(_hit_name "${_hit}" NAME)
+            if(_hit_name MATCHES "^libcudnn.*\\.so\\.[0-9]+$")
+              list(APPEND _cuda_cudnn_list "${_hit}")
+            endif()
+          endforeach()
+        endif()
+      endforeach()
+      list(REMOVE_DUPLICATES _cuda_cudnn_list)
+      if(NOT _cuda_cudnn_list)
+        ofx_pick_cuda_file(_cudnn_hit ${_cudnn_patterns})
+        if(_cudnn_hit)
+          list(APPEND _cuda_cudnn_list "${_cudnn_hit}")
+        endif()
       endif()
     endif()
     if(_cuda_cudnn_list)
@@ -992,7 +1019,8 @@ enable_testing()
 add_executable(ai_pipeline_test
   "${CMAKE_CURRENT_SOURCE_DIR}/test/ai_pipeline_test.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/AiCore.cpp"
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/ModelRunner.cpp")
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/ModelRunner.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/Preset.cpp")
 target_include_directories(ai_pipeline_test PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/src"
   "${ONNXRUNTIME_INCLUDE_DIR}")
@@ -1016,6 +1044,9 @@ target_link_libraries(ai_pipeline_test PRIVATE ${CMAKE_DL_LIBS})
 # harness prints the CPU label and the CUDA mode refuses it.
 if(WIN32)
   foreach(_test_cuda_file onnxruntime_providers_cuda.dll onnxruntime_providers_shared.dll)
+    # Same trap as ONNXRUNTIME_DLL: find_file caches, and the cache entry is not
+    # part of the root-change cleanup. Search fresh from the current root.
+    unset(_test_cuda_${_test_cuda_file} CACHE)
     find_file(_test_cuda_${_test_cuda_file} NAMES ${_test_cuda_file}
       HINTS "${ONNXRUNTIME_ROOT}/bin" "${_onnx_dir}" NO_DEFAULT_PATH)
     if(_test_cuda_${_test_cuda_file})
@@ -1071,6 +1102,30 @@ elseif(APPLE)
 endif()
 add_test(NAME ai_pipeline
   COMMAND ai_pipeline_test "${CMAKE_CURRENT_SOURCE_DIR}/models")
+
+# Preset buttons and the hidden precision control through the shared fake host.
+# The test does not link the plug-in; it loads the built module at run time, the
+# way a host does. It needs the shared testkit sources by path in this repository.
+set(_testkit_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../testkit")
+if(EXISTS "${_testkit_dir}/fake_host.cpp")
+  add_executable(preset_host_test
+    "${CMAKE_CURRENT_SOURCE_DIR}/test/preset_host_test.cpp"
+    "${_testkit_dir}/fake_host.cpp")
+  target_include_directories(preset_host_test PRIVATE
+    "${_testkit_dir}"
+    "${OFX_SOURCE_DIR}/include")
+  target_compile_features(preset_host_test PRIVATE cxx_std_17)
+  if(MSVC)
+    target_compile_definitions(preset_host_test PRIVATE _CRT_SECURE_NO_WARNINGS)
+  else()
+    target_compile_options(preset_host_test PRIVATE -Wall -Wextra)
+  endif()
+  target_link_libraries(preset_host_test PRIVATE ${CMAKE_DL_LIBS})
+  add_dependencies(preset_host_test ${PLUGIN_TARGET})
+  add_test(NAME preset_host
+    COMMAND preset_host_test "$<TARGET_FILE:${PLUGIN_TARGET}>"
+            "${CMAKE_CURRENT_SOURCE_DIR}/test/presets/reference.preset")
+endif()
 
 # ---------------------------------------------------------------------------
 # 5. Install

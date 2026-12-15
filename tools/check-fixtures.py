@@ -75,6 +75,10 @@ def read_report(path):
         return None, "unreadable report %s (%s)" % (path, error)
     if not isinstance(report, dict) or "metrics" not in report or "failed" not in report:
         return None, "%s is not a contract_test report" % path
+    if not isinstance(report["metrics"], list) or not report["metrics"]:
+        return None, "%s holds no metric comparisons" % path
+    if not all(isinstance(entry, dict) for entry in report["metrics"]):
+        return None, "%s has a metric entry that is not an object" % path
     return report, ""
 
 
@@ -151,58 +155,61 @@ def references_for(directory):
 
 def gate(args):
     fixtures, recorded = load_matrix(args.thresholds)
-    report_path = os.path.join(tempfile.gettempdir(), "fixture-report.json")
-    problem = 0
-    rows = []
-    for fixture in fixtures:
-        entry = recorded.get(fixture["name"])
-        if not entry or "gate" not in entry:
-            print("check-fixtures: %s has no recorded threshold" % fixture["name"],
-                  file=sys.stderr)
-            problem = 1
-            continue
-        limits = entry["gate"]
-        reference = os.path.join(FIXTURES, fixture["file"])
-        if args.reference:
-            reference = os.path.join(args.references, "%s.%s.rgb"
-                                     % (fixture["name"], args.reference))
-        grid = Grid(args.id, limits.get("psnr_min"), limits.get("ssim_min"))
-        result = run(args.harness, args.bundle, fixture, reference, fixture["width"],
-                     fixture["height"], grid, report_path)
-        parsed, why = read_report(report_path)
-        if parsed is None:
-            print("check-fixtures: %s: %s" % (fixture["name"], why), file=sys.stderr)
-            problem = 1
-            continue
-        psnr, ssim = worst(parsed)
-        # The harness enforced the floors; the report is read to print what it
-        # measured, and a report that disagrees with the exit status is a
-        # failure rather than a line to trust.
-        enforced = ok(psnr, grid.psnr_min) if grid.psnr_min is not None else True
-        if grid.ssim_min is not None:
-            enforced = enforced and ok(ssim, grid.ssim_min)
-        agrees = (result.returncode == 0) == (enforced and parsed["failed"] == 0)
-        if result.returncode != 0 or not agrees:
-            print("check-fixtures: %s failed (exit %d, psnr %s, ssim %s)"
-                  % (fixture["name"], result.returncode, psnr, ssim), file=sys.stderr)
-            problem = 1
-        rows.append({"fixture": fixture["name"], "psnr_db": psnr, "ssim": ssim,
-                     "exit": result.returncode})
-        print("  %-12s %-11s psnr %8s dB  ssim %-10s %s"
-              % (fixture["name"], fixture["class"],
-                 "inf" if math.isinf(psnr) else "%.2f" % psnr,
-                 "n/a" if math.isnan(ssim) else "%.6f" % ssim,
-                 "pass" if result.returncode == 0 else "FAIL"))
-    if args.json:
-        with open(args.json, "w", encoding="utf-8") as f:
-            json.dump({"reference": args.reference or "source", "fixtures": rows,
-                       "failed": problem}, f, indent=2)
-            f.write("\n")
-    if problem:
-        print("check-fixtures: the matrix FAILED", file=sys.stderr)
-        return 1
-    print("check-fixtures: %d fixture(s) within their recorded floors" % len(rows))
-    return 0
+    with tempfile.TemporaryDirectory(prefix="ofx-fixture-gate-") as scratch:
+        report_path = os.path.join(scratch, "report.json")
+        problem = 0
+        rows = []
+        for fixture in fixtures:
+            entry = recorded.get(fixture["name"])
+            if not entry or "gate" not in entry:
+                print("check-fixtures: %s has no recorded threshold" % fixture["name"],
+                      file=sys.stderr)
+                problem = 1
+                continue
+            limits = entry["gate"]
+            reference = os.path.join(FIXTURES, fixture["file"])
+            if args.reference:
+                reference = os.path.join(args.references, "%s.%s.rgb"
+                                         % (fixture["name"], args.reference))
+            grid = Grid(args.id, limits.get("psnr_min"), limits.get("ssim_min"))
+            if os.path.exists(report_path):
+                os.unlink(report_path)
+            result = run(args.harness, args.bundle, fixture, reference, fixture["width"],
+                         fixture["height"], grid, report_path)
+            parsed, why = read_report(report_path)
+            if parsed is None:
+                print("check-fixtures: %s: %s" % (fixture["name"], why), file=sys.stderr)
+                problem = 1
+                continue
+            psnr, ssim = worst(parsed)
+            # The harness enforced the floors; the report is read to print what it
+            # measured, and a report that disagrees with the exit status is a
+            # failure rather than a line to trust.
+            enforced = ok(psnr, grid.psnr_min) if grid.psnr_min is not None else True
+            if grid.ssim_min is not None:
+                enforced = enforced and ok(ssim, grid.ssim_min)
+            agrees = (result.returncode == 0) == (enforced and parsed["failed"] == 0)
+            if result.returncode != 0 or not agrees:
+                print("check-fixtures: %s failed (exit %d, psnr %s, ssim %s)"
+                      % (fixture["name"], result.returncode, psnr, ssim), file=sys.stderr)
+                problem = 1
+            rows.append({"fixture": fixture["name"], "psnr_db": psnr, "ssim": ssim,
+                         "exit": result.returncode})
+            print("  %-12s %-11s psnr %8s dB  ssim %-10s %s"
+                  % (fixture["name"], fixture["class"],
+                     "inf" if math.isinf(psnr) else "%.2f" % psnr,
+                     "n/a" if math.isnan(ssim) else "%.6f" % ssim,
+                     "pass" if result.returncode == 0 else "FAIL"))
+        if args.json:
+            with open(args.json, "w", encoding="utf-8") as f:
+                json.dump({"reference": args.reference or "source", "fixtures": rows,
+                           "failed": problem}, f, indent=2)
+                f.write("\n")
+        if problem:
+            print("check-fixtures: the matrix FAILED", file=sys.stderr)
+            return 1
+        print("check-fixtures: %d fixture(s) within their recorded floors" % len(rows))
+        return 0
 
 
 def measure(args):
@@ -221,12 +228,14 @@ def measure(args):
                         "below that floor (a witness) or not",
                 "degradations": ["quantise8", "blur3"],
                 "fixtures": {}}
-    report_path = os.path.join(tempfile.gettempdir(), "fixture-measure.json")
+    report_path = os.path.join(directory, "measure-report.json")
     for fixture in fixtures:
         measured = {}
         for degradation in ("quantise8", "blur3"):
             reference = os.path.join(directory, "%s.%s.rgb"
                                    % (fixture["name"], SUFFIX[degradation]))
+            if os.path.exists(report_path):
+                os.unlink(report_path)
             result = run(args.harness, args.bundle, fixture, reference, fixture["width"],
                          fixture["height"], Grid(args.id, None, None), report_path,
                          metrics_only=True)
@@ -316,8 +325,8 @@ def selftest():
         with open(path, "w", encoding="utf-8") as f:
             f.write('{"checks": 2, "skipped": 0, "failed": 1, "metrics": []}')
         parsed, _ = read_report(path)
-        expect("a report that holds no metrics is still readable",
-               parsed is not None and parsed["failed"] == 1)
+        expect("a report that holds no metrics is refused, not read as infinity",
+               parsed is None)
         with open(path, "w", encoding="utf-8") as f:
             f.write('{"checks": 1, "failed": 0}')  # no metrics at all
         expect("a file that is not a report is refused by name",

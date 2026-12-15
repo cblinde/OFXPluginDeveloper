@@ -453,6 +453,11 @@ public:
   // meant to catch.
   bool paramIsSet(const std::string& name) const;
 
+  // Whether the plug-in marked the parameter secret (hidden). A control whose
+  // visibility depends on another parameter is read back through the property
+  // suite, the same way the plug-in wrote it.
+  bool paramSecret(const std::string& name) const;
+
   // The kOfxParamPropChoiceOption strings a parameter was declared with, in
   // order; empty when the name is unknown or the parameter is not a choice.
   std::vector<std::string> paramOptions(const std::string& name) const;

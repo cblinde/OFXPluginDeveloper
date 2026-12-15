@@ -12,6 +12,7 @@
 #include <dlfcn.h>
 #endif
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -39,6 +40,7 @@
 __asm__(".symver dlopen,dlopen@GLIBC_2.2.5");
 __asm__(".symver dlsym,dlsym@GLIBC_2.2.5");
 __asm__(".symver dlerror,dlerror@GLIBC_2.2.5");
+__asm__(".symver dlclose,dlclose@GLIBC_2.2.5");
 #endif
 
 namespace ocl {
@@ -95,6 +97,7 @@ constexpr cl_uint CL_PROGRAM_BUILD_LOG = 0x1183;
 // first version of this line did - reads a device pointer as a byte count and
 // the allocation that follows is kOfxStatErrMemory, measured 2026-12-05.
 constexpr cl_uint CL_PROGRAM_NUM_DEVICES = 0x1162;
+constexpr cl_uint CL_PROGRAM_DEVICES = 0x1163;
 constexpr cl_uint CL_PROGRAM_BINARY_SIZES = 0x1165;
 constexpr cl_uint CL_PROGRAM_BINARIES = 0x1166;
 constexpr cl_uint CL_DEVICE_NAME = 0x102B;
@@ -181,9 +184,12 @@ bool load(Api* api, std::string* why)
         char code[48];
         std::snprintf(code, sizeof(code), " (error %lu)", ::GetLastError());
         *why = std::string("the loader has no OpenCL 1.2 entry point") + code;
+        ::FreeLibrary(static_cast<HMODULE>(api->handle));
 #else
         *why = std::string("the loader has no OpenCL 1.2 entry point: ") + dlerror();
+        dlclose(api->handle);
 #endif
+        api->handle = nullptr;
         return false;
     }
     // The program cache is optional: a loader without these three still renders,
@@ -314,7 +320,16 @@ struct Runtime::Impl {
         buffers.drop();
         images.drop();
         // The context, device and queue belong to the host; this plug-in never
-        // retained them and never releases them.
+        // retained them and never releases them. The loader handle is ours and
+        // must be closed: one handle per runtime would leak on every instance.
+        if (api.handle != nullptr) {
+#if defined(_WIN32)
+            ::FreeLibrary(static_cast<HMODULE>(api.handle));
+#else
+            dlclose(api.handle);
+#endif
+            api.handle = nullptr;
+        }
     }
 
     void dropAll()
@@ -401,7 +416,11 @@ struct Runtime::Impl {
         cl_int err = CL_SUCCESS;
         cl_program program = api.CreateProgramWithBinary(context, 1, &device, &size, &pointer,
                                                          &status, &err);
-        if (program == nullptr || status != CL_SUCCESS || err != CL_SUCCESS) {
+        if (program == nullptr) {
+            return false;
+        }
+        if (status != CL_SUCCESS || err != CL_SUCCESS) {
+            api.ReleaseProgram(program);
             return false;
         }
         // A binary the driver loads but will not link is still a miss: the call
@@ -443,22 +462,41 @@ struct Runtime::Impl {
             devices == 0) {
             devices = 1;
         }
+        std::vector<cl_device_id> deviceIds(devices, nullptr);
+        if (api.GetProgramInfo(program, CL_PROGRAM_DEVICES,
+                               devices * sizeof(cl_device_id), deviceIds.data(), nullptr) !=
+            CL_SUCCESS) {
+            std::fill(deviceIds.begin(), deviceIds.end(), static_cast<cl_device_id>(nullptr));
+        }
         std::vector<std::size_t> sizes(devices, 0);
         if (api.GetProgramInfo(program, CL_PROGRAM_BINARY_SIZES,
                                devices * sizeof(std::size_t), sizes.data(), nullptr) !=
             CL_SUCCESS) {
             return;
         }
-        const std::size_t size = sizes[0];
-        if (size == 0) return;
-        std::vector<unsigned char> binary(size);
-        std::vector<unsigned char*> pointers(devices, binary.data());
+        std::vector<std::vector<unsigned char>> binaries(devices);
+        std::vector<unsigned char*> pointers(devices, nullptr);
+        for (cl_uint i = 0; i < devices; ++i) {
+            if (sizes[i] > 0) {
+                binaries[i].resize(sizes[i]);
+                pointers[i] = binaries[i].data();
+            }
+        }
         if (api.GetProgramInfo(program, CL_PROGRAM_BINARIES,
                                devices * sizeof(unsigned char*), pointers.data(), nullptr) !=
             CL_SUCCESS) {
             return;
         }
-        writeCache(cachePath(source, cacheDevice.c_str()), source, cacheDevice, binary);
+        cl_uint chosen = 0;
+        for (cl_uint i = 0; i < devices; ++i) {
+            if (deviceIds[i] == device) {
+                chosen = i;
+                break;
+            }
+        }
+        if (binaries[chosen].empty()) return;
+        writeCache(cachePath(source, cacheDevice.c_str()), source, cacheDevice,
+                   binaries[chosen]);
     }
 
     static bool readCache(const std::string& path, const char* source,
@@ -472,20 +510,31 @@ struct Runtime::Impl {
         const bool header = std::fread(&magic, sizeof(magic), 1, file) == 1 &&
                             std::fread(&hash, sizeof(hash), 1, file) == 1 &&
                             std::fread(&nameLength, sizeof(nameLength), 1, file) == 1;
+        // Check the fixed header before trusting a length from the file: a
+        // hostile or corrupt cache must not make render() allocate gigabytes.
+        if (!header || magic != kCacheMagic || hash != fnv1a(source) ||
+            nameLength > 4096) {
+            std::fclose(file);
+            return false;
+        }
         std::string name(nameLength, '\0');
-        const bool nameOk = !header || nameLength == 0 ||
+        const bool nameOk = nameLength == 0 ||
                             std::fread(name.data(), 1, nameLength, file) == nameLength;
         std::vector<unsigned char> data;
-        if (header && nameOk) {
+        constexpr std::size_t kMaxCacheBytes = 64u * 1024u * 1024u;
+        if (nameOk) {
             unsigned char chunk[65536];
             std::size_t got = 0;
             while ((got = std::fread(chunk, 1, sizeof(chunk), file)) > 0) {
+                if (data.size() + got > kMaxCacheBytes) {
+                    data.clear();
+                    break;
+                }
                 data.insert(data.end(), chunk, chunk + got);
             }
         }
         std::fclose(file);
-        if (!header || !nameOk || magic != kCacheMagic || name != cacheDevice ||
-            hash != fnv1a(source) || data.empty()) {
+        if (!nameOk || name != cacheDevice || data.empty()) {
             return false;
         }
         *bytes = std::move(data);
@@ -544,32 +593,32 @@ bool Runtime::prepare(void* queue, bool images, std::string* why)
         return false;
     }
     Impl* impl = impl_;
-    if (impl->queue != queue) {
+    // Ask the queue for its context and device every time: the host may destroy
+    // and recreate a queue at the same address, so pointer equality alone would
+    // keep a program built for the old context.
+    cl_context context = nullptr;
+    if (impl->api.GetCommandQueueInfo(reinterpret_cast<cl_command_queue>(queue),
+                                      CL_QUEUE_CONTEXT, sizeof(context), &context,
+                                      nullptr) != CL_SUCCESS ||
+        context == nullptr) {
+        *why = "clGetCommandQueueInfo(CL_QUEUE_CONTEXT) failed";
+        return false;
+    }
+    cl_device_id device = nullptr;
+    if (impl->api.GetCommandQueueInfo(reinterpret_cast<cl_command_queue>(queue),
+                                      CL_QUEUE_DEVICE, sizeof(device), &device,
+                                      nullptr) != CL_SUCCESS ||
+        device == nullptr) {
+        *why = "clGetCommandQueueInfo(CL_QUEUE_DEVICE) failed";
+        return false;
+    }
+    if (impl->queue != queue || impl->context != context || impl->device != device) {
         impl->dropAll();
         impl->queue = queue;
-    }
-    if ((images ? impl->images.built : impl->buffers.built)) return true;
-
-    if (impl->context == nullptr) {
-        cl_context context = nullptr;
-        if (impl->api.GetCommandQueueInfo(reinterpret_cast<cl_command_queue>(queue),
-                                          CL_QUEUE_CONTEXT, sizeof(context), &context,
-                                          nullptr) != CL_SUCCESS ||
-            context == nullptr) {
-            *why = "clGetCommandQueueInfo(CL_QUEUE_CONTEXT) failed";
-            return false;
-        }
-        cl_device_id device = nullptr;
-        if (impl->api.GetCommandQueueInfo(reinterpret_cast<cl_command_queue>(queue),
-                                          CL_QUEUE_DEVICE, sizeof(device), &device,
-                                          nullptr) != CL_SUCCESS ||
-            device == nullptr) {
-            *why = "clGetCommandQueueInfo(CL_QUEUE_DEVICE) failed";
-            return false;
-        }
         impl->context = context;
         impl->device = device;
     }
+    if ((images ? impl->images.built : impl->buffers.built)) return true;
 
     const std::string& source = images ? gainImageKernelSource() : gainKernelSource();
     return images ? impl->build(impl->images, source.c_str(), kGainImageKernelName, why)
@@ -582,6 +631,10 @@ bool Runtime::enqueueGain(void* queue, void* srcBuffer, void* dstBuffer, int wid
 {
     if (failureInjected("enqueue")) {
         *why = "injected clEnqueueNDRangeKernel failure";
+        return false;
+    }
+    if (width <= 0 || height <= 0) {
+        *why = "empty render window";
         return false;
     }
     Impl* impl = impl_;
@@ -629,6 +682,10 @@ bool Runtime::enqueueGainImages(void* queue, void* srcImage, void* dstImage, int
 {
     if (failureInjected("enqueue")) {
         *why = "injected clEnqueueNDRangeKernel failure";
+        return false;
+    }
+    if (width <= 0 || height <= 0) {
+        *why = "empty render window";
         return false;
     }
     Impl* impl = impl_;

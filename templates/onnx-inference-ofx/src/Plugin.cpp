@@ -66,6 +66,7 @@ __asm__(".symver dladdr,dladdr@GLIBC_2.2.5");
 #include "AiCore.h"
 #include "Environment.h"
 #include "ModelRunner.h"
+#include "Preset.h"
 
 namespace aiofx {
 namespace {
@@ -90,6 +91,10 @@ const char* const kParamHalo = "halo";
 // Label, not a setting: the plug-in writes it when the session is created.
 const char* const kParamProvider = "provider";
 const char* const kParamDeviceMode = "deviceMode";
+const char* const kParamPrecision = "precision";
+const char* const kParamPresetPath = "presetPath";
+const char* const kParamSavePreset = "savePreset";
+const char* const kParamLoadPreset = "loadPreset";
 
 /// Resolve writes its own OFX lines to its log but not what a plug-in passes to
 /// OFX::Log::print (measured 2026-11-26 on the CUDA template). The provider
@@ -272,6 +277,8 @@ InferencePlugin::InferencePlugin(OfxImageEffectHandle handle)
     , _halo(nullptr)
     , _provider(nullptr)
     , _deviceMode(nullptr)
+    , _precision(nullptr)
+    , _presetPath(nullptr)
 {
     _dstClip = fetchClip(kOfxImageEffectOutputClipName);
     _srcClip = fetchClip(kOfxImageEffectSimpleSourceClipName);
@@ -279,11 +286,15 @@ InferencePlugin::InferencePlugin(OfxImageEffectHandle handle)
     _halo = fetchIntParam(kParamHalo);
     _provider = fetchStringParam(kParamProvider);
     _deviceMode = fetchChoiceParam(kParamDeviceMode);
+    _precision = fetchChoiceParam(kParamPrecision);
+    _presetPath = fetchStringParam(kParamPresetPath);
 
     if (_dstClip == nullptr || _srcClip == nullptr || _tileSize == nullptr ||
-        _halo == nullptr || _provider == nullptr || _deviceMode == nullptr) {
+        _halo == nullptr || _provider == nullptr || _deviceMode == nullptr ||
+        _precision == nullptr || _presetPath == nullptr) {
         OFX::throwSuiteStatusException(kOfxStatErrMissingHostFeature);
     }
+    RefreshVisibility();
 
     // Read once, at creation: the environment outranks the shipped copy, and an
     // empty answer is the pass-through case the summary reports.
@@ -310,12 +321,25 @@ std::string DeviceModeRequest(int choice)
     return choice == 2 ? std::string("cpu") : std::string("auto");
 }
 
+/// The SessionRequest.precision a precision choice asks for.
+std::string PrecisionRequest(int choice)
+{
+    return choice == 1 ? std::string("tf32") : std::string("fp32");
+}
+
 /// The same, from the parameter. OFX reports a choice by out-parameter, which is
 /// why this is not a one-line call at the use site.
-int DeviceModeChoice(OFX::ChoiceParam* param, double time)
+int ChoiceAtTime(OFX::ChoiceParam* param, double time)
 {
     int choice = 0;
     param->getValueAtTime(time, choice);
+    return choice;
+}
+
+int ChoiceNow(OFX::ChoiceParam* param)
+{
+    int choice = 0;
+    param->getValue(choice);
     return choice;
 }
 
@@ -326,8 +350,10 @@ std::shared_ptr<ModelRunner> InferencePlugin::AcquireRunner(const std::string& p
     // What the user asked for. "CPU" is a refusal to append a provider at all,
     // so it is a different request from "auto" and gets its own session: the
     // shared registry is keyed by it, which is what makes the two observable.
-    const std::string wanted = DeviceModeRequest(DeviceModeChoice(_deviceMode, time));
-    if (_runner && _loadedPath == path && _loadedProvider == wanted) {
+    const std::string wanted = DeviceModeRequest(ChoiceAtTime(_deviceMode, time));
+    const std::string precision = PrecisionRequest(ChoiceAtTime(_precision, time));
+    if (_runner && _loadedPath == path && _loadedProvider == wanted &&
+        _loadedPrecision == precision) {
         return _runner;
     }
     try {
@@ -342,6 +368,7 @@ std::shared_ptr<ModelRunner> InferencePlugin::AcquireRunner(const std::string& p
         // 3.4 MB, so the switch that wrote one is gone rather than off
         // (onnx-and-tensorrt.md section 4, rule 9).
         request.provider = wanted;
+        request.precision = precision;
         std::shared_ptr<ModelRunner> fresh =
             aiofx::AcquireSharedRunner(path, request, &created);
         OFX::Log::print("%s: %s %s (%d input channels, %d input(s))", kPluginName,
@@ -350,6 +377,7 @@ std::shared_ptr<ModelRunner> InferencePlugin::AcquireRunner(const std::string& p
         _runner = fresh;
         _loadedPath = path;
         _loadedProvider = wanted;
+        _loadedPrecision = precision;
         // Say which provider this session got. A CPU fallback leaves the
         // picture correct and only changes the clock, so this label is the one
         // place a user can see that CUDA did not load - and the contract test
@@ -571,6 +599,16 @@ void InferencePlugin::render(const OFX::RenderArguments& args)
     }
 }
 
+bool InferencePlugin::getRegionOfDefinition(const OFX::RegionOfDefinitionArguments& args,
+                                            OfxRectD& rod)
+{
+    if (!_srcClip->isConnected()) {
+        return false;
+    }
+    rod = _srcClip->getRegionOfDefinition(args.time);
+    return true;
+}
+
 bool InferencePlugin::isIdentity(const OFX::IsIdentityArguments& args, OFX::Clip*& identityClip,
                                  double& identityTime)
 {
@@ -580,6 +618,71 @@ bool InferencePlugin::isIdentity(const OFX::IsIdentityArguments& args, OFX::Clip
         return true;
     }
     return false;
+}
+
+void InferencePlugin::RefreshVisibility()
+{
+    // TF32 is a CUDA-provider choice; CPU mode always runs the fp32 path, so
+    // the precision control is hidden while CPU is selected and shown again as
+    // soon as Auto or CUDA is selected or a preset restores one of them.
+    _precision->setIsSecret(ChoiceNow(_deviceMode) == 2);
+}
+
+std::vector<PresetControl> InferencePlugin::PresetControls()
+{
+    InferencePresetCallbacks callbacks;
+    callbacks.getTileSize = [this] { return _tileSize->getValue(); };
+    callbacks.setTileSize = [this](int value) { _tileSize->setValue(value); };
+    callbacks.getHalo = [this] { return _halo->getValue(); };
+    callbacks.setHalo = [this](int value) { _halo->setValue(value); };
+    callbacks.getDeviceMode = [this] { return ChoiceNow(_deviceMode); };
+    callbacks.setDeviceMode = [this](int value) { _deviceMode->setValue(value); };
+    callbacks.getPrecision = [this] { return ChoiceNow(_precision); };
+    callbacks.setPrecision = [this](int value) { _precision->setValue(value); };
+    return MakeInferencePresetControls(callbacks);
+}
+
+void InferencePlugin::SavePreset(double time)
+{
+    std::string path;
+    _presetPath->getValueAtTime(time, path);
+    if (path.empty()) {
+        OFX::Log::print("%s: preset save skipped: presetPath is empty", kPluginName);
+        return;
+    }
+    std::string error;
+    if (!WritePreset(path, PresetControls(), &error)) {
+        OFX::Log::print("%s: cannot save preset: %s", kPluginName, error.c_str());
+    }
+}
+
+void InferencePlugin::LoadPreset(double time)
+{
+    std::string path;
+    _presetPath->getValueAtTime(time, path);
+    if (path.empty()) {
+        OFX::Log::print("%s: preset load skipped: presetPath is empty", kPluginName);
+        return;
+    }
+    std::string error;
+    PresetLoadReport report;
+    if (!ReadPreset(path, PresetControls(), [this] { RefreshVisibility(); }, &report, &error)) {
+        OFX::Log::print("%s: cannot load preset: %s", kPluginName, error.c_str());
+        return;
+    }
+    OFX::Log::print("%s: preset loaded (%d applied, %d integer(s) skipped, %d choice(s) skipped)",
+                    kPluginName, report.applied, report.skippedIntegers, report.skippedChoices);
+}
+
+void InferencePlugin::changedParam(const OFX::InstanceChangedArgs& args, const std::string& paramName)
+{
+    if (paramName == kParamDeviceMode) {
+        RefreshVisibility();
+    } else if (paramName == kParamSavePreset) {
+        SavePreset(args.time);
+    } else if (paramName == kParamLoadPreset) {
+        LoadPreset(args.time);
+    }
 }
 
 InferencePluginFactory::InferencePluginFactory()
@@ -730,6 +833,17 @@ void InferencePluginFactory::describeInContext(OFX::ImageEffectDescriptor& desc,
     deviceMode->setParent(*group);
     page->addChild(*deviceMode);
 
+    OFX::ChoiceParamDescriptor* precision = desc.defineChoiceParam(kParamPrecision);
+    precision->setLabels("Precision", "Precision", "Precision");
+    precision->setScriptName(kParamPrecision);
+    precision->setHint("FP32 keeps tf32 off. TF32 is only used when the session gets a CUDA "
+                       "provider; the control is hidden while Device is CPU.");
+    precision->appendOption("FP32 (tf32 off)");
+    precision->appendOption("TF32");
+    precision->setDefault(0);
+    precision->setParent(*group);
+    page->addChild(*precision);
+
     // Not a control: a label the plug-in fills in once the session exists. The
     // CUDA provider is requested first and this says whether it was granted,
     // because a silent fallback is invisible until someone times a frame.
@@ -743,6 +857,35 @@ void InferencePluginFactory::describeInContext(OFX::ImageEffectDescriptor& desc,
     provider->setStringType(OFX::eStringTypeLabel);
     provider->setParent(*group);
     page->addChild(*provider);
+
+    OFX::GroupParamDescriptor* presetGroup = desc.defineGroupParam("presetGroup");
+    presetGroup->setLabels("Preset", "Preset", "Preset");
+    presetGroup->setHint("Save and load the engine controls in a name=value preset file.");
+    page->addChild(*presetGroup);
+
+    OFX::StringParamDescriptor* presetPath = desc.defineStringParam(kParamPresetPath);
+    presetPath->setLabels("Preset file", "Preset file", "Preset file");
+    presetPath->setScriptName(kParamPresetPath);
+    presetPath->setHint("Path of the preset file to save to or load from.");
+    presetPath->setStringType(OFX::eStringTypeFilePath);
+    presetPath->setFilePathExists(false);
+    presetPath->setDefault("");
+    presetPath->setParent(*presetGroup);
+    page->addChild(*presetPath);
+
+    OFX::PushButtonParamDescriptor* savePreset = desc.definePushButtonParam(kParamSavePreset);
+    savePreset->setLabels("Save preset", "Save", "Save preset");
+    savePreset->setScriptName(kParamSavePreset);
+    savePreset->setHint("Write every engine control to the preset file.");
+    savePreset->setParent(*presetGroup);
+    page->addChild(*savePreset);
+
+    OFX::PushButtonParamDescriptor* loadPreset = desc.definePushButtonParam(kParamLoadPreset);
+    loadPreset->setLabels("Load preset", "Load", "Load preset");
+    loadPreset->setScriptName(kParamLoadPreset);
+    loadPreset->setHint("Read the preset file and refresh the controls it shows.");
+    loadPreset->setParent(*presetGroup);
+    page->addChild(*loadPreset);
 }
 
 OFX::ImageEffect* InferencePluginFactory::createInstance(OfxImageEffectHandle handle,

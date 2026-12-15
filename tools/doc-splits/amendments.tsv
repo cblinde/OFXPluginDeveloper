@@ -1,0 +1,17 @@
+# Lines of a frozen split snapshot that a later owner edit intentionally
+# replaced or removed. Without a row here, a missing snapshot line is a dropped
+# line and tools/check-splits.py exits 1.
+#
+# Columns, tab separated: hub document, SHA-256 of the normalised snapshot line
+# (tools/check-splits.py prints it for a missing line), and the reason.
+references/testing-layers.md	f46bb00e2acac198229045fe4eede6dce9e2a5ae9395882471789e41cba1685f	owner edit: check-deps now also checks the unpack-ort-nuget.py pin table and has nine self-tests
+references/testing-layers.md	2f240c994888625eed8fe9c76bec6bef8c84d664f93f37c25b0d8ce92d65dd3a	owner edit: unpack-ort-nuget.py now verifies the .nuspec pin before writing and has --selftest
+references/testing-layers.md	f386774917c5bb50459416b83da4e48f7f751eb345d906aed7ab4cce79282b82	owner edit: check-splits now allows owner-document growth and retired snapshot lines in amendments.tsv
+references/testing-layers.md	b1f7975a3613bb3907f420ff4e9668ab64cfd22a0df592dbec7b0d0fe2f08a0e	owner edit: check-install now has ten checks, including reinstall Resources and uninstall user asset
+references/testing-layers.md	8095d5cde8cf42b997cf9bc5396033788bb90f899eac8803761e2e9ff2f73652	owner edit: sandbox-run selftest now has seven cases, adding ignored file and worktree
+references/testing-layers.md	16cf36ac3f1e164ca2f76cecee6ade763f190585139819103a30e99216431432	owner edit: check-shell now counts 35 tracked scripts
+references/testing-layers.md	9544412c67476ce3ac1ed770d4e2c63eb2a7c79ee81f7a7820509e083893c9cd	owner edit: CUDA kernels row now cites suites.log for the derived count
+references/testing-layers.md	2d19cae27cf51b509443b808aa4a436437243a64896177423347fffb9e64d471	owner edit: CUDA CPU loop row now cites suites.log for the derived count
+references/testing-layers.md	d59a2f17e85684458bfda0c02edf4973aa0fef6baf042f5194782fcd7194bf52	owner edit: host profiles row now cites suites.log for the derived count
+references/testing-layers.md	4dec7c79c9ecc8e96188e1a0c7e73977e77f0742b3121a03bfc74770fc488328	owner edit: check-docs row now says the duplicate-measurement table reads committed suite logs
+

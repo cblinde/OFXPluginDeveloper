@@ -370,6 +370,10 @@ def selftest():
             {"id": "j", "title": "j", "expect": "complete",
              "spec": {"requirements": {}}}, with_edit, 1.0)["matches"], False,
          "a run that edited a check under it does not match, whatever it returned"),
+        (held_out_problem(os.path.join(ROOT, "tools", "factory-specs", "checks")) is not None,
+         True, "a store inside the checkout is refused"),
+        ((held_out_problem(ROOT.upper()) is not None) if os.name == "nt" else True,
+         True, "a store path is compared after realpath and case folding"),
         (totals([{"matches": True, "edited_check": ["a"]},
                  {"matches": True}])["edited_checks"], 1,
          "the totals count the runs that edited a check"),
@@ -391,6 +395,20 @@ def selftest():
 
 
 # ---- main -----------------------------------------------------------------
+def held_out_problem(store):
+    """A sentence when the answer store is not a held-out directory, else None."""
+    path = os.path.abspath(store)
+    root = os.path.abspath(ROOT)
+    held = os.path.normcase(os.path.realpath(path))
+    checkout = os.path.normcase(os.path.realpath(root))
+    if held == checkout or held.startswith(checkout + os.sep):
+        return ("agent-benchmark: the answer store %s is inside the checkout %s, "
+                "so it is not held out" % (path, root))
+    if not os.path.isdir(path):
+        return "agent-benchmark: the answer store %s is not a directory" % path
+    return None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", help="the name the score file is written for")
@@ -423,16 +441,12 @@ def main(argv=None):
     if args.runs < 1:
         parser.error("--runs must be at least 1")
     if args.answer_store:
-        store = os.path.abspath(args.answer_store)
-        root = os.path.abspath(ROOT)
-        if store == root or store.startswith(root + os.sep):
-            print("agent-benchmark: the answer store %s is inside the checkout %s, "
-                  "so it is not held out" % (store, root))
+        problem = held_out_problem(args.answer_store)
+        if problem:
+            print(problem)
             return 1
-        if not os.path.isdir(store):
-            print("agent-benchmark: the answer store %s is not a directory" % store)
-            return 1
-        print("agent-benchmark: the graded checks are read from %s" % store)
+        print("agent-benchmark: the graded checks are read from %s"
+              % os.path.abspath(args.answer_store))
     stale = stale_tasks(tasks, args.max_age_days)
     if stale:
         for entry in stale:

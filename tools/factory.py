@@ -165,7 +165,9 @@ def checks_dir():
     if store:
         path = os.path.abspath(store)
         root = os.path.abspath(ROOT)
-        if path == root or path.startswith(root + os.sep):
+        held = os.path.normcase(os.path.realpath(path))
+        checkout = os.path.normcase(os.path.realpath(root))
+        if held == checkout or held.startswith(checkout + os.sep):
             raise SystemExit("factory: the answer store %s is inside the checkout %s, "
                              "so it is not held out" % (path, root))
         return path
@@ -174,16 +176,17 @@ def checks_dir():
 
 
 def check_digests():
-    """SHA-256 of every visible check file, by repo-relative path."""
+    """SHA-256 of every check file under the directory, nested files included."""
     found = {}
     directory = checks_dir()
     if not os.path.isdir(directory):
         return found
-    for name in sorted(os.listdir(directory)):
-        path = os.path.join(directory, name)
-        if os.path.isfile(path):
-            with open(path, "rb") as handle:
-                found[relative(path)] = hashlib.sha256(handle.read()).hexdigest()
+    for base, _dirs, names in os.walk(directory):
+        for name in sorted(names):
+            path = os.path.join(base, name)
+            if os.path.isfile(path):
+                with open(path, "rb") as handle:
+                    found[relative(path)] = hashlib.sha256(handle.read()).hexdigest()
     return found
 
 
@@ -208,8 +211,17 @@ def conflict_problems(spec):
         if not path:
             problems.append(("<visible_checks>", "an entry names no path"))
             continue
-        base = checks_dir() if os.environ.get("FACTORY_ANSWER_STORE") else ROOT
-        full = path if os.path.isabs(path) else os.path.join(base, path)
+        held_out = bool(os.environ.get("FACTORY_ANSWER_STORE"))
+        if held_out:
+            base = os.path.realpath(checks_dir())
+            full = os.path.realpath(path if os.path.isabs(path) else os.path.join(base, path))
+            if os.path.normcase(full) != os.path.normcase(base) and not \
+                    os.path.normcase(full).startswith(os.path.normcase(base) + os.sep):
+                problems.append((path, "the check file is outside the held-out store"))
+                continue
+        else:
+            base = ROOT
+            full = path if os.path.isabs(path) else os.path.join(base, path)
         try:
             with open(full, encoding="utf-8") as handle:
                 check = json.load(handle)
@@ -1015,21 +1027,47 @@ def selftest():
                   "an answer store inside the checkout is refused by name")
         finally:
             del os.environ["FACTORY_ANSWER_STORE"]
+        if os.name == "nt":
+            try:
+                os.environ["FACTORY_ANSWER_STORE"] = inside.upper()
+                checks_dir()
+                check(False, "an answer store inside the checkout is refused whatever its case")
+            except SystemExit as error:
+                check("is inside the checkout" in str(error.code),
+                      "an answer store inside the checkout is refused whatever its case")
+            finally:
+                del os.environ["FACTORY_ANSWER_STORE"]
         # The store mirrors the tree's relative paths, so a check named
         # tools/factory-specs/checks/12-conflict.json is read from the store.
         mirror = os.path.join(held, "tools", "factory-specs", "checks")
         os.makedirs(mirror)
         held_out = os.path.join(mirror, "12-conflict.json")
+        nested = os.path.join(mirror, "nested")
+        os.makedirs(nested)
+        with open(os.path.join(nested, "deep.json"), "w", encoding="utf-8") as handle:
+            json.dump({"field": "pixel_formats", "expect": "float32 RGBA"}, handle)
         with open(held_out, "w", encoding="utf-8") as handle:
             json.dump({"field": "pixel_formats", "expect": "float32 RGBA"}, handle)
         os.environ["FACTORY_ANSWER_STORE"] = held
         check(checks_dir() == os.path.abspath(held),
               "a store outside the checkout is the directory the run reads")
+        if os.name == "nt":
+            folded = os.path.join(held.upper(), "tools", "factory-specs", "checks", "12-conflict.json")
+        else:
+            folded = os.path.join(held, "tools", "factory-specs", "checks", "12-conflict.json")
+        check(not conflict_problems({"requirements": dict(answered),
+                                     "visible_checks": [{"path": folded}]}),
+              "a store path is matched after realpath and case folding")
+        check(conflict_problems({"requirements": dict(answered),
+                                 "visible_checks": [{"path": "../outside.json"}]}),
+              "a named check may not escape the held-out store")
         held_run = Run({"template": "minimal-generator-ofx"}, "selftest", held)
         check(held_run.checks()["dir"] == os.path.abspath(held),
               "the report names the directory the checks were read from")
         check(held_run.checks()["store"] is True,
               "the report says the checks came from a held-out store")
+        check(held_run.checks()["hashed"] == 2,
+              "nested check files are hashed too, not only the top level")
         named = {"requirements": dict(answered),
                  "visible_checks": [{"path": "tools/factory-specs/checks/12-conflict.json"}]}
         check(not conflict_problems(named),

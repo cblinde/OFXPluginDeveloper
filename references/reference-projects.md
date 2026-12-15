@@ -262,7 +262,7 @@ the overlay after the model".
   effect must return promptly when the user scrubs.
 - **Every error path logs and throws a specific code.** The inference template
   rejects an unsupported format with `kOfxStatErrUnsupported`
-  (`templates/onnx-inference-ofx/src/Plugin.cpp:358`, `:396`); the CUDA template
+  (`templates/onnx-inference-ofx/src/Plugin.cpp:435`, and `:397` when the model cannot load); the CUDA template
   throws `kOfxStatGPURenderFailed` when a launch or sync fails. Silently returning
   `kOfxStatOK` produces a black frame with no diagnostic, and Resolve blacklists
   plug-ins that crash, so the next launch looks like "the plug-in vanished".
@@ -322,7 +322,7 @@ further rules the template teaches by construction:
   `templates/onnx-inference-ofx/src/AiCore.h:87`–`:89` ("1 for a single 3×3
   convolution, more for a stack of them"), and it is enforced by a *negative
   control*: the same tiled render with `halo = 0` must disagree with whole-frame
-  inference (`templates/onnx-inference-ofx/test/ai_pipeline_test.cpp:393`).
+  inference (`templates/onnx-inference-ofx/test/ai_pipeline_test.cpp:405`).
   Without that control, a tiled-vs-tiled comparison passes for the wrong reason.
 - **A tiled plug-in that also draws has two independent failure modes.** The halo
   decides what the model sees; the overlay's placement decides what the viewer
@@ -468,11 +468,11 @@ nm -D --defined-only templates/minimal-cuda-ofx/build/bundle/MinimalCudaGain.ofx
   | grep -c ' T '        # prints 2: OfxGetNumberOfPlugins, OfxGetPlugin
 ```
 
-The same command on the inference template prints 2. With the visibility block
-removed from `CMakeLists.txt` (and a CPU-only build), the same check prints
-**663** **[V]**, because the static Support library's symbols become visible — which is
-the failure mode the hidden-visibility rules exist to prevent. That variant was
-built from a copy outside the tree, so the shipped `CMakeLists.txt` is unchanged.
+The same command on the inference template prints 2. Removing the visibility
+block from `CMakeLists.txt` (and a CPU-only build) exposes the static Support
+library's symbols; [`testing-layers.md`](testing-layers.md) §3 owns that
+failure mode and its measurement. That variant was built from a copy outside the
+tree, so the shipped `CMakeLists.txt` is unchanged.
 
 **Bundle sizes — 408K and 34M.** The CUDA template's bundle is 408K because it
 ships no runtime; the inference template's is 34M because it carries one copy of

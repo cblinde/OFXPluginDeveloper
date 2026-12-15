@@ -74,9 +74,10 @@ def changes(before, after_tree):
     after = tracked_digests(after_tree)
     changed = sorted(name for name in set(before) | set(after)
                      if before.get(name) != after.get(name))
-    status = git(after_tree, ["status", "--porcelain", "--untracked-files=all"])
+    status = git(after_tree, ["status", "--porcelain", "--untracked-files=all",
+                              "--ignored=matching"])
     untracked = sorted(line[3:] for line in status.stdout.splitlines()
-                       if line.startswith("?? "))
+                       if line.startswith("?? ") or line.startswith("!! "))
     return changed, untracked
 
 
@@ -194,7 +195,9 @@ def selftest():
                         "commit", "-q", "--allow-empty", "-m", "one"])
         with open(os.path.join(directory, "tracked.txt"), "w", encoding="utf-8") as handle:
             handle.write("one\n")
-        git(directory, ["add", "tracked.txt"])
+        with open(os.path.join(directory, ".gitignore"), "w", encoding="utf-8") as handle:
+            handle.write("ignored.txt\n")
+        git(directory, ["add", "tracked.txt", ".gitignore"])
         git(directory, ["-c", "user.email=a@b", "-c", "user.name=a",
                         "commit", "-q", "-m", "two"])
         return directory
@@ -210,6 +213,8 @@ def selftest():
         checks.append((edited, 2, "a command that edits a tracked file is not credited"))
         created = sandbox([sys.executable, "-c", "open('new.txt', 'w').write('x')"])
         checks.append((created, 2, "a command that writes a new file is not credited"))
+        ignored = sandbox([sys.executable, "-c", "open('ignored.txt', 'w').write('x')"])
+        checks.append((ignored, 2, "a command that writes an ignored file is not credited"))
         os.environ["SANDBOX_TIMEOUT_SECONDS"] = "1"
         try:
             late = sandbox([sys.executable, "-c", "import time; time.sleep(60)"])

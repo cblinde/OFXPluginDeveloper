@@ -54,12 +54,16 @@ Splitting is the sanctioned way to keep a page short. The order matters:
    that moved, the parts that carry them, and a frozen copy of the page the split
    came from. Then run `python3 tools/check-splits.py`. It compares the frozen copy
    with the parts line by line: a moved line has to appear exactly once across the
-   hub and its parts, a part may not carry a line the original did not have, a
-   moved heading must sit in one part and not in the hub, the parts in registry
-   order must carry the snapshot's headings in the snapshot's order and at the
-   snapshot's nesting level, and the hub has to link every part. A dropped,
-   duplicated, invented or orphaned line fails by file and line, and so does a
-   heading that changed part, order or level (`--selftest` prints the last two).
+   hub and its parts, a part is an owner document and may grow with lines the
+   snapshot did not have, a moved heading must sit in one part and not in the hub,
+   the parts in registry order must carry the snapshot's headings in the
+   snapshot's order and at the snapshot's nesting level, and the hub has to link
+   every part. A snapshot line that a later owner edit intentionally replaced or
+   removed is retired in `tools/doc-splits/amendments.tsv`; without that row a
+   missing line is a dropped line. A dropped (unamended) or duplicated line, an
+   orphaned part and a heading that changed part, order or level each fail by file
+   and line (`--selftest` covers growth, retirement, heading swap/misplacement and
+   a drop).
 7. Run `python3 tools/check-anchors.py`. A moved section takes its anchors with
    it: `x.md#13-what-it-ran` still resolves to the file after the split and lands
    on no heading, which the file check cannot see. The tool drives the link check
@@ -77,9 +81,8 @@ whose part is not linked or a registry row naming a file that is not there.
 Measured 2026-12-12: five documents are split this way - the packaging page,
 `testing-layers.md` §13, `onnx-and-tensorrt.md` §4, the `resolve-automation.md`
 appendix and `cmake-and-linking.md` §6 - and a dropped line, a duplicated line,
-an invented one, a heading left in the hub, an unlinked part and a registry row
-naming a missing file each exit 1 by file and line, while the clean tree and a
-clean copy exit 0
+a heading left in the hub, an unlinked part and a registry row naming a missing
+file each exit 1 by file and line, while the clean tree and a clean copy exit 0
 ([`fault-injection.md`](../evidence/2026-12-12-splits-complete/fault-injection.md)).
 
 A fresh `cp -r` copy of the tree on 2026-12-12 found a defect this tree could not

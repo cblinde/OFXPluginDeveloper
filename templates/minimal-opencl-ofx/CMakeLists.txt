@@ -241,7 +241,7 @@ endif()
 
 # One bundle path for all six templates: cmake/OpenFXBundle.cmake owns the
 # architecture directory, the output properties and the install side
-# (improvement-backlog row 150). A template that writes any of them itself
+# (see tools/check-bundles.py). A template that writes any of them itself
 # is refused by tools/check-bundles.py.
 # The shared bundle module is found by walking up from this file, so a template at
 # any depth - templates/<name>, plugins/<name>, or a copy three directories deeper -
@@ -269,6 +269,7 @@ if(NOT EXISTS "${OFX_BUNDLE_MODULE}")
 endif()
 include("${OFX_BUNDLE_MODULE}")
 ofx_bundle_layout(${PLUGIN_TARGET})
+ofx_bundle_install_rule(${PLUGIN_TARGET})
 
 
 message(STATUS "Default gain: ${OPENCL_GAIN_DEFAULT}")

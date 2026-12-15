@@ -36,7 +36,7 @@ if not "%~1"=="" set "CONFIG=%~1"
 set "NOBUILD=0"
 if /I "%~2"=="nobuild" set "NOBUILD=1"
 
-set "BUILD_DIR=%ROOT%\build"
+if defined OFXPLUGIN_BUILD_DIR (set "BUILD_DIR=%OFXPLUGIN_BUILD_DIR%") else (set "BUILD_DIR=%ROOT%\build")
 set "OFX_FILE=%BUILD_DIR%\bundle\ReferenceGain.ofx.bundle\Contents\Win64\ReferenceGain.ofx"
 
 rem ---- [1] build ------------------------------------------------------------

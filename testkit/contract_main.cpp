@@ -566,6 +566,7 @@ struct Reference {
   std::string variant;          // the platform tag, or empty for the generic file
   double tolerance = 0.0;       // from the sidecar, unless the command line overrode it
   std::string toleranceSource;  // "command line", the .fuzz file, or "exact"
+  std::string error;            // a .fuzz file that was read but cannot be used
 };
 
 Reference resolveReference(const std::string& requested, const std::string& fuzzName,
@@ -602,6 +603,7 @@ Reference resolveReference(const std::string& requested, const std::string& fuzz
       // silently tightening or loosening a bound is exactly the drift this
       // mechanism exists to stop.
       std::fprintf(stderr, "error: %s does not hold a number\n", candidate.c_str());
+      ref.error = candidate + " does not hold a number";
       return ref;
     }
     ref.tolerance = value;
@@ -1316,6 +1318,9 @@ int runCompareSelftest(const std::string& directory) {
     const Reference overridden = resolveReference(generic, "cuda", true, 0.5);
     expect("the command line still overrides the sidecar", overridden.tolerance == 0.5,
            overridden.toleranceSource);
+    const Reference malformed = resolveReference(plain, "cuda", false, 0.0);
+    expect("a malformed sidecar is named as an error, not silently exact",
+           !malformed.error.empty(), malformed.error);
   }
 
   std::printf("self-test: %d case(s) failed\n", failures);
@@ -2308,6 +2313,10 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     // for the log, not a global setting it inherits.
     const Reference reference = resolveReference(spec.goldenFile, spec.fuzzName,
                                                  spec.goldenToleranceSet, spec.goldenTolerance);
+    if (!check("read tolerance sidecar for " + reference.path, reference.error.empty(),
+               reference.error)) {
+      return failCycle(host);
+    }
     if (reference.path == spec.goldenFile) {
       std::printf("  reference: %s (generic: no %s-%s%s beside it)\n", reference.path.c_str(),
                   stripExtension(spec.goldenFile).c_str(), platformTag(),

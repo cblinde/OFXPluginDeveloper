@@ -55,6 +55,10 @@ public:
 
     void render(const OFX::RenderArguments& args) override;
 
+    // A host can ask for the region before a render; copy the source's.
+    bool getRegionOfDefinition(const OFX::RegionOfDefinitionArguments& args,
+                               OfxRectD& rod) override;
+
     bool isIdentity(const OFX::IsIdentityArguments& args,
                     OFX::Clip*& identityClip,
                     double& identityTime) override;

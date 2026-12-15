@@ -60,7 +60,7 @@ def _colour_max(pixels, channels):
     limit = min(3, channels)
     best = 0
     for index in range(0, len(pixels), channels):
-        for component in range(limit):
+        for component in range(min(limit, len(pixels) - index)):
             value = pixels[index + component]
             if value > best:
                 best = value
@@ -191,6 +191,9 @@ def selftest():
                                       {"max_mae": 0.0, "max_pixel": 0})[0], None)
     case("a reference of another size is caught",
          lambda: compare_to_reference(gradient, _Stub(2, 2, 4, bytes(2 * 2 * 4)))[0], None)
+    case("a truncated frame is reported, not an index error",
+         lambda: check_image(_Stub(4, 2, 4, bytes([10, 20]))),
+         ["2 bytes for 4x2x4"])
 
     def doubled(source, offset=None, value=None):
         """The frame a colour gain of 2.0 should produce, in byte space."""

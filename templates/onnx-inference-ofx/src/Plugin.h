@@ -7,8 +7,10 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <vector>
 
 #include "ofxsImageEffect.h"
+#include "Preset.h"
 
 namespace aiofx {
 
@@ -37,9 +39,14 @@ public:
     void getRegionsOfInterest(const OFX::RegionsOfInterestArguments& args,
                               OFX::RegionOfInterestSetter& rois) override;
 
+    bool getRegionOfDefinition(const OFX::RegionOfDefinitionArguments& args,
+                               OfxRectD& rod) override;
+
     bool isIdentity(const OFX::IsIdentityArguments& args,
                     OFX::Clip*& identityClip,
                     double& identityTime) override;
+
+    void changedParam(const OFX::InstanceChangedArgs& args, const std::string& paramName) override;
 
 private:
     /// Loads the session for `path` if it is not the one already loaded.
@@ -47,6 +54,10 @@ private:
     /// Returns a shared_ptr so the caller keeps the session alive even if a
     /// later render replaces the cached one.
     std::shared_ptr<ModelRunner> AcquireRunner(const std::string& path, double time);
+    std::vector<PresetControl> PresetControls();
+    void RefreshVisibility();
+    void SavePreset(double time);
+    void LoadPreset(double time);
 
     OFX::Clip* _dstClip;         // borrowed, never deleted
     OFX::Clip* _srcClip;         // borrowed, never deleted
@@ -63,13 +74,19 @@ private:
     // _provider says what the session was actually granted, and the two are
     // different claims (references/onnx-and-tensorrt.md §6).
     OFX::ChoiceParam* _deviceMode;
+    // FP32 / TF32, shown only when the device mode may use CUDA; hidden in CPU
+    // mode and restored by the preset load path's visibility refresh.
+    OFX::ChoiceParam* _precision;
+    OFX::StringParam* _presetPath;
 
     std::mutex _runnerMutex;
     std::shared_ptr<ModelRunner> _runner;
     std::string _loadedPath;
-    // The provider request the cached runner was built for: switching the mode
-    // has to rebuild the session, or the label would describe the old one.
+    // The provider and precision request the cached runner was built for:
+    // switching either has to rebuild the session, or the label and numbers
+    // would describe the old one.
     std::string _loadedProvider;
+    std::string _loadedPrecision;
 };
 
 class InferencePluginFactory : public OFX::PluginFactoryHelper<InferencePluginFactory>

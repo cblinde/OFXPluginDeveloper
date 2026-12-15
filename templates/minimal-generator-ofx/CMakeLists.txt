@@ -220,7 +220,7 @@ endif()
 
 # One bundle path for all six templates: cmake/OpenFXBundle.cmake owns the
 # architecture directory, the output properties and the install side
-# (improvement-backlog row 150). A template that writes any of them itself
+# (see tools/check-bundles.py). A template that writes any of them itself
 # is refused by tools/check-bundles.py.
 # The shared bundle module is found by walking up from this file, so a template at
 # any depth - templates/<name>, plugins/<name>, or a copy three directories deeper -

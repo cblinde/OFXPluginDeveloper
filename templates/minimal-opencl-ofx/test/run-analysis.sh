@@ -3,8 +3,9 @@
 #
 # Static analysis over the template: no GPU, no host, no build required.
 #
-#   cppcheck    src/Plugin.cpp, src/ClRuntime.cpp and test/ (headers are
-#               analysed through the translation unit that includes them)
+#   cppcheck    src/Plugin.cpp, src/ClRuntime.cpp, src/ClDevice.cpp,
+#               src/GainKernelGenerator.cpp and test/ (headers are analysed
+#               through the translation unit that includes them)
 #   scripts     every script in the template (linted with shellcheck)
 #
 # The OFX SDK headers are not on this machine's include path, so cppcheck sees
@@ -52,7 +53,7 @@ if command -v cppcheck >/dev/null 2>&1; then
       --inline-suppr --quiet --error-exitcode=1 \
       --suppress=missingIncludeSystem --suppress=missingInclude \
       -I src \
-      src/Plugin.cpp src/ClRuntime.cpp test
+      src/Plugin.cpp src/ClRuntime.cpp src/ClDevice.cpp src/GainKernelGenerator.cpp test
   ) || STATUS=1
 else
   missing cppcheck "Debian/Ubuntu: apt install cppcheck"

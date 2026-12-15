@@ -32,7 +32,7 @@ setlocal EnableExtensions EnableDelayedExpansion
 set "HERE=%~dp0"
 set "TPL=%HERE%.."
 set "ROOT=%TPL%\..\.."
-set "BUILD=%TPL%\build"
+if defined OFXPLUGIN_BUILD_DIR (set "BUILD=%OFXPLUGIN_BUILD_DIR%") else (set "BUILD=%TPL%\build")
 set "FAILED=0"
 
 echo [1/8] building the OpenCL plug-in (and verifying the artifact)

@@ -702,7 +702,7 @@ index efdd7da..7662123 100644
 +    // because the slice it returns must outlive the call: the previous version
 +    // built the slice from a temporary `as_host_vec()` and returned a pointer
 +    // into freed memory, so a GPU frame was whatever had been written there
-+    // (2026-12-08, competitive-analysis.md §5.2 - values up to 5e34 and a NaN).
++    // (2026-12-08, row 137 - values up to 5e34 and a NaN).
 +    host: Mutex<Vec<u8>>,
  }
  
@@ -739,7 +739,7 @@ index efdd7da..7662123 100644
              match self.format {
                  ImageFormat::Rgba => ImagePixels::Rgba(std::slice::from_raw_parts(
 diff --git a/src/lib.rs b/src/lib.rs
-index 74d7170..1850e12 100644
+index 74d7170..b581183 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
 @@ -541,6 +541,15 @@ impl Image {
@@ -750,7 +750,7 @@ index 74d7170..1850e12 100644
 +                // wraps an image, and treats a missing property as a host
 +                // failure ("Caught OFX::Exception::PropertyUnknownToHost").
 +                // Real hosts set it; a runner that leaves it out cannot render
-+                // any plug-in built on that library (2026-12-05, testing-layers.md §13).
++                // any plug-in built on that library (2026-12-05, row 114).
 +                (
 +                    constants::ImagePropUniqueIdentifier,
 +                    "openfx-runner-image".into(),
@@ -758,7 +758,31 @@ index 74d7170..1850e12 100644
              ],
          )
          .into_object();
-@@ -1350,8 +1359,14 @@ extern "C" fn fetch_suite(
+@@ -678,6 +687,9 @@ static CLIP_IMAGES: Mutex<Vec<Object<PropertySet>>> = Mutex::new(Vec::new());
+ 
+ impl Clip {
+     fn set_image(&mut self, image: Image) {
++        self.properties
++            .lock()
++            .set(constants::ImageClipPropConnected.as_str(), 0, 1.into());
+         self.properties.lock().set(
+             constants::ImageEffectPropComponents.as_str(),
+             0,
+@@ -833,7 +845,12 @@ impl ImageEffect {
+                         (constants::ImageEffectPropFrameRate, (24.0).into()),
+                         (constants::ImagePropPixelAspectRatio, (1.0).into()),
+                         (constants::ImageEffectPropFrameRange, [0.0, 1.0].into()),
+-                        (constants::ImageClipPropConnected, 1.into()),
++                        // A clip starts disconnected; set_image() connects an
++                        // input that the command file supplied, and create_images()
++                        // connects Output. Marking every declared clip connected
++                        // hid optional clips (a mask a generator does not use)
++                        // from isConnected(), and fetchImage() then failed.
++                        (constants::ImageClipPropConnected, 0.into()),
+                     ],
+                 )
+                 .into_object(),
+@@ -1350,8 +1367,14 @@ extern "C" fn fetch_suite(
              &suite_impls::MULTI_THREAD_SUITE as *const _ as *const c_void
          }
          constants::MessageSuite => {
@@ -775,6 +799,41 @@ index 74d7170..1850e12 100644
          }
          _ => {
              if verbose() {
+@@ -1486,6 +1509,10 @@ fn create_images(
+         effect.get_clip(&name)?.lock().set_image(image);
+     }
+     let mut output = effect.get_clip("Output")?.lock();
++    output
++        .properties
++        .lock()
++        .set(constants::ImageClipPropConnected.as_str(), 0, 1.into());
+ 
+     output.images = ClipImages::LazySequence {
+         images: HashMap::new(),
+@@ -2453,6 +2480,23 @@ fn get_rod_for_instance(
+ 
+     // Set effect properties
+     set_project_props(instance, width, height);
++    // clips are still connected only if this RoD query has an input for them:
++    // the command's images are applied later, in create_images().
++    {
++        let effect = instance.effect.lock();
++        for (name, clip) in &effect.clips {
++            let connected = if name == "Output" || input_rods.contains_key(name) {
++                1
++            } else {
++                0
++            };
++            clip.lock().properties.lock().set(
++                constants::ImageClipPropConnected.as_str(),
++                0,
++                connected.into(),
++            );
++        }
++    }
+     for (name, rod) in input_rods {
+         instance
+             .effect
 diff --git a/src/suite_impls.rs b/src/suite_impls.rs
 index 77b812c..3501c95 100644
 --- a/src/suite_impls.rs
@@ -816,7 +875,7 @@ index 77b812c..3501c95 100644
  ) -> OfxStatus {
 -    panic!("Not implemented!")
 +    // The support library asks the host for the memory of an image it fetches;
-+    // a suite that panics here aborts the first render (2026-12-05, testing-layers.md §13).
++    // a suite that panics here aborts the first render (2026-12-05, row 114).
 +    let ptr = unsafe { libc::malloc(nBytes) };
 +    if ptr.is_null() {
 +        return ofxstatus::ErrMemory;

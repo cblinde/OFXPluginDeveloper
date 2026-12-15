@@ -1,0 +1,32 @@
+  kOfxActionLoad                                                 ok
+  kOfxActionDescribe                                             ok
+  kOfxImageEffectActionDescribeInContext                         ok
+  kOfxActionCreateInstance                                       ok
+  set presetPath                                                 ok
+  set tileSize and halo                                          ok
+  set deviceMode and precision                                   ok
+  press savePreset                                               ok
+  saved preset carries every control by name and option text     ok
+  copy the golden preset                                         ok
+  press loadPreset for the golden preset                         ok
+  golden preset restores every control through the host          ok
+  write the saved preset back                                    ok
+  press loadPreset to restore saved settings                     ok
+  set deviceMode CPU                                             ok
+  notify deviceMode change                                       ok
+  precision is hidden while deviceMode is CPU                    ok
+  change values before load                                      ok
+  press loadPreset                                               ok
+  loadPreset restores tileSize and halo                          ok
+  loadPreset restores deviceMode and precision                   ok
+  loadPreset refreshes precision back to visible                 ok
+  write a CPU preset                                             ok
+  press loadPreset for CPU preset                                ok
+  CPU preset restores values                                     ok
+  CPU preset hides precision after load                          ok
+  write a preset with an out-of-range integer                    ok
+  press loadPreset with a skipped integer                        ok
+  out-of-range integer is skipped, later values still load       ok
+  Auto preset shows precision after load                         ok
+
+PASS: preset buttons and visibility round-trip through the host

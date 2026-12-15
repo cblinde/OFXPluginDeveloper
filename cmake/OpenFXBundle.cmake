@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: BSD-3-Clause
-# One bundle path for every template (improvement-backlog row 150, closed 2026-12-11).
+# One bundle path for every template (closed 2026-12-11).
 #
 # Before this file, each of the six templates wrote the same thirty lines: the
 # architecture directory, both output-directory properties with the $<1:...>
@@ -12,9 +12,9 @@
 #
 #   ofx_bundle_layout(<target>)        arch directory, both output properties,
 #                                      Contents/Resources/, the "Bundle :" line
-#   ofx_bundle_install_rule(<target>)  install(TARGETS) into
-#                                      OFX/Plugins/<bundle>/Contents/<arch>/ -
-#                                      what `cmake --install --prefix P` writes
+#   ofx_bundle_install_rule(<target>)  install the whole staged bundle into
+#                                      OFX/Plugins/<bundle>/ - what
+#                                      `cmake --install --prefix P` writes
 #   ofx_bundle_copy_target(<target>)   the install-bundle target that copies the
 #                                      bundle into the host's own folder
 #                                      (OFX_INSTALL_DIR, per-platform default)
@@ -69,16 +69,18 @@ endfunction()
 
 function(ofx_bundle_install_rule target)
   # `_ofx_arch_dir` arrives only through PARENT_SCOPE from ofx_bundle_layout; an
-  # empty one installs into Contents/, where no host looks, and both steps succeed.
+  # empty one means the bundle layout never ran, and an install of the wrong
+  # shape would still succeed.
   if(NOT _ofx_arch_dir)
     message(FATAL_ERROR "ofx_bundle_install_rule(${target}): call ofx_bundle_layout(${target}) first")
   endif()
-  # Both destinations are given on every platform: a MODULE target is a RUNTIME
-  # artefact on Windows and a LIBRARY artefact elsewhere, and CMake rejects a
-  # MODULE install that names only one of the two even where the other is unused.
-  install(TARGETS ${target}
-    RUNTIME DESTINATION "OFX/Plugins/${target}.ofx.bundle/Contents/${_ofx_arch_dir}"
-    LIBRARY DESTINATION "OFX/Plugins/${target}.ofx.bundle/Contents/${_ofx_arch_dir}")
+  # Install the whole staged bundle, not only the module: Contents/Resources
+  # (models, licence texts) and the sibling runtime libraries or provider files
+  # are what make the bundle loadable outside the build tree. install(DIRECTORY)
+  # runs at install time, so files a build target copied into the staged bundle
+  # (the ONNX runtime, its provider) travel with it.
+  install(DIRECTORY "${CMAKE_BINARY_DIR}/bundle/${target}.ofx.bundle/"
+    DESTINATION "OFX/Plugins/${target}.ofx.bundle")
 endfunction()
 
 function(ofx_bundle_copy_target target)

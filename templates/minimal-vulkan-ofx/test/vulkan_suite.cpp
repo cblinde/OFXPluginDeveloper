@@ -8,8 +8,8 @@
 // than it looks like it proves:
 //
 //   * 1, 61, 256 and 257 pixels - the workgroup edges. 61 is not a multiple of
-//     256, so the shader's `i >= push.count` guard is what keeps the tail
-//     correct; 256 is exactly one workgroup and 257 is one plus one pixel.
+//     128, so the shader's `i >= push.count` guard is what keeps the tail
+//     correct; 256 is exactly two workgroups and 257 is two plus one pixel.
 //   * gain 0.0 and gain 1.0 - the two values a host may short-circuit. Here they
 //     check that the dispatch is a real pass: gain 0 must zero RGB and leave
 //     alpha alone, gain 1 must return the frame bit for bit.

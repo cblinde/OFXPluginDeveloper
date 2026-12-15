@@ -604,6 +604,11 @@ def run_case(spec, args, root, golden):
     return record
 
 
+def overall_result(records):
+    """PASS only when every case rendered and compared; NOT RUN is not a pass."""
+    return "PASS" if records and all(record["result"] == "PASS" for record in records) else "FAIL"
+
+
 def summarise(record):
     """One line per case: what it compared, not only whether it passed."""
     if record["result"] == "NOT RUN":
@@ -657,6 +662,10 @@ def selftest():
          lambda: parse_timers(timer)["OfxActionRender"], 1.5)
     case("a log line is not a timer table",
          lambda: parse_timers('{"message_type": "OfxMessageLog"}') is None, True)
+    case("a run with only NOT RUN cases is not a pass",
+         lambda: overall_result([{"result": "NOT RUN", "reason": "no runner"}]), "FAIL")
+    case("a run with one passing case is a pass",
+         lambda: overall_result([{"result": "PASS"}]), "PASS")
 
     failed = 0
     for index, (name, run, want) in enumerate(cases, 1):
@@ -738,8 +747,7 @@ def main(argv=None):
             records.append(record)
             print(f"  {record['name']:<14}{summarise(record)}")
         report["cases"] = records
-        report["result"] = "PASS" if records and all(
-            record["result"] in ("PASS", "NOT RUN") for record in records) else "FAIL"
+        report["result"] = overall_result(records)
         base = next((record for record in records
                      if record["name"] == "base" and record["result"] == "PASS"), None)
         if base:

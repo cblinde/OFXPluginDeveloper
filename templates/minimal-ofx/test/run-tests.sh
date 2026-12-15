@@ -23,13 +23,14 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TPL="$(cd "${HERE}/.." && pwd)"
 ROOT="$(cd "${TPL}/../.." && pwd)"
+BUILD_DIR="${OFXPLUGIN_BUILD_DIR:-${TPL}/build}"
 
 echo "[1/5] building the reference plug-in (and verifying the artifact)"
 "${TPL}/build.sh"
 
-OFX_FILE="$(find "${TPL}/build/bundle" -name '*.ofx' -type f | head -1)"
+OFX_FILE="$(find "${BUILD_DIR}/bundle" -name '*.ofx' -type f | head -1)"
 OFX_DIR="${OFX_SOURCE_DIR:-${ROOT}/.ofx-ref}"
-HARNESS="${TPL}/build/contract_test"
+HARNESS="${BUILD_DIR}/contract_test"
 
 # The sanitizer is named in the log, like the other two suites do: a run whose
 # header says "none" must not be mistaken for an instrumented one, and the CI
@@ -96,7 +97,7 @@ echo
 # then renders one frame from the installed copy.
 echo "== [4/5] install and load the installed copy =="
 INSTALL_PREFIX="$(mktemp -d)"
-cmake --install "${TPL}/build" --prefix "${INSTALL_PREFIX}" > "${INSTALL_PREFIX}/install.log" 2>&1 || {
+cmake --install "${BUILD_DIR}" --prefix "${INSTALL_PREFIX}" > "${INSTALL_PREFIX}/install.log" 2>&1 || {
   cat "${INSTALL_PREFIX}/install.log" >&2
   exit 1
 }
@@ -131,20 +132,20 @@ else
   # plug-in image is the ordinary build either way - run-tests.sh never builds
   # one with a sanitizer - so what memcheck walks is the same program a host
   # loads, with the harness's own bookkeeping in the way.
-  HARNESS_VG="${TPL}/build/contract_test-memcheck"
+  HARNESS_VG="${BUILD_DIR}/contract_test-memcheck"
   SANITIZE="" "${ROOT}/testkit/build-contract-test.sh" "${HARNESS_VG}" "${OFX_DIR}"
   for profile in "${HOST_PROFILES[@]}"; do
     echo "  host profile: ${profile}"
     valgrind --error-exitcode=1 --leak-check=full --show-leak-kinds=definite \
       --errors-for-leak-kinds=definite --track-origins=yes \
       "${HARNESS_VG}" "${OFX_FILE}" --host-profile "${profile}" "${HARNESS_ARGS[@]}" \
-      > "${TPL}/build/vg-${profile}.log" 2>&1 || {
+      > "${BUILD_DIR}/vg-${profile}.log" 2>&1 || {
         echo "  FAIL: memcheck reported errors" >&2
         grep -E "ERROR SUMMARY|Invalid|uninitialised|definitely lost|indirectly lost" \
-          "${TPL}/build/vg-${profile}.log" | head -20 >&2
+          "${BUILD_DIR}/vg-${profile}.log" | head -20 >&2
         exit 1
       }
     grep -E "contract_test:|ERROR SUMMARY|definitely lost|indirectly lost|possibly lost" \
-      "${TPL}/build/vg-${profile}.log" | sed 's/^==[0-9]*== /  /'
+      "${BUILD_DIR}/vg-${profile}.log" | sed 's/^==[0-9]*== /  /'
   done
 fi

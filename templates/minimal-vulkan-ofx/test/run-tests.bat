@@ -43,7 +43,7 @@ if not "%~1"=="" set "CONFIG=%~1"
 set "NOBUILD=0"
 if /I "%~2"=="nobuild" set "NOBUILD=1"
 
-set "BUILD_DIR=%ROOT%\build"
+if defined OFXPLUGIN_BUILD_DIR (set "BUILD_DIR=%OFXPLUGIN_BUILD_DIR%") else (set "BUILD_DIR=%ROOT%\build")
 set "OFX_FILE=%BUILD_DIR%\bundle\VulkanGain.ofx.bundle\Contents\Win64\VulkanGain.ofx"
 
 rem ---- [1] build ------------------------------------------------------------
@@ -301,7 +301,7 @@ rem the SDK the build used, then the usual install roots are searched, so a plai
 rem run gets the layer without the reader typing VK_LAYER_PATH. No layer means
 rem the step says NOT VERIFIED instead of a green line nobody earned.
 if not defined VK_LAYER_PATH if exist "%VULKAN_SDK%\Bin\VkLayer_khronos_validation.json" set "VK_LAYER_PATH=%VULKAN_SDK%\Bin"
-if not defined VK_LAYER_PATH for /d %%D in ("C:\VulkanSDK\*") do if exist "%%D\Bin\VkLayer_khronos_validation.json" set "VK_LAYER_PATH=%%D\Bin"
+if not defined VK_LAYER_PATH for /f "delims=" %%V in ('dir /b /ad /o-n "C:\VulkanSDK" 2^>nul') do if not defined VK_LAYER_PATH if exist "C:\VulkanSDK\%%V\Bin\VkLayer_khronos_validation.json" set "VK_LAYER_PATH=C:\VulkanSDK\%%V\Bin"
 if not defined VK_LAYER_PATH if exist "%LOCALAPPDATA%\vulkan-sdk\Bin\VkLayer_khronos_validation.json" set "VK_LAYER_PATH=%LOCALAPPDATA%\vulkan-sdk\Bin"
 if not defined VK_LAYER_PATH goto :validation_absent
 if not exist "%VK_LAYER_PATH%\VkLayer_khronos_validation.json" goto :validation_absent
@@ -317,6 +317,11 @@ if not errorlevel 1 (
   type "%VALIDATION_LOG%"
   del "%VALIDATION_LOG%" 2>nul
   goto :error
+)
+if "%VALIDATION_STATUS%"=="2" (
+  echo   validation layer NOT VERIFIED - no Vulkan device on this machine
+  del "%VALIDATION_LOG%" 2>nul
+  goto :selftest_done
 )
 if not "%VALIDATION_STATUS%"=="0" (
   type "%VALIDATION_LOG%"
@@ -334,6 +339,18 @@ echo   validation layer NOT VERIFIED - no VkLayer_khronos_validation.json on VK_
 goto :selftest_done
 :selftest_absent
 echo   NOT VERIFIED no device suite binary - configured with OFXPLUGIN_VULKAN=OFF
+if /I "%OFXPLUGIN_VULKAN%"=="OFF" (
+  echo   CPU-only build label
+  "%CONTRACT%" "%OFX_FILE%" ^
+      --host-profile resolve ^
+      --id com.ofxplugindeveloper.vulkaingain ^
+      --version 1.0 ^
+      --param gain:double ^
+      --clip Source ^
+      --clip Output ^
+      --label-param device ^
+      --label-contains "device=built with -DOFXPLUGIN_VULKAN=OFF" || goto :error
+)
 goto :selftest_done
 :selftest_nodevice
 echo   NOT VERIFIED the suite found no Vulkan device on this machine

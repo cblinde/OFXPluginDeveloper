@@ -214,7 +214,7 @@ public:
                         m = maskIsAlpha ? mp[0] : mp[3];
                     }
                     // Outside the mask's bounds the sample is 0: a mask that does
-                    // not cover a pixel leaves it unmasked.
+                    // not cover a pixel masks it out (transparent black).
                     for (int c = 0; c < kComponents; ++c) {
                         rgba[c] *= m;
                     }
@@ -245,7 +245,12 @@ public:
         // There is no clip to ask. The project format is the answer a generator
         // is expected to give, and the two canvas parameters override it so the
         // effect can be placed on a page larger or smaller than the sequence.
-        OfxPointD size = getProjectSize();
+        OfxPointD size = {0.0, 0.0};
+        try {
+            size = getProjectSize();
+        } catch (const OFX::Exception::Suite&) {
+        } catch (const OFX::Exception::PropertyUnknownToHost&) {
+        }
         const int canvasWidth = _canvasWidth->getValueAtTime(args.time);
         const int canvasHeight = _canvasHeight->getValueAtTime(args.time);
         if (canvasWidth > 0) {
@@ -254,7 +259,12 @@ public:
         if (canvasHeight > 0) {
             size.y = canvasHeight;
         }
-        double par = getProjectPixelAspectRatio();
+        double par = 1.0;
+        try {
+            par = getProjectPixelAspectRatio();
+        } catch (const OFX::Exception::Suite&) {
+        } catch (const OFX::Exception::PropertyUnknownToHost&) {
+        }
         if (!(par > 0.0)) {
             par = 1.0;                  // a host that answers 0 must not divide
         }

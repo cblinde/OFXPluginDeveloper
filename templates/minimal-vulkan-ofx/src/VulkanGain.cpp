@@ -20,12 +20,14 @@
 namespace vkgain {
 namespace {
 
-// 256 pixels per workgroup, matching `layout(local_size_x = 256)` in
-// shaders/gain.comp. A mismatch is not a compile error anywhere: the shader
-// would simply cover the wrong slice of the frame and leave the tail untouched,
-// which is why the suite dispatches an odd pixel count (a 61-pixel frame) and
-// compares every one of them.
-constexpr unsigned int kLocalSize = 256;
+// 128 pixels per workgroup, matching `layout(local_size_x = 128)` in
+// shaders/gain.comp. 128 is the minimum maxComputeWorkGroupSize[0] that Vulkan
+// guarantees, so the shader runs on every conformant device; 256 is not
+// guaranteed. A mismatch is not a compile error anywhere: the shader would
+// simply cover the wrong slice of the frame and leave the tail untouched, which
+// is why the suite dispatches an odd pixel count (a 61-pixel frame) and compares
+// every one of them.
+constexpr unsigned int kLocalSize = 128;
 
 // Push constants: the gain and the pixel count. 8 bytes, both 4-byte aligned.
 struct PushConstants {
@@ -105,6 +107,7 @@ struct Engine::Impl {
     VkDevice device = VK_NULL_HANDLE;
     VkQueue queue = VK_NULL_HANDLE;
     unsigned int family = 0;
+    VkPhysicalDeviceMemoryProperties memoryProps{};
 
     // Which arrangement the buffers below are in. Switching tears both down and
     // builds the other one: the suite switches on purpose, a plug-in never does.
@@ -250,7 +253,6 @@ bool Engine::create()
         _reason = "vkCreateInstance missing from the loader";
         return false;
     }
-    d.destroyInstance = (PFN_vkDestroyInstance)d.gipa(VK_NULL_HANDLE, "vkDestroyInstance");
 
     VkApplicationInfo appInfo{};
     appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
@@ -286,6 +288,11 @@ bool Engine::create()
         }
         return false;
     }
+    // Instance-level commands come from the instance's own dispatch table:
+    // vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkDestroyInstance") is specified
+    // to return NULL, so resolving it before the instance existed leaked every
+    // instance and then unloaded the loader under the live device.
+    d.destroyInstance = (PFN_vkDestroyInstance)d.gipa(d.instance, "vkDestroyInstance");
 
     PFN_vkEnumeratePhysicalDevices enumerateDevices =
         (PFN_vkEnumeratePhysicalDevices)d.gipa(d.instance, "vkEnumeratePhysicalDevices");
@@ -338,6 +345,11 @@ bool Engine::create()
 
     VkPhysicalDeviceProperties props{};
     properties(d.physical, &props);
+    if (props.limits.maxComputeWorkGroupSize[0] < kLocalSize ||
+        props.limits.maxComputeWorkGroupInvocations < kLocalSize) {
+        _reason = "the device's workgroup limit is below this shader's 128 invocations";
+        return false;
+    }
     d.maxGroups = props.limits.maxComputeWorkGroupCount[0];
 
     // VK_EXT_memory_budget turns the memory-properties query into a usage
@@ -445,10 +457,9 @@ bool Engine::create()
     // Both memory types are resolved once, from the device's own table and the
     // buffer's own requirements (asked again when a buffer is created, because
     // requirements depend on size and usage).
-    VkPhysicalDeviceMemoryProperties memory{};
-    d.memoryProperties(d.physical, &memory);
-    for (unsigned int i = 0; i < memory.memoryTypeCount; ++i) {
-        const VkMemoryPropertyFlags flags = memory.memoryTypes[i].propertyFlags;
+    d.memoryProperties(d.physical, &d.memoryProps);
+    for (unsigned int i = 0; i < d.memoryProps.memoryTypeCount; ++i) {
+        const VkMemoryPropertyFlags flags = d.memoryProps.memoryTypes[i].propertyFlags;
         if (d.hostType == UINT32_MAX &&
             (flags & (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) ==
                 (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
@@ -463,12 +474,16 @@ bool Engine::create()
         // An integrated GPU often has one memory type that is both. It is still
         // device-local in the sense that matters, but the staging copy then has
         // nothing to do; `memory()` says which arrangement ran.
-        for (unsigned int i = 0; i < memory.memoryTypeCount; ++i) {
-            if ((memory.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0) {
+        for (unsigned int i = 0; i < d.memoryProps.memoryTypeCount; ++i) {
+            if ((d.memoryProps.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0) {
                 d.deviceLocalType = i;
                 break;
             }
         }
+    }
+    if (d.hostType == UINT32_MAX) {
+        _reason = "no host-visible coherent memory type on this Vulkan device";
+        return false;
     }
 
     // Descriptor set layout: one storage buffer, bound at 0, compute stage only.
@@ -632,6 +647,10 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
     if (chosen == Memory::DeviceLocal && d.deviceLocalType == UINT32_MAX) {
         chosen = Memory::HostVisible; // no device-local memory on this device at all
     }
+    if (d.hostType == UINT32_MAX) {
+        error = "no host-visible coherent memory type on this Vulkan device";
+        return false;
+    }
 
     const bool rebuild = !d.buffersBuilt || d.mode != chosen || needed > d.size;
     if (rebuild) {
@@ -684,8 +703,9 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
         double usageBefore = 0.0;
         const bool measuredBefore = heapUsageMiB(&usageBefore);
 
-        auto createBuffer = [&](VkDeviceSize bytes, unsigned int typeIndex, VkBuffer *buffer,
-                                VkDeviceMemory *memory, const char *what) -> bool {
+        auto createBuffer = [&](VkDeviceSize bytes, unsigned int preferred,
+                                VkMemoryPropertyFlags required, VkMemoryPropertyFlags avoid,
+                                VkBuffer *buffer, VkDeviceMemory *memory, const char *what) -> bool {
             VkBufferCreateInfo info{};
             info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
             info.size = bytes;
@@ -698,8 +718,28 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
             }
             VkMemoryRequirements requirements{};
             d.bufferRequirements(d.device, *buffer, &requirements);
-            if ((requirements.memoryTypeBits & (1u << typeIndex)) == 0) {
-                error = std::string("the ") + what + " cannot live in the chosen memory type";
+            auto allowed = [&](unsigned int i) {
+                return i < d.memoryProps.memoryTypeCount && i < 32 &&
+                       (requirements.memoryTypeBits & (1u << i)) != 0 &&
+                       (d.memoryProps.memoryTypes[i].propertyFlags & required) == required;
+            };
+            auto avoids = [&](unsigned int i) {
+                return (d.memoryProps.memoryTypes[i].propertyFlags & avoid) == 0;
+            };
+            unsigned int typeIndex = UINT32_MAX;
+            if (preferred != UINT32_MAX && allowed(preferred)) {
+                typeIndex = preferred;
+            }
+            for (unsigned int i = 0; typeIndex == UINT32_MAX && i < d.memoryProps.memoryTypeCount;
+                 ++i) {
+                if (allowed(i) && avoids(i)) typeIndex = i;
+            }
+            for (unsigned int i = 0; typeIndex == UINT32_MAX && i < d.memoryProps.memoryTypeCount;
+                 ++i) {
+                if (allowed(i)) typeIndex = i;
+            }
+            if (typeIndex == UINT32_MAX) {
+                error = std::string("no memory type satisfies the ") + what;
                 d.destroyBuffer(d.device, *buffer, nullptr);
                 *buffer = VK_NULL_HANDLE;
                 return false;
@@ -740,10 +780,15 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
         };
 
         if (chosen == Memory::DeviceLocal) {
-            if (!createBuffer(needed, d.deviceLocalType, &d.storage, &d.storageMemory, "storage buffer")) {
+            if (!createBuffer(needed, d.deviceLocalType, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                              VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT, &d.storage, &d.storageMemory,
+                              "storage buffer")) {
                 return false;
             }
-            if (!createBuffer(needed, d.hostType, &d.staging, &d.stagingMemory, "staging buffer")) {
+            if (!createBuffer(needed, d.hostType,
+                              VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                  VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                              0, &d.staging, &d.stagingMemory, "staging buffer")) {
                 dropBuilt();
                 return false;
             }
@@ -753,7 +798,10 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
                 return false;
             }
         } else {
-            if (!createBuffer(needed, d.hostType, &d.storage, &d.storageMemory, "host-visible buffer")) {
+            if (!createBuffer(needed, d.hostType,
+                              VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                  VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                              0, &d.storage, &d.storageMemory, "host-visible buffer")) {
                 return false;
             }
             if (d.mapMemory(d.device, d.storageMemory, 0, VK_WHOLE_SIZE, 0, &d.mapped) != VK_SUCCESS) {
@@ -913,38 +961,55 @@ bool Engine::applyPasses(float *pixels, unsigned int count, float gain, unsigned
 void Engine::destroy()
 {
     Impl &d = *_impl;
+    // destroy() also runs after a create() that failed halfway, so every device
+    // entry point may still be null. Call each only when it was resolved.
     if (d.device != VK_NULL_HANDLE) {
-        if (d.buffersBuilt && d.mapped != nullptr) {
+        if (d.buffersBuilt && d.mapped != nullptr && d.unmapMemory != nullptr) {
             d.unmapMemory(d.device, d.stagingIsSharing ? d.storageMemory : d.stagingMemory);
             d.mapped = nullptr;
         }
         if (d.storage != VK_NULL_HANDLE) {
-            d.destroyBuffer(d.device, d.storage, nullptr);
-            d.freeMemory(d.device, d.storageMemory, nullptr);
+            if (d.destroyBuffer != nullptr) d.destroyBuffer(d.device, d.storage, nullptr);
+            if (d.freeMemory != nullptr && d.storageMemory != VK_NULL_HANDLE) {
+                d.freeMemory(d.device, d.storageMemory, nullptr);
+            }
             d.storage = VK_NULL_HANDLE;
+            d.storageMemory = VK_NULL_HANDLE;
         }
         if (d.staging != VK_NULL_HANDLE) {
-            d.destroyBuffer(d.device, d.staging, nullptr);
-            d.freeMemory(d.device, d.stagingMemory, nullptr);
+            if (d.destroyBuffer != nullptr) d.destroyBuffer(d.device, d.staging, nullptr);
+            if (d.freeMemory != nullptr && d.stagingMemory != VK_NULL_HANDLE) {
+                d.freeMemory(d.device, d.stagingMemory, nullptr);
+            }
             d.staging = VK_NULL_HANDLE;
+            d.stagingMemory = VK_NULL_HANDLE;
         }
-        d.destroyFence(d.device, d.fence, nullptr);
-        d.destroyCommandPool(d.device, d.commandPool, nullptr);
-        d.destroyPool(d.device, d.pool, nullptr);
-        if (d.pipeline != VK_NULL_HANDLE) {
+        if (d.fence != VK_NULL_HANDLE && d.destroyFence != nullptr) {
+            d.destroyFence(d.device, d.fence, nullptr);
+        }
+        if (d.commandPool != VK_NULL_HANDLE && d.destroyCommandPool != nullptr) {
+            d.destroyCommandPool(d.device, d.commandPool, nullptr);
+        }
+        if (d.pool != VK_NULL_HANDLE && d.destroyPool != nullptr) {
+            d.destroyPool(d.device, d.pool, nullptr);
+        }
+        if (d.pipeline != VK_NULL_HANDLE && d.destroyPipeline != nullptr) {
             d.destroyPipeline(d.device, d.pipeline, nullptr);
         }
-        if (d.pipelineLayout != VK_NULL_HANDLE) {
+        if (d.pipelineLayout != VK_NULL_HANDLE && d.destroyPipelineLayout != nullptr) {
             d.destroyPipelineLayout(d.device, d.pipelineLayout, nullptr);
         }
-        if (d.setLayout != VK_NULL_HANDLE) {
+        if (d.setLayout != VK_NULL_HANDLE && d.destroySetLayout != nullptr) {
             d.destroySetLayout(d.device, d.setLayout, nullptr);
         }
-        d.destroyDevice(d.device, nullptr);
+        if (d.destroyDevice != nullptr) d.destroyDevice(d.device, nullptr);
         d.device = VK_NULL_HANDLE;
     }
-    if (d.instance != VK_NULL_HANDLE && d.destroyInstance != nullptr) {
-        d.destroyInstance(d.instance, nullptr);
+    if (d.instance != VK_NULL_HANDLE) {
+        if (d.destroyInstance == nullptr && d.gipa != nullptr) {
+            d.destroyInstance = (PFN_vkDestroyInstance)d.gipa(d.instance, "vkDestroyInstance");
+        }
+        if (d.destroyInstance != nullptr) d.destroyInstance(d.instance, nullptr);
         d.instance = VK_NULL_HANDLE;
     }
     if (d.loader != nullptr) {

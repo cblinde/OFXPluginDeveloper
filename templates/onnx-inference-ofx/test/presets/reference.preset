@@ -1,0 +1,5 @@
+# ofx-plugin-preset 1
+tileSize=int=128
+halo=int=4
+deviceMode=choice=Auto (CUDA first)
+precision=choice=FP32 (tf32 off)

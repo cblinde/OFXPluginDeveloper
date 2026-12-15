@@ -75,6 +75,11 @@ def first_line(text):
     return text.strip().splitlines()[0].strip() if text and text.strip() else ""
 
 
+def version_key(text):
+    """Numeric ordering key for a dotted version: 12.10 is newer than 12.9."""
+    return tuple(int(part) for part in re.findall(r"\d+", str(text or "")))
+
+
 def parse_nvcc(text):
     """The CUDA release out of `nvcc --version`, or None.
 
@@ -396,7 +401,8 @@ def probe_cuda(sources):
             sources["cuda.nvcc"] = command
             active = parse_nvcc(output) if ok else None
     if active is None and toolkits:
-        active = max((t["version"] for t in toolkits if t["version"]), default=None)
+        active = max((t["version"] for t in toolkits if t["version"]),
+                     key=version_key, default=None)
 
     return {"toolkits": toolkits, "active": active, "gpus": gpus,
             "nvcc_on_path": on_path}
@@ -808,6 +814,7 @@ def selftest():
          "13.0")
     case("nvcc 11.8 without V token", parse_nvcc("release 11.8"), "11.8")
     case("nvcc absent", parse_nvcc("nvcc: command not found"), None)
+    case("versions compare numerically", version_key("12.10") > version_key("12.9"), True)
 
     case("gpu row with compute_cap",
          parse_gpu_csv("NVIDIA GeForce RTX 3060, 621.40, 12288 MiB, 8.6"),

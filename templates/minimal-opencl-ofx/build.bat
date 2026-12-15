@@ -15,6 +15,7 @@ rem                      the Support\Developer\OpenFX copy shipped with Resolve)
 rem                      when unset, CMake fetches OFX_Release_1.5.1
 rem   CMAKE_GENERATOR    force a generator (default: the newest Visual Studio that
 rem                      has the C++ toolset)
+rem   OFXPLUGIN_BUILD_DIR  build somewhere other than build\ (a second configuration)
 rem   OPENCL_GAIN_DEFAULT  the gain the plug-in starts at (1.0 = passthrough)
 rem
 rem This is the Windows counterpart of build.sh and stops where that script stops:
@@ -29,7 +30,7 @@ rem ---------------------------------------------------------------------------
 setlocal EnableExtensions EnableDelayedExpansion
 
 set "HERE=%~dp0"
-set "BUILD_DIR=%HERE%build"
+if defined OFXPLUGIN_BUILD_DIR (set "BUILD_DIR=%OFXPLUGIN_BUILD_DIR%") else (set "BUILD_DIR=%HERE%build")
 if "%~1"=="" (set "CONFIG=Release") else (set "CONFIG=%~1")
 
 if /I not "%CONFIG%"=="Release" if /I not "%CONFIG%"=="Debug" if /I not "%CONFIG%"=="RelWithDebInfo" if /I not "%CONFIG%"=="MinSizeRel" (
@@ -69,7 +70,7 @@ if exist "%BUILD_DIR%\CMakeCache.txt" (
   for /f "usebackq tokens=1,* delims==" %%A in (`findstr /B /C:"CMAKE_GENERATOR:INTERNAL" "%BUILD_DIR%\CMakeCache.txt"`) do set "CACHED_GEN=%%B"
 )
 if defined CACHED_GEN if not "!CACHED_GEN!"=="!GEN!" (
-  echo [build] reusing generator from build\CMakeCache.txt: !CACHED_GEN!
+  echo [build] reusing generator from %BUILD_DIR%\CMakeCache.txt: !CACHED_GEN!
   set "GEN=!CACHED_GEN!"
 )
 

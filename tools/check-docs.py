@@ -178,20 +178,30 @@ FAMILIES = {
 # `[B]` is shared, so a document using SRDMAU may also contain [B].
 SHARED = {"B"}
 
-# Figures that are measurements of this repository. If one appears in more than
-# one document, every copy outside the source document must be marked.
+# Figures that are measurements of this repository, derived from the committed
+# suite logs that printed them: (log, reader with one count group, what it
+# measures, document pattern). No count is written here. A missing log, a log
+# with no match or a log whose matches disagree is an error. If a derived figure
+# appears in more than one document, every copy outside the source document must
+# be marked.
+#
+# 647 and 663 (Linux export counts with visibility removed) are not in a
+# committed suite log. 647 is stated only in cmake-and-linking.md; 663 is owned
+# by testing-layers.md section 3 and linked from reference-projects.md. A number
+# with no log to read is not guarded here instead of keeping a hand-kept row.
 MEASURED = [
-    (re.compile(r"\b3,240\b"), "3,240", "grid launches"),
-    (re.compile(r"\b1,464\b"), "1,464", "components compared"),
-    (re.compile(r"\b100 checks\b"), "100", "generator contract checks, in-bounds mask run"),
-    (re.compile(r"\b124 checks\b"), "124", "MinimalCudaGain contract checks"),
-    # No entry for the inference suite's 154: every document writes it as
-    # `154 x 3 + 156 + 88`, a run record in the table that owns it. A row
-    # matching "154 checks" guarded a phrase nobody writes - it matched no
-    # document at all until the stale-entry rule below was added to say so
-    # (backlog row 138).
-    (re.compile(r"\b647\b"), "647", "default-visibility exports"),
-    (re.compile(r"\b663\b"), "663", "CUDA template default-visibility exports"),
+    ("evidence/2026-12-03-linux/suites.log",
+     re.compile(r"^\s*(\d[\d,]*) grid launches", re.M),
+     "grid launches", r"\b{number}\b"),
+    ("evidence/2026-12-03-linux/suites.log",
+     re.compile(r"^\s*(\d[\d,]*) components compared", re.M),
+     "components compared", r"\b{number}\b"),
+    ("evidence/2026-12-11-mask-baseline/mask-baseline-alpha.log",
+     re.compile(r"after the change:.*?contract_test: (\d[\d,]*) checks, 8 skipped", re.S),
+     "generator contract checks, in-bounds mask run", r"\b{number} checks\b"),
+    ("evidence/2026-12-03-linux/suites.log",
+     re.compile(r"== reference plug-in: minimal-ofx.*?contract_test: (\d[\d,]*) checks", re.S),
+     "ReferenceGain contract checks", r"\b{number} checks\b"),
 ]
 # Documents that own a measurement and may state it unmarked. Both the flat and
 # the references/ layout are listed so the check holds during the restructure
@@ -1357,21 +1367,53 @@ def check_staging_runs_always(root, files, texts, report):
                     start, block = None, []
 
 
+def measured_entries(root, report):
+    """Read each measurement count from its committed suite log.
+
+    The log is the authority: a number that changes in a suite writes a new log,
+    and a changed log count is compared against the documents on the next run.
+    Returns `(document pattern, formatted count, what, log)`; a missing log, a
+    missing match or conflicting matches is reported instead of skipped.
+    """
+    entries = []
+    for log, reader, what, doc_pattern in MEASURED:
+        path = os.path.join(root, log)
+        if not os.path.isfile(path):
+            report.error("tools/check-docs.py", 0,
+                         f"MEASURED source log '{log}' ({what}) does not exist; "
+                         "the duplicate rule has no authority to read")
+            continue
+        values = reader.findall(read(path))
+        if not values:
+            report.error("tools/check-docs.py", 0,
+                         f"MEASURED source log '{log}' has no count for '{what}'; "
+                         "update the reader to match the log the suite wrote")
+            continue
+        numbers = {int(value.replace(",", "")) for value in values}
+        if len(numbers) != 1:
+            report.error("tools/check-docs.py", 0,
+                         f"MEASURED source log '{log}' has conflicting counts for "
+                         f"'{what}': {sorted(numbers)}")
+            continue
+        number = f"{numbers.pop():,}"
+        entries.append((re.compile(doc_pattern.replace("{number}", re.escape(number))),
+                        number, what, log))
+    return entries
+
+
 def check_measurements(root, files, texts, report):
-    for pattern, label, what in MEASURED:
+    for pattern, label, what, log in measured_entries(root, report):
         owners = [p for p in files if pattern.search(strip_comments(texts[p]))]
-        # An entry that matches nothing is the failure this table keeps having: the
-        # suite's count moved, the document was corrected, and the row now guards
-        # a number nobody states - so a second copy of the real figure is not
-        # caught, and the row reads as coverage. The table is hand-kept and this
-        # is the cheapest half of a derived one (backlog row 138): a stale row is
-        # reported instead of sitting there silently.
+        # An entry that matches nothing is a stale rule: the suite's count moved
+        # in its log, the document was corrected, and the row now guards a number
+        # nobody states - so a second copy of the real figure is not caught, and
+        # the row reads as coverage.
         if not owners:
             report.error("tools/check-docs.py", 0,
-                         "MEASURED entry '%s' (%s) matches no document, so the "
+                         "MEASURED entry '%s' (%s from %s) matches no document, so the "
                          "duplicate rule guards nothing: the suite's count moved, "
                          "or the document that stated it links somewhere else; "
-                         "update the entry or delete it" % (label, what))
+                         "update the entry or delete it" % (label, what, log))
             continue
         if len(owners) < 2:
             continue

@@ -541,10 +541,15 @@ void GainProcessor::processImagesCuda()
     const ModeDecision decision = DecideMode(RequestedMode(), RenderFacts(
         width, height, static_cast<std::int64_t>(bytesPerPixel), _analysisEnabled));
     if (decision.mode == ExecutionMode::CpuOnly) {
-        OFX::Log::print("Minimal CUDA Gain: CPU_ONLY (%s)", decision.reason);
-        static_cast<GainPlugin&>(_effect).setDeviceLabel(PathLabel(decision));
-        multiThreadProcessImages(_renderWindow);
-        return;
+        // processImagesCuda() only runs when the host set kOfxImageEffectPropCudaEnabled,
+        // so kOfxImagePropData is a device pointer. Running the CPU loop here would
+        // dereference device memory from the host thread. A CPU-only host reaches
+        // multiThreadProcessImages() without entering this function at all.
+        const std::string why = PathLabel(decision) +
+            "; the host handed device pointers, so the CPU loop cannot read them";
+        OFX::Log::print("Minimal CUDA Gain: %s", why.c_str());
+        static_cast<GainPlugin&>(_effect).setDeviceLabel(why);
+        OFX::throwSuiteStatusException(kOfxStatGPURenderFailed);
     }
 
     const char* srcOrigin = static_cast<const char*>(_src->getPixelData())
@@ -568,7 +573,12 @@ void GainProcessor::processImagesCuda()
         // highest address and the contiguous block starts at its last row. The
         // analysis does not care about row order (see AnalyseWindow).
         const std::int64_t pitchBytes = srcPitch < 0 ? -srcPitch : srcPitch;
-        const std::int64_t fetchBytes = static_cast<std::int64_t>(height) * pitchBytes;
+        // Start at the lowest address that holds a window pixel and stop after the
+        // last row's last window pixel. height * pitchBytes over-reads by
+        // (window.x1 - bounds.x1) bytes when the window starts inside a row.
+        const std::int64_t fetchBytes =
+            static_cast<std::int64_t>(height - 1) * pitchBytes +
+            static_cast<std::int64_t>(width) * bytesPerPixel;
         const char* fetchFrom =
             srcPitch < 0 ? srcOrigin + static_cast<std::int64_t>(height - 1) * srcPitch : srcOrigin;
         analysisStatus = BeginAnalysisFetch(fetchFrom, _pCudaStream, fetchBytes, &analysisPixels, &analysisStream);
@@ -857,6 +867,16 @@ void GainPlugin::setDeviceLabelOnce(const std::string& text)
         return;
     }
     setDeviceLabel(text);
+}
+
+bool GainPlugin::getRegionOfDefinition(const OFX::RegionOfDefinitionArguments& args,
+                                       OfxRectD& rod)
+{
+    if (!_srcClip->isConnected()) {
+        return false;
+    }
+    rod = _srcClip->getRegionOfDefinition(args.time);
+    return true;
 }
 
 bool GainPlugin::isIdentity(const OFX::IsIdentityArguments& args,

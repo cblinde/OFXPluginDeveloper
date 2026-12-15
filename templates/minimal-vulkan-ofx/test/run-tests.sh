@@ -50,6 +50,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TPL="$(cd "${HERE}/.." && pwd)"
 ROOT="$(cd "${TPL}/../.." && pwd)"
+BUILD_DIR="${OFXPLUGIN_BUILD_DIR:-${TPL}/build}"
 
 # The Vulkan half can be configured away - CMake needs the SDK and glslc for it -
 # and then there is no device suite to run. The switch is honoured here and
@@ -74,14 +75,14 @@ else
   OFXPLUGIN_VULKAN="${VULKAN}" "${TPL}/build.sh"
 fi
 
-OFX_FILE="$(find "${TPL}/build/bundle" -name '*.ofx' -type f | head -1)"
+OFX_FILE="$(find "${BUILD_DIR}/bundle" -name '*.ofx' -type f | head -1)"
 if [[ -z "${OFX_FILE}" ]]; then
-  echo "error: no .ofx under ${TPL}/build/bundle" >&2
+  echo "error: no .ofx under ${BUILD_DIR}/bundle" >&2
   echo "       run this without 'nobuild' first, or point it at a built tree." >&2
   exit 1
 fi
 OFX_DIR="${OFX_SOURCE_DIR:-${ROOT}/.ofx-ref}"
-HARNESS="${TPL}/build/contract_test"
+HARNESS="${BUILD_DIR}/contract_test"
 
 # The one step that needs nothing at all: VulkanMode.h is policy only (no Vulkan
 # headers, no OFX headers), so the table that decides between the device and the
@@ -89,7 +90,7 @@ HARNESS="${TPL}/build/contract_test"
 # unconditionally, so a -DOFXPLUGIN_VULKAN=OFF configure has to pass it too.
 echo
 echo "== [2/6] path policy (six gates, no device needed) =="
-MODETEST="${TPL}/build/self-test/vulkan_mode_test"
+MODETEST="${BUILD_DIR}/self-test/vulkan_mode_test"
 if [[ ! -x "${MODETEST}" ]]; then
   echo "error: no ${MODETEST} - the configure did not build the policy test" >&2
   exit 1
@@ -220,7 +221,7 @@ echo
 # then renders one frame from the installed copy.
 echo "== [5/6] install and load the installed copy =="
 INSTALL_PREFIX="$(mktemp -d)"
-cmake --install "${TPL}/build" --prefix "${INSTALL_PREFIX}" > "${INSTALL_PREFIX}/install.log" 2>&1 || {
+cmake --install "${BUILD_DIR}" --prefix "${INSTALL_PREFIX}" > "${INSTALL_PREFIX}/install.log" 2>&1 || {
   cat "${INSTALL_PREFIX}/install.log" >&2
   exit 1
 }
@@ -250,6 +251,14 @@ run_device_suite() {
   local suite="$1"
   if [[ "${VULKAN}" == "OFF" ]]; then
     echo "  NOT VERIFIED no device suite binary - configured with OFXPLUGIN_VULKAN=OFF"
+    # A CPU-only configure has no device suite to reach the label assertion in
+    # the status-0 branch below, so check its compile-time reason here instead.
+    echo "  CPU-only build label"
+    "${HARNESS}" "${OFX_FILE}" "${HARNESS_ARGS[@]}" \
+      --label-param device --label-contains "device=built with -DOFXPLUGIN_VULKAN=OFF" || {
+      echo "  FAIL: the CPU-only build did not name its reason in the label" >&2
+      return 1
+    }
     return 0
   fi
   if [[ ! -e "${suite}" ]]; then
@@ -266,9 +275,9 @@ run_device_suite() {
   fi
   # The parity frames for the step after the label: the suite writes the CPU
   # loop and the device frame, and the directory is the runner's to make.
-  mkdir -p "${TPL}/build/parity"
+  mkdir -p "${BUILD_DIR}/parity"
   local status=0
-  "${suite}" --parity-out "${TPL}/build/parity" || status=$?
+  "${suite}" --parity-out "${BUILD_DIR}/parity" || status=$?
   case "${status}" in
     0)
       # The device path's own label, the direction the forced run in step 4
@@ -293,16 +302,16 @@ run_device_suite() {
       echo "  CPU vs device parity (tolerance vulkan-float)"
       if ! command -v python3 >/dev/null 2>&1 && ! command -v python >/dev/null 2>&1; then
         echo "    NOT RUN: no Python interpreter, so tools/check-parity.py did not run"
-      elif [[ ! -e "${TPL}/build/parity/vulkan-cpu.frame" ]]; then
+      elif [[ ! -e "${BUILD_DIR}/parity/vulkan-cpu.frame" ]]; then
         echo "    NOT RUN: the suite wrote no parity frames"
       else
         local parity_python
         parity_python="$(command -v python3 || command -v python)"
         if ! "${parity_python}" "${ROOT}/tools/check-parity.py" \
-               --cpu "${TPL}/build/parity/vulkan-cpu.frame" \
-               --device "${TPL}/build/parity/vulkan-device.frame" \
+               --cpu "${BUILD_DIR}/parity/vulkan-cpu.frame" \
+               --device "${BUILD_DIR}/parity/vulkan-device.frame" \
                --tolerance vulkan-float \
-               --json "${TPL}/build/parity/vulkan-parity.json"; then
+               --json "${BUILD_DIR}/parity/vulkan-parity.json"; then
           echo "  FAIL: the CPU and device frames are outside the vulkan-float tolerance" >&2
           return 1
         fi
@@ -320,7 +329,7 @@ run_device_suite() {
   esac
 }
 
-run_device_suite "${TPL}/build/self-test/vulkan_suite" || exit 1
+run_device_suite "${BUILD_DIR}/self-test/vulkan_suite" || exit 1
 
 # The directory holding the layer's JSON: VK_LAYER_PATH when it already names
 # one, then the SDK this build used, then the usual install roots, in version
@@ -337,7 +346,7 @@ ofx_layer_dir() {
   while IFS= read -r directory; do
     candidates+=("${directory}")
   done < <(ls -d "${HOME}/VulkanSDK"/*/Bin /opt/vulkansdk/*/lib \
-             /c/VulkanSDK/*/Bin 2>/dev/null | sort -V)
+             /c/VulkanSDK/*/Bin 2>/dev/null | sort -Vr)
   for directory in "${candidates[@]}"; do
     if [[ -f "${directory}/VkLayer_khronos_validation.json" ]]; then
       echo "${directory}"
@@ -359,7 +368,7 @@ if [[ "${VULKAN}" != "OFF" ]] && ofx_layer_dir >/dev/null; then
   echo "  validation layer: ${VK_LAYER_PATH}/VkLayer_khronos_validation.json"
   validation_log="$(mktemp)"
   validation_status=0
-  OFXPLUGIN_VULKAN_VALIDATION=1 "${TPL}/build/self-test/vulkan_suite" \
+  OFXPLUGIN_VULKAN_VALIDATION=1 "${BUILD_DIR}/self-test/vulkan_suite" \
     --frames 1 --passes 1 >"${validation_log}" 2>&1 || validation_status=$?
   if grep -qE 'VUID-|Validation Error' "${validation_log}"; then
     echo "  FAIL: the validation layer reported a message:" >&2
@@ -367,14 +376,18 @@ if [[ "${VULKAN}" != "OFF" ]] && ofx_layer_dir >/dev/null; then
     rm -f "${validation_log}"
     exit 1
   fi
-  if [[ ${validation_status} -ne 0 ]]; then
+  if [[ ${validation_status} -eq 2 ]]; then
+    echo "  validation layer NOT VERIFIED - no Vulkan device on this machine"
+    rm -f "${validation_log}"
+  elif [[ ${validation_status} -ne 0 ]]; then
     echo "  FAIL: the device suite under the layer exited ${validation_status}" >&2
     cat "${validation_log}" >&2
     rm -f "${validation_log}"
     exit 1
+  else
+    echo "  $(grep -E '^vulkan_suite:' "${validation_log}") - no VUID message"
+    rm -f "${validation_log}"
   fi
-  echo "  $(grep -E '^vulkan_suite:' "${validation_log}") - no VUID message"
-  rm -f "${validation_log}"
 else
   echo "  validation layer NOT VERIFIED - no VkLayer_khronos_validation.json on VK_LAYER_PATH or in an installed SDK"
 fi
@@ -399,21 +412,21 @@ else
   # plug-in image is the ordinary build either way - run-tests.sh never builds
   # one with a sanitizer - so what memcheck walks is the same program a host
   # loads, with the harness's own bookkeeping in the way.
-  HARNESS_VG="${TPL}/build/contract_test-memcheck"
+  HARNESS_VG="${BUILD_DIR}/contract_test-memcheck"
   SANITIZE="" "${ROOT}/testkit/build-contract-test.sh" "${HARNESS_VG}" "${OFX_DIR}"
   for profile in "${HOST_PROFILES[@]}"; do
     echo "  host profile: ${profile}"
     valgrind --error-exitcode=1 --leak-check=full --show-leak-kinds=definite \
       --errors-for-leak-kinds=definite --track-origins=yes \
       "${HARNESS_VG}" "${OFX_FILE}" --host-profile "${profile}" "${HARNESS_ARGS[@]}" \
-      > "${TPL}/build/vg-${profile}.log" 2>&1 || {
+      > "${BUILD_DIR}/vg-${profile}.log" 2>&1 || {
         echo "  FAIL: memcheck reported errors" >&2
         grep -E "ERROR SUMMARY|Invalid|uninitialised|definitely lost|indirectly lost" \
-          "${TPL}/build/vg-${profile}.log" | head -20 >&2
+          "${BUILD_DIR}/vg-${profile}.log" | head -20 >&2
         exit 1
       }
     grep -E "contract_test:|ERROR SUMMARY|definitely lost|indirectly lost|possibly lost" \
-      "${TPL}/build/vg-${profile}.log" | sed 's/^==[0-9]*== /  /'
+      "${BUILD_DIR}/vg-${profile}.log" | sed 's/^==[0-9]*== /  /'
   done
 fi
 

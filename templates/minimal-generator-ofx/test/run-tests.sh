@@ -27,16 +27,17 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TPL="$(cd "${HERE}/.." && pwd)"
 ROOT="$(cd "${TPL}/../.." && pwd)"
+BUILD_DIR="${OFXPLUGIN_BUILD_DIR:-${TPL}/build}"
 
 echo "[1/9] building the generator (and verifying the artifact)"
 "${TPL}/build.sh"
 
-OFX_FILE="$(find "${TPL}/build/bundle" -name '*.ofx' -type f | head -1)"
-[[ -n "${OFX_FILE}" ]] || { echo "FAIL: no .ofx in build/bundle" >&2; exit 1; }
+OFX_FILE="$(find "${BUILD_DIR}/bundle" -name '*.ofx' -type f | head -1)"
+[[ -n "${OFX_FILE}" ]] || { echo "FAIL: no .ofx in ${BUILD_DIR}/bundle" >&2; exit 1; }
 OFX_DIR="${OFX_SOURCE_DIR:-${ROOT}/.ofx-ref}"
-HARNESS="${TPL}/build/contract_test"
+HARNESS="${BUILD_DIR}/contract_test"
 
-HALF_TEST="$(find "${TPL}/build" -name 'SolidGradient-half-test' -type f | head -1)"
+HALF_TEST="$(find "${BUILD_DIR}" -name 'SolidGradient-half-test' -type f | head -1)"
 [[ -n "${HALF_TEST}" ]] || { echo "FAIL: the binary16 conversion test was not built" >&2; exit 1; }
 echo "[2/9] the binary16 conversion against the platform conversion"
 "${HALF_TEST}"
@@ -75,23 +76,23 @@ done
 echo "[5/9] the two controls must not match"
 FLIPPED="$(mktemp -d)/golden-flipped.bin"
 python3 "${TPL}/test/make_golden.py" --flip "${FLIPPED}" >/dev/null
-if "${HARNESS}" "${OFX_FILE}" "${ARGS[@]}" --golden "${FLIPPED}" > "${HERE}/../build/flipped.log" 2>&1; then
+if "${HARNESS}" "${OFX_FILE}" "${ARGS[@]}" --golden "${FLIPPED}" > "${BUILD_DIR}/flipped.log" 2>&1; then
   echo "FAIL: the upside-down golden matched, so the comparison cannot see a flip" >&2
   exit 1
 fi
-grep -q "render matches the golden" "${HERE}/../build/flipped.log" \
+grep -q "render matches the golden" "${BUILD_DIR}/flipped.log" \
   || { echo "FAIL: the control failed for another reason; see build/flipped.log" >&2; exit 1; }
-echo "  upside-down golden refused: $(grep 'FAIL render matches' "${HERE}/../build/flipped.log" | head -1)"
+echo "  upside-down golden refused: $(grep 'FAIL render matches' "${BUILD_DIR}/flipped.log" | head -1)"
 
 # The Top-origin host is the second control: a plug-in that trusts
 # kOfxImagePropData over the row mapping draws upside down there, and the same
 # golden comparison must say so.
-if "${HARNESS}" "${OFX_FILE}" "${ARGS[@]}" --image-origin top --golden "${GOLDEN}"      > "${HERE}/../build/top-origin.log" 2>&1; then
+if "${HARNESS}" "${OFX_FILE}" "${ARGS[@]}" --image-origin top --golden "${GOLDEN}"      > "${BUILD_DIR}/top-origin.log" 2>&1; then
   echo "FAIL: the top-origin host matched, so the render is not row-mapped at all" >&2
   exit 1
 fi
-grep -q "render matches the golden" "${HERE}/../build/top-origin.log"   || { echo "FAIL: the top-origin control failed for another reason; see build/top-origin.log" >&2; exit 1; }
-echo "  top-origin host refused: $(grep 'FAIL render matches' "${HERE}/../build/top-origin.log" | head -1)"
+grep -q "render matches the golden" "${BUILD_DIR}/top-origin.log"   || { echo "FAIL: the top-origin control failed for another reason; see build/top-origin.log" >&2; exit 1; }
+echo "  top-origin host refused: $(grep 'FAIL render matches' "${BUILD_DIR}/top-origin.log" | head -1)"
 
 echo
 # references/generators.md §2: a mask is its own clip with its own bounds, its

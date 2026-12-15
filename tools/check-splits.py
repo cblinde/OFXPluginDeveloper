@@ -15,12 +15,18 @@ For each registered row it refuses:
     copy disagree about what moved, and nothing is proved either way;
   * a content line of the moved sections whose number of copies across the parts
     differs from the number in the snapshot: dropped, duplicated or mangled;
-  * a content line in a part that the snapshot does not have: invented text,
-    which is how a "move" becomes a rewrite;
   * a moved heading, or a moved sentence of any length, that is still in the hub:
     the section was copied rather than moved;
   * a part whose first line is not a `# ` title;
   * a part the hub does not link, which is a file no reader arrives at.
+
+A part is an owner document after the move, so it may grow: a line the snapshot
+does not have is allowed. A snapshot line that a later edit intentionally
+replaced or removed is retired in `tools/doc-splits/amendments.tsv` (hub, the
+SHA-256 of the normalised line, and the reason). Without that row a missing
+snapshot line still fails as a dropped line, so a deletion cannot hide behind
+normal editing; with it, the edit stays visible and the rest of the snapshot
+remains checked. Each amendment must name a line that really moved in that hub.
 
 Two normalisations keep the comparison about the words. A heading is compared by
 its text without its marker or number, because the split renumbers each new
@@ -37,6 +43,7 @@ missing.
 """
 
 import argparse
+import hashlib
 import os
 import re
 import shutil
@@ -45,6 +52,7 @@ import tempfile
 from collections import Counter
 
 REGISTRY = "tools/doc-splits/splits.tsv"
+AMENDMENTS = "tools/doc-splits/amendments.tsv"
 DOC_REFERENCE = re.compile(r"[A-Za-z0-9_./-]+\.md")
 SECTION_MARK = re.compile(r"§\s*\d+(?:\.\d+)*")
 STRUCTURAL = {"---", "***", "___"}
@@ -96,6 +104,36 @@ def content_lines(text):
             if line.strip() and not structural(line)]
 
 
+def line_digest(key):
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+
+def read_amendments(path):
+    """`{hub: {digest: reason}}`, plus malformed-row problems."""
+    retired, problems = {}, []
+    if not os.path.exists(path):
+        return retired, problems
+    for number, line in enumerate(read(path).splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = [field.strip() for field in line.split("\t")]
+        if len(fields) != 3:
+            problems.append((number, f"{len(fields)} column(s), expected 3 "
+                                     f"(hub, sha256 of the normalised line, reason)"))
+            continue
+        hub, digest, reason = fields
+        if not hub or not reason or not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
+            problems.append((number, "needs a hub, a 64-hex SHA-256 and a non-empty reason"))
+            continue
+        digest = digest.lower()
+        entries = retired.setdefault(hub, {})
+        if digest in entries:
+            problems.append((number, f"retires {digest} for {hub} a second time"))
+            continue
+        entries[digest] = reason
+    return retired, problems
+
+
 def main(argv):
     parser = argparse.ArgumentParser(prog="check-splits.py")
     parser.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -114,6 +152,10 @@ def main(argv):
 
     problems = 0
     rows = 0
+    retired, amendment_problems = read_amendments(os.path.join(root, AMENDMENTS))
+    for number, why in amendment_problems:
+        print(f"{AMENDMENTS}:{number}: {why}")
+        problems += 1
     for number, line in enumerate(read(registry_path).splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
@@ -154,6 +196,12 @@ def main(argv):
         moved = [(line_number, line) for value in wanted for line_number, line in bodies[value]
                  if not structural(line)]
         wanted_counts = Counter(normalised(line) for _, line in moved)
+        moved_digests = {line_digest(key) for key in wanted_counts}
+        for digest, reason in sorted(retired.get(hub, {}).items()):
+            if digest not in moved_digests:
+                print(f"{AMENDMENTS}: {hub} retires {digest}, which is not a line of "
+                      f"§{sections} in {snapshot}: {reason}")
+                problems += 1
 
         part_lines = {}
         for name, text in part_texts.items():
@@ -170,9 +218,13 @@ def main(argv):
             if found == wanted_number:
                 continue
             example = next((line for _, line in moved if normalised(line) == key), key)
+            digest = line_digest(key)
+            if found == 0 and digest in retired.get(hub, {}):
+                continue
             if found == 0:
                 print(f"{hub}: '{example.strip()[:72]}' is in the snapshot but in no part: "
-                      f"the split dropped it")
+                      f"the split dropped it (if this edit retired the line, add "
+                      f"`{hub}\t{digest}\t<reason>` to {AMENDMENTS})")
             elif found < wanted_number:
                 print(f"{hub}: '{example.strip()[:72]}' appears {found} time(s) in the parts, "
                       f"{wanted_number} in the snapshot: the split lost a copy")
@@ -182,12 +234,7 @@ def main(argv):
             problems += 1
 
         for name, lines in part_lines.items():
-            for line_number, line in lines:
-                if normalised(line) in wanted_counts:
-                    continue
-                print(f"{name}:{line_number}: '{line.strip()[:72]}' is not in the moved "
-                      f"sections of {snapshot}; a split may move text, not write it")
-                problems += 1
+            text = part_texts[name]
             first = next((line for _, line in content_lines(text) if line.strip()), "")
             if not first.startswith("# "):
                 print(f"{name}:1: does not start with a '# ' title; a reference document "
@@ -204,31 +251,32 @@ def main(argv):
         for line_number, line in moved:
             if line.startswith("#"):
                 levels.append((line_number, len(re.match(r"^#+", line).group(0)), heading_key(line)))
-        carried = {}
+        remaining = list(levels)
         for name in part_names:
-            carried[name] = [(line_number, len(re.match(r"^#+", line).group(0)), heading_key(line))
-                             for line_number, line in part_lines.get(name, [])
-                             if line.startswith("#")]
-        index = 0
-        for name in part_names:
-            for line_number, level, key in carried[name]:
-                where = levels[index][2] if index < len(levels) else None
-                if where == key:
-                    if level != levels[index][1]:
+            carried = [(line_number, len(re.match(r"^#+", line).group(0)), heading_key(line))
+                       for line_number, line in part_lines.get(name, [])
+                       if line.startswith("#")]
+            for line_number, level, key in carried:
+                if not remaining:
+                    continue  # a heading a later edit added to the owner document
+                if remaining[0][2] == key:
+                    expected = remaining.pop(0)
+                    if level != expected[1]:
                         print(f"{name}:{line_number}: the heading '{key}' is level {level} here "
-                              f"and level {levels[index][1]} in the snapshot; the nesting "
+                              f"and level {expected[1]} in the snapshot; the nesting "
                               f"changed in the move")
                         problems += 1
-                    index += 1
-                else:
-                    print(f"{name}:{line_number}: carries the heading '{key}', but the "
-                          f"snapshot's next heading is '{where or 'none'}'; a heading "
-                          f"changed part or order")
+                    continue
+                later = next((i for i, entry in enumerate(remaining) if entry[2] == key), None)
+                if later is not None:
+                    print(f"{name}:{line_number}: carries the heading '{key}' before the "
+                          f"snapshot's '{remaining[0][2]}'; a moved heading changed part or order")
+                    remaining.pop(later)
                     problems += 1
-                    index += 1 if index < len(levels) else 0
-        for line_number, _, key in levels[index:]:
-            print(f"{hub}: the snapshot's heading '{key}' (line {line_number}) is in no part "
-                  f"at its position; the parts stop before it")
+                # Otherwise it is a heading added after the split, which is allowed.
+        for line_number, _, key in remaining:
+            print(f"{hub}: the snapshot's heading '{key}' (line {line_number}) is in no "
+                  f"part at its position; a part stops before it")
             problems += 1
 
         # The hub keeps the slot but not the text: a moved heading or a moved
@@ -287,9 +335,11 @@ The text is [`p1.md`](p1.md) and [`p2.md`](p2.md).
 """
 
 
-def selftest_tree(scratch, *, swapped=False, misplaced=False):
+def selftest_tree(scratch, *, swapped=False, misplaced=False, grown=False,
+                  retired=False, dropped=False):
     os.makedirs(os.path.join(scratch, "tools", "doc-splits"))
     registry = "hub.md\t1,2\tp1.md,p2.md\ttools/doc-splits/before.txt\n"
+    amendments = ""
     files = {
         "hub.md": SELF_HUB,
         "tools/doc-splits/before.txt": SELF_SNAPSHOT,
@@ -305,6 +355,13 @@ def selftest_tree(scratch, *, swapped=False, misplaced=False):
         second = ("# P2\n\n## 2. Two\n\ngamma, the second section.\n\n### Sub a\n\n"
                   "beta, a sentence under the first section.\n\n### Sub b\n\n"
                   "delta, a sentence under the second section.\n")
+    if grown:
+        second += "\n## 3. Three\n\nepsilon, a section added after the split.\n"
+    if retired or dropped:
+        first = first.replace("alpha, the first sentence.\n", "")
+    if retired:
+        key = normalised("alpha, the first sentence.")
+        amendments = "hub.md\t%s\tthe sentence was replaced by an owner edit\n" % line_digest(key)
     files["p1.md"] = first
     files["p2.md"] = second
     for name, text in files.items():
@@ -315,14 +372,17 @@ def selftest_tree(scratch, *, swapped=False, misplaced=False):
     with open(os.path.join(scratch, "tools", "doc-splits", "splits.tsv"), "w",
               encoding="utf-8") as handle:
         handle.write(registry)
+    if amendments:
+        with open(os.path.join(scratch, "tools", "doc-splits", "amendments.tsv"), "w",
+                  encoding="utf-8") as handle:
+            handle.write(amendments)
 
 
 def selftest():
-    """A clean split passes; a swapped pair and a misplaced heading are refused.
+    """A clean split passes; later growth and retirement are handled; loss is refused.
 
-    The three cases are the rule this check exists for, printed the way a suite
-    reads them. They run on a five-file tree in the system temp folder, so the
-    rule is shown failing without touching the repository.
+    The cases run on a synthetic tree in the system temp folder, so the rule is
+    shown passing and failing without touching the repository.
     """
     scratch = tempfile.mkdtemp(prefix="check-splits-")
     failures = 0
@@ -330,7 +390,10 @@ def selftest():
         for index, (label, flags, wanted) in enumerate(
                 [("a clean split passes", {}, 0),
                  ("two moved headings swapped are refused", {"swapped": True}, 1),
-                 ("a heading moved to the later part is refused", {"misplaced": True}, 1)], 1):
+                 ("a heading moved to the later part is refused", {"misplaced": True}, 1),
+                 ("a part may grow after the split", {"grown": True}, 0),
+                 ("a line retired in the amendments file may be gone", {"retired": True}, 0),
+                 ("a dropped line without an amendment is refused", {"dropped": True}, 1)], 1):
             shutil.rmtree(scratch, ignore_errors=True)
             os.makedirs(scratch)
             selftest_tree(scratch, **flags)

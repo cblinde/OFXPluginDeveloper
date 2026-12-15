@@ -13,7 +13,7 @@
 // colour (references/colour-and-alpha.md section 2), and the CPU path in
 // Plugin.cpp does the same, which is what makes the self-test comparable.
 
-layout(local_size_x = 256) in;
+layout(local_size_x = 128) in;
 
 layout(std430, binding = 0) buffer Pixels {
     vec4 px[];

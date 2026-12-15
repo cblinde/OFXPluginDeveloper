@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# The reference build: one command, from a clean checkout, ending in proof.
+# The generator build: one command, from a clean checkout, ending in proof.
 #
-#   templates/minimal-ofx/build.sh              Release
-#   templates/minimal-ofx/build.sh Debug        another configuration
+#   templates/minimal-generator-ofx/build.sh              Release
+#   templates/minimal-generator-ofx/build.sh Debug        another configuration
 #   OFX_SOURCE_DIR=/path/to/openfx ./build.sh   offline / an existing checkout
 #
 # Step 1 fetches the OpenFX tag the repository pins (OFX_Release_1.5.1) into
@@ -77,7 +77,6 @@ ofx_generator_args "${build_dir}" "$(ofx_build_label "${here}" "${build_dir}")"
 cmake -S "${here}" -B "${build_dir}" "${OFX_GENERATOR_ARGS[@]}" \
   -DCMAKE_BUILD_TYPE="${config}" \
   -DOFX_SOURCE_DIR="${ofx_dir}" \
-  -DREFERENCE_GAIN_DEFAULT="${REFERENCE_GAIN_DEFAULT:-1.0}" \
   -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
 
 echo "[3/4] compiling"

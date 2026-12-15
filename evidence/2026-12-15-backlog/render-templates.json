@@ -1,0 +1,140 @@
+{
+  "host": "openfx-runner",
+  "runner": "build/openfx-runner/target/release/openfx-runner.exe",
+  "started": "2026-12-15T16:22:45",
+  "cases": [
+    {
+      "name": "minimal-ofx",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.039,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0
+    },
+    {
+      "name": "minimal-cuda-ofx",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.039,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0
+    },
+    {
+      "name": "minimal-opencl-ofx",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.236,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0
+    },
+    {
+      "name": "minimal-vulkan-ofx",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "values": 16384,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.27,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0
+    },
+    {
+      "name": "minimal-generator-ofx",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "values": 12288,
+          "mae": 0.0,
+          "max": 0.0,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.049,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "mae": 0.0,
+      "max": 0.0,
+      "alpha_max": 0.0
+    },
+    {
+      "name": "onnx-inference-ofx",
+      "result": "PASS",
+      "frames": [
+        {
+          "file": "0.exr",
+          "values": 16384,
+          "mae": 1.885079351874689e-09,
+          "max": 5.960464477539063e-08,
+          "alpha_mae": 0.0,
+          "alpha_max": 0.0,
+          "result": "PASS"
+        }
+      ],
+      "seconds": 0.195,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "mae": 1.885079351874689e-09,
+      "max": 5.960464477539063e-08,
+      "alpha_max": 0.0
+    }
+  ],
+  "result": "PASS"
+}

@@ -1,0 +1,21 @@
+ok 1 - bundle registers three plug-ins
+ok 2 - identity plug-in is present
+ok 3 - garbage plug-in is present
+ok 4 - infinite-roi plug-in is present
+ok 5 - identity: module loads and creates an instance
+ok 6 - identity: left window is identity
+ok 7 - identity: full window is not identity
+ok 8 - identity: right window is not identity
+ok 9 - identity: full render succeeds
+ok 10 - identity: render copies the left half
+ok 11 - identity: render inverts RGB in the right half
+ok 12 - garbage: module loads and creates an instance
+ok 13 - garbage: small render succeeds
+ok 14 - garbage: requested window carries the source
+ok 15 - garbage: destination outside the window is magenta
+ok 16 - roi: module loads and creates an instance
+ok 17 - roi: getRegionsOfInterest answers
+ok 18 - roi: the answer is the infinite sentinel rectangle
+ok 19 - roi: render copies the source
+ok 20 - roi: frame matches the source
+hostile_test: 20 checks, 0 failed

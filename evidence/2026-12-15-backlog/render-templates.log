@@ -1,0 +1,8 @@
+  minimal-ofx              PASS  1 frame  mae 0, max 0, alpha max 0
+  minimal-cuda-ofx         PASS  1 frame  mae 0, max 0, alpha max 0
+  minimal-opencl-ofx       PASS  1 frame  mae 0, max 0, alpha max 0
+  minimal-vulkan-ofx       PASS  1 frame  mae 0, max 0, alpha max 0
+  minimal-generator-ofx    PASS  1 frame  mae 0, max 0, alpha max 0
+  onnx-inference-ofx       PASS  1 frame  mae 1.89e-09, max 5.96e-08, alpha max 0
+  6 template(s), pass
+report: evidence\2026-12-15-backlog\render-templates.json

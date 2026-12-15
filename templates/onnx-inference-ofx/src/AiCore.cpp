@@ -170,11 +170,20 @@ namespace {
 void RunRect(ModelRunner& runner, const float* rgba, int channels, int x0, int y0, int w, int h,
              long long rowBytes, float* out, bool unpremultiply, bool maskFromAlpha)
 {
+    // PackRGB writes exactly three planes. A model with another channel count is
+    // refused here before a buffer is sized, not allowed to overflow channels < 3
+    // or leave channels > 3 uninitialised.
+    if (channels != 3) {
+        throw std::invalid_argument("RunRect: the OFX packer produces RGB (3 channels), got " +
+                                    std::to_string(channels));
+    }
     const size_t elements = static_cast<size_t>(channels) * static_cast<size_t>(w) *
                             static_cast<size_t>(h);
     std::vector<float> image(elements);
     PackRGB(rgba, rowBytes, x0, y0, w, h, image.data(), unpremultiply);
-    if (!maskFromAlpha) {
+    // The mask flag is a no-op unless the model really takes a second input; on a
+    // one-input model the runner must be called with one plane.
+    if (!maskFromAlpha || runner.InputCount() != 2) {
         runner.Run(image.data(), channels, h, w, out);
         return;
     }
@@ -189,6 +198,10 @@ void RunRect(ModelRunner& runner, const float* rgba, int channels, int x0, int y
 void RunWhole(ModelRunner& runner, const float* rgba, int channels, int width, int height,
               long long rowBytes, float* planarOut, bool unpremultiply, bool maskFromAlpha)
 {
+    if (channels != 3) {
+        throw std::invalid_argument("RunWhole: the OFX packer produces RGB (3 channels), got " +
+                                    std::to_string(channels));
+    }
     const size_t elements = static_cast<size_t>(channels) * static_cast<size_t>(width) *
                             static_cast<size_t>(height);
     if (elements == 0) {
@@ -206,6 +219,10 @@ void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, i
     // rect below the core rect and Add() would read the tile buffer out of
     // bounds (ASan: SEGV in TileAccumulator::Add with halo = -1). The plug-in
     // clamps its parameter; clamp here too, because this function is the API.
+    if (channels != 3) {
+        throw std::invalid_argument("RunTiled: the OFX packer produces RGB (3 channels), got " +
+                                    std::to_string(channels));
+    }
     const int halo = std::max(0, opts.halo);
 
     const auto tiles = PlanTiles(width, height, opts.tileSize);

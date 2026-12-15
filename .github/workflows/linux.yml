@@ -612,9 +612,22 @@ jobs:
     # README for every hunk and for the Filter-only, float-only, one-instance
     # limits that remain, and for the GPU suite this runner cannot run.
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+
+      - name: ONNX Runtime
+        uses: ./.github/actions/onnx-runtime
+
+      - name: Template build dependencies
+        # OpenCL headers and a CPU ICD, the Vulkan loader/headers/shader compiler
+        # and lavapipe: the same packages the suites and vulkan jobs install, so
+        # every template bundle can be built and rendered through the host.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            ocl-icd-opencl-dev pocl-opencl-icd libvulkan-dev glslc \
+            mesa-vulkan-drivers vulkan-tools
 
       - name: The decoder
         # run.py decodes EXRs with OpenEXR through OpenCV, not ffmpeg: ffmpeg
@@ -640,12 +653,21 @@ jobs:
           . "$HOME/.cargo/env"
           tests/openfx-runner/build-runner.sh
 
-      - name: The reference bundle, gain 2.0
+      - name: All six template bundles
         # gain 1.0 is a passthrough, and a host is allowed to skip render()
-        # in that case; 2.0 makes the frame a claim about render().
+        # in that case; 2.0 makes the frame a claim about render(). The CUDA
+        # template is CPU_ONLY=1 here because no runner has a GPU.
         env:
           REFERENCE_GAIN_DEFAULT: "2.0"
-        run: templates/minimal-ofx/build.sh
+          CPU_ONLY: "1"
+        run: |
+          set -euo pipefail
+          templates/minimal-ofx/build.sh
+          templates/minimal-cuda-ofx/build.sh
+          templates/minimal-opencl-ofx/build.sh
+          templates/minimal-vulkan-ofx/build.sh
+          templates/minimal-generator-ofx/build.sh
+          templates/onnx-inference-ofx/build.sh
 
       - name: Reference gain through the host, four CPU suites
         # layout (pitch, origin, a smaller window, a cropped input), sequence
@@ -673,3 +695,40 @@ jobs:
           print("openfx-runner:", report["result"])
           raise SystemExit(0 if report["result"] == "PASS" else 1)
           EOF
+
+      - name: Every template rendered through the host
+        # One frame from each of the six bundles, through the same third-party
+        # host and against a committed golden (or the generator's golden .bin).
+        # A missing bundle is a FAIL, not a skip. The ONNX template gets its
+        # model path explicitly; test_conv.onnx is the model the golden was
+        # produced with (tests/openfx-runner/make-onnx-golden.py).
+        run: |
+          set -euo pipefail
+          runner="$(tests/openfx-runner/build-runner.sh)"
+          python3 tests/openfx-runner/render-templates.py \
+            --runner "$runner" \
+            --out "${RUNNER_TEMP}/openfx-runner-templates" \
+            --json openfx-runner-templates.json
+          python3 - <<'EOF'
+          import json
+          report = json.load(open("openfx-runner-templates.json", encoding="utf-8"))
+          for record in report["cases"]:
+              print(" ", record["name"], record["result"])
+          print("template renders:", report["result"])
+          raise SystemExit(0 if report["result"] == "PASS" else 1)
+          EOF
+
+      - name: The hostile bundle and its host checks
+        # Three wrong-by-design plug-ins (testkit/hostile): isIdentity true only
+        # for a left window, magenta outside a smaller render window, and an
+        # infinite GetRegionsOfInterest sentinel. hostile_test drives each one
+        # through the fake host and asserts the result it must provoke.
+        run: |
+          set -euo pipefail
+          cmake -S testkit/hostile -B testkit/hostile/build \
+            -DOFX_SOURCE_DIR="$PWD/.ofx-ref" -DCMAKE_BUILD_TYPE=Release
+          cmake --build testkit/hostile/build --parallel
+          testkit/build-contract-test.sh /tmp/hostile_test .ofx-ref/include \
+            hostile/hostile_test.cpp
+          /tmp/hostile_test \
+            testkit/hostile/build/bundle/Hostile.ofx.bundle/Contents/Linux-x86-64/Hostile.ofx

@@ -112,15 +112,6 @@ vkgain::Mode requestedMode()
     return mode;
 }
 
-bool gpuAvailable()
-{
-#ifdef OFXPLUGIN_VULKAN
-    return engine().ready();
-#else
-    return false;
-#endif
-}
-
 /// "" or the sentence a label appends when the override was not understood.
 std::string overrideProblem()
 {
@@ -169,9 +160,12 @@ vkgain::FrameFacts frameFacts(unsigned int pixels)
     facts.pixels = pixels;
 #ifdef OFXPLUGIN_VULKAN
     // deviceReady stays false under the override, which is not a lie about the
-    // machine: gate 0 returns before gate 2 is asked.
+    // machine: gate 0 returns before gate 2 is asked. The mutex covers the
+    // lazily created shared engine: construction sets the label before render
+    // and instance-safe renders may ask concurrently.
     if (!overrideForcesCpu()) {
-        facts.deviceReady = gpuAvailable();
+        std::lock_guard<std::mutex> lock(engineMutex());
+        facts.deviceReady = engine().ready();
         facts.maxPixels = facts.deviceReady ? engine().maxPixels() : 0;
     }
 #endif
@@ -185,11 +179,14 @@ std::string cpuLabel(const std::string& reason)
 {
     std::string text = "CPU - " + reason;
 #ifdef OFXPLUGIN_VULKAN
-    if (!overrideForcesCpu() && !engine().ready()) {
-        const std::string& why = engine().reason();
-        if (!why.empty()) {
-            text += ": ";
-            text += why;
+    if (!overrideForcesCpu()) {
+        std::lock_guard<std::mutex> lock(engineMutex());
+        if (!engine().ready()) {
+            const std::string& why = engine().reason();
+            if (!why.empty()) {
+                text += ": ";
+                text += why;
+            }
         }
     }
 #endif
@@ -210,7 +207,11 @@ std::string deviceLabel(unsigned int pixels)
         return cpuLabel(decision.reason);
     }
 #ifdef OFXPLUGIN_VULKAN
-    std::string text = engine().device();
+    std::string text;
+    {
+        std::lock_guard<std::mutex> lock(engineMutex());
+        text = engine().device();
+    }
     if (!overrideProblem().empty()) {
         text += "; ";
         text += overrideProblem();
@@ -424,6 +425,16 @@ public:
         processor.process();
     }
 
+    bool getRegionOfDefinition(const OFX::RegionOfDefinitionArguments& args,
+                               OfxRectD& rod) override
+    {
+        if (!_srcClip->isConnected()) {
+            return false;
+        }
+        rod = _srcClip->getRegionOfDefinition(args.time);
+        return true;
+    }
+
     bool isIdentity(const OFX::IsIdentityArguments& args, OFX::Clip*& identityClip,
                     double& identityTime) override
     {
@@ -441,6 +452,7 @@ private:
     /// contract, and a refused write is remembered so the next render retries.
     void setLabel(const std::string& text)
     {
+        std::lock_guard<std::mutex> lock(_labelMutex);
         if (text == _label) {
             return;
         }
@@ -451,6 +463,7 @@ private:
         }
     }
 
+    std::mutex _labelMutex;
     OFX::Clip* _dstClip;
     OFX::Clip* _srcClip;
     OFX::DoubleParam* _gain;

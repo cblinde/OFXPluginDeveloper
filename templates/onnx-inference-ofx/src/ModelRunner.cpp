@@ -1020,6 +1020,13 @@ ModelRunner::ModelRunner(const std::string& modelPath, const SessionRequest& req
     if (tensorrtAppended) {
         _impl->provider = "TensorRT (device 0, " + ThreadLabel(threads) +
                           ", engine cache " + tensorrtCache + ")";
+        // TensorRT handles what it can and leaves the rest to the CUDA EP; without
+        // CUDA appended after it, any unsupported node has nowhere to run.
+        std::string cudaReason;
+        std::string cudaApplied;
+        if (!AppendCudaProvider(options, &cudaReason, &cudaApplied, nullptr, useTf32)) {
+            _impl->providerReason = "CUDA after TensorRT not appended: " + cudaReason;
+        }
     } else if (!forceCpu &&
         AppendCudaProvider(options, &providerReason, &appliedOptions, &providerSerialised,
                            useTf32)) {
@@ -1210,7 +1217,9 @@ ModelRunner::ModelRunner(const std::string& modelPath, const SessionRequest& req
     try {
         Run(warmInputs, warmHeight, warmWidth, warmOutput.data());
     } catch (const std::exception& e) {
-        if (_impl->provider.compare(0, 4, "CUDA") != 0) {
+        const bool deviceSession = _impl->provider.compare(0, 4, "CUDA") == 0 ||
+                                   _impl->provider.compare(0, 8, "TensorRT") == 0;
+        if (!deviceSession) {
             // Nothing to fall back to: the CPU EP is the last resort, and it
             // refused the graph. Say so where the plug-in can report it.
             throw std::runtime_error("ModelRunner: the model loads but cannot run: " +
@@ -1401,6 +1410,9 @@ void ModelRunner::Run(const std::vector<const float*>& inputs, int height, int w
         throw std::runtime_error("ModelRunner: model returned no tensor");
     }
     const auto outInfo = outputs[0].GetTensorTypeAndShapeInfo();
+    if (outInfo.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
+        throw std::runtime_error("ModelRunner: output tensor is not float32");
+    }
     const auto outShape = outInfo.GetShape();
     // Shape-preserving by contract: the result is copied back into a buffer of
     // the input's size. An upscaling model - the usual reason to put a model in
@@ -1433,9 +1445,9 @@ std::shared_ptr<ModelRunner> AcquireSharedRunner(const std::string& modelPath,
                                                  const SessionRequest& request,
                                                  bool* created)
 {
-    // One session per (model, provider, precision, thread count) for the whole
-    // process. The key is the path as the caller spelled it: resolving symlinks
-    // here would put a filesystem call in front of every render, and two
+    // One session per (model, provider, precision, thread count, profiling) for
+    // the whole process. The key is the path as the caller spelled it: resolving
+    // symlinks here would put a filesystem call in front of every render, and two
     // spellings of one file costing two sessions is the smaller error.
     struct Registry {
         std::mutex mutex;
@@ -1444,7 +1456,8 @@ std::shared_ptr<ModelRunner> AcquireSharedRunner(const std::string& modelPath,
     static Registry registry;
 
     const std::string key = modelPath + "|" + request.provider + "|" + request.precision +
-                            "|" + std::to_string(request.intraThreads);
+                            "|" + std::to_string(request.intraThreads) + "|" +
+                            (request.profile ? "profile" : "no-profile");
     std::lock_guard<std::mutex> lock(registry.mutex);
     std::map<std::string, std::weak_ptr<ModelRunner>>::iterator found =
         registry.byKey.find(key);

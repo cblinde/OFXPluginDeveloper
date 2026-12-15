@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """Every template's bundle comes from one path, and still installs and loads.
 
-Row 150 closed an old fault: six templates each wrote the architecture directory,
+The shared module closed an old fault: six templates each wrote the architecture directory,
 the output properties, the Resources/ directory and the install rule. Six copies
 meant six places for the arch name to differ, and one of them had already put a
 Windows build in Contents/Linux-x86-64/ - a bundle no host scans, built with a

@@ -48,14 +48,15 @@ memcheck_one()
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TPL="$(cd "${HERE}/.." && pwd)"
 ROOT="$(cd "${TPL}/../.." && pwd)"
+BUILD_DIR="${OFXPLUGIN_BUILD_DIR:-${TPL}/build}"
 
 echo "[1/7] building the OpenCL plug-in (and verifying the artifact)"
 "${TPL}/build.sh"
 
-OFX_FILE="$(find "${TPL}/build/bundle" -name '*.ofx' -type f | head -1)"
+OFX_FILE="$(find "${BUILD_DIR}/bundle" -name '*.ofx' -type f | head -1)"
 OFX_DIR="${OFX_SOURCE_DIR:-${ROOT}/.ofx-ref}"
-SUITE="${TPL}/build/opencl_suite"
-HARNESS="${TPL}/build/contract_test"
+SUITE="${BUILD_DIR}/opencl_suite"
+HARNESS="${BUILD_DIR}/contract_test"
 
 echo "[3/7] compiling the shared contract harness"
 "${ROOT}/testkit/build-contract-test.sh" "${HARNESS}" "${OFX_DIR}"
@@ -67,7 +68,7 @@ echo "[3/7] compiling the shared contract harness"
 # this binary runs on a machine with no driver, no loader and no SDK - the gates
 # between the host's queue and the CPU loop are executed rather than reviewed.
 echo "[2/7] the path decision (six gates, no device needed)"
-"${TPL}/build/self-test/opencl_path_test"
+"${BUILD_DIR}/self-test/opencl_path_test"
 
 echo "[4/7] the host protocol, on the CPU path (3 profiles)"
 
@@ -135,9 +136,9 @@ echo "  ICD    : ${OCL_ICD_VENDORS:-<loader default>}"
 echo "[6/8] running the OpenCL suite against ${OFX_FILE}"
 # The parity frames for [7/8]: the suite writes the CPU maths and the device
 # frame, and the directory is the runner's to make.
-mkdir -p "${TPL}/build/parity"
+mkdir -p "${BUILD_DIR}/parity"
 set +e
-"${SUITE}" "${OFX_FILE}" --parity-out "${TPL}/build/parity"
+"${SUITE}" "${OFX_FILE}" --parity-out "${BUILD_DIR}/parity"
 status=$?
 set -e
 if [[ "${status}" == "77" ]]; then
@@ -156,10 +157,10 @@ elif ! command -v python3 >/dev/null 2>&1 && ! command -v python >/dev/null 2>&1
 else
   PARITY_PYTHON="$(command -v python3 || command -v python)"
   "${PARITY_PYTHON}" "${ROOT}/tools/check-parity.py" \
-    --cpu "${TPL}/build/parity/opencl-cpu.frame" \
-    --device "${TPL}/build/parity/opencl-device.frame" \
+    --cpu "${BUILD_DIR}/parity/opencl-cpu.frame" \
+    --device "${BUILD_DIR}/parity/opencl-device.frame" \
     --tolerance opencl-float \
-    --json "${TPL}/build/parity/opencl-parity.json"
+    --json "${BUILD_DIR}/parity/opencl-parity.json"
 fi
 
 # The suite drives a driver, so it is the interesting pass under memcheck: the
@@ -182,10 +183,10 @@ elif ! command -v valgrind >/dev/null 2>&1; then
   echo "  tracebacks want libc6-dbg as well, and PoCL's JIT wants its own image)"
 else
   rc=0
-  memcheck_one "contract harness, CPU path" "${TPL}/build/vg-contract.log" \
+  memcheck_one "contract harness, CPU path" "${BUILD_DIR}/vg-contract.log" \
     "${HARNESS}" "${OFX_FILE}" --host-profile resolve "${CONTRACT_ARGS[@]}" || rc=1
   if [[ "${status}" == "0" ]]; then
-    memcheck_one "the OpenCL suite, both handovers" "${TPL}/build/vg-suite.log" \
+    memcheck_one "the OpenCL suite, both handovers" "${BUILD_DIR}/vg-suite.log" \
       "${SUITE}" "${OFX_FILE}" || rc=1
   else
     echo "  suite: skipped, it did not pass outside memcheck (exit ${status})"

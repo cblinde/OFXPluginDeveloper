@@ -135,7 +135,7 @@ private:
 };
 
 /// A session shared by every instance that asks for the same model, provider,
-/// precision and thread count. Process-wide: the first caller creates it, later ones get the same
+/// precision, thread count and profiling mode. Process-wide: the first caller creates it, later ones get the same
 /// session, and it is destroyed when the last holder lets go.
 ///
 /// Why: a host timeline can carry several copies of one node, and a

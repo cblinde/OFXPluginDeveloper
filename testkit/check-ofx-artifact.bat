@@ -357,22 +357,27 @@ if not "%NAMES%"=="2" if not "%NAMES%"=="3" (
   findstr /r /c:"^ *[0-9][0-9]* *[0-9][0-9]* *[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f] *[A-Za-z_?]" "%~1"
   exit /b 1
 )
-findstr /c:"OfxGetNumberOfPlugins" "%~1" >nul
-if errorlevel 1 (
+set "HAS_COUNT=0"
+set "HAS_PLUGIN=0"
+set "HAS_SETHOST=0"
+rem Extract the fourth space-separated token from each export row and compare
+rem the whole name: a substring match accepted OfxGetPluginExtra as OfxGetPlugin.
+for /f "tokens=4" %%N in ('findstr /r /c:"^ *[0-9][0-9]* *[0-9][0-9]* *[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f] *[A-Za-z_?]" "%~1"') do (
+  if /i "%%N"=="OfxGetNumberOfPlugins" set "HAS_COUNT=1"
+  if /i "%%N"=="OfxGetPlugin" set "HAS_PLUGIN=1"
+  if /i "%%N"=="OfxSetHost" set "HAS_SETHOST=1"
+)
+if "%HAS_COUNT%"=="0" (
   echo FAIL: OfxGetNumberOfPlugins is not exported
   exit /b 1
 )
-findstr /c:"OfxGetPlugin" "%~1" >nul
-if errorlevel 1 (
+if "%HAS_PLUGIN%"=="0" (
   echo FAIL: OfxGetPlugin is not exported
   exit /b 1
 )
-if "%NAMES%"=="3" (
-  findstr /c:"OfxSetHost" "%~1" >nul
-  if errorlevel 1 (
-    echo FAIL: the third export is not OfxSetHost, the only optional name accepted
-    exit /b 1
-  )
+if "%NAMES%"=="3" if "%HAS_SETHOST%"=="0" (
+  echo FAIL: the third export is not OfxSetHost, the only optional name accepted
+  exit /b 1
 )
 if "%NAMES%"=="3" (
   echo   exports: 3 ^(OfxGetNumberOfPlugins, OfxGetPlugin, OfxSetHost^)
@@ -444,6 +449,16 @@ if not errorlevel 1 (
   echo selftest: FAIL - a set without OfxGetPlugin was accepted
   set "ST=1"
 )
+> "%TMPEXP2%" echo Export Table
+>> "%TMPEXP2%" echo.
+>> "%TMPEXP2%" echo     ordinal hint RVA      name
+>> "%TMPEXP2%" echo           1    0 00001000 OfxGetNumberOfPlugins
+>> "%TMPEXP2%" echo           2    1 00001010 OfxGetPluginExtra
+call :exports_check "%TMPEXP2%" >nul 2>&1
+if not errorlevel 1 (
+  echo selftest: FAIL - a substring export name was accepted as OfxGetPlugin
+  set "ST=1"
+)
 del "%TMPEXP2%" >nul 2>&1
-if "%ST%"=="0" echo selftest: pass ^(two exports and the optional OfxSetHost accepted, a missing entry point and a leaked third refused, an unexpected dependency refused^)
+if "%ST%"=="0" echo selftest: pass ^(two exports and the optional OfxSetHost accepted, a missing entry point, a substring name and a leaked third refused, an unexpected dependency refused^)
 exit /b %ST%

@@ -43,6 +43,7 @@
 
 #include "AiCore.h"
 #include "ModelRunner.h"
+#include "Preset.h"
 
 #ifdef _WIN32
 // windows.h defines min/max as macros; this file uses std::min and std::max.
@@ -882,6 +883,134 @@ int RunRealModel(const std::string& modelPath, int width, int height, int iterat
     return 1;
 }
 
+std::string FormatDoubleForTest(double value)
+{
+    char buffer[64];
+    std::snprintf(buffer, sizeof(buffer), "%.17g", value);
+    return std::string(buffer);
+}
+
+void TestPreset(const std::string& dir)
+{
+    std::printf("\n[preset]\n");
+    const std::filesystem::path tmp =
+        std::filesystem::temp_directory_path() /
+        ("aiofx-preset-" + std::to_string(ProcessId()));
+    std::error_code ec;
+    std::filesystem::create_directories(tmp, ec);
+
+    const std::string roundTripPath = (tmp / "roundtrip.preset").string();
+    std::string prompt = "a prompt with trailing spaces  ";
+    std::string mode = "Mix";
+    double mix = 0.375;
+    bool mixVisible = true;
+    bool refreshCalled = false;
+    auto refresh = [&] {
+        mixVisible = (mode == "Mix");
+        refreshCalled = true;
+    };
+    std::vector<aiofx::PresetControl> controls;
+    controls.push_back(aiofx::PresetControl{
+        "prompt", aiofx::PresetKind::String, {}, [&] { return prompt; },
+        [&](const std::string& value) { prompt = value; }});
+    controls.push_back(aiofx::PresetControl{
+        "mode", aiofx::PresetKind::Choice, {"None", "Mix"}, [&] { return mode; },
+        [&](const std::string& value) { mode = value; }});
+    controls.push_back(aiofx::PresetControl{
+        "mix", aiofx::PresetKind::Double, {}, [&] { return FormatDoubleForTest(mix); },
+        [&](const std::string& value) { mix = std::strtod(value.c_str(), nullptr); }});
+
+    std::string error;
+    Check(aiofx::WritePreset(roundTripPath, controls, &error),
+          "preset writer writes the round-trip file");
+    const std::string text = [&] {
+        std::ifstream in(roundTripPath.c_str(), std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    }();
+    Check(text.find("prompt=string=a prompt with trailing spaces  \n") != std::string::npos,
+          "the writer keeps the string value's trailing spaces");
+    Check(text.find("mode=choice=Mix\n") != std::string::npos &&
+              text.find("mode=choice=1") == std::string::npos,
+          "a choice is written as its option text, not its index");
+
+    // Change every value, including the control hidden while mode is None.
+    prompt = "changed";
+    mode = "None";
+    mix = 1.0;
+    refresh();
+    Check(!mixVisible, "the dependent control is hidden while its mode is None");
+    aiofx::PresetLoadReport report;
+    Check(aiofx::ReadPreset(roundTripPath, controls, refresh, &report),
+          "preset reader reads the round-trip file");
+    Check(mode == "Mix", "the choice round-trips by option text");
+    Check(prompt == "a prompt with trailing spaces  ",
+          "the string value round-trips with its trailing spaces");
+    Check(std::fabs(mix - 0.375) < 1e-15, "the double round-trips");
+    Check(mixVisible && refreshCalled, "the load path refreshes hidden-control visibility");
+    Check(report.applied == 3 && report.skippedIntegers == 0 && report.skippedChoices == 0 &&
+              report.skippedUnknown == 0 && report.skippedMalformed == 0,
+          "the round trip applies all three controls without skips");
+
+    int tileSize = 64;
+    int halo = 4;
+    int deviceMode = 0;
+    int precision = 0;
+    aiofx::InferencePresetCallbacks callbacks;
+    callbacks.getTileSize = [&] { return tileSize; };
+    callbacks.setTileSize = [&](int value) { tileSize = value; };
+    callbacks.getHalo = [&] { return halo; };
+    callbacks.setHalo = [&](int value) { halo = value; };
+    callbacks.getDeviceMode = [&] { return deviceMode; };
+    callbacks.setDeviceMode = [&](int value) { deviceMode = value; };
+    callbacks.getPrecision = [&] { return precision; };
+    callbacks.setPrecision = [&](int value) { precision = value; };
+    std::vector<aiofx::PresetControl> inferenceControls =
+        aiofx::MakeInferencePresetControls(callbacks);
+    const std::string badPath = (tmp / "bad.preset").string();
+    {
+        std::ofstream out(badPath.c_str(), std::ios::binary | std::ios::trunc);
+        out << "# ofx-plugin-preset 1\n"
+               "tileSize=int=999999999999999999999\n"
+               "halo=int=12\n"
+               "deviceMode=choice=2\n"
+               "precision=choice=TF32\n"
+               "unknown=string=x\n"
+               "not a preset line\n";
+    }
+    aiofx::PresetLoadReport badReport;
+    Check(aiofx::ReadPreset(badPath, inferenceControls, {}, &badReport),
+          "reader reads a file with skipped values");
+    Check(tileSize == 64, "an integer that does not fit int is skipped, not wrapped");
+    Check(halo == 12, "a valid control after a skipped one is still applied");
+    Check(deviceMode == 0, "a choice written as an index is refused");
+    Check(precision == 1, "a choice written as option text is applied");
+    Check(badReport.applied == 2 && badReport.skippedIntegers == 1 &&
+              badReport.skippedChoices == 1 && badReport.skippedUnknown == 1 &&
+              badReport.skippedMalformed == 1,
+          "every skipped value is counted");
+
+    const std::filesystem::path goldenPath =
+        std::filesystem::path(dir).parent_path() / "test" / "presets" / "reference.preset";
+    tileSize = 0;
+    halo = 0;
+    deviceMode = 2;
+    precision = 1;
+    aiofx::PresetLoadReport goldenReport;
+    Check(aiofx::ReadPreset(goldenPath.string(), inferenceControls, {}, &goldenReport),
+          "the golden preset loads");
+    Check(tileSize == 128 && halo == 4 && deviceMode == 0 && precision == 0 &&
+              goldenReport.applied == 4,
+          "the golden preset restores every engine control");
+    const std::string goldenText = [&] {
+        std::ifstream in(goldenPath.string().c_str(), std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    }();
+    Check(aiofx::FormatPreset(inferenceControls) == goldenText,
+          "the writer reproduces the golden preset byte for byte");
+
+    std::filesystem::remove_all(tmp, ec);
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -1067,6 +1196,7 @@ int main(int argc, char** argv)
     }
 
     TestPremultiplication();
+    TestPreset(dir);
 
     TestPacking(planar, channels, width, height);
     TestWhole(*runner, planar, golden, channels, width, height);

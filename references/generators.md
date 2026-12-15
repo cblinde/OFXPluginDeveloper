@@ -295,13 +295,14 @@ Windows, 2026-12-10, this machine (MSVC 19.50, OpenFX 1.5.1 at the pinned commit
 | Contract, generator context | `test/run-tests.bat` | **88 checks, 4 skipped, 0 failed** in both legal layouts, twice per process (two load/unload cycles) **[V]** |
 | Golden comparison | the same run, `--golden test/golden-gradient.bin` | `render matches the golden` in both layouts |
 | Binary16 conversion | `test/half_test.cpp`, built by the same CMake project | **1,158,765 conversions, 0 mismatches** against the F16C instruction, and its truncating twin differs on 15,871 ties **[V]** (`../evidence/2026-12-10-feedback/half-test.log`) |
-| Mask, in bounds | `test/run-tests.bat`, `--mask alpha` | **100 checks, 8 skipped, 0 failed** **[V]**: the unmasked frame's alpha is 1 as its own check, the composed alpha is that alpha times the mask to 1e-6, every colour channel is the unmasked frame scaled by it to 1e-6, and the mask's pitch is not the output's |
+| Mask, in bounds | `test/run-tests.bat`, `--mask alpha` | **100 checks, 8 skipped, 0 failed** **[V]** ([`mask-baseline-alpha.log`](../evidence/2026-12-11-mask-baseline/mask-baseline-alpha.log)): the unmasked frame's alpha is 1 as its own check, the composed alpha is that alpha times the mask to 1e-6, every colour channel is the unmasked frame scaled by it to 1e-6, and the mask's pitch is not the output's |
 | Mask, bounds inset | the same, `--mask alpha --mask-inset 6` | **104 checks, 6 skipped, 0 failed** **[V]**: the 1,200 pixels outside the mask's bounds are 0, in colour and in alpha |
 | Mask, RGBA | the same, `--mask rgba` | **102 checks, 6 skipped, 0 failed** **[V]**: the alpha channel was read, not the 0.125 marker in channel 0 (`../evidence/2026-12-10-feedback/mask-runs.log`) |
 | Mask, unsupported | the same, `--mask rgb` | **76 checks, 0 skipped, 0 failed** **[V]**: `kOfxStatErrUnsupported`, and the destination is byte-identical to the baseline render without the mask |
 | Upside-down control | `make_golden.py --flip` | refused **[V]**: `max deviation 0.750000 at pixel 0,0 channel 0: 0.850000 vs 0.100000` |
 | Top-origin control | `test/run-tests.bat`, `--image-origin top` | refused **[V]**: `max deviation 0.750000 at pixel 0,0 channel 0: 0.100000 vs 0.850000` - the host's pointer/`bounds` disagreement reads back mirrored, the flip the other way round (`../evidence/2026-12-10-feedback/generator-ladder.log`) |
-| Rendering inside a host | - | **not run [U]**: no Resolve, Nuke, SCRATCH or Natron session rendered this template |
+| Rendering inside `openfx-runner` | `tests/openfx-runner/render-templates.py` | **64x48 Generator frame matches `test/golden-gradient.bin`: mae 0.0 and max 0.0, alpha max 0.0 [V]** (`../evidence/2026-12-15-backlog/render-templates.log`) |
+| Rendering inside a commercial host | - | **not run [U]**: no Resolve, Nuke, SCRATCH or Natron session has rendered this template |
 
 The two measured runs are the reason this document can state the row mapping as a
 rule instead of advice: the comparison names the pixel row it found wrong.
@@ -347,9 +348,16 @@ way a user keeps a look. The rules that make it a feature rather than a text dum
   must refresh that visibility too, so the check sets the values, saves, changes
 them, loads, and asserts every one - including the hidden one.
 
-`templates/minimal-generator-ofx` has no preset file yet: its two canvas
-parameters are the only state, and the backlog row for the round trip names the
-owner when it lands.
+`templates/onnx-inference-ofx` carries the first implementation of this rule
+(`src/Preset.{h,cpp}`): `presetPath`, `savePreset` and `loadPreset` parameters,
+a committed golden `test/presets/reference.preset`, and
+`test/preset_host_test.cpp`, which drives the built module through the fake host
+and checks the golden preset, a hidden precision control restored across CPU
+mode, and an out-of-range integer skipped while later values load. Measured
+2026-12-15: 30 checks, 0 failed
+([`onnx-preset-host.log`](../evidence/2026-12-15-backlog/onnx-preset-host.log)).
+`templates/minimal-generator-ofx` still has no preset file: its two canvas
+parameters are the only state.
 
 ## Provenance labels
 

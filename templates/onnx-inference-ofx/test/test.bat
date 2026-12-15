@@ -128,6 +128,20 @@ if not exist "%AI%" (
 )
 "%AI%" "%ROOT%\models" || goto :error
 
+set "PRESET_TEST=%BUILD%\preset_host_test.exe"
+if not exist "%PRESET_TEST%" set "PRESET_TEST=%BUILD%\%CONFIG%\preset_host_test.exe"
+if not exist "%PRESET_TEST%" (
+  echo error: preset_host_test.exe not found under %BUILD%
+  exit /b 1
+)
+set "BUNDLE_OFX=%BUILD%\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx"
+if not exist "%BUNDLE_OFX%" (
+  echo error: OnnxInference.ofx not found under %BUILD%\bundle
+  exit /b 1
+)
+echo   preset buttons and hidden precision control ^(fake host^):
+"%PRESET_TEST%" "%BUNDLE_OFX%" "%ROOT%\test\presets\reference.preset" || goto :error
+
 rem The console harness loads onnxruntime-ofx.dll from beside the module, which
 rem is the rule the plug-in follows too - so the bundle's own directory is the one
 rem place it can be given a device session, and that is how a pipeline test says

@@ -706,7 +706,8 @@ reference loop — byte for byte, over widths 0–63 (every residue mod 4), heig
 1/2/3/5, three pitches including one not 16-byte aligned, two base alignments,
 and nine window origins. Measured: **3,240 emulated grid launches**
 (vec4 = 1,152, scalar = 2,304), 0 failures, plus the sentinel check that nothing
-outside the window was written.
+outside the window was written
+([`suites.log`](../evidence/2026-12-03-linux/suites.log)).
 
 **Negative controls.** A test that cannot fail is decoration. The inference
 template runs the same tiled comparison with `halo = 0` and asserts it
@@ -1064,12 +1065,30 @@ carried on" is a run rather than a row in the table above
 
 The tools this ladder runs, and the table that names each one, are in
 [`test-runs-and-tools.md`](test-runs-and-tools.md) §1 - that file is the move of
-§13 and is frozen against it, so a tool added after the split is named here as
-well: `tools/check-anchors.py` (every `path.md#anchor` against the headings the
-target really has, a fence line counting as no heading, with `--selftest`) and
-`tools/check-splits.py` (a split proven lossless and in the snapshot's heading
-order and level, with `--selftest`)
+§13 and its owner part may grow after the split, so a tool added after the
+split is named here as well: `tools/check-anchors.py` (every `path.md#anchor`
+against the headings the target really has, a fence line counting as no heading,
+with `--selftest`) and `tools/check-splits.py` (a split proven lossless and in
+the snapshot's heading order and level, with snapshot lines intentionally
+retired in `tools/doc-splits/amendments.tsv` and `--selftest`)
 ([`anchors.log`](../evidence/2026-12-12-anchors/anchors.log)).
+
+`tests/openfx-runner/render-templates.py` renders all six built template
+bundles through `openfx-runner`: the reference, CUDA, OpenCL and Vulkan filters
+at 64x64 and the generator at 64x48 match their goldens at mae 0 and max 0, and
+the ONNX filter at 64x64 matches `onnx-golden.exr` produced by
+`make-onnx-golden.py` at mae 1.89e-09 and max 5.96e-08 under threshold 1e-5; a
+missing bundle is a FAIL, not a skip
+([`render-templates.log`](../evidence/2026-12-15-backlog/render-templates.log)).
+`testkit/hostile/` ships `Hostile.ofx.bundle` with three wrong-by-design
+plug-ins - `identitylefthalf`, `garbageoutside` and `infinitroi` - and its
+`hostile_test.cpp` checks the result each provokes through the fake host (20
+checks, 0 failed,
+[`hostile-test.log`](../evidence/2026-12-15-backlog/hostile-test.log));
+`openfx-runner` with `crop_inputs_to_roi: true` renders the infinite-RoI plug-in
+at 64x64 with mae 0 and max 0 against the source
+([`hostile-openfx-runner.log`](../evidence/2026-12-15-backlog/hostile-openfx-runner.log)).
+`linux.yml`'s `openfx-runner` job builds and runs both.
 
 ---
 

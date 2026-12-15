@@ -136,7 +136,7 @@ if exist "%BUILD_DIR%\CMakeCache.txt" (
   for /f "usebackq tokens=1,* delims==" %%A in (`findstr /B /C:"CMAKE_GENERATOR:INTERNAL" "%BUILD_DIR%\CMakeCache.txt"`) do set "CACHED_GEN=%%B"
 )
 if defined CACHED_GEN if not "!CACHED_GEN!"=="!GEN!" (
-  echo [build] reusing generator from build\CMakeCache.txt: !CACHED_GEN!
+  echo [build] reusing generator from %BUILD_DIR%\CMakeCache.txt: !CACHED_GEN!
   set "GEN=!CACHED_GEN!"
 )
 

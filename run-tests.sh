@@ -656,7 +656,7 @@ summary_tool_tests() {
   else
     echo "  NOT RUN: bundle staging         (powershell.exe is not on PATH)"
   fi
-  echo "  install / uninstall / load check (tools/check-install.py, 8 checks)"
+  echo "  install / uninstall / load check (tools/check-install.py)"
   echo "  host property table              (tools/check-hosts.py, table vs profiles vs docs)"
   echo "  plug-in patterns                 (tools/check-patterns.py, testkit/patterns)"
   echo "  generator ladders agree          (tools/check-generator-stages.py)"
@@ -958,6 +958,18 @@ fi
 # appears in a checklist is a bound nobody enforces. Point GLIBC_MAX_* at another
 # number when you target another platform - the default is the claim, the
 # override is the experiment.
+# The one build-folder variable every template's build script and runner reads.
+# Unset it, each template uses its own build/; set it, the gates below must read
+# the same directory the builds wrote instead of a hard-coded build/bundle.
+template_build_dir() {
+  local name="$1"
+  if [[ -n "${OFXPLUGIN_BUILD_DIR:-}" ]]; then
+    echo "${OFXPLUGIN_BUILD_DIR}"
+  else
+    echo "${ROOT}/templates/${name}/build"
+  fi
+}
+
 glibc_max_minimal="${GLIBC_MAX_MINIMAL_OFX:-2.17}"
 glibc_max_cuda="${GLIBC_MAX_MINIMAL_CUDA:-2.17}"
 glibc_max_onnx="${GLIBC_MAX_ONNX:-2.32}"
@@ -987,20 +999,20 @@ glibc_gate() {
 echo
 echo "== glibc bound: every built bundle against the floor its template targets =="
 glibc_gate "minimal-ofx" "${glibc_max_minimal}" \
-  "${ROOT}"/templates/minimal-ofx/build/bundle/*.ofx.bundle
+  "$(template_build_dir minimal-ofx)"/bundle/*.ofx.bundle
 glibc_gate "minimal-cuda-ofx" "${glibc_max_cuda}" \
-  "${ROOT}"/templates/minimal-cuda-ofx/build/bundle/*.ofx.bundle
+  "$(template_build_dir minimal-cuda-ofx)"/bundle/*.ofx.bundle
 glibc_gate "minimal-opencl-ofx" "${glibc_max_minimal}" \
-  "${ROOT}"/templates/minimal-opencl-ofx/build/bundle/*.ofx.bundle
+  "$(template_build_dir minimal-opencl-ofx)"/bundle/*.ofx.bundle
 glibc_217="3"
 if [[ "${vulkan}" == "ran" ]]; then
   glibc_gate "minimal-vulkan-ofx" "${glibc_max_minimal}" \
-    "${ROOT}"/templates/minimal-vulkan-ofx/build/bundle/*.ofx.bundle
+    "$(template_build_dir minimal-vulkan-ofx)"/bundle/*.ofx.bundle
   glibc_217="4"
 fi
 if [[ "${onnx}" == "1" ]]; then
   glibc_gate "onnx-inference-ofx" "${glibc_max_onnx}" \
-    "${ROOT}"/templates/onnx-inference-ofx/build/bundle/*.ofx.bundle
+    "$(template_build_dir onnx-inference-ofx)"/bundle/*.ofx.bundle
 else
   echo "-- onnx-inference-ofx: NOT CHECKED (ONNXRUNTIME_ROOT unset, no bundle built)"
 fi
@@ -1019,7 +1031,8 @@ echo
 echo "== artifact check: exports and dependents of every built .ofx =="
 artifact_check() {
   local name="$1"
-  local candidates=( "${ROOT}/templates/${name}/build/bundle/"*.ofx.bundle/Contents/*/*.ofx )
+  local build_dir="$(template_build_dir "${name}")"
+  local candidates=( "${build_dir}/bundle/"*.ofx.bundle/Contents/*/*.ofx )
   local ofx="${candidates[0]}"
   if [[ ! -f "${ofx}" ]]; then
     if [[ "${KEEP_GOING}" == "1" ]]; then
@@ -1063,8 +1076,9 @@ echo "== release manifest: every built bundle, created then verified =="
 MANIFEST_TMP="$(mktemp -d)"
 manifest_gate() {
   local name="$1"
+  local build_dir="$(template_build_dir "${name}")"
   local bundle
-  for bundle in "${ROOT}/templates/${name}/build/bundle/"*.ofx.bundle; do
+  for bundle in "${build_dir}/bundle/"*.ofx.bundle; do
     [[ -d "${bundle}" ]] || continue
     local base
     base="$(basename "${bundle}" .ofx.bundle)"

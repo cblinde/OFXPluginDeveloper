@@ -144,6 +144,14 @@ def main(argv):
              f"exit {code}: module restored {repaired}, user file kept "
              f"{os.path.isfile(asset)}: {text}")
 
+        code, text = run(arguments.tool, ["uninstall", "--into", upgrade])
+        step("uninstall removes the recorded files and leaves a user asset in place",
+             code == 0 and os.path.isfile(asset) and not os.path.exists(modules[0])
+             and os.path.isdir(installed)
+             and not os.path.exists(os.path.join(upgrade, ".ofx-install.json"))
+             and "kept" in text,
+             f"exit {code}: user file kept {os.path.isfile(asset)}: {text}")
+
     if failures:
         print(f"check-install: {checks} checks, {len(failures)} failed")
         return 1

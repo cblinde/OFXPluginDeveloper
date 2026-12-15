@@ -143,6 +143,7 @@ not a default; `tools/check-docs.py` refuses a matrix row that does not carry th
 | Host | Template | Path | Date | Evidence |
 |---|---|---|---|---|
 | `openfx-runner 0.1 (d2455412 + tests/openfx-runner/host.patch)` | reference | CPU | 2026-12-05 | [`report.json`](../evidence/2026-12-05-windows/openfx-runner/report.json) |
+| `openfx-runner 0.1 (d2455412 + tests/openfx-runner/host.patch)` | SolidGradient | CPU | 2026-12-15 | [`render-templates.json`](../evidence/2026-12-15-backlog/render-templates.json) |
 | `Resolve Studio 21.2.0.5` | reference | CPU | 2026-11-25 | [`resolve-poc-report.json`](../evidence/2026-11-25-windows/resolve-poc-report.json) |
 | `Resolve Studio 21.2.0.5` | reference | CPU | 2026-11-25 | [`resolve-poc-gain-report.json`](../evidence/2026-11-25-windows/resolve-poc-gain-report.json) |
 | `Resolve Studio 21.2.0.5` | CUDA gain | GPU | 2026-11-26 | [`resolve-poc-cuda-gain-report.json`](../evidence/2026-11-26-windows/resolve-poc-cuda-gain-report.json) |

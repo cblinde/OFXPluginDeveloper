@@ -199,6 +199,7 @@ def install(bundle, directory, force):
     if os.path.exists(staging):
         shutil.rmtree(staging)
     shutil.copytree(bundle, staging)
+    shipped = relative_files(staging)
     kept = []
     if os.path.exists(target):
         # Mirror the binary folders, merge the data folder (packaging-and-install.md
@@ -213,7 +214,7 @@ def install(bundle, directory, force):
     record = read_record(directory) or {"schema": 1, "items": []}
     record["items"] = [item for item in record["items"] if item["bundle"] != name]
     record["items"].append({"bundle": name, "source": os.path.abspath(bundle),
-                            "files": relative_files(target)})
+                            "files": shipped})
     write_record(directory, record)
     print(f"installed {name} into {directory} ({len(relative_files(target))} file(s))")
     if kept:
@@ -227,18 +228,45 @@ def uninstall(directory):
     if record is None:
         raise Refused(f"nothing installed: no {RECORD} in {directory}, so nothing here "
                       f"was put here by this tool and nothing is removed")
+    items = []
+    for item in record.get("items") or []:
+        name = item.get("bundle") or ""
+        files = item.get("files") or []
+        if not name or os.path.basename(name) != name or not isinstance(files, list):
+            raise Refused(f"{RECORD} has a malformed bundle entry; nothing is removed")
+        for relative in files:
+            parts = str(relative).replace("\\", "/").split("/")
+            if not relative or os.path.isabs(str(relative)) or ".." in parts:
+                raise Refused(f"{RECORD} lists '{relative}', which leaves the bundle; "
+                              f"nothing is removed")
+        items.append((name, files))
     removed = []
-    for item in record["items"]:
-        target = os.path.join(directory, item["bundle"])
+    for name, files in items:
+        target = os.path.join(directory, name)
+        if not os.path.isdir(target):
+            continue
+        files_removed = 0
+        for relative in files:
+            path = os.path.join(target, *str(relative).replace("\\", "/").split("/"))
+            if os.path.isfile(path) or os.path.islink(path):
+                os.remove(path)
+                files_removed += 1
+        for base, _dirs, _names in os.walk(target, topdown=False):
+            try:
+                os.rmdir(base)
+            except OSError:
+                pass
         if os.path.isdir(target):
-            shutil.rmtree(target)
-            removed.append(item["bundle"])
+            leftovers = [rel for rel in relative_files(target)]
+            print(f"uninstalled {name} from {directory}, kept {len(leftovers)} file(s) "
+                  f"not in the install record: {', '.join(leftovers)}")
+        else:
+            print(f"uninstalled {name} from {directory} ({files_removed} file(s))")
+        removed.append(name)
     os.remove(os.path.join(directory, RECORD))
     if not removed:
         print(f"nothing installed: {RECORD} listed no bundle still present in {directory}")
         return 0
-    for name in removed:
-        print(f"uninstalled {name} from {directory}")
     print(f"uninstalled: {len(removed)} bundle(s) removed, {RECORD} deleted")
     return 0
 

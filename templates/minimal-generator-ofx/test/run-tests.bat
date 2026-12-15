@@ -19,23 +19,24 @@ set "HERE=%~dp0"
 set "TPL=%HERE%.."
 for %%I in ("%TPL%") do set "TPL=%%~fI"
 for %%I in ("%TPL%\..\..") do set "ROOT=%%~fI"
+if defined OFXPLUGIN_BUILD_DIR (set "BUILD_DIR=%OFXPLUGIN_BUILD_DIR%") else (set "BUILD_DIR=%TPL%\build")
 
 echo [1/9] building the generator ^(and verifying the artifact^)
 call "%TPL%\build.bat" || exit /b 1
 
 set "OFX_FILE="
-for /r "%TPL%\build\bundle" %%F in (*.ofx) do if not defined OFX_FILE set "OFX_FILE=%%F"
+for /r "%BUILD_DIR%\bundle" %%F in (*.ofx) do if not defined OFX_FILE set "OFX_FILE=%%F"
 if not defined OFX_FILE (
-  echo FAIL: no .ofx in build\bundle
+  echo FAIL: no .ofx in %BUILD_DIR%\bundle
   exit /b 1
 )
 
 set "OFX_DIR=%OFX_SOURCE_DIR%"
 if not defined OFX_DIR set "OFX_DIR=%ROOT%\.ofx-ref"
-set "HARNESS=%TPL%\build\contract_test.exe"
+set "HARNESS=%BUILD_DIR%\contract_test.exe"
 
 set "HALF="
-for /f "delims=" %%F in ('dir /b /s "%TPL%\build\SolidGradient-half-test.exe" 2^>nul') do set "HALF=%%F"
+for /f "delims=" %%F in ('dir /b /s "%BUILD_DIR%\SolidGradient-half-test.exe" 2^>nul') do set "HALF=%%F"
 if not defined HALF (
   echo FAIL: the binary16 conversion test was not built
   exit /b 1
@@ -84,7 +85,7 @@ if not errorlevel 1 (
   exit /b 1
 )
 %SystemRoot%\System32\findstr.exe /C:"FAIL render matches" "%SCRATCH%\top-origin.log"
-echo.
+echo.
 echo [6/9] the mask clip: an in-bounds Alpha mask, one channel a pixel
 "%HARNESS%" "%OFX_FILE%" %ARGS% --clip Mask --mask alpha || exit /b 1
 echo [7/9] the mask clip: bounds inset, so the window has pixels no mask covers

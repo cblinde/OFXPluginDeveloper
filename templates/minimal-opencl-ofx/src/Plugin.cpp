@@ -232,6 +232,10 @@ public:
             args.renderWindow.x2 > db.x2 || args.renderWindow.y2 > db.y2) {
             OFX::throwSuiteStatusException(kOfxStatErrValue);
         }
+        if (args.renderWindow.x2 <= args.renderWindow.x1 ||
+            args.renderWindow.y2 <= args.renderWindow.y1) {
+            return;
+        }
 
         const float gain = static_cast<float>(_gain->getValueAtTime(args.time));
 
@@ -261,21 +265,23 @@ public:
         // hands over - walks its rows upwards and is not one. That is not an
         // error: the pixels really are in host memory, so the CPU loop is the
         // right path, and the label says why the device was not used.
+        bool ownDeviceTakes = true;
         std::string bufferProblem;
-        const bool ownDeviceTakes = facts.hostEnabledOpenCL ||
-                                    ownDeviceBufferUsable(*src, *dst, &bufferProblem);
+        if (decision.path == oclgain::Path::OpenCL && !facts.hostEnabledOpenCL) {
+            ownDeviceTakes = ownDeviceBufferUsable(*src, *dst, &bufferProblem);
+        }
 
         if (decision.path == oclgain::Path::OpenCL && ownDeviceTakes) {
             if (facts.hostEnabledOpenCL) {
+                renderWithOpenCL(args, *src, *dst, gain);
                 setLabel(std::string("OpenCL - ") + decision.reason);
                 recordPath(decision, args);
-                renderWithOpenCL(args, *src, *dst, gain);
                 return;
             }
+            renderWithOwnDevice(args, *src, *dst, gain);
             setLabel(std::string("OpenCL - ") + decision.reason + " (" +
                      _ownDevice.name() + ")");
             recordPath(decision, args);
-            renderWithOwnDevice(args, *src, *dst, gain);
             return;
         }
 
@@ -291,9 +297,9 @@ public:
             OFX::throwSuiteStatusException(kOfxStatErrUnsupported);
         }
 
-        setLabel(std::string("CPU - ") +
-                 (ownDeviceTakes ? decision.reason
-                                 : "the plug-in's own device cannot take this buffer: " +
+        setLabel(std::string("CPU - ") + decision.reason +
+                 (ownDeviceTakes ? ""
+                                 : "; the plug-in's own device cannot take this buffer: " +
                                        bufferProblem));
         recordPath(decision, args);
 
@@ -303,6 +309,16 @@ public:
         processor.setGain(gain);
         processor.setRenderWindow(args.renderWindow);
         processor.process();
+    }
+
+    bool getRegionOfDefinition(const OFX::RegionOfDefinitionArguments& args,
+                               OfxRectD& rod) override
+    {
+        if (!_srcClip->isConnected()) {
+            return false;
+        }
+        rod = _srcClip->getRegionOfDefinition(args.time);
+        return true;
     }
 
     bool isIdentity(const OFX::IsIdentityArguments& args, OFX::Clip*& identityClip,
@@ -404,8 +420,8 @@ private:
             *why = "the source and destination bounds start at different pixels";
             return false;
         }
-        if (sb.y2 <= sb.y1 || db.y2 <= db.y1) {
-            *why = "an image with no rows";
+        if (sb.x2 <= sb.x1 || db.x2 <= db.x1 || sb.y2 <= sb.y1 || db.y2 <= db.y1) {
+            *why = "an image with no pixels";
             return false;
         }
         if (src.getPropertySet().propGetPointer(kOfxImagePropData, 0) == nullptr ||
@@ -555,8 +571,9 @@ private:
         hf.sameBoundsOrigin = sb.x1 == db.x1 && sb.y1 == db.y1;
         const oclgain::HandoverFault fault = oclgain::CheckHandover(hf);
         if (fault != oclgain::HandoverFault::None) {
-            OFX::Log::error(true, "OpenCL render refused: %s",
-                            oclgain::HandoverFaultText(fault));
+            const std::string why = oclgain::HandoverFaultText(fault);
+            setLabel(std::string("OpenCL - failed: ") + why);
+            OFX::Log::error(true, "OpenCL render refused: %s", why.c_str());
             OFX::throwSuiteStatusException(handoverStatus(fault));
         }
 

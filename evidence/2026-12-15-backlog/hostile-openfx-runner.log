@@ -1,0 +1,3 @@
+$ openfx-runner --errors build/hostile-openfx/errors.log run build/hostile-openfx/commands.json
+exit: 0
+frame: 64x64, source 64x64, mae 0, max 0

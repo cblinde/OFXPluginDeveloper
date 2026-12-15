@@ -178,14 +178,14 @@ design with its own measurements.
 
 ## 6. The shader
 
-`shaders/gain.comp` is plain GLSL compute: `layout(local_size_x = 256)`, a
+`shaders/gain.comp` is plain GLSL compute: `layout(local_size_x = 128)`, a
 `std430` storage-buffer array of `vec4`, push constants for the gain and the pixel
 count, and the guard `if (i >= push.count) return;` for the tail workgroup.
 
 The workgroup size and the C++ dispatch arithmetic have to agree -
-`(count + 256 - 1) / 256` groups - and nothing checks that at compile time. The
+`(count + 128 - 1) / 128` groups - and nothing checks that at compile time. The
 suite therefore dispatches 61, 256 and 257 pixels: a tail that is partly outside
-the buffer, exactly one workgroup, and one pixel past it (**[V]**).
+the buffer, two workgroups, and one pixel past them (**[V]**).
 
 SPIR-V is produced at build time by `glslc`/`glslang` and embedded as a header
 (`cmake/spv-header.cmake`), so the bundle carries no `.spv`, nothing resolves a

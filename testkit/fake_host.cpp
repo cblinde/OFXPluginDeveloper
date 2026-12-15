@@ -598,6 +598,7 @@ struct Impl {
     releaseImage(srcImage);
     releaseImage(dstImage);
     releaseImage(maskImage);
+    releaseSourceFrames();
     if (clQueue) clInfo.api.ReleaseCommandQueue(clQueue);
     if (clContext) clInfo.api.ReleaseContext(clContext);
 #if defined(OFXPLUGIN_WITH_CUDA)
@@ -662,6 +663,8 @@ void releaseDeviceMirrors(Impl* impl) {
 #endif
   releaseCudaMirror(impl->srcImage);
   releaseCudaMirror(impl->dstImage);
+  releaseCudaMirror(impl->maskImage);
+  for (auto& entry : impl->sourceFrames) releaseCudaMirror(entry.second);
   releaseCudaMirror(tlsImages.src);
   releaseCudaMirror(tlsImages.dst);
 }
@@ -1254,9 +1257,19 @@ void attachClImage(ImageObj* img, bool seed)
     g->clInfo.api.EnqueueWriteImage(g->clQueue, img->clImage, cl::CL_TRUE, origin, region, 0, 0,
                                     pattern.data(), 0, nullptr, nullptr);
   } else {
-    g->clInfo.api.EnqueueWriteImage(g->clQueue, img->clImage, cl::CL_TRUE, origin, region,
-                                    static_cast<std::size_t>(img->rowBytes), 0, img->data, 0,
-                                    nullptr, nullptr);
+    // An image has no row pitch: copy the logical rows through readData/readPitch,
+    // which already accounts for ImageOrigin and a negative pitch, into a tight
+    // block in image row order. Passing rowBytes directly broke both.
+    const std::size_t width = static_cast<std::size_t>(img->w);
+    const std::size_t height = static_cast<std::size_t>(img->h);
+    const std::size_t pixelBytes = width * 16;
+    std::vector<unsigned char> tight(pixelBytes * height, 0);
+    for (std::size_t y = 0; y < height; ++y) {
+      std::memcpy(tight.data() + y * pixelBytes,
+                  img->readData + static_cast<long long>(y) * img->readPitch, pixelBytes);
+    }
+    g->clInfo.api.EnqueueWriteImage(g->clQueue, img->clImage, cl::CL_TRUE, origin, region, 0, 0,
+                                    tight.data(), 0, nullptr, nullptr);
   }
 }
 
@@ -2401,9 +2414,9 @@ void FakeHost::readBackOpenCL() {
         break;
       }
     }
-    char* base = static_cast<char*>(dst->data);
+    char* base = const_cast<char*>(dst->readData);
     for (std::size_t y = 0; y < height; ++y) {
-      std::memcpy(base + static_cast<long long>(y) * dst->rowBytes,
+      std::memcpy(base + static_cast<long long>(y) * dst->readPitch,
                   tight.data() + y * width * 16, width * 16);
     }
     return;
@@ -3170,6 +3183,22 @@ bool FakeHost::paramIsSet(const std::string& name) const {
     if (tmpl != impl_->pluginDesc.params.end()) p = tmpl->second;
   }
   return p != nullptr && p->isSet;
+}
+
+bool FakeHost::paramSecret(const std::string& name) const {
+  const ParamObj* p = nullptr;
+  if (impl_->current) {
+    auto it = impl_->current->params.find(name);
+    if (it != impl_->current->params.end()) p = it->second;
+  }
+  if (!p) {
+    auto tmpl = impl_->pluginDesc.params.find(name);
+    if (tmpl != impl_->pluginDesc.params.end()) p = tmpl->second;
+  }
+  if (!p) return false;
+  int value = 0;
+  getInt(const_cast<PropSet*>(&p->props), kOfxParamPropSecret, 0, &value);
+  return value != 0;
 }
 
 std::string FakeHost::paramValue(const std::string& name) const {

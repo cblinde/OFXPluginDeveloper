@@ -34,6 +34,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${HERE}/.." && pwd)"
+BUILD="${OFXPLUGIN_BUILD_DIR:-${ROOT}/build}"
 SAN="${SANITIZE:-}"
 
 TMP="$(mktemp -d)"
@@ -96,7 +97,7 @@ echo "== [1/6] inference pipeline (cmake target ai_pipeline_test, sanitizer: ${S
 # sanitizer needs its own tree because the flags are baked in at configure time,
 # and reconfiguring build/ would leave it sanitized for every later run.
 if [[ -n "${SAN}" ]]; then
-  TEST_BUILD="${ROOT}/build-sanitize"
+  TEST_BUILD="${BUILD}-sanitize"
   CMAKE_EXTRA=(-DONNXRUNTIME_ROOT="${ONNXRUNTIME_ROOT}")
   if [[ -n "${OFX_SOURCE_DIR:-}" ]]; then
     CMAKE_EXTRA+=(-DOFX_SOURCE_DIR="${OFX_SOURCE_DIR}")
@@ -105,15 +106,17 @@ if [[ -n "${SAN}" ]]; then
     -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     -DCMAKE_CXX_FLAGS="-fsanitize=${SAN} -fno-omit-frame-pointer -O1 -g" \
     -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=${SAN}"
-  cmake --build "${TEST_BUILD}" --target ai_pipeline_test --parallel
+  cmake --build "${TEST_BUILD}" --target ai_pipeline_test preset_host_test --parallel
   TEST_BIN="${TEST_BUILD}/ai_pipeline_test"
+  PRESET_HOST_BIN="${TEST_BUILD}/preset_host_test"
 else
-  if [[ ! -f "${ROOT}/build/CMakeCache.txt" ]]; then
-    echo "error: ${ROOT}/build is not configured; run ./build.sh first" >&2
+  if [[ ! -f "${BUILD}/CMakeCache.txt" ]]; then
+    echo "error: ${BUILD} is not configured; run ./build.sh first" >&2
     exit 2
   fi
-  cmake --build "${ROOT}/build" --target ai_pipeline_test --parallel
-  TEST_BIN="${ROOT}/build/ai_pipeline_test"
+  cmake --build "${BUILD}" --target ai_pipeline_test preset_host_test --parallel
+  TEST_BIN="${BUILD}/ai_pipeline_test"
+  PRESET_HOST_BIN="${BUILD}/preset_host_test"
 fi
 
 # ONNX Runtime is a prebuilt, uninstrumented library here, so TSan cannot see the
@@ -134,11 +137,14 @@ fi
 
 echo
 echo "== [2/6] host contract (dlopen + fake host) =="
-BUNDLE_OFX="$(find "${ROOT}/build/bundle" -type f -name '*.ofx' 2>/dev/null | head -1 || true)"
+BUNDLE_OFX="$(find "${BUILD}/bundle" -type f -name '*.ofx' 2>/dev/null | head -1 || true)"
 if [[ -n "${BUNDLE_OFX}" ]]; then
-  OFX_CHECKOUT="$(sed -n 's/^OFX_SOURCE_DIR:PATH=//p' "${ROOT}/build/CMakeCache.txt" 2>/dev/null | head -1 || true)"
+  OFX_CHECKOUT="$(sed -n 's/^OFX_SOURCE_DIR:PATH=//p' "${BUILD}/CMakeCache.txt" 2>/dev/null | head -1 || true)"
   "${ROOT}/../../testkit/build-contract-test.sh" "${TMP}/contract_test" ${OFX_CHECKOUT:+"${OFX_CHECKOUT}"}
   echo "  ${BUNDLE_OFX#"${ROOT}"/}"
+  echo "  preset buttons and hidden precision control (fake host):"
+  "${PRESET_HOST_BIN}" "${BUNDLE_OFX}" "${ROOT}/test/presets/reference.preset" \
+    | tee "${TMP}/preset-host.log"
   # The model is not a parameter any more: it arrives through ONNX_MODEL_PATH (or
   # from Contents/Resources/model.onnx), read once at instance creation. So
   # identity and pixels are two runs - one with no model in the environment, which
@@ -257,7 +263,7 @@ if [[ -n "${BUNDLE_OFX}" ]]; then
   echo "  tiled render (tileSize=16), tolerance 0.02:"
   ONNX_MODEL_PATH="${MODEL_ENV}" "${TMP}/contract_test" "${BUNDLE_OFX}" "${TILED_ARGS[@]}"
 else
-  echo "  FAIL: no .ofx under build/bundle; run ./build.sh first" >&2
+  echo "  FAIL: no .ofx under ${BUILD}/bundle; run ./build.sh first" >&2
   exit 1
 fi
 
@@ -310,7 +316,7 @@ if [[ -z "${PROVIDER_IN_ROOT}" ]]; then
   echo "    device frame to compare with. Point ONNXRUNTIME_ROOT at the CUDA"
   echo "    package to run this step."
 elif [[ -z "${BUNDLE_OFX:-}" ]]; then
-  echo "  skipped: no .ofx under build/bundle"
+  echo "  skipped: no .ofx under ${BUILD}/bundle"
 else
   CPU_BUNDLE="${TMP}/parity-bundle"
   cp -a "${BUNDLE_ROOT}" "${CPU_BUNDLE}"
@@ -363,7 +369,7 @@ done
 
 echo
 echo "== [6/7] bundle hygiene =="
-BUNDLE_OFX="$(find "${ROOT}/build/bundle" -type f -name '*.ofx' 2>/dev/null | head -1 || true)"
+BUNDLE_OFX="$(find "${BUILD}/bundle" -type f -name '*.ofx' 2>/dev/null | head -1 || true)"
 if [[ -n "${BUNDLE_OFX}" ]]; then
   EXPORTS="$(nm -D --defined-only "${BUNDLE_OFX}" | grep -c ' T ' || true)"
   NEEDED="$(readelf -d "${BUNDLE_OFX}" | grep -c 'libonnxruntime' || true)"
@@ -380,10 +386,10 @@ if [[ -n "${BUNDLE_OFX}" ]]; then
   # them and refuses to finish without ONNX Runtime's, and this is the same claim
   # made against the artifact instead of the log. NVIDIA's arm applies only when
   # the provider DLLs are in the bundle, because that is when their EULA ships.
-  RESOURCES="$(find "${ROOT}/build/bundle" -type d -name Resources -print -quit || true)"
+  RESOURCES="$(find "${BUILD}/bundle" -type d -name Resources -print -quit || true)"
   ONNX_TEXTS="$(find "${RESOURCES}" -maxdepth 1 -type f -name 'ONNXRuntime-*' 2>/dev/null | wc -l | tr -d ' ')"
   NVIDIA_TEXTS="$(find "${RESOURCES}" -maxdepth 1 -type f -name 'NVIDIA-*' 2>/dev/null | wc -l | tr -d ' ')"
-  PROVIDED="$(find "${ROOT}/build/bundle" -type f \( -name 'onnxruntime_providers_cuda.dll' -o -name 'libonnxruntime_providers_cuda.so' \) -print -quit || true)"
+  PROVIDED="$(find "${BUILD}/bundle" -type f \( -name 'onnxruntime_providers_cuda.dll' -o -name 'libonnxruntime_providers_cuda.so' \) -print -quit || true)"
   echo "  licence texts:            ${ONNX_TEXTS} ONNX Runtime, ${NVIDIA_TEXTS} NVIDIA"
   if [[ "${ONNX_TEXTS}" -lt 1 ]]; then
     echo "  FAIL: Contents/Resources carries no ONNX Runtime notice" >&2
@@ -394,7 +400,7 @@ if [[ -n "${BUNDLE_OFX}" ]]; then
     exit 1
   fi
 else
-  echo "  FAIL: no .ofx under build/bundle; run ./build.sh first" >&2
+  echo "  FAIL: no .ofx under ${BUILD}/bundle; run ./build.sh first" >&2
   exit 1
 fi
 
