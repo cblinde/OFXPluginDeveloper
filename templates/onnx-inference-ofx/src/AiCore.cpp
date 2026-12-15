@@ -196,7 +196,8 @@ void RunRect(ModelRunner& runner, const float* rgba, int channels, int x0, int y
 } // namespace
 
 void RunWhole(ModelRunner& runner, const float* rgba, int channels, int width, int height,
-              long long rowBytes, float* planarOut, bool unpremultiply, bool maskFromAlpha)
+              long long rowBytes, float* planarOut, bool unpremultiply, bool maskFromAlpha,
+              const AbortPoll& shouldAbort, const ProgressUpdate& progress)
 {
     if (channels != 3) {
         throw std::invalid_argument("RunWhole: the OFX packer produces RGB (3 channels), got " +
@@ -207,13 +208,19 @@ void RunWhole(ModelRunner& runner, const float* rgba, int channels, int width, i
     if (elements == 0) {
         return;
     }
+    if (shouldAbort && shouldAbort()) {
+        throw RenderCancelled();
+    }
     RunRect(runner, rgba, channels, 0, 0, width, height, rowBytes, planarOut, unpremultiply,
             maskFromAlpha);
+    if (progress) {
+        progress(1.0);
+    }
 }
 
 void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, int height,
               long long rowBytes, const TiledOptions& opts, float* planarOut, bool unpremultiply,
-              bool maskFromAlpha)
+              bool maskFromAlpha, const AbortPoll& shouldAbort, const ProgressUpdate& progress)
 {
     // A negative halo does not mean "no context": Expand() would cut the data
     // rect below the core rect and Add() would read the tile buffer out of
@@ -232,14 +239,25 @@ void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, i
     if (tiles.size() == 1 && halo <= 0) {
         // Nothing to stitch and nothing to add: skip the copy through the
         // accumulator.
-        RunWhole(runner, rgba, channels, width, height, rowBytes, planarOut, unpremultiply,
-                 maskFromAlpha);
+        if (shouldAbort && shouldAbort()) {
+            throw RenderCancelled();
+        }
+        RunRect(runner, rgba, channels, 0, 0, width, height, rowBytes, planarOut, unpremultiply,
+                maskFromAlpha);
+        if (progress) {
+            progress(1.0);
+        }
         return;
     }
 
     TileAccumulator acc(width, height, channels);
     std::vector<float> out;
-    for (const TileRect& core : tiles) {
+    const double total = static_cast<double>(tiles.size());
+    for (size_t index = 0; index < tiles.size(); ++index) {
+        if (shouldAbort && shouldAbort()) {
+            throw RenderCancelled();
+        }
+        const TileRect& core = tiles[index];
         const TileRect data = Expand(core, halo, width, height);
         const size_t elements = static_cast<size_t>(channels) * static_cast<size_t>(data.w) *
                                 static_cast<size_t>(data.h);
@@ -247,6 +265,9 @@ void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, i
         RunRect(runner, rgba, channels, data.x, data.y, data.w, data.h, rowBytes, out.data(),
                 unpremultiply, maskFromAlpha);
         acc.Add(data, core, out.data(), channels);
+        if (progress) {
+            progress(static_cast<double>(index + 1) / total);
+        }
     }
     acc.Resolve(planarOut);
 }

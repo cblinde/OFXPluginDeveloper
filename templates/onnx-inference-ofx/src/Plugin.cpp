@@ -95,6 +95,11 @@ const char* const kParamPrecision = "precision";
 const char* const kParamPresetPath = "presetPath";
 const char* const kParamSavePreset = "savePreset";
 const char* const kParamLoadPreset = "loadPreset";
+// Short UTF-8 label and a stable reverse-DNS id for OfxProgressSuite V2
+// (references/progress-and-abort.md §2). The label names the task, not a frame
+// number or a path; the id is the English source string a host may localise.
+const char* const kProgressLabel = "ONNX inference: rendering the frame";
+const char* const kProgressMessageId = "com.ofxplugindeveloper.onnxinference.render";
 
 /// Resolve writes its own OFX lines to its log but not what a plug-in passes to
 /// OFX::Log::print (measured 2026-11-26 on the CUDA template). The provider
@@ -498,8 +503,6 @@ void InferencePlugin::render(const OFX::RenderArguments& args)
         return;
     }
 
-    CopyAlpha(src.get(), dst.get(), window);
-
     // A model trained on photographs expects straight colour. Give it that, and
     // put the frame back the way the host handed it over, or every soft edge
     // reaches the network as a dark fringe and comes back as a halo.
@@ -516,6 +519,24 @@ void InferencePlugin::render(const OFX::RenderArguments& args)
                         channels);
         OFX::throwSuiteStatusException(kOfxStatErrUnsupported);
     }
+
+    // One bar per fresh blocking render, opened just before the slow work and
+    // closed on every exit (including exception and stop) by the guard. The
+    // host owns the UI thread; this runs on its render thread. Only the
+    // blocking path reports progress, and the callback state is per render so
+    // an aborted frame cannot poison the next one (references/progress-and-abort.md).
+    progressStart(kProgressLabel, kProgressMessageId);
+    struct ProgressEndGuard {
+        InferencePlugin* plugin;
+        ~ProgressEndGuard() { plugin->progressEnd(); }
+    } progressEndGuard{this};
+    bool cancelled = false;
+    const AbortPoll shouldAbort = [this, &cancelled] { return cancelled || abort(); };
+    const ProgressUpdate onProgress = [this, &cancelled](double fraction) {
+        if (!progressUpdate(fraction)) {
+            cancelled = true;
+        }
+    };
 
     const long long srcPitch = src->getRowBytes();
     const long long dstPitch = dst->getRowBytes();
@@ -568,11 +589,18 @@ void InferencePlugin::render(const OFX::RenderArguments& args)
             // Same byte-to-float contract as above: float32 clip, byte pointer.
             // cppcheck-suppress invalidPointerCast
             RunWhole(*runner, reinterpret_cast<const float*>(inBase), channels, inW, inH,
-                     srcPitch, inferenceOut, premultiplied, maskFromAlpha);
+                     srcPitch, inferenceOut, premultiplied, maskFromAlpha, shouldAbort,
+                     onProgress);
         } else {
             // cppcheck-suppress invalidPointerCast
             RunTiled(*runner, reinterpret_cast<const float*>(inBase), channels, inW, inH,
-                     srcPitch, opts, inferenceOut, premultiplied, maskFromAlpha);
+                     srcPitch, opts, inferenceOut, premultiplied, maskFromAlpha, shouldAbort,
+                     onProgress);
+        }
+        // A Cancel can arrive on the final update; a host abort can arrive while
+        // the last unit was running. Both stop cleanly before pixels are written.
+        if (cancelled || abort()) {
+            throw RenderCancelled();
         }
         if (hasContext) {
             const int dx = window.x1 - ctx.x1;
@@ -590,9 +618,18 @@ void InferencePlugin::render(const OFX::RenderArguments& args)
                 }
             }
         }
+        // Alpha is copied only after the work completed, so a stop or a model
+        // failure leaves the destination untouched rather than half-written.
+        CopyAlpha(src.get(), dst.get(), window);
         // cppcheck-suppress invalidPointerCast
         UnpackRGB(planar.data(), width, height, reinterpret_cast<float*>(dstBase), dstPitch, 0, 0,
                   premultiplied);
+    } catch (const RenderCancelled&) {
+        // A user stop is not a model failure: one log line, no OFX error
+        // message, no cache entry and no failure memo. The progress guard has
+        // already closed the bar during unwinding.
+        OFX::Log::print("%s: render stopped at the request of the host", kPluginName);
+        OFX::throwSuiteStatusException(kOfxStatFailed);
     } catch (const std::exception& e) {
         OFX::Log::print("%s: inference failed: %s", kPluginName, e.what());
         OFX::throwSuiteStatusException(kOfxStatFailed);

@@ -10,6 +10,7 @@ Which model runtime pays for which model	references/ai-architectures-and-runtime
 The factory's stages and gates	references/ai-plugin-factory.md	what each of the ten gates proves, what it cannot, and the answer store	13
 Phases 0-8 of a new plug-in	references/build-workflow.md	the order of work from requirements to a shipped bundle	1
 The pre-flight and sign-off lists	references/checklists.md	what a reviewer checks before a plug-in is called finished	9
+Slow renders, progress, Cancel and host abort	references/progress-and-abort.md	the bar lifecycle, both stop paths, the clean stop and the fake-host scenario	8
 CMake, linking and the toolchain	references/cmake-and-linking.md	targets, RPATH, exports, the compiler and CUDA version windows	8
 Colour space and alpha	references/colour-and-alpha.md	the alpha conventions per host and how a gain kernel treats them	3
 What other projects do	references/competitive-analysis.md	comparisons with openfx-misc and other sources, and what not to copy	11

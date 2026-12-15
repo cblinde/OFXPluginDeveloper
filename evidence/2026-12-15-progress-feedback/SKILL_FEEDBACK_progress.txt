@@ -1,0 +1,285 @@
+# Skill feedback: progress reporting, Cancel and host abort for slow renders
+
+From the PenGPT project, 2026-12-15. This file is self-contained: it explains
+what was built, which gap in `cblinde/OFXPluginDeveloper` it exposed, what the
+OpenFX contract says, and what the skill should add. A reader with the skill
+repository but not this project can act on it.
+
+## 1. The project and the gap
+
+PenGPT is a CPU-only OpenFX generator (DaVinci Resolve Studio 21.2 on Windows,
+OpenFX 1.4 support library, ONNX Runtime). A handwriting page takes about
+0.4 s; a sketch page takes 23-56 s. Before this change a blocking page held the
+render callback for the whole time with no progress bar and no way to stop it.
+After the change the plug-in calls `OfxProgressSuite` and polls the host's
+`abort()`. The plug-in author confirms that the progress bar is visible and
+updates in Resolve, and likes it. Complex or slow renders should have this
+progress indication; a render that can hold a frame for seconds should not run
+without it.
+
+What the skill already has: `references/ofx-lifecycle-and-threads.md` lists
+`OfxProgressSuiteV1` among the suites a host may expose, and
+`references/host-resolve.md` records that Resolve 21.2 answered a non-null
+progress suite pointer in the 2026-12-04 host dump. Nothing in the skill tells
+a plug-in author how to use the suite: when to call it, how to return from a
+Cancel, how `abort()` differs from `progressUpdate`, how to close the bar on
+error paths, which thread owns the UI, or how to test any of it. A slow
+generator therefore looks frozen by default.
+
+This feedback adds that missing last mile. It is one subject and could be a
+new `references/progress-and-abort.md`, or a section in
+`references/ofx-lifecycle-and-threads.md`; the test-host part belongs in the
+testkit.
+
+## 2. Threading: UI and render are separate, but the host owns both
+
+Yes: the host separates its interactive UI from the work of `render()`. The
+OpenFX thread-safety specification says a GUI host most likely has an
+interactive (main) thread and rendering thread(s), and that a main thread
+should issue an abort to a linked render thread when a parameter that affects
+the effect changes. That is why a blocking render can still show a moving
+progress bar and a Cancel button: the host runs the UI, the plug-in runs
+`render()`.
+
+The correction to state in the skill: **the plug-in does not create a UI
+thread and does not draw the progress bar.** It only calls the host's suite
+from inside `render()` on the host's render thread. The host marshals the
+update to its own UI. The plug-in must not call UI code, create windows, or
+write parameters from the render thread.
+
+Two designs exist for a slow generator, and they use different mechanisms:
+
+1. **Blocking render (this is what PenGPT does for its default path).**
+   `render()` runs the whole generation on the host's render thread.
+   `progressStart` / `progressUpdate` / `progressEnd` and `abort()` are called
+   from inside `render()`. The host shows the bar and its Cancel button. This
+   is the simple, correct path for a synchronous effect.
+2. **Background worker.** `render()` returns at once with a placeholder or the
+   last page, and a thread owned by the plug-in generates the page. That
+   worker has no render thread and must not call the progress suite or
+   `abort()`; it reports work through the output itself (PenGPT draws three
+   busy dots into the frame) and asks for another frame through the safe
+   mechanism the host supports (PenGPT increments a hidden parameter from the
+   main thread path, never from `render()`). Shared state between the worker
+   and render needs its own lock.
+
+Concurrency nuance: the progress suite allows only one active progress display
+per effect instance (`progressStart` precondition). A plug-in declared
+`kOfxImageEffectRenderInstanceSafe` has at most one render per instance, so a
+single bar is safe. A plug-in declared `kOfxImageEffectRenderFullySafe` can get
+two renders on the same instance at once; it must serialize the bar (and the
+callback state) or skip progress on the second render rather than call
+`progressStart` while one is open.
+
+## 3. The contract that worked
+
+- **Fetch V2, then V1; treat the suite as optional.** The OFX support library
+  does this for you: `OFX::ImageEffect::progressStart(label, messageid)` tries
+  `OfxProgressSuiteV2`, falls back to `OfxProgressSuiteV1`, and does nothing
+  when neither exists. Raw C code must fetch `kOfxProgressSuite` at version 2,
+  then version 1, and treat a null pointer as "no progress, keep rendering".
+  The V1 call takes `(effect, label)`; V2 adds a message id for
+  internationalisation.
+- **Start one bar per fresh blocking page, just before the slow work.**
+  PenGPT uses `progressStart("PenGPT: generating the page",
+  "com.cblinde.pengpt.page")`. Cache hits and the background path open no bar.
+  The label is short UTF-8 text; a modal bar with the host's Cancel button is
+  the expected presentation.
+- **Update monotonically from 0.0 to 1.0, once per real work unit.** PenGPT
+  calls `progressUpdate` once per decode step with the fraction of steps done
+  and ends at 1.0. It does not invent a timer or sleep to make the bar move;
+  the updates follow actual work. In the test host a 19-character handwriting
+  page produced 222 updates in range, ending at `1.000000`.
+- **`progressUpdate` returns the Cancel state.** `kOfxStatOK` means continue.
+  `kOfxStatReplyNo` means the user pressed Cancel: stop the work. Any other
+  status should be treated as "no update possible" and the render should
+  still finish, not crash. With the OFXS wrapper, `progressUpdate()` returns
+  `false` only for `kOfxStatReplyNo`; it returns `true` when no suite exists
+  or `progressStart` failed, so it is safe to call unconditionally after the
+  start call.
+- **Poll `abort()` as well.** `OfxImageEffectSuiteV1::abort(instance)` (the
+  OFXS wrapper is `abort()`) is separate from the progress suite. It returns
+  1 when the host wants the render to stop, for example because the user
+  moved a slider or changed the prompt. Poll it at the same work boundaries
+  where `progressUpdate` is called, so a stop happens within one step, not
+  after the whole page.
+- **Close the bar exactly once on every exit.** Use an RAII guard around the
+  generation so an exception, an abort or a normal return all call
+  `progressEnd()` once. Do not call `progressUpdate` after `progressEnd`; the
+  header states that precondition. The support library tracks whether start
+  succeeded and suppresses updates and end after a failed start; raw code
+  should do the same.
+- **A stop is not an error dialog.** On abort or Cancel PenGPT logs one line
+  (`render: stopped at the request of the host`) and throws
+  `kOfxStatFailed` with no OFX error message. It writes nothing to the page
+  cache and nothing to the page store, and it does not memoise the failure.
+  The next frame with the same parameters must generate again from scratch.
+  This was checked: the aborted prompt was regenerated by the next render and
+  produced 240 updates, so no partial page or cached failure survived.
+- **Only the blocking generation path reports progress.** It is the path that
+  holds the host's render thread. The background worker does not touch the
+  suite.
+
+## 4. Shape of the code (OFXS support library, Windows/Resolve)
+
+This is the working pattern from PenGPT, shortened. `Engine::generate` takes
+two optional callbacks: a Cancel/abort poll and a 0..1 progress update. The
+engine calls them between decode steps.
+
+```cpp
+// inside render(), blocking path, after deciding this prompt needs a fresh page
+progressStart("PenGPT: generating the page", "com.cblinde.pengpt.page");
+struct ProgressGuard {
+    PenGPTPlugin& plugin;
+    explicit ProgressGuard(PenGPTPlugin& p) : plugin(p) {}
+    ~ProgressGuard() { plugin.progressEnd(); }
+} progressGuard(*this);
+
+bool cancelled = false;
+const std::function<bool()> hostAbort = [&]() {
+    return cancelled || abort();                  // OfxImageEffectSuite abort()
+};
+const std::function<void(double)> progress = [&](double t) {
+    if (!progressUpdate(t)) cancelled = true;     // false == kOfxStatReplyNo == Cancel
+};
+
+if (!_engine->generate(req, *fresh, error, nullptr, &hostAbort, &progress)) {
+    if (error == "aborted by host") {
+        pengpt::logLine("render: stopped at the request of the host");
+        OFX::throwSuiteStatusException(kOfxStatFailed);   // no message, no cache, no store
+    }
+    reportErrorOnce(error);
+    OFX::throwSuiteStatusException(kOfxStatFailed);
+}
+```
+
+The engine checks `hostAbort()` before each decode step and calls `progress()`
+after it. When the progress callback sees `kOfxStatReplyNo`, the next
+`hostAbort()` answer becomes true and the same clean stop path is taken. The
+generation returns an empty result for "aborted by host", not a normal error,
+so the plug-in can tell a user stop from a model failure.
+
+## 5. Test host changes that caught real mistakes
+
+The test host is part of the feedback that matters: this path is hard to
+verify in a real host, and easy to get wrong in ways the picture never shows.
+PenGPT's testkit now:
+
+- serves `OfxProgressSuiteV1` **only** (a request for V2 returns null), so the
+  V1 fallback is the path under test;
+- implements `OfxImageEffectSuiteV1::abort()` and counts every poll;
+- records `progressStart` / `progressEnd` counts, the start label, and every
+  `progressUpdate` value;
+- has `setAbortAfter(n)` (the host starts answering 1 after n polls),
+  `setProgressCancel(true)` (`progressUpdate` returns `kOfxStatReplyNo`), and
+  reset helpers for the counters.
+
+Scenario **P** in the host-render suite has 12 checks and runs on the
+handwriting model, so it needs no GPU and no sketch model:
+
+1. The module loads for the progress checks.
+2. The node is created.
+3. Background mode is off, so the blocking path runs.
+4. A blocking render of a fresh prompt generates the page.
+5. One bar opens and closes: `starts=1 ends=1`, label
+   `"PenGPT: generating the page"`.
+6. Progress rises inside 0..1 and ends at 1.0: 222 updates, last `1.000000`.
+7. With `abort()` answering 1 from the third poll, the render stops: 3 polls.
+8. The aborted page closes its bar early: `starts=1 ends=1`, 1 update of 222.
+9. A host abort sends no new error message.
+10. With abort off, the same prompt generates on the next render: starts=1,
+    240 updates.
+11. `progressUpdate` answering `kOfxStatReplyNo` (the bar's Cancel) stops the
+    page the same way: stopped, updates=1, ends=1.
+12. The blocking renders wrote no parameter: 0.
+
+Measured result: the full gate on 2026-12-15 is **910 PASS, 0 FAIL, 0
+warnings** (600 host checks, 202 console checks, 108 sketch checks); the docs
+link check passes. Check 5's label is the exact text; checks 7 and 11 prove
+that both stop paths close the bar and leave no cache entry behind.
+
+Note for the testkit: the host must set `OfxImageEffectSuiteV1::abort` to a
+real function pointer. A host that leaves it null proves nothing about the
+plug-in's poll path. Also make the fake host's `progressStart` fail once (return
+`kOfxStatFailed`) in a separate check if the harness supports negative tests:
+the plug-in must still render without calling update/end. PenGPT has not added
+that negative check yet; it is a recommendation, not a measured result.
+
+## 6. Traps to name in the skill
+
+- **`abort()` is in `OfxImageEffectSuiteV1`.** It is not part of the progress
+  suite. The progress suite only gives you `progressStart`,
+  `progressUpdate` and `progressEnd`.
+- **`kOfxStatReplyNo` is a Cancel, not a suite failure.** Do not throw it or
+  treat it as "progress unavailable". The task should stop gracefully and
+  regenerate on the next frame.
+- **Do not write a parameter, show a window, or run a message dialog from the
+  render callback.** The stop path returns `kOfxStatFailed` with no message so
+  the host does not pop an error dialog for a user Cancel.
+- **Do not keep a failed prompt memo for an aborted page.** A cancelled page
+  is not a failed page. Memoising it makes the next render silently reuse an
+  empty result until the prompt changes.
+- **Do not hold a lock across a host callback** (`progressUpdate`,
+  `progressStart`, `progressEnd`, `abort`). The OpenFX thread-safety model
+  allows a main-thread action such as a parameter change to run alongside a
+  render thread; keeping locks out of these call sites avoids an avoidable
+  deadlock path. This is design guidance, not a measured failure here.
+- **Background mode is a different design, not a missing feature.** If you
+  return early from `render()` and generate on your own worker, progress comes
+  from an in-frame indicator plus a repaint request. Do not call the host
+  progress suite from the worker.
+- **No fake animation.** Do not sleep or advance the progress bar on a timer;
+  update it when a real chunk of work completes. The host shows Cancel only
+  while the bar is live, and a timer would make Cancel look functional when it
+  does not stop the work.
+- **Labels and ids.** Use a short UTF-8 label without file paths or changing
+  numbers; in V2 give a stable reverse-DNS message id (PenGPT:
+  `com.cblinde.pengpt.page`). Keep the same id for the same task so hosts can
+  localise it.
+- **Clear the callback state per render, not per instance.** With
+  `eRenderInstanceSafe` one render per instance is active at a time, but a
+  second render starts after the first threw or returned; reset the
+  cancelled flag on every render, or an aborted page poisons the next one.
+
+## 7. What to add to `OFXPluginDeveloper`
+
+1. A new reference document (`references/progress-and-abort.md`) or a section
+   in `references/ofx-lifecycle-and-threads.md` with: the two thread designs,
+   the V2-then-V1 fetch rule, the `progressStart` / `progressUpdate` /
+   `progressEnd` lifecycle, `kOfxStatReplyNo` as Cancel, `abort()` polling,
+   the clean-stop rule (no message, no cache, no failure memo), and the traps
+   above. Keep it self-contained with the short code shape.
+2. A line in the `SKILL.md` ground rules or routing table, and a row in
+   `references/checklists.md`: "A complex render (one that can hold a frame
+   for a second or more, such as model inference, multi-frame work or large
+   images) must report progress with `OfxProgressSuite` and poll `abort()`;
+   the host owns the UI thread." It is a candidate for a routing row "Slow or
+   complex render, progress bar, Cancel, host abort".
+3. Additive testkit support: `OfxProgressSuiteV1` (and optionally V2) in the
+   fake host, `abort()` with a poll counter, setters for cancel and
+   abort-after-N, recorded start/end/label/updates, and one scenario that
+   checks the bar, both stop paths, the clean retry and 0 parameter writes.
+   Also serve V1 only in one configuration to prove the fallback.
+4. A checklist item in `references/checklists.md`: slow render has a bar, ends
+   on every exit, stops on Cancel and `abort()`, removes no user data, caches
+   nothing from a stopped page, and has a test-host check.
+5. A note in `references/host-resolve.md` only if newer Resolve evidence
+   records which progress-suite version Resolve 21.2 offers; the 2026-12-04
+   dump recorded the pointer, not the version. Supporting both versions is
+   correct either way.
+
+## 8. What is verified and what is not
+
+- Verified in this project: OpenFX 1.4 header contract (`ofxProgress.h`,
+  `ofxThreadSafety.rst`); OFXS support-library fallback (`progressStart`,
+  `progressUpdate`, `progressEnd` wrapper code); the test-host scenario P
+  numbers above; build gate 910 PASS, 0 FAIL, 0 warnings; docs link check ok.
+- Verified by user report in Resolve: the plug-in author confirms that the
+  progress indication is displayed and visible in Resolve. I did not drive
+  Resolve Studio myself for this feedback, so the bar's exact appearance, the
+  Cancel button and abort timing inside Resolve are not independently
+  reproduced by me. The `kOfxStatReplyNo` Cancel path and `abort()` path are
+  proven against the test host only. Background mode was not changed by this
+  work.
+- The `progressStart` failure negative check and the multi-instance
+  `FullySafe` progress serialization are recommendations, not measurements.

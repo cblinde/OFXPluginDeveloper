@@ -262,6 +262,23 @@ if [[ -n "${BUNDLE_OFX}" ]]; then
   )
   echo "  tiled render (tileSize=16), tolerance 0.02:"
   ONNX_MODEL_PATH="${MODEL_ENV}" "${TMP}/contract_test" "${BUNDLE_OFX}" "${TILED_ARGS[@]}"
+
+  # Progress, host abort and Cancel through the fake host's V1 progress suite
+  # (references/progress-and-abort.md §7). tileSize=16 gives the tiled path
+  # multiple work units; --set-status-only skips the gain comparison because this
+  # run is about the bar and the stop paths, not the pixels. The harness runs two
+  # full cycles, so both cycles have to pass the same checks.
+  echo "  progress, host abort and Cancel (OfxProgressSuiteV1 only):"
+  PROGRESS_ARGS=(
+    --id com.ofxplugindeveloper.onnxinference
+    --param tileSize:int --param halo:int
+    --clip Source --clip Output --size 64x48
+    --set halo=2 --set tileSize=16
+    --set-status-only --concurrency-threads 0
+    --progress "ONNX inference: rendering the frame"
+  )
+  ONNX_MODEL_PATH="${MODEL_ENV}" "${TMP}/contract_test" "${BUNDLE_OFX}" "${PROGRESS_ARGS[@]}" \
+    --host-profile resolve 2>&1 | tee "${TMP}/progress.log"
 else
   echo "  FAIL: no .ofx under ${BUILD}/bundle; run ./build.sh first" >&2
   exit 1

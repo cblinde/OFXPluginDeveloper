@@ -34,6 +34,11 @@ The Support library hides most of this: `OFX::ImageEffect` maps actions onto
 virtual methods, and `OFX::ImageProcessor` maps the GPU/CPU decision onto
 `processImagesCuda()` / `multiThreadProcessImages()`.
 
+The slow-render pair is `OfxProgressSuite` plus `OfxImageEffectSuiteV1::abort()`:
+the plug-in asks the host to show a bar and polls the host's stop flag from the
+render thread, while the host owns the UI. The lifecycle, the Cancel status and
+the clean stop are in [`progress-and-abort.md`](progress-and-abort.md).
+
 ---
 
 ## 2. Lifecycle
@@ -102,6 +107,13 @@ The template uses `eRenderInstanceSafe`, which is the correct answer for a
 stateless kernel. Claiming `FullySafe` without auditing shared allocations is a
 race inside the host process — it will not be caught by sanitizers you cannot
 run on the host.
+
+A slow render adds one more shared object: the progress bar. The suite allows
+one active display per instance, so an `InstanceSafe` plug-in is safe by
+construction, while a `FullySafe` plug-in must serialize the bar and its
+callback state or skip progress on the concurrent render. The render thread may
+call the progress suite and `abort()`, but it must not create UI or write a
+parameter; see [`progress-and-abort.md`](progress-and-abort.md) §1 and §5.
 
 **What the promise costs once the instance holds an engine.** A gain is
 stateless and `eRenderInstanceSafe` is nearly free for it. A plug-in whose

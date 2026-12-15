@@ -39,11 +39,11 @@ describes another project and not this repository.
   `references/ofx-lifecycle-and-threads.md` section 2 and
   `references/testing-layers.md` section 8, added on 2026-12-10
   (`../2026-12-10-feedback/consolidation.log`).
-- **A parameter is set by value, never by pointer.** `testkit/fake_host.cpp:1066`
+- **A parameter is set by value, never by pointer.** `testkit/fake_host.cpp:1095`
   says so in the reader itself, and `paramSetValueFn` reads scalars from the
   varargs list.
 - **A write must reach `changedParam` through the host.** `FakeHost::setParam`
-  already sends `kOfxActionInstanceChanged` (`testkit/fake_host.cpp:3093`), so the
+  already sends `kOfxActionInstanceChanged` (`testkit/fake_host.cpp:3181`), so the
   review's "the harness needs `notifyInstanceChanged`" is already true here.
 - **`OfxGetPlugin` bounds guard.** In every template, measured in
   `../2026-11-30-feedback/` ("OfxGetPlugin(count) is NULL", "OfxGetPlugin(-1) is
@@ -75,7 +75,7 @@ describes another project and not this repository.
   comment naming the control that measures it.
 
 - **"`_putenv_s` in the harness does not reach the module."**
-  `testkit/contract_main.cpp:461` sets the render-record path *before*
+  `testkit/contract_main.cpp:1741` sets the render-record path *before*
   `LoadLibraryExW`, and the suite reads the record back, so on this platform and
   toolchain the module does see it. The same comment already warns that a
   variable set *after* the load can be invisible; that is the real rule, and

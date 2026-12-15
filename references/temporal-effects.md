@@ -46,7 +46,7 @@ Section 3 is what happens when the host cannot honour it.
 Every range **must start at the current frame**: a plug-in that answers
 `kOfxStatReplyDefault` is then asking for exactly the current frame, which is how
 the fake host initialises the property before the call
-(`testkit/fake_host.cpp:2441`). A range that starts somewhere else is a range the
+(`testkit/fake_host.cpp:2595`). A range that starts somewhere else is a range the
 host is entitled to ignore.
 
 Two habits that keep this honest:

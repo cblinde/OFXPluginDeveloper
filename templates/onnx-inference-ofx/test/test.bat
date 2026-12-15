@@ -416,6 +416,17 @@ set "ONNX_MODEL_PATH=%MODEL%"
   --set halo=2 --set tileSize=16 ^
   --set-status-only --concurrency-threads 0 --roi-context-tolerance 0.02 || goto :error
 
+echo   progress, host abort and Cancel (OfxProgressSuiteV1 only):
+set "ONNX_MODEL_PATH=%MODEL%"
+"%HARNESS%" "%PLUGIN%" ^
+  --id com.ofxplugindeveloper.onnxinference ^
+  --param tileSize:int --param halo:int ^
+  --clip Source --clip Output --size 64x48 ^
+  --set halo=2 --set tileSize=16 ^
+  --set-status-only --concurrency-threads 0 ^
+  --progress "ONNX inference: rendering the frame" ^
+  --host-profile resolve || goto :error
+
 echo.
 echo == [7/7] fixtures and artifact ==
 for %%F in (test_conv.onnx test_input.bin test_golden.bin test_shape.txt) do (

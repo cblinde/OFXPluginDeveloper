@@ -35,6 +35,7 @@
 #include "ofxMessage.h"
 #include "ofxMultiThread.h"
 #include "ofxParam.h"
+#include "ofxProgress.h"
 #include "ofxProperty.h"
 
 namespace testkit {
@@ -493,6 +494,9 @@ struct Impl {
   OfxMemorySuiteV1 memorySuite{};
   OfxMessageSuiteV1 messageSuite{};
   OfxMessageSuiteV2 messageSuiteV2{};
+  // V1 only: fetching version 2 returns nullptr, so a plug-in that asks for V2
+  // then V1 exercises the fallback the header prescribes.
+  OfxProgressSuiteV1 progressSuite{};
 
   EffectObj pluginDesc;
   std::vector<EffectObj*> instances;
@@ -567,6 +571,21 @@ struct Impl {
   void* streamProbeScratch = nullptr;
 
   std::vector<std::string> messages;
+
+  // Progress suite V1 and abort() state, guarded by progressMutex so a
+  // FullySafe plug-in's concurrent renders cannot race the harness's counters.
+  std::mutex progressMutex;
+  int progressStartCalls = 0;
+  int progressStarts = 0;
+  int progressEnds = 0;
+  bool progressActive = false;
+  bool progressProtocolViolation = false;
+  bool progressCancel = false;
+  bool progressFailNextStart = false;
+  std::string progressLabel;
+  std::vector<double> progressUpdates;
+  int abortPolls = 0;
+  int abortAfter = 0;
 
   Impl();
   void reset();
@@ -1721,7 +1740,59 @@ OfxStatus clipGetRegionOfDefinitionFn(OfxImageClipHandle clip, OfxTime, OfxRectD
   return kOfxStatOK;
 }
 
-int abortFn(OfxImageEffectHandle) { return 0; }
+int abortFn(OfxImageEffectHandle handle) {
+  if (!handle || !effectOf(reinterpret_cast<OfxPropertySetHandle>(handle))) return 0;
+  std::lock_guard<std::mutex> lock(g->progressMutex);
+  ++g->abortPolls;
+  if (g->abortAfter > 0 && g->abortPolls > g->abortAfter) return 1;
+  return 0;
+}
+
+OfxStatus progressStartFn(void* handle, const char* label) {
+  if (!handle || !label) return kOfxStatErrBadHandle;
+  if (!effectOf(reinterpret_cast<OfxPropertySetHandle>(handle))) return kOfxStatErrBadHandle;
+  std::lock_guard<std::mutex> lock(g->progressMutex);
+  ++g->progressStartCalls;
+  if (g->progressFailNextStart) {
+    g->progressFailNextStart = false;
+    return kOfxStatFailed;
+  }
+  if (g->progressActive) {
+    g->progressProtocolViolation = true;
+    return kOfxStatFailed;
+  }
+  g->progressActive = true;
+  ++g->progressStarts;
+  g->progressLabel = label;
+  return kOfxStatOK;
+}
+
+OfxStatus progressUpdateFn(void* handle, double progress) {
+  if (!handle || !effectOf(reinterpret_cast<OfxPropertySetHandle>(handle))) {
+    return kOfxStatErrBadHandle;
+  }
+  std::lock_guard<std::mutex> lock(g->progressMutex);
+  if (!g->progressActive) {
+    g->progressProtocolViolation = true;
+    return kOfxStatErrBadHandle;
+  }
+  g->progressUpdates.push_back(progress);
+  return g->progressCancel ? kOfxStatReplyNo : kOfxStatOK;
+}
+
+OfxStatus progressEndFn(void* handle) {
+  if (!handle || !effectOf(reinterpret_cast<OfxPropertySetHandle>(handle))) {
+    return kOfxStatErrBadHandle;
+  }
+  std::lock_guard<std::mutex> lock(g->progressMutex);
+  if (!g->progressActive) {
+    g->progressProtocolViolation = true;
+    return kOfxStatErrBadHandle;
+  }
+  g->progressActive = false;
+  ++g->progressEnds;
+  return kOfxStatOK;
+}
 
 OfxStatus imageMemoryAllocFn(OfxImageEffectHandle, size_t nBytes, OfxImageMemoryHandle* handle) {
   if (!handle) return kOfxStatErrBadHandle;
@@ -1882,6 +1953,8 @@ const void* fetchSuite(OfxPropertySetHandle, const char* suiteName, int suiteVer
   if (name == kOfxMemorySuite && suiteVersion == 1) return &g->memorySuite;
   if (name == kOfxMessageSuite && suiteVersion == 1) return &g->messageSuite;
   if (name == kOfxMessageSuite && suiteVersion == 2) return &g->messageSuiteV2;
+  // Progress V1 only: version 2 returns nullptr so the fallback is exercised.
+  if (name == kOfxProgressSuite && suiteVersion == 1) return &g->progressSuite;
   return nullptr; // every optional suite: the plug-in must cope with nullptr
 }
 
@@ -2007,6 +2080,10 @@ Impl::Impl() {
   messageSuiteV2.setPersistentMessage = persistentMessageFn;
   messageSuiteV2.clearPersistentMessage = clearPersistentMessageFn;
 
+  progressSuite.progressStart = progressStartFn;
+  progressSuite.progressUpdate = progressUpdateFn;
+  progressSuite.progressEnd = progressEndFn;
+
   initHostProps(&hostProps, profile);
   pluginDesc.props.owner = &pluginDesc;
   pluginDesc.props.ownerKind = kEffect;
@@ -2045,6 +2122,17 @@ void Impl::reset() {
   pluginDesc.params.clear();
   pluginDesc.paramSet.props.clear();
   messages.clear();
+  progressStartCalls = 0;
+  progressStarts = 0;
+  progressEnds = 0;
+  progressActive = false;
+  progressProtocolViolation = false;
+  progressCancel = false;
+  progressFailNextStart = false;
+  progressLabel.clear();
+  progressUpdates.clear();
+  abortPolls = 0;
+  abortAfter = 0;
   parallel = false;
   padded = true;
   negativePitch = false;
@@ -3280,6 +3368,79 @@ std::string FakeHost::messageText() const {
     out += '\n';
   }
   return out;
+}
+
+void FakeHost::resetProgress() {
+  std::lock_guard<std::mutex> lock(impl_->progressMutex);
+  impl_->progressStartCalls = 0;
+  impl_->progressStarts = 0;
+  impl_->progressEnds = 0;
+  impl_->progressActive = false;
+  impl_->progressProtocolViolation = false;
+  // progressFailNextStart is configuration, not a counter: a caller sets it
+  // immediately before the render it wants to fail, so resetProgress keeps it.
+  impl_->progressLabel.clear();
+  impl_->progressUpdates.clear();
+}
+
+void FakeHost::resetAbortPolls() {
+  std::lock_guard<std::mutex> lock(impl_->progressMutex);
+  impl_->abortPolls = 0;
+}
+
+void FakeHost::setAbortAfter(int polls) {
+  std::lock_guard<std::mutex> lock(impl_->progressMutex);
+  impl_->abortAfter = polls > 0 ? polls : 0;
+}
+
+void FakeHost::setProgressCancel(bool on) {
+  std::lock_guard<std::mutex> lock(impl_->progressMutex);
+  impl_->progressCancel = on;
+}
+
+void FakeHost::failNextProgressStart() {
+  std::lock_guard<std::mutex> lock(impl_->progressMutex);
+  impl_->progressFailNextStart = true;
+}
+
+int FakeHost::progressStartCalls() const {
+  std::lock_guard<std::mutex> lock(impl_->progressMutex);
+  return impl_->progressStartCalls;
+}
+
+int FakeHost::progressStarts() const {
+  std::lock_guard<std::mutex> lock(impl_->progressMutex);
+  return impl_->progressStarts;
+}
+
+int FakeHost::progressEnds() const {
+  std::lock_guard<std::mutex> lock(impl_->progressMutex);
+  return impl_->progressEnds;
+}
+
+bool FakeHost::progressActive() const {
+  std::lock_guard<std::mutex> lock(impl_->progressMutex);
+  return impl_->progressActive;
+}
+
+bool FakeHost::progressProtocolViolation() const {
+  std::lock_guard<std::mutex> lock(impl_->progressMutex);
+  return impl_->progressProtocolViolation;
+}
+
+std::string FakeHost::progressLabel() const {
+  std::lock_guard<std::mutex> lock(impl_->progressMutex);
+  return impl_->progressLabel;
+}
+
+std::vector<double> FakeHost::progressUpdates() const {
+  std::lock_guard<std::mutex> lock(impl_->progressMutex);
+  return impl_->progressUpdates;
+}
+
+int FakeHost::abortPolls() const {
+  std::lock_guard<std::mutex> lock(impl_->progressMutex);
+  return impl_->abortPolls;
 }
 
 } // namespace testkit

@@ -353,6 +353,11 @@ struct Spec {
   // instead of its value at kOfxPropTime produces the same frame at every time,
   // which is what the fake host itself did until references/testing-layers.md §11.
   std::string sequenceParam;
+  // --progress LABEL: a successful render opens one progress bar with this exact
+  // label, rises inside 0..1 and ends at 1.0, and closes once; then the stop
+  // paths (host abort, Cancel), a clean retry and a failed progressStart run.
+  // See references/progress-and-abort.md §7.
+  std::string progressLabel;
 };
 
 std::string canonicalType(const std::string& t) {
@@ -890,6 +895,216 @@ Deviation maxRectDifference(const std::vector<float>& a, const std::vector<float
     }
   }
   return d;
+}
+
+// ------------------------------------------------------- progress and abort
+//
+// references/progress-and-abort.md §7. The fake host serves OfxProgressSuiteV1
+// only, records every start/end/label/update and counts abort() polls. These
+// helpers assert the whole contract rather than that a call happened: one bar,
+// monotonic updates in range ending at 1.0, one close, clean stops on both
+// Cancel and host abort, a full retry afterwards, no total parameter writes, and
+// a render that still completes when progressStart fails.
+struct ParamSnapshot {
+  std::map<std::string, std::pair<std::string, bool>> values;
+  bool operator==(const ParamSnapshot& other) const { return values == other.values; }
+};
+
+ParamSnapshot snapshotParams(const testkit::FakeHost& host) {
+  ParamSnapshot snapshot;
+  for (const auto& entry : host.declaredParams()) {
+    snapshot.values[entry.first] = {host.paramValue(entry.first),
+                                     host.paramIsSet(entry.first)};
+  }
+  return snapshot;
+}
+
+bool progressBarOk(testkit::FakeHost& host, const std::string& label, size_t* updateCount) {
+  const int startCalls = host.progressStartCalls();
+  const int starts = host.progressStarts();
+  const int ends = host.progressEnds();
+  const bool active = host.progressActive();
+  if (!check("progress: one bar opens and closes",
+             startCalls == 1 && starts == 1 && ends == 1 && !active,
+             "start calls=" + std::to_string(startCalls) + " starts=" +
+                 std::to_string(starts) + " ends=" + std::to_string(ends) +
+                 " active=" + (active ? "yes" : "no"))) {
+    return false;
+  }
+  const std::string got = host.progressLabel();
+  if (!check("progress: label matches the expected text", got == label,
+             "\"" + flatValue(got) + "\" (expected \"" + flatValue(label) + "\")")) {
+    return false;
+  }
+  const std::vector<double> updates = host.progressUpdates();
+  bool inside = !updates.empty();
+  bool monotonic = !updates.empty();
+  for (size_t i = 0; i < updates.size(); ++i) {
+    if (!std::isfinite(updates[i]) || updates[i] < 0.0 || updates[i] > 1.0) inside = false;
+    if (i > 0 && updates[i] < updates[i - 1]) monotonic = false;
+  }
+  const bool reachedOne = !updates.empty() && std::abs(updates.back() - 1.0) <= 1e-12;
+  char last[64];
+  std::snprintf(last, sizeof(last), "%.6f", updates.empty() ? 0.0 : updates.back());
+  if (!check("progress: updates rise inside 0..1 and end at 1.0",
+             inside && monotonic && reachedOne,
+             std::to_string(updates.size()) + " update(s), last " + last)) {
+    return false;
+  }
+  if (updateCount) *updateCount = updates.size();
+  return check("progress: no suite call violates the contract",
+               !host.progressProtocolViolation(),
+               host.progressProtocolViolation() ? "a call arrived out of order" : "");
+}
+
+bool runProgressScenario(const Spec& spec, testkit::FakeHost& host, const OfxRectI& window,
+                         const std::vector<float>& fullFrame, size_t fullUpdates) {
+  // ---- host abort ------------------------------------------------------
+  stage("progress abort");
+  const ParamSnapshot abortParams = snapshotParams(host);
+  const std::vector<std::string> abortMessages = host.messages();
+  host.setAbortAfter(2);
+  host.setProgressCancel(false);
+  host.resetProgress();
+  host.resetAbortPolls();
+  const OfxStatus abortStatus = host.render(0.0, window);
+  if (!check("progress: host abort stops the render with kOfxStatFailed",
+             abortStatus == kOfxStatFailed, statusName(abortStatus))) {
+    return false;
+  }
+  if (!check("progress: host abort is polled at the work boundaries",
+             host.abortPolls() == 3, std::to_string(host.abortPolls()) + " poll(s)")) {
+    return false;
+  }
+  if (!check("progress: an aborted render closes its bar once",
+             host.progressStarts() == 1 && host.progressEnds() == 1 && !host.progressActive(),
+             "starts=" + std::to_string(host.progressStarts()) + " ends=" +
+                 std::to_string(host.progressEnds()) +
+                 " active=" + (host.progressActive() ? "yes" : "no"))) {
+    return false;
+  }
+  const std::vector<double> abortUpdates = host.progressUpdates();
+  if (!check("progress: an aborted render stops before the last work unit",
+             !abortUpdates.empty() && abortUpdates.size() < fullUpdates,
+             std::to_string(abortUpdates.size()) + " of " +
+                 std::to_string(fullUpdates) + " update(s)")) {
+    return false;
+  }
+  if (!check("progress: a host abort sends no new message", host.messages() == abortMessages)) {
+    return false;
+  }
+  if (!check("progress: a blocking render writes no parameter",
+             snapshotParams(host) == abortParams)) {
+    return false;
+  }
+  const Deviation abortFrame = maxRectDifference(fullFrame, host.destination(), spec.width,
+                                                 window);
+  if (!check("progress: an aborted render leaves the destination untouched",
+             abortFrame.identical,
+             abortFrame.where.empty() ? "frames differ in size" : abortFrame.where)) {
+    return false;
+  }
+  if (!check("progress: no suite call violates the contract after an abort",
+             !host.progressProtocolViolation())) {
+    return false;
+  }
+
+  // ---- abort off: the same frame generates again from scratch ----------
+  stage("progress retry");
+  host.setAbortAfter(0);
+  host.resetProgress();
+  host.resetAbortPolls();
+  const OfxStatus retryStatus = host.render(0.0, window);
+  if (!check("progress: the retry after an abort succeeds", retryStatus == kOfxStatOK,
+             statusName(retryStatus))) {
+    return false;
+  }
+  if (!progressBarOk(host, spec.progressLabel, nullptr)) return false;
+  const Deviation retryDeviation = maxRectDifference(fullFrame, host.destination(), spec.width,
+                                                     window);
+  if (!check("progress: the retry produces the whole frame again",
+             retryDeviation.identical || retryDeviation.worst <= 1e-5,
+             retryDeviation.where.empty() ? "frames differ in size" : retryDeviation.where)) {
+    return false;
+  }
+
+  // ---- Cancel through progressUpdate returning kOfxStatReplyNo ---------
+  stage("progress cancel");
+  const ParamSnapshot cancelParams = snapshotParams(host);
+  const std::vector<std::string> cancelMessages = host.messages();
+  host.setProgressCancel(true);
+  host.resetProgress();
+  host.resetAbortPolls();
+  const OfxStatus cancelStatus = host.render(0.0, window);
+  if (!check("progress: Cancel stops the render with kOfxStatFailed",
+             cancelStatus == kOfxStatFailed, statusName(cancelStatus))) {
+    return false;
+  }
+  const std::vector<double> cancelUpdates = host.progressUpdates();
+  if (!check("progress: Cancel stops after the update that reported it",
+             cancelUpdates.size() == 1, std::to_string(cancelUpdates.size()) + " update(s)")) {
+    return false;
+  }
+  if (!check("progress: a cancelled render closes its bar once",
+             host.progressStarts() == 1 && host.progressEnds() == 1 && !host.progressActive(),
+             "starts=" + std::to_string(host.progressStarts()) + " ends=" +
+                 std::to_string(host.progressEnds()) +
+                 " active=" + (host.progressActive() ? "yes" : "no"))) {
+    return false;
+  }
+  if (!check("progress: a Cancel sends no new message", host.messages() == cancelMessages)) {
+    return false;
+  }
+  if (!check("progress: a cancelled render writes no parameter",
+             snapshotParams(host) == cancelParams)) {
+    return false;
+  }
+  const Deviation cancelFrame = maxRectDifference(fullFrame, host.destination(), spec.width,
+                                                  window);
+  if (!check("progress: a cancelled render leaves the destination untouched",
+             cancelFrame.identical,
+             cancelFrame.where.empty() ? "frames differ in size" : cancelFrame.where)) {
+    return false;
+  }
+  host.setProgressCancel(false);
+
+  // ---- the next render after Cancel starts over and writes the frame ---
+  stage("progress retry after cancel");
+  host.resetProgress();
+  host.resetAbortPolls();
+  const OfxStatus cancelRetryStatus = host.render(0.0, window);
+  if (!check("progress: the retry after Cancel succeeds", cancelRetryStatus == kOfxStatOK,
+             statusName(cancelRetryStatus))) {
+    return false;
+  }
+  if (!progressBarOk(host, spec.progressLabel, nullptr)) return false;
+  const Deviation cancelRetryDeviation = maxRectDifference(
+      fullFrame, host.destination(), spec.width, window);
+  if (!check("progress: the retry after Cancel produces the whole frame again",
+             cancelRetryDeviation.identical || cancelRetryDeviation.worst <= 1e-5,
+             cancelRetryDeviation.where.empty() ? "frames differ in size"
+                                                : cancelRetryDeviation.where)) {
+    return false;
+  }
+
+  // ---- progressStart fails once: render anyway, no update or end -------
+  stage("progress start failure");
+  host.failNextProgressStart();
+  host.resetProgress();
+  host.resetAbortPolls();
+  const OfxStatus failedStartStatus = host.render(0.0, window);
+  if (!check("progress: a failed progressStart still renders",
+             failedStartStatus == kOfxStatOK, statusName(failedStartStatus))) {
+    return false;
+  }
+  return check("progress: a failed progressStart opens no bar and calls no update or end",
+               host.progressStartCalls() == 1 && host.progressStarts() == 0 &&
+                   host.progressEnds() == 0 && host.progressUpdates().empty() &&
+                   !host.progressActive() && !host.progressProtocolViolation(),
+               "start calls=" + std::to_string(host.progressStartCalls()) +
+                   " starts=" + std::to_string(host.progressStarts()) +
+                   " ends=" + std::to_string(host.progressEnds()) +
+                   " updates=" + std::to_string(host.progressUpdates().size()));
 }
 
 // ------------------------------------------------------- the golden comparator
@@ -1861,7 +2076,14 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
   }
 
   // A hung harness is unreadable: the last stage line before silence says which
-  // phase it never finished.
+  // phase it never finished. A progress run starts its bar count at the main
+  // render: earlier setup renders are not the one this check describes.
+  if (!spec.progressLabel.empty()) {
+    host.setAbortAfter(0);
+    host.setProgressCancel(false);
+    host.resetProgress();
+    host.resetAbortPolls();
+  }
   stage("render");
   const OfxStatus renderStatus = host.render(0.0, window);
   if (spec.renderStatusGiven) {
@@ -1893,6 +2115,14 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
 
   if (!check("kOfxImageEffectActionRender", renderStatus == kOfxStatOK, statusName(renderStatus))) {
     return failCycle(host);
+  }
+
+  std::vector<float> progressFrame;
+  size_t progressUpdates = 0;
+  if (!spec.progressLabel.empty()) {
+    stage("progress");
+    progressFrame = host.destination();
+    if (!progressBarOk(host, spec.progressLabel, &progressUpdates)) return failCycle(host);
   }
 
   // references/testing-layers.md §6: the frame this render produced, written down for a check
@@ -2889,6 +3119,12 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     if (!checkDestinationUnchanged(before, after)) return failCycle(host);
   }
 
+  if (!spec.progressLabel.empty()) {
+    if (!runProgressScenario(spec, host, window, progressFrame, progressUpdates)) {
+      return failCycle(host);
+    }
+  }
+
   const OfxStatus destroyStatus = host.destroyInstance();
   if (!check("kOfxActionDestroyInstance", destroyStatus == kOfxStatOK, statusName(destroyStatus))) {
     return failCycle(host);
@@ -2937,6 +3173,8 @@ int main(int argc, char** argv) {
                  "                      ErrUnknown|ReplyDefault]\n"
                  "       [--depth float|half|byte]...\n"
                  "       [--negative-pitch] [--image-origin top|bottom] [--mark X,Y] [--set-status-only]\n"
+                 "       [--progress LABEL] (one bar per slow render, host abort,\n"
+                 "        Cancel, retry and a failed progressStart through the fake host)\n"
                  "       [--src file --golden file --size WxH] [--src-bounds-inset N]\n"
                  "       [--mask alpha|rgba|rgb] [--mask-inset N] (a mask clip: its\n"
                  "        own components, its own pitch, its bounds inset by N pixels;\n"
@@ -3153,6 +3391,12 @@ int main(int argc, char** argv) {
       spec.roiContext = true;
     } else if (a == "--set-status-only") {
       spec.setStatusOnly = true;
+    } else if (a == "--progress") {
+      spec.progressLabel = next("--progress");
+      if (spec.progressLabel.empty()) {
+        std::fprintf(stderr, "error: --progress wants the label the plug-in sets\n");
+        return 2;
+      }
     } else if (a == "--label-param") {
       const std::string v = next("--label-param");
       const size_t eq = v.find('=');

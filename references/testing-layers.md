@@ -450,8 +450,10 @@ Coverage, precisely: all **18** `OfxPropertySuiteV1` functions (including the `*
 and `propGetDimension` variants), all **13** `OfxImageEffectSuiteV1` functions,
 all **18** `OfxParameterSuiteV1` functions, all **9** `OfxMultiThreadSuiteV1`
 functions (`multiThread` with real workers, real mutexes), both memory functions,
-and `message`. `fetchSuite` returns `nullptr` for everything else — so a plug-in
-that fetches an optional suite is exercised against a host that does not have it.
+and `message`. `OfxProgressSuiteV1` is served and a fetch of version 2 returns
+`nullptr`, so the V2-then-V1 fallback is the path under test; `fetchSuite`
+returns `nullptr` for everything else — so a plug-in that fetches another
+optional suite is exercised against a host that does not have it.
 
 It drives, in one process and twice over:
 
@@ -679,8 +681,9 @@ them, which is the difference between this layer and L0.
    **different instances** are exercised (§8); the same instance from several
    threads is only run for a plug-in that declares `eRenderFullySafe`.
 3. **How a real host reports errors.** The message suite only records strings —
-   nothing here proves an error reaches a user, that progress appears, or that
-   cancel works mid-render.
+   nothing here proves an error reaches a user. The progress suite now records
+   the bar, its updates and both stop paths (§5), but that is the suite contract
+   against a fake host, not a real host's Cancel button or abort timing.
 4. **A real host's sequence.** The fake host keys a numeric parameter and reads
    it at `kOfxPropTime` (§11's time-blind control is what proves the read), but
    no host application has been driven across more than one frame: `tests/resolve/`

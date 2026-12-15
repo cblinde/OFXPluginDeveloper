@@ -246,7 +246,10 @@ It changes four things below:
   `OfxPropIsInteractive` at all;
 - of the twelve suite names in this SDK, ten answer with a pointer (property,
   image effect, parameter, memory, multithread, message, progress, timeline,
-  interact, draw) and two are `NULL` (parametric parameter, OpenGL render);
+  interact, draw) and two are `NULL` (parametric parameter, OpenGL render).
+  The dump recorded the progress pointer, not which suite version the host
+  offers; fetch V2 then V1 and support both
+  ([`progress-and-abort.md`](progress-and-abort.md) §2);
 - `describeInContext` arrives with `OfxImageEffectContextFilter` and sets
   `OfxPropLabel` on the instance, but leaves `projectSize`, `projectOffset`,
   `projectExtent`, `pixelAspectRatio`, `frameRate`, `frameRange`, `frameStep`,

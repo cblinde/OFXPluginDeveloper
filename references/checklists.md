@@ -112,8 +112,8 @@ flags in the scripts cover only headers absent from the machine
 |---|---|---|
 | `templates/onnx-inference-ofx/src/AiCore.cpp:16`, `:22` | `invalidPointerCast` | `RowOf` walks a row through OFX's `void*` plus `kOfxImagePropRowBytes`; the clip is float32 RGBA, which is the format `describe()` advertises, so the byte pointer addresses floats by contract. |
 | `templates/onnx-inference-ofx/src/AiCore.cpp:42` | `constParameterPointer` | cppcheck's false positive: `UnpackRGB` writes RGB through `rgba` via `RowOf`, but the helper it calls takes the pointer as `const`, so the parameter reads as write-only-never. The alpha component is untouched on purpose (packing keeps the host's alpha). |
-| `templates/onnx-inference-ofx/src/Plugin.cpp:154`, `:156` | `invalidPointerCast` | The alpha pass-through addresses one source and one destination row the same way: byte pointer, float32 clip. |
-| `templates/onnx-inference-ofx/src/Plugin.cpp:570`, `:574`, `:594` | `invalidPointerCast` | The render path hands `RunWhole`/`RunTiled` the input plane and `UnpackRGB` the destination the same way - `kOfxImagePropData` is bytes, the clip format is float32, and the tiled branch is the same contract as the whole-frame branch. |
+| `templates/onnx-inference-ofx/src/Plugin.cpp:158`, `:160` | `invalidPointerCast` | The alpha pass-through addresses one source and one destination row the same way: byte pointer, float32 clip. |
+| `templates/onnx-inference-ofx/src/Plugin.cpp:590`, `:595`, `:624` | `invalidPointerCast` | The render path hands `RunWhole`/`RunTiled` the input plane and `UnpackRGB` the destination the same way - `kOfxImagePropData` is bytes, the clip format is float32, and the tiled branch is the same contract as the whole-frame branch. |
 | `templates/onnx-inference-ofx/test/ai_pipeline_test.cpp:124` | `invalidPointerCast` | `RowPtr` reads the synthetic frame through a signed byte stride, reproducing what a host gives the plug-in; assuming a packed `float*` instead would test a different program. |
 | `templates/onnx-inference-ofx/test/ai_pipeline_test.cpp:168` | `invalidPointerCast` | The bottom-up fixture (negative stride, first image row at the highest address) writes through the same kind of row pointer, so the harness walks the image the way the host laid it out. |
 | `tools/opencl-spike.cpp:216`, `:227` | `returnDanglingLifetime` | Both helpers return an opaque handle (`cl_program`, `cl_kernel`) after taking the address of a local `cl_int`; cppcheck reads the `&source`/`&err` argument as a lifetime and thinks the return borrows it. `clCreateProgramWithSource` copies the source and the error code is an out-parameter, so nothing outlives the call. This file is not reached by `run-analysis.sh` (it analyses a template, not `tools/`), so the row is here because the table claims to hold every suppression in the tree. |
@@ -167,6 +167,7 @@ Stated plainly, because a checklist that overclaims is worse than none:
 | A4 | When `kOfxImageEffectPropCudaEnabled` is 0 or absent, do you treat `kOfxImagePropData` as CPU memory? | `ofxGPURender.h` lines 559-575: the host "MAY set this property" (Type - `int X 1`) only when both sides advertise CUDA; value 0 means "a CPU memory pointer". `ofxImageEffect.h` lines 1299-1305 list every shape `kOfxImagePropData` can take. | Follow the branch: what does render do when the flag reads 0? If the answer is "crash" or "silently assume CUDA", fix it. |
 | A5 | Does `describe()` advertise only what `render()` actually honours, for each bit depth and each GPU API? | `ofxGPURender.h` lines 547-553: the capability property is "Default - `"false"` for a plug-in", i.e. opt-in, and the descriptor is what the host reads. | Cross-check `addSupportedBitDepth` and every `...RenderSupported` line against the branches in `render()`. The template's own suite covers the CPU half of this; the GPU half is by inspection. |
 | A6 | Can `render()` return `kOfxStatReplyDefault`? | `ofxImageEffect.h` lines 403-404: "The render action *must* be trapped by the plug-in, it cannot return `kOfxStatReplyDefault`. The pixels needs be pushed I'm afraid." | `grep -n "kOfxStatReplyDefault" src/` — any hit in a render path is a bug. |
+| A7 | Does a render that can hold a frame for a second or more open one progress bar, update it on real work, close it on every exit, and stop on Cancel and `abort()` without an error dialog or a cached failure? | `ofxProgress.h`: `progressStart` has one active display per instance, `progressUpdate` returns `kOfxStatReplyNo` for Cancel, and `progressEnd` forbids a later update; `ofxImageEffect.h`: `abort()` returns 1 to stop. The full contract is [`progress-and-abort.md`](progress-and-abort.md). | Read the render path for `progressStart`/`progressEnd` and an RAII guard, `progressUpdate` per work unit ending at 1.0, `abort()` at the same boundaries, and a clean `kOfxStatFailed` with no message or cache. Run `contract_test --progress LABEL` against the fake host. |
 
 ### B. Images and addressing
 
@@ -244,7 +245,7 @@ Copy this into the pull request. "N/A" needs the reason next to it.
 [ ] contract_test --concurrency-param <name>     pass / fail / declared Unsafe
 [ ] RUN_VALGRIND=1 ./test/run-tests.sh            pass / fail
 [ ] ./test/run-analysis.sh                        pass / fail
-[ ] A1-A6 render path                             answered in this PR
+[ ] A1-A7 render path                             answered in this PR
 [ ] B1-B6 image addressing                        answered in this PR
 [ ] C1-C4 capability negotiation                  answered in this PR
 [ ] D1-D5 hosts and packaging                     answered in this PR
@@ -327,6 +328,10 @@ Copy this into the pull request. "N/A" needs the reason next to it.
       used, or nothing when the host supplied one); a device sync is a SHOULD NOT
       with no case in this template.
 - [ ] Every error path logs and throws.
+- [ ] A slow render (one that can hold a frame for a second or more) opens one
+      progress bar, updates it on real work ending at 1.0, closes it on every
+      exit, stops on Cancel and `abort()` with no message or cached failure, and
+      has a fake-host check ([`progress-and-abort.md`](progress-and-abort.md)).
 - [ ] `./test/run-tests.sh` passes: predicate, kernel equivalence, CPU loop,
       concurrency, PTX counts, bundle hygiene.
 - [ ] Windows: `test\run-tests.bat` — the artifact check, `test/gpu-kernel-test.cu`

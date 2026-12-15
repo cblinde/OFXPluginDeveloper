@@ -17,6 +17,8 @@
 #ifndef AIOFX_AI_CORE_H
 #define AIOFX_AI_CORE_H
 
+#include <exception>
+#include <functional>
 #include <vector>
 
 #include "ModelRunner.h"
@@ -109,6 +111,19 @@ struct TiledOptions {
 
 // -------------------------------------------------------------------- inference
 
+/// Thrown when a host abort or a Cancel from progressUpdate stops the work.
+/// Separate from std::invalid_argument so the OFX wrapper can tell a user stop
+/// from a model failure and return kOfxStatFailed without an error message
+/// (references/progress-and-abort.md §4).
+struct RenderCancelled : std::exception {
+    const char* what() const noexcept override { return "render cancelled"; }
+};
+
+/// Polled at a work boundary: true means stop (host abort or Cancel).
+using AbortPoll = std::function<bool()>;
+/// Called once per completed work unit with the fraction done, 0.0 to 1.0.
+using ProgressUpdate = std::function<void(double)>;
+
 /// One model evaluation over the whole frame. Fastest for small images and for
 /// models whose memory use is bounded; the caller must know the image fits.
 ///
@@ -116,10 +131,13 @@ struct TiledOptions {
 /// LaMa shape): the second plane is `1 - alpha`, so an opaque frame is "nothing
 /// to replace" and a transparent one is "all of it", which is the convention a
 /// mask model is trained on. With a one-input model the flag is a no-op and the
-/// runner is called with one plane.
+/// runner is called with one plane. `shouldAbort` is polled before the model
+/// call and `progress` is called after it, ending at 1.0; both are optional so
+/// the pure pipeline tests stay host-free.
 void RunWhole(ModelRunner& runner, const float* rgba, int channels, int width, int height,
               long long rowBytes, float* planarOut, bool unpremultiply = false,
-              bool maskFromAlpha = false);
+              bool maskFromAlpha = false, const AbortPoll& shouldAbort = AbortPoll(),
+              const ProgressUpdate& progress = ProgressUpdate());
 
 /// Model evaluation over tiles of `opts.tileSize` with `opts.halo` context,
 /// stitched back together: each tile writes its disjoint core, so nothing is
@@ -129,7 +147,9 @@ void RunWhole(ModelRunner& runner, const float* rgba, int channels, int width, i
 /// on top of the caller's output.
 void RunTiled(ModelRunner& runner, const float* rgba, int channels, int width, int height,
               long long rowBytes, const TiledOptions& opts, float* planarOut,
-              bool unpremultiply = false, bool maskFromAlpha = false);
+              bool unpremultiply = false, bool maskFromAlpha = false,
+              const AbortPoll& shouldAbort = AbortPoll(),
+              const ProgressUpdate& progress = ProgressUpdate());
 
 } // namespace aiofx
 

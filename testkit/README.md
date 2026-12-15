@@ -53,7 +53,7 @@ writes (`../references/testing-layers.md` §5). `--spatial-aware` is the other
 side of the same declaration: the plug-in is a neighbourhood effect, so
 `kOfxImageEffectPropNoSpatialAwareness` is expected unset (or `"false"`) and the
 thumbnail-render comparison is skipped by name, because that hint asks a spatial
-effect to leave its neighbourhood out (`../references/roi-tiling-and-render-hints.md` §2). `--temporal-neighbours` is the picture half of the temporal checks: it turns the source clip into a sequence (`FakeHost::setSourceTimeScale`, frame *t* is the base frame times *(1 + t)*, one image per time) and requires each render to be the mean of frames *t-1* and *t*, so an effect that reads another frame is graded on the picture and not only on the parameter it read (`../references/temporal-effects.md` §9).
+effect to leave its neighbourhood out (`../references/roi-tiling-and-render-hints.md` §2). `--temporal-neighbours` is the picture half of the temporal checks: it turns the source clip into a sequence (`FakeHost::setSourceTimeScale`, frame *t* is the base frame times *(1 + t)*, one image per time) and requires each render to be the mean of frames *t-1* and *t*, so an effect that reads another frame is graded on the picture and not only on the parameter it read (`../references/temporal-effects.md` §9). `--progress LABEL` runs the slow-render contract (`../references/progress-and-abort.md` §7): the fake host serves `OfxProgressSuiteV1` only, records the bar, and the run checks one start/end with the exact label, updates inside 0..1 ending at 1.0, a host abort after two polls, a Cancel from `progressUpdate`, a full retry after each stop, no message or parameter write, an untouched destination after each stop, and a render that still succeeds when `progressStart` fails.
 
 ## 2. Two-tier host verification
 
@@ -399,6 +399,11 @@ Written down because each one is a way for a green run to mean less than it look
   so the same-instance branch is a code path with no in-repo evidence behind it.
   The worker threads also start together, which is a harder *simultaneity* test
   than a host's scheduler and a weaker *duration* test than a long-lived pool.
+- **`--progress` proves the suite contract, not a host's UI.** The fake host has
+  no window and no Cancel button; it records the calls and returns the statuses
+  a host would. The V2 path is not exercised because the fake host serves V1
+  only, and `FullySafe` progress serialization is not exercised because no
+  template declares it.
 
 On Windows, `testkit/build-contract-test.bat <out.exe> <openfx-include-dir>`
 compiles the same two files with MSVC, and the same flags apply. Every template's

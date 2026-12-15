@@ -23,12 +23,12 @@ arguments, and the `ONNXRUNTIME_ROOT`, `CPU_ONLY` and `.venv/` rules:
 |---|---|---|
 | New plug-in | `python3 tools/probe-env.py` -> `SKILL.md` §1 and §3 -> `references/cmake-and-linking.md` -> copy `templates/minimal-cuda-ofx/` (CPU only: `templates/minimal-ofx/`; no source clip: `templates/minimal-generator-ofx/` and `references/generators.md`; OpenCL, host queue or its own device: `templates/minimal-opencl-ofx/` and `references/opencl-backend.md`; Vulkan it owns: `templates/minimal-vulkan-ofx/` and `references/vulkan-compute.md`) | host quirks until a host misbehaves |
 | Debug a symptom | `references/debugging-and-symptoms.md` -> `references/pattern-index.md` -> `references/cuda-streams-and-memory.md` or `references/pixel-formats-and-pitch.md` | the design docs, until the symptom names a file |
+| A slow render, progress bar, Cancel or host abort | `references/progress-and-abort.md` -> `references/ofx-lifecycle-and-threads.md` | the model and packaging docs |
 | AI-model decision | `references/ai-architectures-and-runtimes.md` -> `references/onnx-and-tensorrt.md` -> `templates/onnx-inference-ofx/` | CUDA kernel detail |
 | Check a `[B]` claim | `references/verification-status.md` -> its `evidence/` link | the design docs, until the evidence contradicts them |
 | Host behaviour differs | `references/host-resolve.md` -> `references/host-nuke-scratch-natron.md`, grades A/B/C | anything claiming a host was tested |
 | Test in Resolve | `references/resolve-automation.md` §14, §15 -> `tests/resolve/README.md` | the host quirks until a run fails |
 | Plan an improvement, or the agent platform | `references/improvement-backlog.md` -> the document that owns the subject; for the platform, `references/competitive-analysis.md` and `references/ai-plugin-factory.md` | nothing: a row is a candidate, not a claim |
-
 ## Hard rules
 
 1. **Never claim a host render is verified beyond what ran.** Resolve Studio 21.2

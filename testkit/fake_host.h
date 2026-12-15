@@ -465,6 +465,34 @@ public:
   std::vector<std::string> messages() const;
   std::string messageText() const;
 
+  // ---- progress suite and host abort -------------------------------------
+  // The host serves OfxProgressSuiteV1 only; a fetch of V2 returns nullptr, so
+  // the Support library's V2-then-V1 fallback is the path under test. It
+  // records one bar per render, the label, every update value and whether a
+  // call violated the suite contract (start while active, update or end while
+  // no bar is open). See references/progress-and-abort.md §7.
+  // resetProgress clears the counters and recorded calls; it leaves the
+  // setAbortAfter, setProgressCancel and failNextProgressStart configuration
+  // alone, so a caller can arm a stop and then reset the record.
+  void resetProgress();
+  void resetAbortPolls();
+  // First `polls` abort() calls answer 0; every call after that answers 1.
+  // 0 (the default) never aborts.
+  void setAbortAfter(int polls);
+  // progressUpdate answers kOfxStatReplyNo while set, which is a user Cancel.
+  void setProgressCancel(bool on);
+  // The next progressStart answers kOfxStatFailed once, for the negative check
+  // that a plug-in still renders and calls no update or end after a failed start.
+  void failNextProgressStart();
+  int progressStartCalls() const;
+  int progressStarts() const;
+  int progressEnds() const;
+  bool progressActive() const;
+  bool progressProtocolViolation() const;
+  std::string progressLabel() const;
+  std::vector<double> progressUpdates() const;
+  int abortPolls() const;
+
 private:
   Impl* impl_;
   OfxPlugin* plugin_ = nullptr;

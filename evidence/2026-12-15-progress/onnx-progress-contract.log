@@ -1,0 +1,197 @@
+# ONNX template progress, host abort and Cancel contract
+# Run: 2026-12-15, Windows, ONNX Runtime 1.32.0 CPU
+# Command: templates/onnx-inference-ofx/test/test.bat Release nobuild
+# Fake host serves OfxProgressSuiteV1 only; a V2 fetch returns null.
+
+  progress, host abort and Cancel (OfxProgressSuiteV1 only):
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.onnxinference
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'tileSize' declared
+ok 22 - param 'tileSize' type
+ok 23 - param 'halo' declared
+ok 24 - param 'halo' type
+ok 25 - clip 'Source' declared
+ok 26 - clip 'Output' declared
+ok 27 - kOfxActionCreateInstance
+ok 28 - host publishes the properties a probing plug-in reads
+ok 29 - set param 'halo'
+ok 30 - set param 'tileSize'
+[stage] render
+ok 31 - kOfxImageEffectActionRender
+[stage] progress
+ok 32 - progress: one bar opens and closes
+ok 33 - progress: label matches the expected text
+ok 34 - progress: updates rise inside 0..1 and end at 1.0
+ok 35 - progress: no suite call violates the contract
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 36 - descriptor declares CPURenderSupported
+ok 37 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 38 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 39 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] progress abort
+ok 40 - progress: host abort stops the render with kOfxStatFailed
+ok 41 - progress: host abort is polled at the work boundaries
+ok 42 - progress: an aborted render closes its bar once
+ok 43 - progress: an aborted render stops before the last work unit
+ok 44 - progress: a host abort sends no new message
+ok 45 - progress: a blocking render writes no parameter
+ok 46 - progress: an aborted render leaves the destination untouched
+ok 47 - progress: no suite call violates the contract after an abort
+[stage] progress retry
+ok 48 - progress: the retry after an abort succeeds
+ok 49 - progress: one bar opens and closes
+ok 50 - progress: label matches the expected text
+ok 51 - progress: updates rise inside 0..1 and end at 1.0
+ok 52 - progress: no suite call violates the contract
+ok 53 - progress: the retry produces the whole frame again
+[stage] progress cancel
+ok 54 - progress: Cancel stops the render with kOfxStatFailed
+ok 55 - progress: Cancel stops after the update that reported it
+ok 56 - progress: a cancelled render closes its bar once
+ok 57 - progress: a Cancel sends no new message
+ok 58 - progress: a cancelled render writes no parameter
+ok 59 - progress: a cancelled render leaves the destination untouched
+[stage] progress retry after cancel
+ok 60 - progress: the retry after Cancel succeeds
+ok 61 - progress: one bar opens and closes
+ok 62 - progress: label matches the expected text
+ok 63 - progress: updates rise inside 0..1 and end at 1.0
+ok 64 - progress: no suite call violates the contract
+ok 65 - progress: the retry after Cancel produces the whole frame again
+[stage] progress start failure
+ok 66 - progress: a failed progressStart still renders
+ok 67 - progress: a failed progressStart opens no bar and calls no update or end
+ok 68 - kOfxActionDestroyInstance
+[stage] unload
+ok 69 - kOfxActionUnload
+ok 70 - unload cycle completed
+ok 71 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\onnx-inference-ofx\build\bundle\OnnxInference.ofx.bundle\Contents\Win64\OnnxInference.ofx)
+ok 72 - OfxGetNumberOfPlugins is exported
+ok 73 - OfxGetPlugin is exported
+ok 74 - OfxGetNumberOfPlugins() >= 1
+ok 75 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 76 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.onnxinference
+ok 77 - OfxGetPlugin(0) returns a plug-in
+ok 78 - pluginApi
+ok 79 - apiVersion
+ok 80 - pluginIdentifier is non-empty
+ok 81 - pluginIdentifier
+ok 82 - pluginIdentifier stable across loads
+ok 83 - pluginVersion
+ok 84 - setHost is non-null
+ok 85 - mainEntry is non-null
+ok 86 - kOfxActionLoad
+ok 87 - kOfxActionDescribe
+ok 88 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 89 - descriptor lists the requested context
+ok 90 - descriptor sets a legal render thread safety
+ok 91 - param 'tileSize' declared
+ok 92 - param 'tileSize' type
+ok 93 - param 'halo' declared
+ok 94 - param 'halo' type
+ok 95 - clip 'Source' declared
+ok 96 - clip 'Output' declared
+ok 97 - kOfxActionCreateInstance
+ok 98 - host publishes the properties a probing plug-in reads
+ok 99 - set param 'halo'
+ok 100 - set param 'tileSize'
+[stage] render
+ok 101 - kOfxImageEffectActionRender
+[stage] progress
+ok 102 - progress: one bar opens and closes
+ok 103 - progress: label matches the expected text
+ok 104 - progress: updates rise inside 0..1 and end at 1.0
+ok 105 - progress: no suite call violates the contract
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 106 - descriptor declares CPURenderSupported
+ok 107 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 108 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 109 - thumbnail render produces the same frame as a full render
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] progress abort
+ok 110 - progress: host abort stops the render with kOfxStatFailed
+ok 111 - progress: host abort is polled at the work boundaries
+ok 112 - progress: an aborted render closes its bar once
+ok 113 - progress: an aborted render stops before the last work unit
+ok 114 - progress: a host abort sends no new message
+ok 115 - progress: a blocking render writes no parameter
+ok 116 - progress: an aborted render leaves the destination untouched
+ok 117 - progress: no suite call violates the contract after an abort
+[stage] progress retry
+ok 118 - progress: the retry after an abort succeeds
+ok 119 - progress: one bar opens and closes
+ok 120 - progress: label matches the expected text
+ok 121 - progress: updates rise inside 0..1 and end at 1.0
+ok 122 - progress: no suite call violates the contract
+ok 123 - progress: the retry produces the whole frame again
+[stage] progress cancel
+ok 124 - progress: Cancel stops the render with kOfxStatFailed
+ok 125 - progress: Cancel stops after the update that reported it
+ok 126 - progress: a cancelled render closes its bar once
+ok 127 - progress: a Cancel sends no new message
+ok 128 - progress: a cancelled render writes no parameter
+ok 129 - progress: a cancelled render leaves the destination untouched
+[stage] progress retry after cancel
+ok 130 - progress: the retry after Cancel succeeds
+ok 131 - progress: one bar opens and closes
+ok 132 - progress: label matches the expected text
+ok 133 - progress: updates rise inside 0..1 and end at 1.0
+ok 134 - progress: no suite call violates the contract
+ok 135 - progress: the retry after Cancel produces the whole frame again
+[stage] progress start failure
+ok 136 - progress: a failed progressStart still renders
+ok 137 - progress: a failed progressStart opens no bar and calls no update or end
+ok 138 - kOfxActionDestroyInstance
+[stage] unload
+ok 139 - kOfxActionUnload
+ok 140 - unload cycle completed
+contract_test: 140 checks, 4 skipped, 0 failed
+
+
+== [7/7] fixtures and artifact ==
+  models\test_conv.onnx
+  models\test_input.bin
+  models\test_golden.bin
+  models\test_shape.txt
+  layout: OnnxInference.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  notices: 1 ONNX Runtime text(s), 0 NVIDIA
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents (allowed: KERNEL32.dll MSVCP140*.dll VCRUNTIME140*.dll api-ms-win-*.dll ucrtbase.dll onnxruntime*.dll cudart64_*.dll nvinfer*.dll cublas*.dll cudnn*.dll cufft*.dll):
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-filesystem-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    api-ms-win-crt-convert-l1-1-0.dll
+
+all checks passed

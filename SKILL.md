@@ -127,6 +127,7 @@ relative to this file.
 | Toolchain failures: OpenCL and Vulkan without an SDK, nvcc, cudart, Windows and Linux specifics, MSVC traps | `references/toolchain-failures.md` | the target and link rules |
 | How fast each runtime is on the same frame, and what the whole suite costs | `references/runtime-comparison.md` | host quirks, colour |
 | Plugin/instance/render lifecycle, what may block, thread safety | `references/ofx-lifecycle-and-threads.md` | colour, packaging |
+| A slow render: progress bar, Cancel, host abort, a frame that looks frozen | `references/progress-and-abort.md` | lifecycle detail unless the question is who owns the thread |
 | The stream contract, `cudaDeviceSynchronize`, zero-copy, who owns a GPU object | `references/cuda-streams-and-memory.md` | pitch arithmetic |
 | An OpenCL context the plug-in owns: platform/device choice, the gate table, which buffer demotes to the CPU, the program cache | `references/opencl-backend.md` | kernel syntax; the host's queue contract is in `host-detection-and-acceptance.md` |
 | What to build next, what is known and not done with its owner, and how an outside project or an agent platform changes the plan | `references/improvement-backlog.md` -> `references/competitive-analysis.md` -> `references/ai-plugin-factory.md` | rows that need hardware or a commercial seat |

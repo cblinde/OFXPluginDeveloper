@@ -332,6 +332,12 @@ The review ran a mechanical check of the repo against the official sources.
   source, not something measured against Resolve here. It is safe to depend on
   the *general* rule (pitch is `rowBytes`, not `width × 16`) and unwise to depend
   on the specific number.
+- **Slow-render progress, Cancel and abort are fake-host only.** The V1
+  lifecycle and both stop paths are verified through
+  `testkit/contract_main.cpp --progress`; the V2 call path (the fake host serves
+  V1 only), `FullySafe` serialization (no template declares it), the
+  background-worker design and a real host's UI or Cancel timing remain
+  unverified, with the reasons in [`progress-and-abort.md`](progress-and-abort.md) §8.
 - `cudaPointerGetAttributes` cost per launch is unmeasured here. It is cheap on
   UVA systems; if a profile ever shows it, cache the device per allocation.
 

@@ -40,6 +40,7 @@
 - [Pattern index: task and property routes](references/pattern-index.md)
 - [The performance model](references/performance-model.md)
 - [Pixel formats, pitch and image properties](references/pixel-formats-and-pitch.md)
+- [Progress, Cancel and host abort for slow renders](references/progress-and-abort.md)
 - [Reference projects and the reading plan](references/reference-projects.md)
 - [Driving Resolve as a test host: what the API can do, and the first milestone](references/resolve-automation.md)
 - [The Resolve prototypes, and none of them has been run](references/resolve-prototypes.md)
