@@ -142,7 +142,10 @@ jobs:
         run: |
           set -uo pipefail
           [[ -f run-tests.log ]] || exit 0
-          msg="$(tail -n 120 run-tests.log | sed -e 's/%/%25/g' -e 's/\r$//' | awk '{printf "%s%%0A", $0}')"
+          # Keep the end of the log, not its start: annotations are capped at
+          # 4096 characters and the negative controls at the front of the tail
+          # would otherwise fill the message before the failing stage appears.
+          msg="$(tail -n 100 run-tests.log | tail -c 3500 | sed -e 's/%/%25/g' -e 's/\r$//' | awk '{printf "%s%%0A", $0}')"
           echo "::error title=run-tests.sh failed::${msg}"
 
       # not built here: templates/minimal-generator-ofx - windows.yml builds it
