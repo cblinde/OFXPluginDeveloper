@@ -189,11 +189,12 @@ def depth_probe(templates_dir, templates):
     with tempfile.TemporaryDirectory() as root:
         shutil.copytree(os.path.join(ROOT, "cmake"), os.path.join(root, "cmake"))
         shutil.copytree(os.path.join(ROOT, "testkit"), os.path.join(root, "x", "testkit"),
-                        ignore=shutil.ignore_patterns("build", "__pycache__", "official-host"))
+                        ignore=shutil.ignore_patterns("build", "build-*", "cmake-build-*",
+                                                      "__pycache__", "official-host"))
         for template in templates:
             shutil.copytree(os.path.join(templates_dir, template),
                             os.path.join(root, "x", "y", template),
-                            ignore=shutil.ignore_patterns("build"))
+                            ignore=shutil.ignore_patterns("build", "build-*", "cmake-build-*"))
         environment = dict(os.environ)
         source = environment.get("OFX_SOURCE_DIR") or os.path.join(ROOT, ".ofx-ref")
         if os.path.isdir(source):

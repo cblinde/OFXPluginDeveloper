@@ -150,8 +150,20 @@ import sys
 # ---------------------------------------------------------------------------
 
 # `.validation` is the scratch tree the fault-injection passes write; scanning it
-# made this tool walk 13 GB of copies and take 78 s instead of a few.
-SKIP_DIRS = {".git", ".ofx-ref", "build", "__pycache__", "node_modules", ".validation"}
+# made this tool walk 13 GB of copies and take 78 s instead of a few. Build
+# output ignored by .gitignore (build-*/, cmake-build-*/, out/, _deps/ and the
+# tool caches) is skipped too: a FetchContent OpenFX checkout in
+# build-cpu-only/_deps/openfx-src carries its own Markdown whose anchors are not
+# this repository's documents (Linux suites, 2026-12-15).
+SKIP_DIRS = {".git", ".ofx-ref", ".validation", ".venv", ".venv-iree", ".ort",
+             ".natron", ".cuda-toolkit", "build", "out", "__pycache__",
+             "node_modules", "_deps"}
+
+
+def is_build_dir(name):
+    """True for a generated or ignored directory that the checks must not walk."""
+    return (name in SKIP_DIRS or name.startswith("build-")
+            or name.startswith("cmake-build-"))
 
 # `path/file.cpp:123` inside backticks: an anchor into a real file.
 ANCHOR_RE = re.compile(
@@ -248,7 +260,8 @@ def read(path):
 def markdown_files(root):
     found = []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("."))
+        dirnames[:] = sorted(d for d in dirnames
+                             if not is_build_dir(d) and not d.startswith("."))
         for name in sorted(filenames):
             if name.endswith(".md"):
                 # Forward slashes on every platform: the paths are used as
@@ -1690,6 +1703,7 @@ def check_heading_manifest(root, files, texts, report):
 CODE_SUFFIXES = (".cpp", ".h", ".c", ".hpp", ".bat", ".sh", ".py", ".cmake")
 CODE_SKIP_DIRS = {".git", ".validation", ".ofx-ref", "build", "build-sanitize",
                   "__pycache__", "cmake-build-debug"}
+CODE_SKIP_PREFIXES = ("build-", "cmake-build-")
 # `references/onnx-and-tensorrt.md` section 4 / `foo.md` §4 / bar.md §4.5.
 # One optional line break between the name and the marker, and the break has to
 # carry a comment marker: a wrapped reference is the normal case ("... see
@@ -1712,7 +1726,8 @@ SECTION_REF = re.compile(
 def code_files(root):
     found = []
     for base, dirs, files in os.walk(root):
-        dirs[:] = [d for d in dirs if d not in CODE_SKIP_DIRS]
+        dirs[:] = [d for d in dirs if d not in CODE_SKIP_DIRS
+                   and not d.startswith(CODE_SKIP_PREFIXES) and not is_build_dir(d)]
         for name in files:
             if name.endswith(CODE_SUFFIXES) or name == "CMakeLists.txt":
                 found.append(os.path.relpath(os.path.join(base, name), root).replace(os.sep, "/"))
@@ -1974,8 +1989,7 @@ def tree_counts(root):
     for directory, _, filenames in os.walk(root):
         relative = os.path.relpath(directory, root).replace(os.sep, "/")
         parts = [] if relative == "." else relative.split("/")
-        if any(part in SKIP_DIRS or part in (".validation", ".venv")
-               for part in parts):
+        if any(is_build_dir(part) for part in parts):
             continue
         scripts += len([name for name in filenames if name.endswith(".sh")])
     controls, variants = 0, 0
@@ -2464,8 +2478,7 @@ def check_evidence_citations(root, files, texts, report):
     for directory, names, filenames in os.walk(root):
         relative_dir = os.path.relpath(directory, root).replace(os.sep, "/")
         parts = [] if relative_dir == "." else relative_dir.split("/")
-        if any(part in SKIP_DIRS or part in ("evidence", ".validation", ".venv")
-               for part in parts):
+        if any(is_build_dir(part) or part == "evidence" for part in parts):
             continue
         for name in filenames:
             if not name.lower().endswith(CITING_SUFFIXES) or name == LLMS_TXT:
