@@ -79,6 +79,12 @@ STEPS = (
     Step("render", True, "not-run", "needs a Resolve host; --plan stops here"),
     Step("check", True, "ready", "decoder present; would run after the render"),
     Step("path", False, "", ""),
+    # The record the render says it did (references/performance-model.md §7): read back from
+    # $MCOFX_RENDER_LOG the way the contract harness reads it. After `path`
+    # because it cross-checks the path that step read; hidden from --plan
+    # because it needs a finished render, and a step of its own so a run that
+    # asks for the record cannot pass without it.
+    Step("render-log", False, "", ""),
     Step("error", False, "", ""),
     Step("quit", True, "not-run", "needs a Resolve host; --plan stops here"),
 )
@@ -316,6 +322,95 @@ def unreported():
     return missing
 
 
+RECORD_FIELDS = ("passes", "srcCopied", "dstCopied", "uploaded", "tiles",
+                 "overlap", "allocs")
+
+
+def read_render_record(path):
+    """The last record the plug-in wrote, as a dict; None when there is none.
+
+    The format is the one `recordDiagnostics` writes in the CUDA template and
+    `readLastRenderRecord` reads in the contract harness:
+    `CUDA 1920x1080 passes=1 srcCopied=33177600 dstCopied=0 uploaded=0
+    tiles=1 overlap=0 allocs=3`. A missing file (or a file with no non-blank
+    line) is a plug-in that declared no record; a line that is there and does
+    not parse raises, because the two are different answers and only the first
+    is a skip.
+    """
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError:
+        return None
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if not lines:
+        return None
+    fields = lines[-1].split()
+    match = re.fullmatch(r"(\d+)x(\d+)", fields[1]) if len(fields) > 1 else None
+    if len(fields) < 2 or match is None:
+        raise ValueError(f"$MCOFX_RENDER_LOG's last line is not a record: "
+                         f"{lines[-1]!r}")
+    counters = {}
+    for field in fields[2:]:
+        key, _, value = field.partition("=")
+        try:
+            counters[key] = int(value)
+        except ValueError:
+            raise ValueError(f"$MCOFX_RENDER_LOG has no number for {key!r}: "
+                             f"{lines[-1]!r}") from None
+    return {"label": fields[0], "width": int(match.group(1)),
+            "height": int(match.group(2)), "counters": counters,
+            "line": lines[-1]}
+
+
+def inspect_render_record(record, image, declared):
+    """Why a render record does not describe the frame the host asked for.
+
+    The same conditions the contract harness asserts (`inspectRenderRecord` in
+    testkit/contract_main.cpp), restated for a host render: the path is the one
+    the plug-in also declared, the window is the frame the harness asked for,
+    one tile has no overlap, the plug-in stages no copy and no upload, a CUDA
+    render enqueues one pass and a CPU render none, and only the analysis pass
+    allocates.
+    """
+    problems = []
+    label = record["label"]
+    counters = record["counters"]
+    if label not in ("CPU", "CUDA"):
+        return [f"the record names a path this harness does not know: {record['line']}"]
+    if declared:
+        expected = declared[-1].split()[0]
+        if expected != label:
+            problems.append(f"the two records disagree: {expected} in $MCOFX_PATH_LOG, "
+                             f"{label} in $MCOFX_RENDER_LOG")
+    missing = [key for key in RECORD_FIELDS if key not in counters]
+    if missing:
+        return problems + [f"the record has no {', '.join(missing)}: {record['line']}"]
+    if (record["width"], record["height"]) != (image.width, image.height):
+        problems.append(f"the record covers {record['width']}x{record['height']}, "
+                        f"the render is {image.width}x{image.height}")
+    if counters["tiles"] != 1 or counters["overlap"] != 0:
+        problems.append(f"one unresampled window has one tile and no overlap, the "
+                        f"record says {counters['tiles']} and {counters['overlap']}: "
+                        f"{record['line']}")
+    if counters["dstCopied"] != 0 or counters["uploaded"] != 0:
+        problems.append(f"the plug-in writes the destination in place and uploads "
+                        f"nothing, the record says {counters['dstCopied']} and "
+                        f"{counters['uploaded']} bytes: {record['line']}")
+    if counters["passes"] != (1 if label == "CUDA" else 0):
+        problems.append(f"a {label} render enqueues "
+                        f"{1 if label == 'CUDA' else 0} pass(es), the record says "
+                        f"{counters['passes']}: {record['line']}")
+    if label == "CPU" and counters["allocs"] != 0:
+        problems.append(f"the CPU path allocates nothing, the record says "
+                        f"{counters['allocs']}: {record['line']}")
+    if label == "CUDA" and ((counters["allocs"] > 0)
+                            != (counters["srcCopied"] > 0)):
+        problems.append(f"the CUDA path allocates only for the analysis copy, the "
+                        f"record says {counters['allocs']} allocation(s) and "
+                        f"{counters['srcCopied']} copied byte(s): {record['line']}")
+    return problems
+
+
 def host_log_path():
     """Resolve's own log, where it states which compute API it picked."""
     appdata = os.environ.get("APPDATA")
@@ -399,7 +494,7 @@ def run(args, report):
         # environment to the plug-in, and nothing else can. Cleared first, so a
         # line from a previous run cannot answer this one.
         environment = None
-        if args.path_log or args.analysis_log:
+        if args.path_log or args.analysis_log or args.render_log:
             environment = dict(os.environ)
             if args.path_log:
                 declared_path = Path(args.path_log)
@@ -413,6 +508,12 @@ def run(args, report):
                 if analysis_path.exists():
                     analysis_path.unlink()
                 environment["MCOFX_ANALYSIS_LOG"] = str(analysis_path.resolve())
+            if args.render_log:
+                render_path = Path(args.render_log)
+                render_path.parent.mkdir(parents=True, exist_ok=True)
+                if render_path.exists():
+                    render_path.unlink()
+                environment["MCOFX_RENDER_LOG"] = str(render_path.resolve())
         log_mark = datetime.now() - timedelta(seconds=5)
         resolve, process = start_host(args, facts, environment, report)
 
@@ -526,6 +627,38 @@ def run(args, report):
             report["declared_paths"] = declared
             step(report, "path", "pass" if declared else "unknown",
                  "; ".join(declared) or "the plug-in declared no pixel path")
+        if args.render_log:
+            started = time.monotonic()
+            try:
+                record = read_render_record(args.render_log)
+            except ValueError as error:
+                step(report, "render-log", "fail", str(error),
+                     time.monotonic() - started)
+                report["result"] = "fail"
+                return 1
+            report["render_log"] = {"file": str(Path(args.render_log).resolve()),
+                                    "record": record}
+            if record is None:
+                # A missing file is the contract harness's skip: the other
+                # templates write no record, and asserting one that does not
+                # exist is a check that can never fail.
+                step(report, "render-log", "skip",
+                     "render diagnostics: the plug-in declared no record "
+                     "($MCOFX_RENDER_LOG)", time.monotonic() - started)
+            else:
+                problems = inspect_render_record(record, image,
+                                                 report.get("declared_paths", []))
+                if problems:
+                    step(report, "render-log", "fail", "; ".join(problems),
+                         time.monotonic() - started)
+                    report["result"] = "fail"
+                    return 1
+                step(report, "render-log", "pass",
+                     f"{record['label']} {record['width']}x{record['height']}, "
+                     f"passes {record['counters']['passes']}, "
+                     f"tiles {record['counters']['tiles']}, "
+                     f"allocs {record['counters']['allocs']}",
+                     time.monotonic() - started)
     except Exception as error:
         step(report, "error", "fail", f"{type(error).__name__}: {error}")
         report["result"] = "fail"
@@ -609,6 +742,10 @@ def main(argv=None):
     parser.add_argument("--analysis-log",
                         help="a file the plug-in writes its analysis statistics to, "
                              "through $MCOFX_ANALYSIS_LOG")
+    parser.add_argument("--render-log",
+                        help="a file the plug-in writes its per-render diagnostics "
+                             "to, through $MCOFX_RENDER_LOG; the record is asserted "
+                             "against the frame the render produced")
     parser.add_argument("--timeout", type=int, default=600, help="startup and render time-out, seconds")
     parser.add_argument("--kill-render-after", type=float, metavar="SECONDS",
                         help="kill the host once the job has been rendering this "
