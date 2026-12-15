@@ -942,9 +942,12 @@ void TestPreset(const std::string& dir)
     aiofx::PresetLoadReport report;
     Check(aiofx::ReadPreset(roundTripPath, controls, refresh, &report),
           "preset reader reads the round-trip file");
+    // cppcheck-suppress knownConditionTrueFalse
     Check(mode == "Mix", "the choice round-trips by option text");
+    // cppcheck-suppress knownConditionTrueFalse
     Check(prompt == "a prompt with trailing spaces  ",
           "the string value round-trips with its trailing spaces");
+    // cppcheck-suppress knownConditionTrueFalse
     Check(std::fabs(mix - 0.375) < 1e-15, "the double round-trips");
     Check(mixVisible && refreshCalled, "the load path refreshes hidden-control visibility");
     Check(report.applied == 3 && report.skippedIntegers == 0 && report.skippedChoices == 0 &&
@@ -998,6 +1001,8 @@ void TestPreset(const std::string& dir)
     aiofx::PresetLoadReport goldenReport;
     Check(aiofx::ReadPreset(goldenPath.string(), inferenceControls, {}, &goldenReport),
           "the golden preset loads");
+    // cppcheck-suppress knownConditionTrueFalse
+    // cppcheck-suppress knownArgument
     Check(tileSize == 128 && halo == 4 && deviceMode == 0 && precision == 0 &&
               goldenReport.applied == 4,
           "the golden preset restores every engine control");

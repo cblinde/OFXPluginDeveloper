@@ -4,13 +4,16 @@
 
 #include "Preset.h"
 
+#include <algorithm>
 #include <cerrno>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <limits>
 #include <sstream>
+#include <system_error>
 
 namespace aiofx {
 namespace {
@@ -35,18 +38,25 @@ std::string FormatDouble(double value)
 
 bool ParseInt(const std::string& text, int* value)
 {
-    if (text.empty()) {
+    if (text.empty() || text.find_first_of(" \t\r\n") != std::string::npos) {
         return false;
     }
-    // strtoll accepts leading whitespace and a sign; the value is not a name,
-    // so whitespace is refused rather than silently trimmed.
-    if (text.find_first_of(" \t\r\n") != std::string::npos) {
+    // from_chars takes no leading whitespace or plus sign; whitespace is
+    // refused above so the text is one token, and a plus sign is consumed
+    // here. It also avoids the C23 strtol entry points, which would raise the
+    // bundle's glibc floor to 2.38 on a build host with glibc 2.38 or newer
+    // (references/cmake-and-linking.md section 5).
+    const char* first = text.data();
+    const char* last = first + text.size();
+    if (*first == '+') {
+        ++first;
+    }
+    if (first == last) {
         return false;
     }
-    errno = 0;
-    char* end = nullptr;
-    const long long parsed = std::strtoll(text.c_str(), &end, 10);
-    if (errno == ERANGE || end != text.c_str() + text.size()) {
+    long long parsed = 0;
+    const std::from_chars_result result = std::from_chars(first, last, parsed, 10);
+    if (result.ec != std::errc() || result.ptr != last) {
         return false;
     }
     if (parsed < static_cast<long long>(std::numeric_limits<int>::min()) ||
@@ -160,13 +170,11 @@ bool ReadPreset(const std::string& path, const std::vector<PresetControl>& contr
         // round-trip exactly.
         const std::string value = rest.substr(secondEquals + 1);
 
-        const PresetControl* control = nullptr;
-        for (const PresetControl& candidate : controls) {
-            if (candidate.name == name) {
-                control = &candidate;
-                break;
-            }
-        }
+        const auto controlIt = std::find_if(controls.begin(), controls.end(),
+                                           [&](const PresetControl& candidate) {
+                                               return candidate.name == name;
+                                           });
+        const PresetControl* control = controlIt == controls.end() ? nullptr : &*controlIt;
         if (control == nullptr) {
             ++counts.skippedUnknown;
             continue;
@@ -198,14 +206,12 @@ bool ReadPreset(const std::string& path, const std::vector<PresetControl>& contr
                 break;
             }
             case PresetKind::Choice: {
-                bool found = false;
-                for (const std::string& option : control->options) {
-                    if (option == value) {
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
+                const bool optionFound = std::any_of(control->options.begin(),
+                                                     control->options.end(),
+                                                     [&](const std::string& option) {
+                                                         return option == value;
+                                                     });
+                if (!optionFound) {
                     ++counts.skippedChoices;
                     continue;
                 }
@@ -247,14 +253,24 @@ std::vector<PresetControl> MakeInferencePresetControls(const InferencePresetCall
         PresetKind::Int,
         {},
         [callbacks] { return std::to_string(callbacks.getTileSize()); },
-        [callbacks](const std::string& value) { callbacks.setTileSize(std::atoi(value.c_str())); },
+        [callbacks](const std::string& value) {
+            int parsed = 0;
+            if (ParseInt(value, &parsed)) {
+                callbacks.setTileSize(parsed);
+            }
+        },
     });
     controls.push_back(PresetControl{
         "halo",
         PresetKind::Int,
         {},
         [callbacks] { return std::to_string(callbacks.getHalo()); },
-        [callbacks](const std::string& value) { callbacks.setHalo(std::atoi(value.c_str())); },
+        [callbacks](const std::string& value) {
+            int parsed = 0;
+            if (ParseInt(value, &parsed)) {
+                callbacks.setHalo(parsed);
+            }
+        },
     });
     controls.push_back(PresetControl{
         "deviceMode",
@@ -267,11 +283,9 @@ std::vector<PresetControl> MakeInferencePresetControls(const InferencePresetCall
                        : deviceOptions[0];
         },
         [callbacks, deviceOptions](const std::string& value) {
-            for (size_t i = 0; i < deviceOptions.size(); ++i) {
-                if (deviceOptions[i] == value) {
-                    callbacks.setDeviceMode(static_cast<int>(i));
-                    return;
-                }
+            const auto found = std::find(deviceOptions.begin(), deviceOptions.end(), value);
+            if (found != deviceOptions.end()) {
+                callbacks.setDeviceMode(static_cast<int>(found - deviceOptions.begin()));
             }
         },
     });
@@ -286,11 +300,9 @@ std::vector<PresetControl> MakeInferencePresetControls(const InferencePresetCall
                        : precisionOptions[0];
         },
         [callbacks, precisionOptions](const std::string& value) {
-            for (size_t i = 0; i < precisionOptions.size(); ++i) {
-                if (precisionOptions[i] == value) {
-                    callbacks.setPrecision(static_cast<int>(i));
-                    return;
-                }
+            const auto found = std::find(precisionOptions.begin(), precisionOptions.end(), value);
+            if (found != precisionOptions.end()) {
+                callbacks.setPrecision(static_cast<int>(found - precisionOptions.begin()));
             }
         },
     });

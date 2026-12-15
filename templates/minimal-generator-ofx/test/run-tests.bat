@@ -31,8 +31,21 @@ if not defined OFX_FILE (
   exit /b 1
 )
 
-set "OFX_DIR=%OFX_SOURCE_DIR%"
-if not defined OFX_DIR set "OFX_DIR=%ROOT%\.ofx-ref"
+set "OFX_INC=%OFX_SOURCE_DIR%"
+if not defined OFX_INC if exist "%BUILD_DIR%\CMakeCache.txt" (
+  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /B /C:"OFX_SOURCE_DIR:PATH=" "%BUILD_DIR%\CMakeCache.txt"`) do set "OFX_INC=%%B"
+)
+rem build.sh keeps the headers in <repo>/.ofx-ref; the CMake fetch uses _deps.
+if not defined OFX_INC if exist "%ROOT%\.ofx-ref\include\ofxCore.h" (
+  set "OFX_INC=%ROOT%\.ofx-ref"
+)
+if not defined OFX_INC (
+  for /d %%D in ("%BUILD_DIR%\_deps\openfx-src") do set "OFX_INC=%%~fD"
+)
+if not exist "%OFX_INC%\include\ofxCore.h" if not exist "%OFX_INC%\ofxCore.h" (
+  echo error: no openfx include directory; set OFX_SOURCE_DIR
+  exit /b 2
+)
 set "HARNESS=%BUILD_DIR%\contract_test.exe"
 
 set "HALF="
@@ -45,7 +58,7 @@ echo [2/9] the binary16 conversion against the platform conversion
 "%HALF%" || exit /b 1
 
 echo [3/9] compiling the shared contract harness
-call "%ROOT%\testkit\build-contract-test.bat" "%HARNESS%" "%OFX_DIR%\include" || exit /b 1
+call "%ROOT%\testkit\build-contract-test.bat" "%HARNESS%" "%OFX_INC%" || exit /b 1
 
 set "GOLDEN=%TPL%\test\golden-gradient.bin"
 if not exist "%GOLDEN%" (

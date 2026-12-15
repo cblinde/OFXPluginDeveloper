@@ -343,10 +343,16 @@ ofx_layer_dir() {
   if [[ -n "${VULKAN_SDK:-}" ]]; then
     candidates+=("${VULKAN_SDK}/Bin" "${VULKAN_SDK}/bin" "${VULKAN_SDK}/lib")
   fi
-  while IFS= read -r directory; do
-    candidates+=("${directory}")
-  done < <(ls -d "${HOME}/VulkanSDK"/*/Bin /opt/vulkansdk/*/lib \
-             /c/VulkanSDK/*/Bin 2>/dev/null | sort -Vr)
+  local nullglob_setting
+  nullglob_setting="$(shopt -p nullglob || true)"
+  shopt -s nullglob
+  local sdk_dirs=("${HOME}/VulkanSDK"/*/Bin /opt/vulkansdk/*/lib /c/VulkanSDK/*/Bin)
+  eval "${nullglob_setting}"
+  if [[ ${#sdk_dirs[@]} -gt 0 ]]; then
+    while IFS= read -r directory; do
+      candidates+=("${directory}")
+    done < <(printf '%s\n' "${sdk_dirs[@]}" | sort -Vr)
+  fi
   for directory in "${candidates[@]}"; do
     if [[ -f "${directory}/VkLayer_khronos_validation.json" ]]; then
       echo "${directory}"
@@ -364,7 +370,8 @@ ofx_layer_dir() {
 # tools/check-docs.py, which adds up lines starting with the suite's name, does
 # not count the same 28 checks twice.
 if [[ "${VULKAN}" != "OFF" ]] && ofx_layer_dir >/dev/null; then
-  export VK_LAYER_PATH="$(ofx_layer_dir)"
+  layer_dir="$(ofx_layer_dir)"
+  export VK_LAYER_PATH="${layer_dir}"
   echo "  validation layer: ${VK_LAYER_PATH}/VkLayer_khronos_validation.json"
   validation_log="$(mktemp)"
   validation_status=0

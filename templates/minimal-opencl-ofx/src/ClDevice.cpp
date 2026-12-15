@@ -288,15 +288,15 @@ bool Device::open(std::string* why)
         return false;
     }
     err = CL_SUCCESS;
-    const cl_command_queue queue = api.CreateCommandQueue(context, device, 0, &err);
-    if (queue == nullptr || err != CL_SUCCESS) {
+    const cl_command_queue commandQueue = api.CreateCommandQueue(context, device, 0, &err);
+    if (commandQueue == nullptr || err != CL_SUCCESS) {
         api.ReleaseContext(context);
         *why = "clCreateCommandQueue failed (err " + std::to_string(err) + ")";
         return false;
     }
 
     impl_->context = context;
-    impl_->queue = queue;
+    impl_->queue = commandQueue;
     impl_->name = text(api, platform, device, CL_PLATFORM_NAME, true) + " / " +
                   text(api, platform, device, CL_DEVICE_NAME, false) + " (" +
                   text(api, platform, device, CL_DEVICE_VERSION, false) + ")";

@@ -58,7 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "${FACTORY_ANSWER_STORE}" ]]; then
-            echo "::error title=No held-out check store::FACTORY_ANSWER_STORE is not set. Set the repository variable to the store's path on this runner (C:\\ofx-answer-store\\v1 on ofx-win-rtx3060); grading the in-tree checks instead is not a score."
+            printf '%s\n' "::error title=No held-out check store::FACTORY_ANSWER_STORE is not set. Set the repository variable to the store's path on this runner (C:\\ofx-answer-store\\v1 on ofx-win-rtx3060); grading the in-tree checks instead is not a score."
             exit 1
           fi
           if [[ ! -d "${FACTORY_ANSWER_STORE}" ]]; then
