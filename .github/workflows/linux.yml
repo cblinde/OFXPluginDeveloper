@@ -132,22 +132,18 @@ jobs:
           ./run-tests.sh 2>&1 | tee run-tests.log
 
       - name: The failing lines, as annotations
-        # The job log needs a signed-in session; an annotation does not. A stage
-        # that fails now names its own lines in the checks view instead of
-        # leaving "Process completed with exit code 1" as the whole story.
+        # The job log needs a signed-in session; an annotation does not. The
+        # negative controls print dozens of expected FAIL lines, so grepping for
+        # FAIL would spend the annotation cap before the real failure. Fail-fast
+        # stops at the failing stage, so its output is at the end of the log:
+        # send that tail as one annotation.
         if: failure()
         shell: bash
         run: |
           set -uo pipefail
           [[ -f run-tests.log ]] || exit 0
-          found=0
-          while IFS= read -r line; do
-            echo "::error::${line//$'\r'/}"
-            found=1
-          done < <(grep -aE 'FAIL|error:|FAILED|NOT A PASS' run-tests.log | head -30)
-          if [[ "${found}" == "0" ]]; then
-            echo "::error::run-tests.sh failed without a FAIL line; the log has the rest"
-          fi
+          msg="$(tail -n 120 run-tests.log | sed -e 's/%/%25/g' -e 's/\r$//' | awk '{printf "%s%%0A", $0}')"
+          echo "::error title=run-tests.sh failed::${msg}"
 
       # not built here: templates/minimal-generator-ofx - windows.yml builds it
       # and runs its ladder; this job has no Linux step for it yet, and its

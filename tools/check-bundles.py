@@ -112,6 +112,13 @@ def probe_one(root, template, environment):
     """
     if template == "onnx-inference-ofx" and not environment.get("ONNXRUNTIME_ROOT"):
         return template, None, ("skip", "NOT RUN: ONNXRUNTIME_ROOT is unset")
+    if (template == "minimal-vulkan-ofx"
+            and environment.get("OFXPLUGIN_VULKAN", "ON") != "OFF"
+            and not (environment.get("VULKAN_SDK") or environment.get("VULKAN_INCLUDE_DIR"))):
+        # Same decision as run-tests.sh's plan_vulkan: without a Vulkan SDK the
+        # suite reports NOT RUN instead of demanding a bundle the machine cannot
+        # build. The Linux suites runner has no libvulkan-dev.
+        return template, None, ("skip", "NOT RUN: no VULKAN_SDK or VULKAN_INCLUDE_DIR")
     destination = os.path.join(root, "x", "y", template)
     # The copy can be gone by the time the build starts. It happened on
     # 2026-12-14, in the third of three gate runs: CreateProcess answered

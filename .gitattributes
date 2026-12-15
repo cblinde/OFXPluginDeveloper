@@ -3,6 +3,11 @@
 # text keeps LF everywhere and the number stays reproducible.
 templates/onnx-inference-ofx/licenses/LICENSE text eol=lf
 
+# ai_pipeline_test reads this golden preset in binary mode and compares the
+# writer's output byte for byte. On a Windows checkout with autocrlf enabled,
+# the CRLFs would turn a correct preset into a failing test.
+templates/onnx-inference-ofx/test/presets/*.preset text eol=lf
+
 # Batch files are checked out with CRLF, and build.bat is committed with it too.
 # Without this, git's whitespace check reads that CR as trailing whitespace and
 # every edit to a .bat file fails `git diff --check` for its line endings.

@@ -269,11 +269,25 @@ jobs:
 
       - name: ONNX template, CPU session
         # `call`, like every step that runs a batch file: without it the script
-        # takes over the step's own shell, so `|| exit /b 1` never runs and a
-        # later line added here would be skipped in silence. The step's exit
-        # code is the suite's either way - the trap is for the next edit.
+        # takes over the step's own shell, so the exit code would not be the
+        # suite's. The output is kept in onnx-test.log so a failure can be
+        # annotated below without needing the signed-in job log.
+        id: onnx-suite
         shell: cmd
-        run: call templates\onnx-inference-ofx\test\test.bat Release || exit /b 1
+        run: |
+          call templates\onnx-inference-ofx\test\test.bat Release > onnx-test.log 2>&1
+          set "rc=%ERRORLEVEL%"
+          type onnx-test.log
+          exit /b %rc%
+
+      - name: The ONNX failure, as an annotation
+        if: steps.onnx-suite.outcome == 'failure'
+        shell: bash
+        run: |
+          set -uo pipefail
+          [[ -f onnx-test.log ]] || exit 0
+          msg="$(tail -n 120 onnx-test.log | sed -e 's/%/%25/g' -e 's/\r$//' | awk '{printf "%s%%0A", $0}')"
+          echo "::error title=ONNX suite failed::${msg}"
 
       - name: The CUDA provider matches the host's CUDA major
         # The provider DLL names its CUDA major in its imports - cublas64_12.dll for

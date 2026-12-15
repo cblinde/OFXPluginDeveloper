@@ -134,7 +134,11 @@ struct Report {
     uint16_t firstDoc = 0, firstRef = 0, firstHw = 0;
 };
 
+#ifdef HALF_TEST_HAVE_F16C
+// Only the MSVC /arch:AVX build defines HALF_TEST_HAVE_F16C. Guarding the
+// counter too keeps GCC's -Wunused-variable quiet under -Werror.
 long long g_hardwareCompares = 0;
+#endif
 
 void compare(Report& r, float v, const char* where)
 {
