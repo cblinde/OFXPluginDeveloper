@@ -251,8 +251,10 @@ document names):
 - **An agent benchmark with a fixed task set.** It exists (§13). The scoring is
   the easy half; the hard half is a task set whose answer is not memorised by
   whoever writes the next prompt.
-- **A GPU CI runner.** Row 73, still open. Hardware, not research, but it is the
-  same decision: what a machine may spend.
+- **A GPU CI runner.** Row 73 is still open for nightly device rows. The runner
+  is registered and `.github/workflows/factory.yml` already runs the CPU-only
+  benchmark on its labels; the service install, a nightly device job and the
+  policy for what a GPU job may spend remain owner decisions.
 
 Rows 139-146 in [`improvement-backlog.md`](improvement-backlog.md) are what a
 2025-26 literature pass added to this list, each with the paper that argues for
