@@ -164,6 +164,7 @@ not a default; `tools/check-docs.py` refuses a matrix row that does not carry th
 | `Resolve Studio 21.2.1.7` | Minimal CUDA Gain | GPU | 2026-12-05 | [`report.json`](../evidence/2026-12-05-windows/resolve-21.2.1.7/matrix/cases/cuda-gpu/report.json) |
 | `Resolve Studio 21.2.1.7` | Minimal OpenCL Gain | OpenCL | 2026-12-05 | [`report.json`](../evidence/2026-12-05-windows/resolve-21.2.1.7-opencl/matrix/cases/opencl-own-device/report.json) |
 | `Resolve Studio 21.2.1.7` | Minimal CUDA Gain, upstream analysis | GPU | 2026-12-05 | [`report.json`](../evidence/2026-12-05-cuda-upstream/report.json) |
+| `Resolve Studio 21.2.2.9` | Reference Gain | CPU | 2026-12-20 | [`resolve-mcp-fusion-report.json`](../evidence/2026-12-20-windows/resolve-mcp-fusion-report.json) |
 
 - CUDA-enabled configure + build compiles `Kernel.cu` with real `nvcc` for
   `75;80;86;89;90;100;120`, links `libcudart.so.12`, and produces

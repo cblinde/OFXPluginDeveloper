@@ -200,6 +200,10 @@ message. Two host-facing facts:
   (`item.AddFusionComp()`) holds only `MediaIn`/`MediaOut` - `AddTool` refuses the
   plug-in under each identifier tried, and no frame was rendered from it (**[V]**,
   [`resolve-fusion-path.log`](../evidence/2026-11-26-windows/resolve-fusion-path.log)).
+  That attempt used three spellings rather than the `ofx.` RegID that
+  `fusion.GetToolList()` lists; the Fusion route itself works for the reference
+  plug-in on 21.2.2.9 (`resolve-automation.md` §17), and ONNX inference through
+  Fusion has not been retried.
   **A prepared project is not the way either, and now for a different reason.**
   Exporting before the host has saved the project writes an empty
   `<EffectFiltersBA/>`; an export taken after the host's own `Start saving

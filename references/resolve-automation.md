@@ -8,6 +8,9 @@ decode → check → quit on DaVinci Resolve Studio 21.2.0.5, exit 0
 grade it earned: **[V]** where that run answered it, **[B]** from external
 documentation, **[I]** where it was inferred and still is. Two questions in §12
 closed; the run did **not** prove the plug-in's pixel path, and §13 says why.
+**Update 2026-12-20:** §17 is the working Fusion-page recipe through the Resolve
+MCP - add the OFX node, wire it, set a parameter and export a frame - measured on
+Resolve Studio 21.2.2.9.
 
 The question this answers: can the plug-in be tested *inside the host* that
 matters, automatically, without a human clicking? Short answer: the render half
@@ -354,8 +357,11 @@ What each one has to settle, in the order the milestone needs them:
 
 1. ~~Whether Resolve's API can list installed OFX plug-ins at all.~~ Answered on
    2026-11-25: it can list them, and it can apply them - see §1.
-2. Whether an OFX plug-in applied inside a Fusion comp renders identically to one
-   applied on the colour page.
+2. ~~Whether an OFX plug-in applied inside a Fusion comp renders identically to one
+   applied on the colour page.~~ Partly answered on 2026-12-20: the Fusion-page
+   route adds, wires, sets a parameter and exports Reference Gain frames that
+   match the source times the gain (§17). A frame-for-frame comparison against
+   the colour-page route in the same session was not run.
 3. Whether `-nogui` on Windows needs a logged-in desktop session, a GPU with a
    display attached, or neither.
 4. Whether `GetRenderJobStatus` can report `Complete` before the file is closed.
@@ -678,7 +684,8 @@ What no host run has proved yet:
 - **tiling and multi-resolution**: Resolve's profile asks for neither
   (`supportsTiles=0`), so a tiled host is the only place that code runs;
 - **parameter round-trips**: setting a parameter and reading it back still needs
-  the GUI, because the API has no accessor;
+  the GUI on the colour page, because the API has no accessor there; the Fusion
+  page route does set and read it back (§17, 2026-12-20);
 - **the failure path**: killing Resolve mid-render (§9, item 5).
 
 ### 14.11 The shortest reusable recipe
@@ -904,7 +911,7 @@ the edition is evidence of the edition.
 
 | Want | Answer |
 |---|---|
-| set or read an OFX parameter | nothing on the Color page. `Effect` has six methods (§14.10) and there is no `SetParameter` in 21.2's `.pyi`. The Fusion route does reach a composition: `TimelineItem.AddFusionComp()` and `fusion.GetCurrentComp()` answer a runtime `Composition` with `AddTool` and `GetToolList`, although 21.2's `.pyi` declares `class FusionComp: ...` as a bare stub. But `AddTool` returned no tool for the dump probe in both contexts and the composition's scripting then stopped answering (`host-resolve.md` §2.10), so no parameter can be set that way either. The lever that does work is the **default**: rebuild with `-DREFERENCE_GAIN_DEFAULT=2.0` and the host cannot skip `render()` (§14.10) |
+| set or read an OFX parameter | nothing on the Color page. `Effect` has six methods (§14.10) and there is no `SetParameter` in 21.2's `.pyi`. The **Fusion page** does have it (§17, measured on 21.2.2.9): `item.AddFusionComp()` returns the composition, `comp.AddTool("ofx.com.ofxplugindeveloper.referencegain")` adds the node, `tool.SetInput("gain", 1.5)` reads back 1.5 and the exported frame changes to source x1.5. `host-resolve.md` §2.10 stays the answer for the dump probe, not a limit of the Fusion route. The other lever is the **default**: rebuild with `-DREFERENCE_GAIN_DEFAULT=2.0` and the host cannot skip `render()` (§14.10) |
 | read a frame's pixels | no. Pixels leave only as a file or an encoded string, through a render job or `ExportFrame` |
 | learn which backend the plug-in took | no. Not in the API, and Resolve logs nothing a plug-in prints through `OFX::Log::print`; the plug-in has to declare it, which the CUDA template does through `$MCOFX_PATH_LOG` and the inference template through `$ONNX_PROVIDER_LOG` (§8, §14.13) |
 | learn the OFX identifier from the host | no. `GetEffectsList` answers the host's id; the bundle's own id is in its `OFX` support XML |
@@ -984,6 +991,157 @@ Traps at level 3, each measured in the feedback's own runs **[B]**:
 - `DeleteProject` fails unless `CloseProject` ran first.
 - A crash spoils the run invisibly: count the Windows event log before and after
   the render, or a failed frame is just a short one.
+
+## 17. The Fusion page through the Resolve MCP: the working recipe (2026-12-20)
+
+**Status: measured [V] on DaVinci Resolve Studio 21.2.2.9** (Windows 11, RTX
+3060, driver 621.47). The run is
+[`resolve-mcp-fusion-report.json`](../evidence/2026-12-20-windows/resolve-mcp-fusion-report.json):
+`templates/minimal-ofx` built at `REFERENCE_GAIN_DEFAULT=2.0`, installed into
+`C:\Program Files\Common Files\OFX\Plugins`, then driven through the Resolve MCP
+tools `launch_resolve` and `run_script`. The Fusion page added the OFX node,
+wired `MediaIn1 -> ReferenceGain1 -> MediaOut1`, exported frames with
+`TimelineItem.ExportFrame`, and the default-gain frame is the source times 2.0 to
+the byte (`mae 0.0`, `max 0` over 8,294,400 bytes). `tool.SetInput("gain", 1.5)`
+read back 1.5 and the second frame is the source times 1.5 within the host's
+8-bit rounding (`mae 0.002755`, `max_pixel 1`). The identity comparison differs
+(`mae 2.313`, `max_pixel 127`), so a frame that skipped `render()` cannot pass
+the x2 check.
+
+### 17.1 What this route adds over the Color-page recipe
+
+§14.6 applies an OFX effect to a timeline item with `AddEffect("ofx", id)`, but
+its `Effect` object has no parameter setter (§14.10, §15.5). The Fusion page adds
+four calls on the timeline item's composition:
+
+| Step | Call | Measured answer |
+|---|---|---|
+| Composition | `comp = item.AddFusionComp()` | returns the runtime `Composition`; `item.GetFusionCompByIndex(1)` returns the same comp |
+| OFX node | `tool = comp.AddTool("ofx.com.ofxplugindeveloper.referencegain")` | returns the tool; `GetAttrs()` gives `TOOLS_Name: ReferenceGain1`, `TOOLS_RegID: ofx.com.ofxplugindeveloper.referencegain` |
+| Inputs | `tool.GetInputList()` | one image input whose `INPS_ID` is `Source`; `MediaOut1` has input `Input`; every tool has output `Output` |
+| Wiring | `tool.ConnectInput("Source", comp.FindTool("MediaIn1"))` and `comp.FindTool("MediaOut1").ConnectInput("Input", tool)` | both `True`; `INPB_Connected` reads `True` on both |
+| Parameter | `tool.SetInput("gain", 1.5)` | returns `True`; `tool.GetInput("gain")` reads `1.5` |
+| Frame | `item.ExportFrame(0, {"outputType": "file", "filePath": <abs>.png})` | `{"success": True, "width": 1920, "height": 1080}`, a decodable PNG |
+
+The RegID is not guessed: `resolve.Fusion().GetToolList()` lists categories, and
+on 21.2.2.9 the reference plug-in is under category `OFX Plugin Developer` as
+`{"ID": "ofx.com.ofxplugindeveloper.referencegain", "Name": "Reference Gain"}`.
+That is the lowercase `ofx.<reverse-domain-id>` spelling, not the Color-page menu
+id `Open FX/OFX Plugin Developer/Reference Gain`.
+
+### 17.2 Build and install the simple test plug-in
+
+`templates/minimal-ofx` is the smallest host-loadable plug-in and the one this
+recipe uses. Build it with a default gain that is not identity, so the host
+cannot skip `render()`, and install the bundle before Resolve starts:
+
+```bash
+OFX_SOURCE_DIR="$PWD/.ofx-ref" \
+OFXPLUGIN_BUILD_DIR="$PWD/build/resolve/simple-ofx-build" \
+REFERENCE_GAIN_DEFAULT=2.0 \
+templates/minimal-ofx/build.sh Release
+cp -r build/resolve/simple-ofx-build/bundle/ReferenceGain.ofx.bundle \
+      "/c/Program Files/Common Files/OFX/Plugins/"
+```
+
+Resolve scans OFX plug-ins only at startup. Quit a running host, wait for
+`Resolve.exe` to exit, copy the bundle, then start Resolve. On 21.2.2.9 the scan
+line is in
+`%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\logs\davinci_resolve.log`:
+`OpenFX | OFX: loading com.ofxplugindeveloper.referencegain`. The API also
+confirms it: `resolve.GetEffectsList()` contains
+`Open FX/OFX Plugin Developer/Reference Gain`, and `resolve.Fusion().GetToolList()`
+contains the `ofx.` id above.
+
+The source still is one 1920x1080 PNG; regenerate it with the ffmpeg command in
+`tests/resolve/README.md` (the run used `build/resolve/source.png`).
+
+### 17.3 The MCP sequence in one `run_script` call
+
+The Resolve MCP `run_script` tool injects `resolve` and `project`; assign the
+structured answer to `result`. The sandbox has no filesystem or process access,
+so create the output directory from the terminal first (`mkdir -p
+build/resolve/fusion-evidence`) and do the PNG decode and pixel check in the
+terminal with `tests/resolve/decode.py` and `tests/resolve/checks.py`.
+
+```python
+# run_script payload, verified 2026-12-20 on Resolve Studio 21.2.2.9
+name = "OFXFusionEvidence"
+source = r"Z:\Tools-DEV\OFXPluginDeveloper_Local\build\resolve\source.png"
+out_dir = r"Z:\Tools-DEV\OFXPluginDeveloper_Local\build\resolve\fusion-evidence"
+pm = resolve.GetProjectManager()
+p = pm.CreateProject(name)              # None if the name already exists
+if p is None:
+    result = {"error": f"project {name!r} already exists"}
+else:
+    p.SetSettings({"timelineResolutionWidth": "1920", "timelineResolutionHeight": "1080"})
+    pool = p.GetMediaPool()
+    imported = pool.ImportMedia([source])       # list of absolute path strings
+    tl = pool.CreateTimelineFromClips(name, [{"mediaPoolItem": imported[0]}])
+    p.SetCurrentTimeline(tl)
+    item = tl.GetItemListInTrack("video", 1)[0]
+    comp = item.AddFusionComp()                 # use this comp, not GetCurrentComp()
+    resolve.OpenPage("fusion")                  # shows the Fusion page
+    tool = comp.AddTool("ofx.com.ofxplugindeveloper.referencegain")
+    node = tool.GetAttrs().get("TOOLS_Name")     # ReferenceGain1
+    media_in = comp.FindTool("MediaIn1")
+    media_out = comp.FindTool("MediaOut1")
+    wired_in = bool(tool.ConnectInput("Source", media_in))
+    wired_out = bool(media_out.ConnectInput("Input", tool))
+    gain_default = tool.GetInput("gain")         # 2.0, the build constant
+    frame_x2 = item.ExportFrame(0, {"outputType": "file",
+                                    "filePath": out_dir + r"\fusion-x2.png"})
+    set_ok = bool(tool.SetInput("gain", 1.5))
+    gain_after = tool.GetInput("gain")           # 1.5
+    frame_x15 = item.ExportFrame(0, {"outputType": "file",
+                                     "filePath": out_dir + r"\fusion-x15.png"})
+    result = {"project": p.GetName(), "timeline": tl.GetName(),
+              "page": resolve.GetCurrentPage(), "node": node,
+              "wired_in": wired_in, "wired_out": wired_out,
+              "gain_default": gain_default, "export_x2": frame_x2,
+              "set_ok": set_ok, "gain_after": gain_after,
+              "export_x15": frame_x15}
+```
+
+Check the exported frame in the terminal with the same decoder and comparator the
+Color-page harness uses:
+
+```python
+import sys
+sys.path.insert(0, "tests/resolve")
+import checks, decode
+frame = decode.read_image("build/resolve/fusion-evidence/fusion-x2.png")
+source = decode.read_image("build/resolve/source.png")
+print(checks.compare_scaled(frame, source, 2.0, tolerance=1))
+# ([], {'gain': 2.0, 'mae': 0.0, 'max_pixel': 0, 'compared_bytes': 8294400})
+```
+
+For gain 1.5 the same call gives `mae 0.002755`, `max_pixel 1` - one 8-bit level
+of host rounding. The measured report with the hashes and both comparisons is
+[`resolve-mcp-fusion-report.json`](../evidence/2026-12-20-windows/resolve-mcp-fusion-report.json).
+
+### 17.4 Traps measured while establishing the recipe
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `comp.AddTool(...)` returned `None` right after `resolve.OpenPage("fusion")` in one script | `resolve.Fusion().GetCurrentComp()` still returned the previous project's composition while the page switch ran; the tool list showed the old comp's tools | Take the comp from `item.AddFusionComp()` or `item.GetFusionCompByIndex(1)`, not from `Fusion.GetCurrentComp()` right after the page switch. The one-call recipe above does this and worked |
+| `pm.CreateProject(name)` returned `None` on a reused name, and the next run had two compositions/timelines | the existing project was loaded instead of a fresh one; `CreateProject` refuses a duplicate name | use a unique project name, or `CloseProject` then `DeleteProject` the old one before creating |
+| `pm.SetCurrentProject(name)` raised `TypeError: 'NoneType' object is not callable` | not a callable on 21.2.2.9 | `CreateProject(name)` already opens the new project; do not call it |
+| `comp.AddTool("Open FX/OFX Plugin Developer/Reference Gain")` or an identifier without the `ofx.` prefix adds nothing | Fusion wants its RegID from `resolve.Fusion().GetToolList()` | use `ofx.com.ofxplugindeveloper.referencegain` (category `OFX Plugin Developer`) |
+| connecting to `tool.ConnectInput("Input", ...)` left the source unconnected | the OFX tool's image input id is `Source` | read `INPS_ID` from `tool.GetInputList()`; `MediaOut1`'s image input id is `Input` |
+| `launch_resolve` answered "running" although the old process was shutting down | the previous `resolve.Quit()` was still exiting | wait for `Resolve.exe` to disappear before copying a bundle or launching again; check `get_resolve_status` |
+| bundle copied while Resolve runs is not listed | Resolve scans OFX bundles at startup and locks loaded `.ofx` files | quit first, copy, then launch |
+
+### 17.5 What the run proves and what it does not
+
+Proved on 21.2.2.9: the Fusion page adds a real OFX node from the installed
+bundle, wires it between `MediaIn1` and `MediaOut1`, sets and reads back the
+`gain` parameter, exports a 1920x1080 frame with `ExportFrame`, and the pixels
+match the source times the gain (x2 exact; x1.5 within one 8-bit level). It is
+the reference CPU plug-in; the GPU path, tiling, another frame, a render job on
+the Fusion comp, and a second host were not exercised here. The earlier
+host-dump probe in `host-resolve.md` §2.10 is still its own measurement; this
+recipe does not explain why that probe's `AddTool` added no tool.
 
 ## Provenance labels
 

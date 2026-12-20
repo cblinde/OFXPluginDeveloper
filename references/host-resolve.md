@@ -301,6 +301,13 @@ queued
 ([`resolve-fusion-filter.log`](../evidence/2026-12-04-windows/resolve-fusion-filter.log),
 [`resolve-fusion-noparam.log`](../evidence/2026-12-04-windows/resolve-fusion-noparam.log)).
 
+**That is the dump probe's answer, not a limit of the Fusion route.** On
+2026-12-20, 21.2.2.9 added and wired the Reference Gain template on a Fusion page
+with the MCP recipe and rendered the source times the gain
+(`resolve-automation.md` §17, measured). The ONNX template's earlier Fusion
+attempt used three identifier spellings, not the `ofx.` id from
+`fusion.GetToolList()`; it has not been retried.
+
 The profile below keeps Resolve Lite 16's shape **(B)** where the dump agrees with
 it (`supportsTiles=0`, `supportsMultiResolution=0`, API 1.4) and stays the smaller
 table because it is the one every suite runs; the dump above is the larger,

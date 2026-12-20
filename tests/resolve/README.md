@@ -158,6 +158,14 @@ callable` and no comp-placed frame could be queued
 `fusion.GetRegList()` does not help find the RegID: it answers 1544 registry
 objects, and the entries do not expose the `GetID` the tool reference names.
 
+**The working Fusion-page recipe is
+[`references/resolve-automation.md`](../../references/resolve-automation.md) §17**
+(2026-12-20, Resolve Studio 21.2.2.9): the RegID is the one
+`resolve.Fusion().GetToolList()` lists, the comp is the object from
+`item.AddFusionComp()`, the OFX input is `Source`, and the exported frame is the
+source times the gain (`evidence/2026-12-20-windows/resolve-mcp-fusion-report.json`).
+The 2026-12-04 host-dump sessions above still stand as that probe's answer.
+
 `test_stale_file.py` covers the rule `output_files.py` owns: a render is credited
 with the file that appeared after the directory was snapshotted **or changed
 since**, so a second run in the same directory that writes nothing is a failure

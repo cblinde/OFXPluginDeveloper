@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-20",
+  "host": {
+    "product": "DaVinci Resolve Studio",
+    "version": "21.2.2.9",
+    "page": "fusion"
+  },
+  "machine": {
+    "gpu": "NVIDIA GeForce RTX 3060",
+    "driver": "621.47",
+    "memory": "12288 MiB",
+    "arch": "Win64"
+  },
+  "plugin": {
+    "name": "Reference Gain",
+    "regid": "ofx.com.ofxplugindeveloper.referencegain",
+    "fusion_tool_id": "ofx.com.ofxplugindeveloper.referencegain",
+    "bundle": "ReferenceGain.ofx.bundle",
+    "default_gain": 2.0
+  },
+  "route": "Resolve MCP run_script: MediaPool.ImportMedia -> CreateTimelineFromClips -> item.AddFusionComp -> comp.AddTool(ofx.com.ofxplugindeveloper.referencegain) -> tool.ConnectInput(Source, MediaIn1) -> MediaOut1.ConnectInput(Input, tool) -> item.ExportFrame(0, file)",
+  "source": {
+    "width": 1920,
+    "height": 1080,
+    "decoder": "ffmpeg",
+    "sha256": "85947a0a7ea1a3d9018a71198df7c5011629604c640b1a5977485d77637b03ba"
+  },
+  "frames": {
+    "fusion-x2.png": {
+      "width": 1920,
+      "height": 1080,
+      "decoder": "ffmpeg",
+      "sha256": "fbb7e14b8399c5fe978aa105f686c221e154795cd2cd632c84393011fd14c9da",
+      "expected": "source x 2",
+      "image_problems": [],
+      "problems": [],
+      "stats": {
+        "gain": 2.0,
+        "mae": 0.0,
+        "max_pixel": 0,
+        "compared_bytes": 8294400
+      },
+      "identity_stats": {
+        "mae": 2.313047,
+        "max_pixel": 127,
+        "compared_bytes": 8294400
+      }
+    },
+    "fusion-x15.png": {
+      "width": 1920,
+      "height": 1080,
+      "decoder": "ffmpeg",
+      "sha256": "ed691e6e579189c56edcb6c5c3c64bd92a2541fac3e3922506f6dff17f8c3c13",
+      "expected": "source x 1.5",
+      "image_problems": [],
+      "problems": [],
+      "stats": {
+        "gain": 1.5,
+        "mae": 0.002755,
+        "max_pixel": 1,
+        "compared_bytes": 8294400
+      },
+      "identity_stats": {
+        "mae": 1.781328,
+        "max_pixel": 85,
+        "compared_bytes": 8294400
+      }
+    }
+  }
+}

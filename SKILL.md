@@ -131,7 +131,7 @@ relative to this file.
 | The stream contract, `cudaDeviceSynchronize`, zero-copy, who owns a GPU object | `references/cuda-streams-and-memory.md` | pitch arithmetic |
 | An OpenCL context the plug-in owns: platform/device choice, the gate table, which buffer demotes to the CPU, the program cache | `references/opencl-backend.md` | kernel syntax; the host's queue contract is in `host-detection-and-acceptance.md` |
 | What to build next, what is known and not done with its owner, and how an outside project or an agent platform changes the plan | `references/improvement-backlog.md` -> `references/competitive-analysis.md` -> `references/ai-plugin-factory.md` | rows that need hardware or a commercial seat |
-| Whether Resolve can be driven headlessly, and what its scripting API does not expose | `references/resolve-automation.md` | §14 was measured on a Studio seat (2026-11-25); §15 maps the API, its version gates and its gaps |
+| Whether Resolve can be driven headlessly, what its scripting API does not expose, and the Fusion-page MCP recipe | `references/resolve-automation.md` | §14 was measured on a Studio seat (2026-11-25); §15 maps the API, its version gates and its gaps; §17 is the working Fusion-page add/wire/parameter/export recipe (2026-12-20) |
 | `rowBytes`, stride, padded rows, depth matrix, drawing into the frame | `references/pixel-formats-and-pitch.md` | RoD/RoI |
 | RoD, RoI, tiles, `kOfxImageEffectPropNoSpatialAwareness`, render hints | `references/roi-tiling-and-render-hints.md` | colour |
 | Colour management, premultiplication, where alpha lands | `references/colour-and-alpha.md` | constants |
