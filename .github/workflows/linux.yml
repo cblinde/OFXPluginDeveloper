@@ -148,9 +148,6 @@ jobs:
           msg="$(tail -n 100 run-tests.log | tail -c 3500 | sed -e 's/%/%25/g' -e 's/\r$//' | awk '{printf "%s%%0A", $0}')"
           echo "::error title=run-tests.sh failed::${msg}"
 
-      # not built here: templates/minimal-generator-ofx - windows.yml builds it
-      # and runs its ladder; this job has no Linux step for it yet, and its
-      # run-tests.sh has never been run on this platform.
       - name: The glibc stage really ran
         # A stage that silently stops existing is how the inference bundle stayed
         # above its floor while every run looked green. The bounds themselves live
@@ -160,9 +157,13 @@ jobs:
         run: |
           set -euo pipefail
           grep -q '^== glibc bound: every built bundle' run-tests.log
-          for bundle in minimal-ofx minimal-cuda-ofx minimal-opencl-ofx onnx-inference-ofx; do
+          for bundle in minimal-ofx minimal-generator-ofx minimal-cuda-ofx minimal-opencl-ofx onnx-inference-ofx; do
             grep -q -- "^-- ${bundle}: glibc <= " run-tests.log
           done
+          # The generator's nine-stage ladder runs on this platform now; a run
+          # that lost it would otherwise still print a green glibc stage.
+          grep -q '^== test: minimal-generator-ofx' run-tests.log
+          grep -qE '^half_test: [0-9]+ conversions, 0 mismatches' run-tests.log
           # The OpenCL template's test stage has to exist whether or not this
           # runner has a device: one summary line says the suite ran, the other
           # says it did not, and losing both would mean the stage vanished.
@@ -485,8 +486,8 @@ jobs:
         run: |
           set -euo pipefail
           status=0
-          for template in minimal-ofx minimal-cuda-ofx minimal-opencl-ofx \
-                          onnx-inference-ofx minimal-vulkan-ofx; do
+          for template in minimal-ofx minimal-generator-ofx minimal-cuda-ofx \
+                          minimal-opencl-ofx onnx-inference-ofx minimal-vulkan-ofx; do
             echo "== ${template}"
             if ! REQUIRE_ANALYSIS=1 "./templates/${template}/test/run-analysis.sh" 2>&1 \
                  | tee "analysis-${template}.log"; then

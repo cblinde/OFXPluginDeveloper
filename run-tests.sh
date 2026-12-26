@@ -12,7 +12,7 @@
 #   templates/minimal-ofx/test/run-tests.sh        (build + artifact + contract)
 #   templates/minimal-generator-ofx/test/run-tests.sh
 #       build + artifact + contract, the binary16 conversion test and four mask
-#       runs - Windows only, see the note at the Windows branch
+#       runs
 #   templates/minimal-cuda-ofx/test/run-tests.sh
 #   templates/onnx-inference-ofx/test/run-tests.sh
 #   templates/minimal-opencl-ofx/test/run-tests.sh  (needs an OpenCL device)
@@ -89,6 +89,7 @@ posix_cpu_only() {
       "${ROOT}/templates/minimal-cuda-ofx/test/run-tests.sh"
 }
 posix_test_minimal() { "${ROOT}/templates/minimal-ofx/test/run-tests.sh"; }
+posix_test_generator() { "${ROOT}/templates/minimal-generator-ofx/test/run-tests.sh"; }
 posix_test_cuda() { "${ROOT}/templates/minimal-cuda-ofx/test/run-tests.sh"; }
 posix_test_onnx() { "${ROOT}/templates/onnx-inference-ofx/test/run-tests.sh"; }
 posix_test_vulkan() { "${ROOT}/templates/minimal-vulkan-ofx/test/run-tests.sh"; }
@@ -139,9 +140,10 @@ plan_gpu() {
 # Platform
 # ---------------------------------------------------------------------------
 # Decided here, before the plan is printed, because the plan has to describe the
-# branch this machine will take: the generator template's ladder is Windows only,
-# and a plan that promised it on Linux described a run that does not exist
-# (backlog row 155).
+# branch this machine will take: every template's ladder runs in the branch its
+# platform has, and a plan that promised a suite on a platform without one
+# described a run that does not exist (row 155). The generator's ladder used to
+# be Windows only; linux.yml runs it now, so both branches include it.
 #
 # Everything in the POSIX branch wants nm, readelf, g++, dlopen and valgrind. A
 # Windows developer shell has none of them, and the suite used to die at the
@@ -192,11 +194,7 @@ if [[ "${DRY_RUN}" == "1" ]]; then
   echo "  docs drift, provenance, shell, workflows   check-docs.py, check-provenance.py, check-shell.sh, check-workflows.py"
   echo "  templates emitted or held to a spec        new-template.py --check-spec, --check-fork, --selftest"
   echo "  minimal-ofx                                build, artifact, contract, install"
-  if [[ "${windows}" == "1" ]]; then
-    echo "  minimal-generator-ofx                      build, artifact, contract, binary16, four mask runs"
-  else
-    echo "  NOT RUN: minimal-generator-ofx             its ladder is Windows-only (no POSIX runner yet)"
-  fi
+  echo "  minimal-generator-ofx                      build, artifact, contract, binary16, four mask runs"
   echo "  minimal-cuda-ofx                           build, artifact, contract ($(plan_gpu))"
   echo "  minimal-cuda-ofx, CPU_ONLY=1               compile + artifact + contract, no device"
   echo "  minimal-opencl-ofx                         build, artifact, contract, opencl_suite (a device, or NOT RUN)"
@@ -339,10 +337,6 @@ summary_headline() {
   [[ "${onnx}" == "1" ]] || holes+=("one template was not built")
   [[ "${vulkan:-ran}" == "ran" ]] || holes+=("the Vulkan template was not built")
   [[ "${gpu_mode}" == "CUDA" ]] || holes+=("the GPU step did not run")
-  # The generator's ladder has never run on Linux (row 135), so a POSIX run has
-  # that hole too - and an unbuilt template is what this headline exists to name
-  # (row 155).
-  [[ "${windows}" == "1" ]] || holes+=("the generator template was not built")
   for ((i = 0; i < ${#holes[@]}; i++)); do
     if ((i > 0)); then
       if ((i == ${#holes[@]} - 1)); then text+=" and "; else text+=", "; fi
@@ -735,10 +729,11 @@ if [[ "${windows}" == "1" ]]; then
   echo
   echo "== test: minimal-generator-ofx (build, artifact, contract, binary16, masks) =="
   # The generator's own nine-stage ladder: the binary16 conversion against the
-  # F16C instruction, the frame in two layouts with two controls that must fail,
-  # and four mask runs (references/generators.md §2 and §7). Wired here on
-  # Windows only: the shell ladder has never run on Linux, so the POSIX branch
-  # leaves it out rather than promising what it has not done (row 135).
+  # F16C instruction (on a compiler without F16C the shell ladder says so and
+  # compares the snippet with the independent reference), the frame in two
+  # layouts with two controls that must fail, and four mask runs
+  # (references/generators.md §2 and §7). The POSIX branch runs the same shell
+  # ladder.
   run_template "minimal-generator-ofx" \
     cmd //c "$(cygpath -w "${ROOT}/templates/minimal-generator-ofx/test/run-tests.bat")" Release
 
@@ -896,6 +891,10 @@ echo "== reference plug-in: minimal-ofx (build, artifact, contract) =="
 run_template "minimal-ofx" posix_test_minimal
 
 echo
+echo "== test: minimal-generator-ofx (build, artifact, contract, binary16, masks) =="
+run_template "minimal-generator-ofx" posix_test_generator
+
+echo
 echo "== test: minimal-cuda-ofx =="
 run_template "minimal-cuda-ofx" posix_test_cuda
 
@@ -1000,15 +999,17 @@ echo
 echo "== glibc bound: every built bundle against the floor its template targets =="
 glibc_gate "minimal-ofx" "${glibc_max_minimal}" \
   "$(template_build_dir minimal-ofx)"/bundle/*.ofx.bundle
+glibc_gate "minimal-generator-ofx" "${glibc_max_minimal}" \
+  "$(template_build_dir minimal-generator-ofx)"/bundle/*.ofx.bundle
 glibc_gate "minimal-cuda-ofx" "${glibc_max_cuda}" \
   "$(template_build_dir minimal-cuda-ofx)"/bundle/*.ofx.bundle
 glibc_gate "minimal-opencl-ofx" "${glibc_max_minimal}" \
   "$(template_build_dir minimal-opencl-ofx)"/bundle/*.ofx.bundle
-glibc_217="3"
+glibc_217="4"
 if [[ "${vulkan}" == "ran" ]]; then
   glibc_gate "minimal-vulkan-ofx" "${glibc_max_minimal}" \
     "$(template_build_dir minimal-vulkan-ofx)"/bundle/*.ofx.bundle
-  glibc_217="4"
+  glibc_217="5"
 fi
 if [[ "${onnx}" == "1" ]]; then
   glibc_gate "onnx-inference-ofx" "${glibc_max_onnx}" \
@@ -1050,6 +1051,7 @@ artifact_check() {
   fi
 }
 artifact_check minimal-ofx
+artifact_check minimal-generator-ofx
 artifact_check minimal-cuda-ofx
 artifact_check minimal-opencl-ofx
 if [[ "${vulkan}" == "ran" ]]; then
@@ -1090,6 +1092,7 @@ manifest_gate() {
   done
 }
 manifest_gate minimal-ofx
+manifest_gate minimal-generator-ofx
 manifest_gate minimal-cuda-ofx
 manifest_gate minimal-opencl-ofx
 if [[ "${vulkan}" == "ran" ]]; then
@@ -1151,7 +1154,7 @@ if [[ "${vulkan}" == "ran" ]]; then
 else
   echo "  NOT RUN: minimal-vulkan-ofx     (no Vulkan SDK: set VULKAN_SDK)"
 fi
-echo "  NOT RUN: minimal-generator-ofx  (its ladder is Windows-only: no POSIX runner yet)"
+echo "  generator ladder                (minimal-generator-ofx, binary16 + four mask runs)"
 echo "  glibc bound per bundle          (2.17 x${glibc_217} / 2.32, cmake-and-linking.md §5)"
 echo "  artifact check per bundle       (exports, dependents, device code)"
 if [[ "${gpu_mode}" == "CUDA" ]]; then
