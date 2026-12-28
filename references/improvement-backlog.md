@@ -31,6 +31,14 @@ a backlog entry that lands nowhere is a wish, not a plan.
   [`triage.md`](../evidence/2026-12-13-feedback/triage.md), beside them, and the
   items below with a 2026-12-13 date come from that triage.
 
+- **The fourth review (2026-12-28).** A temporal OFX filter built with the skill
+  on Resolve Studio 21.2.2.9 (Windows) sent a review and later addenda on
+  caching, temporal ranges, premultiplied output, viewer overlays and MCP/UI
+  automation ([`SKILL_FEEDBACK.md`](../evidence/2026-12-28-feedback/SKILL_FEEDBACK.md)).
+  [`triage.md`](../evidence/2026-12-28-feedback/triage.md) says what was checked
+  against this tree, what was already covered, what was written down, and which
+  rows below come from it.
+
 - **A row is a candidate, not a claim.** Nothing here describes how the code
   behaves; the documents it points at do that. Where a row quotes a number, the
   number comes from the evidence log beside it and keeps its label.
@@ -71,14 +79,18 @@ than no citation. Rows 138, 147 and 150 closed on 2026-12-15 and were removed: t
 now derives its numbers from the committed suite logs (`tools/check-docs.py`;
 `test-runs-and-tools.md` §1), and the results for 147 and 150 are in
 `testing-layers.md` §13 and `generators.md` §9, with their logs in
-`evidence/2026-12-15-backlog/`. Every remaining row is **not verifiable here**,
+`evidence/2026-12-15-backlog/`. The rows before 156 are **not verifiable here**,
 for a reason recorded in its Status cell: row 73 (a GitHub login, a Windows
 administrator and a spend policy; the runner is registered and `factory.yml`
 already uses its labels for the CPU-only benchmark), rows 135 and 154 (no Linux
 runner or toolchain on this Windows machine), and rows 140 and 144 (the eleven
 held-out checks must be authored outside the checkout; token counts need an
 agent transcript the factory does not produce, or an owner decision to score
-only process cost).
+only process cost). Rows 156-160 arrived on 2026-12-28 from the temporal-filter review and closed
+the same day: their results are in `tests/resolve/README.md`,
+`resolve-automation.md` §18, `testkit/README.md`, `temporal-effects.md` §9,
+`cmake-and-linking.md` §5 and `packaging-standards.md` §1, with the run logs in
+`evidence/2026-12-28-backlog/`. Only the blocked rows above remain.
 
 ## 3. What this list does not hold
 

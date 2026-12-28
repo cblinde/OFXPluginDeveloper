@@ -19,6 +19,15 @@ each item is fetched by a build, linked at run time, or downloaded by an operato
 to run a local check. The licence belongs to its author, and the obligation (if
 any) belongs to whoever redistributes a binary.
 
+**Files copied out of this repository.** The test helpers are this repository's
+own BSD-3-Clause code, with an SPDX line in each file: the `testkit/` sources
+and `tests/resolve/resolve_api.py`, `output_files.py` and `decode.py`. When you
+copy one into another project, keep its SPDX line and the copyright and licence
+notice with the copy (for example in the project's third-party notices),
+because BSD-3-Clause requires the notice to travel with source and binary
+redistributions. They add no separate third-party obligation beyond that; the
+SDK and runtime rows below are what a shipped bundle carries.
+
 | Component | Licence | How it enters | Redistribution obligation |
 |---|---|---|---|
 | **OpenFX SDK** 1.5.1 (`ofxCore.h`, `ofxImageEffect.h`, `Support/`) | BSD-3-Clause | `FetchContent` on tag `OFX_Release_1.5.1`, shallow, into `.ofx-ref/`; or `OFX_SOURCE_DIR` for an offline build. Headers and Support sources are compiled into the `.ofx`; no SDK source is redistributed | An installed `.ofx` is a binary redistribution of SDK material: keep the OpenFX copyright notice and disclaimer with it |

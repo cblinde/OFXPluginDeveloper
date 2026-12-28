@@ -3,7 +3,7 @@ rem SPDX-License-Identifier: BSD-3-Clause
 rem
 rem Windows counterpart of the artifact checks in build.sh (nm, readelf, file).
 rem
-rem   check-ofx-artifact.bat <plugin.ofx> [--cuda] [--strict]
+rem   check-ofx-artifact.bat <plugin.ofx> [--cuda] [--strict] [--no-runtime-dlls]
 rem
 rem dumpbin /exports      ~ nm -D --defined-only : two entry points, or three
 rem                                               with the optional OfxSetHost
@@ -26,6 +26,12 @@ rem --strict makes a missing tool a failure, and build.bat passes it: a build
 rem that could not inspect its own artifact must not report success. Standalone
 rem use keeps the skip, so a bundle can be checked on a machine without VS.
 rem
+rem --no-runtime-dlls narrows the import allowlist to Windows system DLLs
+rem (KERNEL32.dll and api-ms-win-core-*.dll). The default allowlist accepts the
+rem Visual C++ runtime DLLs because a dynamic MSVC build needs them, which means
+rem the user must install the Visual C++ Redistributable. Pass this flag to fail
+rem on those imports (for example to verify a static /MT build).
+rem
 rem Exits 1 on a wrong export set, a dependency outside the load-time
 rem allowlist, missing device code or a runtime shipped without its notice,
 rem 3 on a missing tool under --strict, 0 otherwise. --selftest exercises the
@@ -44,7 +50,9 @@ set "OFX="
 set "WANT_CUDA=0"
 set "STRICT=0"
 set "SELFTEST=0"
+set "NO_RUNTIME=0"
 set "DEPENDENTS_ALLOWED=KERNEL32.dll MSVCP140*.dll VCRUNTIME140*.dll api-ms-win-*.dll ucrtbase.dll onnxruntime*.dll cudart64_*.dll nvinfer*.dll cublas*.dll cudnn*.dll cufft*.dll"
+set "DEPENDENTS_SYSTEM=KERNEL32.dll api-ms-win-core-*.dll"
 
 :parse
 if "%~1"=="" goto :parsed
@@ -54,11 +62,13 @@ if /I "%~1"=="--cuda" (
   set "STRICT=1"
 ) else if /I "%~1"=="--selftest" (
   set "SELFTEST=1"
+) else if /I "%~1"=="--no-runtime-dlls" (
+  set "NO_RUNTIME=1"
 ) else if not defined OFX (
   set "OFX=%~1"
 ) else (
   echo error: unexpected argument "%~1"
-  echo usage: check-ofx-artifact.bat ^<plugin.ofx^> [--cuda] [--strict] [--selftest]
+  echo usage: check-ofx-artifact.bat ^<plugin.ofx^> [--cuda] [--strict] [--no-runtime-dlls] [--selftest]
   exit /b 2
 )
 shift
@@ -67,7 +77,7 @@ goto :parse
 :parsed
 if "%SELFTEST%"=="1" goto :selftest_mode
 if not defined OFX (
-  echo usage: check-ofx-artifact.bat ^<plugin.ofx^> [--cuda] [--strict] [--selftest]
+  echo usage: check-ofx-artifact.bat ^<plugin.ofx^> [--cuda] [--strict] [--no-runtime-dlls] [--selftest]
   exit /b 2
 )
 if not exist "%OFX%" (
@@ -256,7 +266,11 @@ rem checked against the allowlist set at the top: the system C/C++ runtime, the
 rem UCRT's api-set stubs and the runtimes this repository bundles. An
 rem unexpected name is a dependency nobody planned for - what the check exists
 rem to catch - so it fails at the name instead of being printed beside it.
-echo   dependents (allowed: %DEPENDENTS_ALLOWED%):
+if "%NO_RUNTIME%"=="1" (
+  echo   dependents (allowed: %DEPENDENTS_SYSTEM%):
+) else (
+  echo   dependents (allowed: %DEPENDENTS_ALLOWED%):
+)
 set "TMPDEP=%TEMP%\ofx-dependents-%RANDOM%%RANDOM%.txt"
 "%DUMPBIN%" /nologo /dependents "%OFX%" > "%TMPDEP%" 2>nul
 call :dependents_check "%TMPDEP%"
@@ -323,13 +337,24 @@ rem does not expand wildcards in its set, so it would compare the literal `*`.
 set "BAD_DEP="
 for /f "tokens=1 delims= " %%L in ('findstr /i /r /c:"[A-Za-z0-9_-]*\.dll$" "%~1"') do (
   set "DEP=%%L"
-  echo !DEP!|findstr /i /r /c:"^KERNEL32\.dll$" /c:"^MSVCP140.*\.dll$" /c:"^VCRUNTIME140.*\.dll$" /c:"^api-ms-win-.*\.dll$" /c:"^ucrtbase\.dll$" /c:"^onnxruntime.*\.dll$" /c:"^cudart64_.*\.dll$" /c:"^nvinfer.*\.dll$" /c:"^cublas.*\.dll$" /c:"^cudnn.*\.dll$" /c:"^cufft.*\.dll$" >nul
-  if errorlevel 1 (
-    echo FAIL: unexpected dependency at load time: !DEP!
-    echo   not one of: %DEPENDENTS_ALLOWED%
-    set "BAD_DEP=1"
+  if "%NO_RUNTIME%"=="1" (
+    echo !DEP!|findstr /i /r /c:"^KERNEL32\.dll$" /c:"^api-ms-win-core-.*\.dll$" >nul
+    if errorlevel 1 (
+      echo FAIL: dependency outside Windows system DLLs: !DEP!
+      echo   --no-runtime-dlls allows only: %DEPENDENTS_SYSTEM%
+      set "BAD_DEP=1"
+    ) else (
+      echo     !DEP!
+    )
   ) else (
-    echo     !DEP!
+    echo !DEP!|findstr /i /r /c:"^KERNEL32\.dll$" /c:"^MSVCP140.*\.dll$" /c:"^VCRUNTIME140.*\.dll$" /c:"^api-ms-win-.*\.dll$" /c:"^ucrtbase\.dll$" /c:"^onnxruntime.*\.dll$" /c:"^cudart64_.*\.dll$" /c:"^nvinfer.*\.dll$" /c:"^cublas.*\.dll$" /c:"^cudnn.*\.dll$" /c:"^cufft.*\.dll$" >nul
+    if errorlevel 1 (
+      echo FAIL: unexpected dependency at load time: !DEP!
+      echo   not one of: %DEPENDENTS_ALLOWED%
+      set "BAD_DEP=1"
+    ) else (
+      echo     !DEP!
+    )
   )
 )
 if defined BAD_DEP exit /b 1
@@ -408,6 +433,33 @@ if not errorlevel 1 (
   echo selftest: FAIL - an unexpected dependency was accepted
   set "ST=1"
 )
+rem --no-runtime-dlls: system DLLs pass, the C++ runtime and a shipped runtime fail.
+> "%TMPST%" echo Image has the following dependencies:
+>> "%TMPST%" echo     KERNEL32.dll
+>> "%TMPST%" echo     api-ms-win-core-libraryloader-l1-1-0.dll
+set "NO_RUNTIME=1"
+call :dependents_check "%TMPST%" >nul 2>&1
+if errorlevel 1 (
+  echo selftest: FAIL - --no-runtime-dlls rejected Windows system DLLs
+  set "ST=1"
+)
+> "%TMPST%" echo Image has the following dependencies:
+>> "%TMPST%" echo     KERNEL32.dll
+>> "%TMPST%" echo     MSVCP140.dll
+call :dependents_check "%TMPST%" >nul 2>&1
+if not errorlevel 1 (
+  echo selftest: FAIL - --no-runtime-dlls accepted the C++ runtime DLL
+  set "ST=1"
+)
+> "%TMPST%" echo Image has the following dependencies:
+>> "%TMPST%" echo     KERNEL32.dll
+>> "%TMPST%" echo     api-ms-win-crt-runtime-l1-1-0.dll
+call :dependents_check "%TMPST%" >nul 2>&1
+if not errorlevel 1 (
+  echo selftest: FAIL - --no-runtime-dlls accepted a C runtime api-set DLL
+  set "ST=1"
+)
+set "NO_RUNTIME=0"
 del "%TMPST%" >nul 2>&1
 
 rem ---- export shapes, the same rule the check uses ----------------------------
@@ -460,5 +512,5 @@ if not errorlevel 1 (
   set "ST=1"
 )
 del "%TMPEXP2%" >nul 2>&1
-if "%ST%"=="0" echo selftest: pass ^(two exports and the optional OfxSetHost accepted, a missing entry point, a substring name and a leaked third refused, an unexpected dependency refused^)
+if "%ST%"=="0" echo selftest: pass ^(two exports and the optional OfxSetHost accepted, a missing entry point, a substring name and a leaked third refused, an unexpected dependency refused, --no-runtime-dlls accepts system DLLs and refuses runtime DLLs^)
 exit /b %ST%

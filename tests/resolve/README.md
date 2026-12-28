@@ -1,7 +1,8 @@
 # tests/resolve - one frame through DaVinci Resolve
 
 The milestone from [`references/resolve-automation.md`](../../references/resolve-automation.md)
-§9: install the bundle, launch Resolve with `-nogui`, connect
+§9: install the bundle, launch Resolve (the UI start is the default on
+Windows; see [Start mode on Windows](#start-mode-on-windows)), connect
 through the scripting API, build a project, render one frame, decode it, check the
 pixels, quit, write a JSON report.
 
@@ -21,6 +22,50 @@ environment variables, launch and connect, every API call with its measured
 caveat, and a table of the traps - is
 [`references/resolve-automation.md`](../../references/resolve-automation.md) §14.
 
+## Start mode on Windows
+
+The UI start is the default on Windows: `resolve_api.launch()` passes no
+`-nogui` there, and `poc.py` gets the same default. Pass `--nogui` to `poc.py`
+(or `nogui=True` to `launch`) only when the UI start does not answer; on POSIX
+`resolve_api.launch()` still defaults to `-nogui`. On 2026-12-27 (Resolve Studio
+21.2.2.9) two `-nogui` launches failed in the script-server handshake and ran
+to the 200 s timeout (`Failed to connect to script server, retrying`, then
+`RemoteApp::Connect ... ioctlsocket(block) err 1`, `HostApp destroy`, `Script
+Server Terminated: done: 1, err: 0`), while the UI start connected in under a
+minute and rendered a frame twice in a row; the 2026-12-07 matrix run recorded
+the same failure (`Failed to connect to script server`) and switched its cases
+to `"gui": true`. The reason is in the host log (`davinci_resolve.log` under
+`%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\logs\`); `connect()` now
+defaults `host_log` to that file, includes its last lines in a timeout, and
+raises `TimeoutError` at once when `Failed to connect to script server` appears
+instead of waiting out the deadline **[B]**
+([`SKILL_FEEDBACK.md`](../../evidence/2026-12-28-feedback/SKILL_FEEDBACK.md)).
+
+## One frame with `render_one.py`
+
+`render_one.py` is the small reusable render path: install a bundle, start and
+connect (UI start by default), create a project, build a timeline from one
+still or video clip, find the effect, export one PNG at the requested timeline
+frame, check its size, then tear down. `finish()` in `resolve_api.py` closes and
+deletes the project before it quits the host, and removes the installed bundle,
+so a run leaves neither a cached project folder nor a copied bundle behind.
+
+```bash
+python tests/resolve/render_one.py --bundle build/bundle/Name.ofx.bundle \\
+    --source build/resolve/source.png --effect "Reference Gain" \\
+    --out build/resolve/frame.png --frame 7
+python tests/resolve/render_one.py --selftest   # no host: paths, order, teardown
+python tests/resolve/test_resolve_api.py        # launch/connect/finish defaults
+```
+
+`--out` is the PNG path; the frame is written as `<stem><frame:08d>.png` when a
+sequence is wanted, and the check asserts width and height against the source.
+`poc.py` still carries the full modes (`--plan`, `--build-project`, `--import-project`,
+`--gui` alias, `--nogui` opt-in, kill tests). Both scripts share `resolve_api.py`;
+`run-tests.sh` runs the host-free self-tests with the other resolver checks. The
+2026-12-28 outputs are in
+[`resolve-selftests.log`](../../evidence/2026-12-28-backlog/resolve-selftests.log).
+
 ## What runs anywhere
 
 ```bash
@@ -28,6 +73,8 @@ python tests/resolve/poc.py --bundle build/bundle/Name.ofx.bundle --plan
 python tests/resolve/poc.py --bundle build/bundle/Name.ofx.bundle --plan --expect 1920x1080
 python tests/resolve/checks.py          # the pixel checks, with their self-test
 python tests/resolve/test_stale_file.py # two runs in one directory, the second must fail
+python tests/resolve/test_resolve_api.py # launch/connect/finish defaults, fake module
+python tests/resolve/render_one.py --selftest # one-frame script, no host
 ```
 
 `--plan` validates everything that needs no host - the bundle layout
@@ -206,6 +253,11 @@ GPU with a display attached. `RESOLVE_SCRIPT_LIB` can be omitted: it is derived
 from the executable's directory, which is what makes an install on a drive other
 than `C:` work at all.
 
+Any video clip works as `--source`, not only a still. `MarkIn`/`MarkOut` are
+timeline frame numbers, and the output PNG is named after the timeline frame
+number. For a temporal effect, choose a frame far enough into the clip to cover
+its look-back window.
+
 `--import-project some.drp` is the mode that renders a project this host
 exported itself, and it is the one that now reaches a frame
 ([`row19-imported-project.log`](../../evidence/2026-11-27-windows/row19-imported-project.log)):
@@ -351,6 +403,11 @@ hanging on one.
 Two bugs only this test could find, both state a killed run leaves behind: the
 **project** (cleared by `new_project` on the next run) and the **partial frame**
 (a second run into the same directory now counts an overwritten file as written).
+
+A run that calls `quit_resolve()` without `close_project(...)` also leaves its
+test project (for example `<ProjectName>_<pid>`) in Resolve's project library on
+disk. Always close and delete the project before quitting, and expect a run
+killed mid-render to leave its project folder until the next run cleans it.
 
 ## CPU/device parity
 

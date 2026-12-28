@@ -178,7 +178,8 @@ void compare(Report& r, float v, const char* where)
         r.firstValue = v;
         r.firstDoc = doc;
         r.firstRef = ref;
-        r.firstHw = hwChecked ? hw : 0;
+        // hw is already zero when the binding was not checked.
+    r.firstHw = hw;
     }
     if (!ok) ++r.failed;
 }

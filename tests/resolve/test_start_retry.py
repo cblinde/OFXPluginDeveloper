@@ -53,6 +53,9 @@ class FakeHost:
     def kill_tree(self, process, grace=60):
         self.killed.append(process.pid)
 
+    def default_host_log(self):
+        return None
+
 
 def call_start(fake):
     """Run `start_host` against the fake host; return (report, error)."""

@@ -1,0 +1,40 @@
+== tests/resolve/test_resolve_api.py ==
+case 1: Windows default launch uses the UI start ... ok (arguments [['C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmpz7pjydk0\\Resolve.exe']])
+case 2: --nogui stays an opt-in on Windows ... ok (arguments [['C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmp2mrf02pa\\Resolve.exe', '-nogui']])
+case 3: other platforms keep the headless default ... ok (default_nogui(posix) and default_nogui(nt) differ)
+case 4: default host_log is the platform log path ... ok (path C:\Users\test\AppData\Roaming\Blackmagic Design\DaVinci Resolve\Support\logs\davinci_resolve.log)
+case 5: handshake failure is read only after the start offset ... ok (old ignored True, found 'RemoteApp::Connect ... ioctlsocket(block) err 1')
+case 6: a script-server failure line fails the connect fast ... ok (error TimeoutError after 0.00s: the host's script server failed after 0.0s: 2026-12-27 Failed to connect to script server, retrying
+  the host log ends with:
+    2026-12-27 Failed to connect to script server, retrying)
+case 7: a timeout includes the default log tail ... ok (error TimeoutError: no Resolve after 0.25s (last error: None)
+  the host log ends with:
+    2026-12-27 still loading a project)
+resolve api test: 0 case(s) failed
+exit=0
+== tests/resolve/test_start_retry.py ==
+  launch    pass     pid 1001
+  connect   pass     DaVinci Resolve Studio 21.2.1.7
+  launch    pass     pid 1001
+  connect   retry    no Resolve after 300s (last error: None)
+  connect   pass     DaVinci Resolve Studio 21.2.1.7, second start
+  launch    pass     pid 1001
+  connect   retry    no Resolve after 300s (last error: None)
+case 1: a start the host answers needs no retry ... ok (starts 1, connects 1, steps ['launch', 'connect'])
+case 2: a start the host kills is retried once ... ok (starts 2, killed [1001], no Resolve after 300s (last error: None))
+case 3: two starts it kills still fail ... ok (error TimeoutError, starts 2, steps ['launch'])
+start-retry test: 0 case(s) failed
+exit=0
+== tests/resolve/render_one.py --selftest ==
+  validate   pass     1 .ofx
+  install    pass     C:\Users\cblinde\AppData\Local\Temp\tmpwdgoic9_\ofx\Test.ofx.bundle
+  launch     pass     pid 4321
+  connect    pass     DaVinci Resolve Studio 21.2.2.9
+  build      pass     render-one: Open FX/Test on clip
+  check      pass     frame00000001.png 64x48 at timeline frame 7
+  finish     pass     project closed and deleted, host quit, bundle removed
+case 1: missing paths are validation problems ... ok (problems: ['no bundle directory at C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmpl9p0g193\\missing.bundle', 'no clip to build the timeline from at C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmpl9p0g193\\missing.png', 'no Resolve executable at C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmpl9p0g193\\Resolve.exe'])
+case 2: finish closes and deletes the project before quitting ... ok (order [('close', 'render-one'), ('delete', 'render-one'), ('quit', None)], errors {}, installed removed True)
+case 3: run uses the UI start, the requested frame and finish ... ok (result 0, calls [('launch', False), ('connect', False), ('new_project', 'render-one'), ('timeline_size', 64, 48), ('find_effect', 'Reference Gain'), ('build_timeline', 'C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmpwdgoic9_\\clip.png', 'Open FX/Test'), ('png_output', 'frame', 7, (64, 48)), ('render_one_frame', 'frame'), ('finish', 'render-one', True)], install removed True)
+render-one test: 0 case(s) failed
+exit=0

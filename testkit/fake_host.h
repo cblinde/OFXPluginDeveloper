@@ -168,7 +168,7 @@ public:
   bool instanceHas(const char* property) const;
   std::string instanceString(const char* property, int index = 0) const;
   int instanceInt(const char* property, int index = 0) const;
-  double instanceDouble(const char* property) const;
+  double instanceDouble(const char* property, int index = 0) const;
   const void* instancePointer(const char* property) const;
   OfxStatus destroyInstanceAt(int index);
 
@@ -315,6 +315,43 @@ public:
   // not for renderConcurrently: one image per time is shared, not per worker.
   // 0, the default, leaves every existing run on the still it had.
   void setSourceTimeScale(double scale);
+
+  // Refuses `clipGetImage` for any time other than the one the current render
+  // was asked for (`kOfxStatFailed`). A host that does not allow random
+  // temporal access answers that way; a temporal plug-in's fallback branch then
+  // has a real test. Off by default: every existing run keeps the permissive
+  // host that serves any time.
+  void setRefuseOtherTimes(bool on);
+  bool refuseOtherTimes() const;
+
+  // One source/clip image fetch, in call order. `renderTime` is the time of the
+  // render that made the call (0 when fetched outside a render). A cache test
+  // reads these counts and times instead of assuming a fetch happened.
+  struct FetchRecord {
+    std::string clip;
+    double time = 0.0;
+    double renderTime = 0.0;
+    bool refused = false;
+  };
+  std::vector<FetchRecord> fetchLog() const;
+  void clearFetchLog();
+
+  // Sets the clip's published frame range (`OfxImageEffectPropFrameRange`, and
+  // the unmapped range) the way a host states where a clip has images. The
+  // range can be fractional; the property set keeps it verbatim. Returns false
+  // for an unknown clip, a non-finite bound, or last < first. The range may be
+  // set before describeInContext defines the clip, and is applied when the
+  // clip is defined.
+  bool setClipFrameRange(const std::string& clip, double first, double last);
+  bool clipFrameRange(const std::string& clip, double* first, double* last) const;
+
+  // The project resolution reported on every instance before createInstance:
+  // kOfxImageEffectPropProjectExtent, ProjectSize, ProjectOffset and
+  // ProjectPixelAspectRatio. Without this call the project size follows the
+  // image size (the source/timeline-default case); an explicit call reports a
+  // timeline resolution different from the source image, which is what a
+  // full-frame plug-in reads from a scaled or cropped source.
+  void setProjectSize(double width, double height, double pixelAspect = 1.0);
 
   // Hands the plug-in a real OpenCL device: `on` opens the loader named by
   // OPENCL_LOADER_LIB (default libOpenCL.so.1), creates one context and one

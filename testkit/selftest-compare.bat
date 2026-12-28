@@ -33,6 +33,12 @@ if errorlevel 1 (
   echo TESTS FAILED: the comparator accepted something it has to reject
   exit /b 1
 )
+echo == context and skip-hint self-test ^(contract_test --selftest-context^)
+"%TMP%\contract_test.exe" --selftest-context
+if errorlevel 1 (
+  echo TESTS FAILED: the context-name or skip-hint self-test failed
+  exit /b 1
+)
 
 echo every case behaved: the comparison passes what it must and fails what it must
 exit /b 0

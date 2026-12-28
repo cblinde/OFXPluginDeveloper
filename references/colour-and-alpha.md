@@ -52,6 +52,25 @@ it was built for.
 - Never write non-zero RGB where alpha is zero unless the host asked for
   premultiplied output — it produces halos on the next composite.
 
+**Premultiplied output for Resolve and Fusion.** A filter that can output
+alpha below 1 for Resolve or Fusion should write **premultiplied** RGBA and
+declare it in `getClipPreferences()`:
+`clipPreferences.setOutputPremultiplication(OFX::eImagePreMultiplied)`. A
+Fusion Merge foreground is premultiplied, so straight RGB under a small alpha
+(0.002, say) still contributes almost its full colour to the composite: an
+opacity slider then looks almost as strong at a low value as at a high one,
+with 0 the only value that visibly skips the layer **[B]** (2026-12-28
+feedback, Resolve Studio 21.2.2.9). Keep straight-alpha maths internally if
+that is simpler and multiply RGB by the final alpha at the end of **every**
+renderer (CPU and GPU); opaque output and transparent black stay unchanged.
+Tests for semi-transparent output then expect premultiplied values (`RGB <=
+alpha`), not straight RGB with a separate alpha - keep opaque-background cases
+as they are. Check this alpha contract before changing a parameter's type or
+adding value scaling: the same report found that switching the sliders from
+`eDoubleTypeScale` to plain doubles did not change the picture. The full
+report is
+[`SKILL_FEEDBACK.md`](../evidence/2026-12-28-feedback/SKILL_FEEDBACK.md).
+
 **Alpha quirks to expect.**
 
 - Alpha may be absent entirely (`RGB`), in which case treat it as 1.0 for maths

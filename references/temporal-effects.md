@@ -46,7 +46,7 @@ Section 3 is what happens when the host cannot honour it.
 Every range **must start at the current frame**: a plug-in that answers
 `kOfxStatReplyDefault` is then asking for exactly the current frame, which is how
 the fake host initialises the property before the call
-(`testkit/fake_host.cpp:2595`). A range that starts somewhere else is a range the
+(`testkit/fake_host.cpp:2677`). A range that starts somewhere else is a range the
 host is entitled to ignore.
 
 Two habits that keep this honest:
@@ -59,6 +59,27 @@ Two habits that keep this honest:
   `getFramesNeeded` returns rather than what a host guessed
   (`FakeHost::getFramesNeeded`), so a suite can assert the range instead of
   inferring it from pixels.
+
+**Always include the current render frame.** Even when the effect samples
+other frames, `render()` fetches `args.time` for the active frame and host
+image, so merge `args.time` with the sample frames, sort and deduplicate them,
+then merge consecutive frames into ranges. Sending only the sample ranges can
+make the host schedule or cache the current frame incorrectly **[B]**
+(2026-12-28 feedback).
+
+**Normalise clip frame ranges before sampling.** A host may report fractional
+bounds (for example `0..16640.9999`), the Resolve Fusion `[0, 0]` value, or
+sentinel values near `INT_MIN`/`INT_MAX`. Reject non-finite or huge ranges,
+treat `[0, 0]` as the effect duration when that is longer than one frame, and
+convert valid bounds to inclusive integer frames (`ceil(min)`, `floor(max)`)
+before sampling - without that the last sample shifts by one frame **[B]**
+(2026-12-28 feedback). A single-frame `[0, 0]` range from a still or a host
+that reports no range is unbounded unless the effect duration is longer than
+one frame. **Limit the window to the composition when the host offers no
+limit.** In Resolve Fusion a MediaIn reports the source's full range, often
+much longer than the composition: an optional length parameter that limits
+sampling to the chosen range keeps frame-dependent effects following the
+visible composition **[B]**.
 
 ---
 
@@ -144,6 +165,19 @@ moved", so at the sequence start the gate never ran and the estimator invented
 frames **[B]** (`SKILL_FEEDBACK.md`, "What the last three rounds of host renders
 taught"). A missing neighbour means **unchanged**, not **unknown**.
 
+**Before the clip start there is no frame to show.** A temporal effect that
+asks for `t - k * step` before the clip's first frame (a rolling queue of
+slices, say) must read the clip's frame range (`Clip::getFrameRange()`) and
+skip any slice whose time is before the first real frame: do not fetch it and
+do not draw it. Clamping the fetch to the first frame, or falling back to the
+current frame on a refused fetch, fills every hidden slice with duplicated
+first-frame pixels until playback starts **[B]** (2026-12-28 feedback, Resolve
+Studio 21.2.2.9). In the CPU renderer return false from that source; in the
+CUDA path skip the texture fill and set the slice's alpha in the plan to 0 so
+the kernel skips it too. Keep the active frame's slice visible. Apply the same
+rule per clip when an optional input is connected, and guard a missing or
+single-frame range as in §2.
+
 ---
 
 ## 7. `isIdentity` must not fire while the effect still integrates
@@ -199,11 +233,14 @@ cost. `kOfxImageEffectPropThumbnailRender` asks for a cheap render: do not run a
 
 | Check | What it proves | Status |
 |---|---|---|
-| `contract_test … --sequence gain` | the harness keys a parameter at 0, 1 and 2 and the render reads the frame's time; the time-blind control is refused (`the two frames are bit-identical`) | **[V]**, the twenty-eight negative controls, run 2026-12-13 |
+| `contract_test … --sequence gain` | the harness keys a parameter at 0, 1 and 2 and the render reads the frame's time; the time-blind control is refused (`the two frames are bit-identical`) | **[V]**, the negative controls (thirty-four since 2026-12-28), run 2026-12-13 |
 | the same run's first check | the plug-in's descriptor declares **no** temporal access. It is what lets a suite say "this plug-in is not temporal" as a fact | **[V]**, `contract_test` check "sequence: descriptor declares no temporal access" |
 | `--host-profile nuke\|resolve\|natron` | the host's own temporal-access answer changes with the profile (Nuke and Natron 1, Resolve 0), so a plug-in that branches on it meets both shapes | **[V]** in `testkit/fake_host.h`, recorded in `hosts-properties.tsv` |
-| a second frame from the source clip | `FakeHost::setSourceTimeScale` makes the source a sequence: `clipGetImage` honours its time argument and serves frame *t* as the base frame times *(1 + t)*, one image per time, because a plug-in holds two at once. `--temporal-neighbours` then grades the picture: frames 0 and 1 must average to the source times 1.5, and the control that fetches the current frame twice is refused (`max deviation 0.375` against a 1e-6 bound) | **[V]**, `testkit/run-negative-controls.bat` 2026-12-13, controls `com.testkit.control.neighbours` and `com.testkit.negative.neighbourblind` |
+| a second frame from the source clip | `FakeHost::setSourceTimeScale` makes the source a sequence: `clipGetImage` honours its time argument and serves frame *t* as the base frame times *(1 + t)*, one image per time, because a plug-in holds two at once. `--temporal-neighbours` grades the picture and the plan: `getFramesNeeded` must answer exactly the range *t-1..t* including the current frame, frames must average to the source times *t - 0.5*, the fetch log must show both times served, and the control that fetches the current frame twice is refused (`max deviation 0.375` against a 1e-6 bound) | **[V]**, `testkit/run-negative-controls.bat` 2026-12-13 and 2026-12-28, controls `com.testkit.control.neighbours` and `com.testkit.negative.neighbourblind` |
+| the host refuses a fetch at another time | `FakeHost::setRefuseOtherTimes` refuses `clipGetImage` for any time other than the rendered frame, and `fetchLog()` records each fetch with its time and refusal. `--temporal-fallback` keeps the sequence and requires the render to succeed with the current frame *t* plus a refused neighbour fetch and an accepted current fetch in the log; `--refuse-other-times` without a temporal plan makes an unguarded neighbour fetch fail. Controls: `neighboursfallback` passes under `--temporal-fallback`, `neighbours` fails under it | **[V]**, `testkit/run-negative-controls.bat` 2026-12-28 |
 | a sequence longer than two frames, and the sequence-start rule | **nothing**: the host serves any time, but no control reads three frames or a missing neighbour, so `clamp`, `shorter window` and `single-frame` (§6) are unwritten choices, not measured ones | not available |
+| a clip frame range, the clip-start skip and fractional range bounds | the host now publishes a clip range (`FakeHost::setClipFrameRange`, `--source-frame-range FIRST:LAST`, fractional bounds kept as given) and the controls `range_ok` and `range_wrong` show the plug-in reads the exact value `4.25..9.5` in its render and is refused when it expects another. Normalising fractional bounds, the Fusion `[0, 0]` quirk and sentinel values into inclusive integer frames remains the plug-in's rule; an external temporal plug-in measured the fixed behaviour on Resolve Studio 21.2.2.9 **[B]** ([`SKILL_FEEDBACK.md`](../evidence/2026-12-28-feedback/SKILL_FEEDBACK.md)) | **[V]** for the host range and reading; the plug-in's normalisation is not graded here |
+| project resolution before `createInstance` | `FakeHost::setProjectSize` reports project extent, size, offset (`0,0`) and pixel aspect, and `--project-size WxH|source|timeline` with `--project-par D` asserts all four; `project_ok`/`project_wrong` controls prove the values reach the plug-in and a mismatch is refused | **[V]**, `testkit/run-negative-controls.bat` 2026-12-28 |
 | a multi-frame effect in a host | **nothing**: no host in this tree has rendered an effect that reads another frame | **[U]**, see `verification-status.md` |
 
 **So the honest claim a plug-in built from this page can make** is: its contract
@@ -219,8 +256,9 @@ renders a sequence. What a host render proves, and what it cannot, is
 
 1. The effect **and** every clip it reads at another time declare temporal clip
    access.
-2. `getFramesNeeded` answers ranges that start at the current frame, and no wider
-   than the effect uses.
+2. `getFramesNeeded` answers a range that includes the current render frame and
+   is no wider than the effect uses (`--temporal-neighbours` checks the exact
+   *t-1..t* range).
 3. Every fetch is guarded, and the fallback is named in a parameter the user can
    read.
 4. Image handles die at the end of the action: the cache holds copies, with a
@@ -234,7 +272,10 @@ renders a sequence. What a host render proves, and what it cannot, is
    works when they never arrive.
 9. The GPU path keeps its workspace per instance and reads
    `args.isEnabledCudaRender` and `args.pCudaStream` itself.
-10. The report says which of these a check measured and which a host render
+10. `getFramesNeeded` includes the current frame, clip ranges are normalised to
+    inclusive integers, and slices before the clip's first frame are skipped
+    rather than clamped to the first frame.
+11. The report says which of these a check measured and which a host render
     would still have to prove.
 
 ---

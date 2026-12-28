@@ -376,6 +376,15 @@ files and buffers.
   instance dirty, and a host that answers by re-requesting the frame loops forever.
   Parameter writes belong to creation, `instanceChanged`, push buttons and overlay
   drags. Check: `a failed render writes no parameter`.
+- **A render path never writes a parameter, including a read-only label.** OFX
+  allows parameter writes only in creation, `instanceChanged`, push buttons,
+  `syncPrivateData` and interact actions; a read-only string label set from
+  `render()` is still a parameter write. In Resolve Studio 21.2.2.9 that
+  correlated with a Fusion composition that never filled its cache
+  (`ofx-lifecycle-and-threads.md` §2, `host-resolve.md` §2.12) **[B]**. Check:
+  grep every render path for `setValue`, `setValueAtTime`, `setValueFromString`
+  and `paramSetValue`, and assert fetch counts or cache events in the fake host
+  instead of reading a label written in `render()`.
 - **A failing render writes no pixel.** The host hands over an uninitialised
   buffer, so a plug-in that cannot draw must fail the frame instead of painting
   over it. Test with a destination filled with a sentinel that no legitimate render

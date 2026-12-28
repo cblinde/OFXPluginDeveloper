@@ -292,6 +292,50 @@ again for the same time at any point — rather than from a measurement in this
 repository; the templates rebuild their (empty) per-frame setup and none of them
 composes a product worth caching.
 
+**Cross-frame frame caches in a host.** These rules come from a temporal
+plug-in's 2026-12-28 report **[B]**; read them before adding a persistent
+cache:
+
+- **Never key a host-side cache on `OfxImagePropUniqueIdentifier`.** Resolve
+  changes the identifier on every render even when the source frame is
+  unchanged; a cache needs an explicit content key and an explicit refresh
+  action.
+- **Resolve Fusion sends no `changedParam`/`changedClip` for upstream
+  changes** (grade, retime, media swap). A persistent frame cache therefore
+  needs a refresh push button, and the button must handle every change reason
+  the host sends - checking only `OFX::eChangeUserEdit` drops host and script
+  requests. Test the button through the host action (`pressParam` or
+  `SetInput` in Resolve), not by calling the cache code.
+- **Start without a cross-frame cache** when the host gives no reliable
+  upstream change event. If one is added, keep it behind one small interface
+  (source and planner only) so it can be removed without touching the
+  renderers, make it switchable and off by default, and have the off path
+  bypass both CPU and CUDA cache lookups immediately. One project removed its
+  cache entirely after users found its state, invalidation rules and controls
+  painful **[B]**.
+- **Per-render duplicate reuse is not a cross-frame cache.** Frame Step 0 and
+  duplicate sample times ask for the same frame repeatedly; reuse the fetched
+  image, resampled CPU texture, and on the GPU a filled texture slot within one
+  render, keyed by clip role and fallback state. Compare the reused path
+  pixel-for-pixel with a distinct-time render in tests.
+- **Make the key complete.** Include the clip frame range, every range,
+  length, mode, count or quality parameter, the source bounds origin **and**
+  size (a same-size crop with another origin otherwise serves stale pixels),
+  and the host stream on the CUDA path. Key reused slice textures by clip role
+  too, not only by time and size.
+- **Invalidate safely around failures.** Clear a slot's valid flag before
+  overwriting it and set it again only after a complete resample or upload;
+  reset the whole cache when texture reallocation or staging fails; drop the
+  CPU cache when the GPU path owns the textures; clear caches on
+  `purgeCaches`, `changedClip` and mode changes.
+- **Test a cache with fetch counts, not timings.** Have the fake host record
+  `fetchImage` times and assert that a warm render fetches only the current
+  frame, the next frame reuses every cached sample, and the refresh button, a
+  clip-changed event, a range change, a geometry change or a mode switch
+  refetches every sample. If a cache is kept, measure it on and off with the
+  same benchmark binary; when it is removed, remove its benchmark flags and
+  stale numbers too.
+
 ---
 
 ## 3. Kernel-level performance

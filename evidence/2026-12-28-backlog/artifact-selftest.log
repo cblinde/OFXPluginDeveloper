@@ -1,0 +1,1 @@
+selftest: pass (two exports and the optional OfxSetHost accepted, a missing entry point, a substring name and a leaked third refused, an unexpected dependency refused, --no-runtime-dlls accepts system DLLs and refuses runtime DLLs)

@@ -503,6 +503,13 @@ the POSIX half was exercised with a stub `readelf` (**[V]**,
 [`../evidence/2026-12-05-review/artifact/posix-stub.log`](../evidence/2026-12-05-review/artifact/posix-stub.log))
 and no real ELF bundle has run it here (**[U]**).
 
+Pass `--no-runtime-dlls` to `check-ofx-artifact.bat` to fail on imports beyond
+Windows system DLLs: only `KERNEL32.dll` and `api-ms-win-core-*.dll` are then
+accepted, so `MSVCP140*.dll`, `VCRUNTIME140*.dll`, `ucrtbase.dll` and the
+`api-ms-win-crt-*` set fail and name the flag that allows them. This is how a
+static `/MT` build's claim is checked. `--selftest` exercises both outcomes
+without a compiler or a DLL.
+
 **One command for this template's suites on Windows.**
 `templates\minimal-cuda-ofx\test\run-tests.bat Release` is the counterpart of
 `test/run-tests.sh` on the platform where `g++`, `nm -D`, `readelf`, `dlopen` and

@@ -536,6 +536,14 @@ struct Impl {
   // neighbour frame and the current one at the same time.
   double sourceTimeScale = 0.0;
   std::map<double, ImageObj*> sourceFrames;
+  bool refuseOtherTimes = false;
+  mutable std::mutex fetchMutex;
+  std::vector<FakeHost::FetchRecord> fetchLog;
+  std::map<std::string, std::pair<double, double>> clipFrameRanges;
+  bool projectSizeExplicit = false;
+  double projectW = 64.0;
+  double projectH = 48.0;
+  double projectPar = 1.0;
   // The mask clip: see FakeHost::setMaskConnected. One image, shared by every
   // render and never written by the host after it is built.
   bool maskOn = false;
@@ -649,6 +657,27 @@ thread_local ThreadImages tlsImages;
 /// concurrent render writes is tlsImages.dst, so the flag that names it is per
 /// thread for the same reason.
 thread_local bool tlsClDstWritten = false;
+
+/// The render time of the action a worker is running; clipGetImage consults it
+/// for the refusal policy and the fetch log. Thread-local so a concurrent render
+/// never sees another worker's time.
+thread_local bool tlsInRender = false;
+thread_local double tlsRenderTime = 0.0;
+
+struct RenderTimeScope {
+  double previousTime = 0.0;
+  bool previousInRender = false;
+  RenderTimeScope(double time, bool active) {
+    previousTime = tlsRenderTime;
+    previousInRender = tlsInRender;
+    tlsRenderTime = time;
+    tlsInRender = active;
+  }
+  ~RenderTimeScope() {
+    tlsRenderTime = previousTime;
+    tlsInRender = previousInRender;
+  }
+};
 
 /// Frees every device mirror the harness still holds, host storage untouched.
 ///
@@ -1663,6 +1692,19 @@ OfxStatus clipDefineFn(OfxImageEffectHandle, const char* name, OfxPropertySetHan
   setString(&clip->props, kOfxPropName, 0, name);
   setString(&clip->props, kOfxImageEffectPropPixelDepth, 0, kOfxBitDepthFloat);
   setString(&clip->props, kOfxImageEffectPropComponents, 0, kOfxImageComponentRGBA);
+  // A clip with no range yet is a one-frame still at 0; setClipFrameRange can
+  // replace this before or after the clip is defined.
+  double firstFrame = 0.0;
+  double lastFrame = 0.0;
+  auto pending = g->clipFrameRanges.find(name);
+  if (pending != g->clipFrameRanges.end()) {
+    firstFrame = pending->second.first;
+    lastFrame = pending->second.second;
+  }
+  setDouble(&clip->props, kOfxImageEffectPropFrameRange, 0, firstFrame);
+  setDouble(&clip->props, kOfxImageEffectPropFrameRange, 1, lastFrame);
+  setDouble(&clip->props, kOfxImageEffectPropUnmappedFrameRange, 0, firstFrame);
+  setDouble(&clip->props, kOfxImageEffectPropUnmappedFrameRange, 1, lastFrame);
   // Source and output are both connected; a plug-in that checks
   // kOfxImageClipPropConnected on the source must see it as live. Any other
   // clip is the mask, and it is connected only when the run asked for one -
@@ -1703,6 +1745,20 @@ OfxStatus clipGetImageFn(OfxImageClipHandle clipHandle, OfxTime time, const OfxR
                          OfxPropertySetHandle* imageHandle) {
   ClipObj* clip = clipOf(clipHandle);
   if (!clip || !imageHandle) return kOfxStatErrBadHandle;
+  // The refusal policy and the fetch log: the current render time lives in a
+  // thread-local, so a concurrent render's fetch is judged against its own time.
+  const bool otherTime = !tlsInRender || std::fabs(time - tlsRenderTime) > 1e-9;
+  const bool refused = g->refuseOtherTimes && otherTime;
+  {
+    std::lock_guard<std::mutex> lock(g->fetchMutex);
+    FakeHost::FetchRecord record;
+    record.clip = clip->name;
+    record.time = time;
+    record.renderTime = tlsInRender ? tlsRenderTime : 0.0;
+    record.refused = refused;
+    g->fetchLog.push_back(record);
+  }
+  if (refused) return kOfxStatFailed;
   ImageObj* img = imageFor(clip);
   // A declared clip with no image is a host that cannot deliver it: the OFX
   // contract for a fetch that fails, which a plug-in must report instead of
@@ -2118,6 +2174,13 @@ void Impl::reset() {
   releaseImage(dstImage);
   releaseSourceFrames();
   sourceTimeScale = 0.0;
+  refuseOtherTimes = false;
+  fetchLog.clear();
+  clipFrameRanges.clear();
+  projectSizeExplicit = false;
+  projectW = 64.0;
+  projectH = 48.0;
+  projectPar = 1.0;
   pluginDesc.props.props.clear();
   pluginDesc.params.clear();
   pluginDesc.paramSet.props.clear();
@@ -2225,6 +2288,16 @@ int FakeHost::createInstanceIndexed(const char* context) {
   // property before this line (`references/testing-layers.md` §5).
   setPointer(&effect->props, kOfxImageEffectPropPluginHandle, 0, &impl_->pluginDesc.props);
   setDouble(&effect->props, kOfxImageEffectInstancePropEffectDuration, 0, 1.0);
+  const double projectWidth = impl_->projectSizeExplicit ? impl_->projectW : impl_->imgW;
+  const double projectHeight = impl_->projectSizeExplicit ? impl_->projectH : impl_->imgH;
+  setDouble(&effect->props, kOfxImageEffectPropProjectExtent, 0, projectWidth);
+  setDouble(&effect->props, kOfxImageEffectPropProjectExtent, 1, projectHeight);
+  setDouble(&effect->props, kOfxImageEffectPropProjectSize, 0, projectWidth);
+  setDouble(&effect->props, kOfxImageEffectPropProjectSize, 1, projectHeight);
+  setDouble(&effect->props, kOfxImageEffectPropProjectOffset, 0, 0.0);
+  setDouble(&effect->props, kOfxImageEffectPropProjectOffset, 1, 0.0);
+  setDouble(&effect->props, kOfxImageEffectPropProjectPixelAspectRatio, 0,
+            impl_->projectPar);
   impl_->instances.push_back(effect);
   impl_->current = effect;
   const int index = static_cast<int>(impl_->instances.size()) - 1;
@@ -2283,10 +2356,10 @@ int FakeHost::instanceInt(const char* property, int index) const {
   return value;
 }
 
-double FakeHost::instanceDouble(const char* property) const {
+double FakeHost::instanceDouble(const char* property, int index) const {
   OfxPropertySetHandle handle = currentHandle(impl_);
   double value = 0.0;
-  if (!handle || impl_->propSuite.propGetDouble(handle, property, 0, &value) != kOfxStatOK) return 0.0;
+  if (!handle || impl_->propSuite.propGetDouble(handle, property, index, &value) != kOfxStatOK) return 0.0;
   return value;
 }
 
@@ -2394,7 +2467,11 @@ OfxStatus FakeHost::render(double time, const OfxRectI& window) {
   if (probeThisRender) impl_->streamProbeQueued = enqueueStreamProbeWork(impl_);
   const auto probeStart = std::chrono::steady_clock::now();
 #endif
-  const OfxStatus st = mainEntry(kOfxImageEffectActionRender, &outArgs, &inArgs);
+  OfxStatus st = kOfxStatOK;
+  {
+    RenderTimeScope renderTime(time, true);
+    st = mainEntry(kOfxImageEffectActionRender, &outArgs, &inArgs);
+  }
 #if defined(OFXPLUGIN_WITH_CUDA)
   // Sampled here, before readBackCuda() drains the stream: a plug-in that waited
   // on the host's stream itself has already completed the probe's 8 GiB by now.
@@ -2550,7 +2627,11 @@ OfxStatus FakeHost::renderThumbnail(double time, const OfxRectI& window) {
   setString(&inArgs, kOfxImageEffectPropNoSpatialAwareness, 0, "true");
   fillTimeArgs(&inArgs, time, window);
   setInt(&inArgs, kOfxPropIsInteractive, 0, 0);
-  const OfxStatus st = mainEntry(kOfxImageEffectActionRender, &outArgs, &inArgs);
+  OfxStatus st = kOfxStatOK;
+  {
+    RenderTimeScope renderTime(time, true);
+    st = mainEntry(kOfxImageEffectActionRender, &outArgs, &inArgs);
+  }
   if (impl_->cudaOn) readBackCuda();
   assertCanary(impl_->dstImage, "a thumbnail render");
   return st;
@@ -2640,6 +2721,60 @@ void FakeHost::fillTimeArgs(void* inArgsPtr, double time, const OfxRectI& window
   // FakeHost::setSourceCroppedToWindow. Parallel workers keep their own, so this
   // is the host-thread window only.
   if (!impl_->parallel) impl_->lastWindow = window;
+}
+
+void FakeHost::setRefuseOtherTimes(bool on) { impl_->refuseOtherTimes = on; }
+
+bool FakeHost::refuseOtherTimes() const { return impl_->refuseOtherTimes; }
+
+std::vector<FakeHost::FetchRecord> FakeHost::fetchLog() const {
+  std::lock_guard<std::mutex> lock(impl_->fetchMutex);
+  return impl_->fetchLog;
+}
+
+void FakeHost::clearFetchLog() {
+  std::lock_guard<std::mutex> lock(impl_->fetchMutex);
+  impl_->fetchLog.clear();
+}
+
+bool FakeHost::setClipFrameRange(const std::string& clip, double first, double last) {
+  if (!std::isfinite(first) || !std::isfinite(last) || last < first) return false;
+  impl_->clipFrameRanges[clip] = std::make_pair(first, last);
+  auto it = impl_->clipByName.find(clip);
+  if (it == impl_->clipByName.end() || !it->second) return true;
+  PropSet* props = &it->second->props;
+  setDouble(props, kOfxImageEffectPropFrameRange, 0, first);
+  setDouble(props, kOfxImageEffectPropFrameRange, 1, last);
+  setDouble(props, kOfxImageEffectPropUnmappedFrameRange, 0, first);
+  setDouble(props, kOfxImageEffectPropUnmappedFrameRange, 1, last);
+  return true;
+}
+
+bool FakeHost::clipFrameRange(const std::string& clip, double* first, double* last) const {
+  auto it = impl_->clipByName.find(clip);
+  if (it == impl_->clipByName.end() || !it->second) return false;
+  double lo = 0.0;
+  double hi = 0.0;
+  getDouble(&it->second->props, kOfxImageEffectPropFrameRange, 0, &lo);
+  getDouble(&it->second->props, kOfxImageEffectPropFrameRange, 1, &hi);
+  if (first) *first = lo;
+  if (last) *last = hi;
+  return true;
+}
+
+void FakeHost::setProjectSize(double width, double height, double pixelAspect) {
+  impl_->projectW = width;
+  impl_->projectH = height;
+  impl_->projectPar = pixelAspect;
+  impl_->projectSizeExplicit = true;
+  for (EffectObj* effect : impl_->instances) {
+    if (!effect) continue;
+    setDouble(&effect->props, kOfxImageEffectPropProjectExtent, 0, width);
+    setDouble(&effect->props, kOfxImageEffectPropProjectExtent, 1, height);
+    setDouble(&effect->props, kOfxImageEffectPropProjectSize, 0, width);
+    setDouble(&effect->props, kOfxImageEffectPropProjectSize, 1, height);
+    setDouble(&effect->props, kOfxImageEffectPropProjectPixelAspectRatio, 0, pixelAspect);
+  }
 }
 
 void FakeHost::invalidateImages() {

@@ -29,7 +29,7 @@
 # variant without needing the ONNX template's model or bundle.
 #
 # ../run-tests.sh runs this after the template suites, and its Windows
-# counterpart - run-negative-controls.bat, the same twenty-eight controls built with
+# counterpart - run-negative-controls.bat, the same thirty-four controls built with
 # MSVC - after them on that platform. Both exit 0 when every fault is caught, so
 # neither turns a green run red; run-tests.sh skips this stage by name when no C
 # compiler is installed rather than pretending it ran. Run it directly to read
@@ -66,6 +66,27 @@ cc -shared -fPIC -std=c99 -I "${INC}" \
    -o "${TMP}/neighbours.ofx" -DNEIGHBOURS "${HERE}/negative-controls/stub_sequence.c"
 cc -shared -fPIC -std=c99 -I "${INC}" \
    -o "${TMP}/neighbours_blind.ofx" -DNEIGHBOURS -DTIME_BLIND \
+   "${HERE}/negative-controls/stub_sequence.c"
+# The fallback branch: the same neighbour read, with a fallback when the host
+# refuses the older frame. The same stub without it must fail under
+# --temporal-fallback, so the pass is the flag's doing.
+cc -shared -fPIC -std=c99 -I "${INC}" \
+   -o "${TMP}/neighbours_fallback.ofx" -DNEIGHBOURS -DNEIGHBOURS_FALLBACK \
+   "${HERE}/negative-controls/stub_sequence.c"
+# Host reporting controls: project resolution before createInstance and the
+# source clip frame range. One build expects the right values, one the wrong
+# values and must be refused; the harness checks the same values itself.
+cc -shared -fPIC -std=c99 -I "${INC}" -o "${TMP}/project_ok.ofx" \
+   -DPROJECT_PROBE -DPROJECT_W=80 -DPROJECT_H=60 -DPROJECT_PAR=1.5 \
+   "${HERE}/negative-controls/stub_sequence.c"
+cc -shared -fPIC -std=c99 -I "${INC}" -o "${TMP}/project_wrong.ofx" \
+   -DPROJECT_PROBE -DPROJECT_W=64 -DPROJECT_H=48 -DPROJECT_PAR=1.0 \
+   "${HERE}/negative-controls/stub_sequence.c"
+cc -shared -fPIC -std=c99 -I "${INC}" -o "${TMP}/range_ok.ofx" \
+   -DRANGE_PROBE -DRANGE_FIRST=4.25 -DRANGE_LAST=9.5 \
+   "${HERE}/negative-controls/stub_sequence.c"
+cc -shared -fPIC -std=c99 -I "${INC}" -o "${TMP}/range_wrong.ofx" \
+   -DRANGE_PROBE -DRANGE_FIRST=4 -DRANGE_LAST=9 \
    "${HERE}/negative-controls/stub_sequence.c"
 # Same source, one decision apart: clamp the filter taps to the published
 # source bounds (the context the plug-in asked for) or to the window it was
@@ -255,6 +276,34 @@ run_pass "a temporal effect's frame is the mean of its neighbour frames" \
 run_control "a plug-in that fetches the current frame twice" \
   "FAIL temporal: the frame at time 1.000000 is the mean of source frames 0.000000 and 1.000000" \
   "${TMP}/neighbours_blind.ofx" --id com.testkit.negative.neighbourblind "${NB_ARGS[@]}"
+
+FB_ARGS=(--clip Source --clip Output --concurrency-threads 0 --size 64x48
+         --temporal-fallback)
+run_pass "a temporal effect falls back to the current frame when the host refuses older frames" \
+  "${TMP}/neighbours_fallback.ofx" --id com.testkit.control.neighboursfallback "${FB_ARGS[@]}"
+run_control "an unguarded neighbour fetch is refused by the host" \
+  "FAIL kOfxImageEffectActionRender: kOfxStatFailed" \
+  "${TMP}/neighbours.ofx" --id com.testkit.control.neighbours "${FB_ARGS[@]}"
+
+run_pass "the project resolution reaches createInstance and matches" \
+  "${TMP}/project_ok.ofx" --id com.testkit.control.projectprobe \
+  --clip Source --clip Output --concurrency-threads 0 --size 64x48 \
+  --project-size 80x60 --project-par 1.5
+run_control "a plug-in expecting another project size is refused" \
+  "FAIL kOfxActionCreateInstance: kOfxStatFailed" \
+  "${TMP}/project_wrong.ofx" --id com.testkit.control.projectprobe \
+  --clip Source --clip Output --concurrency-threads 0 --size 64x48 \
+  --project-size 80x60 --project-par 1.5
+
+run_pass "the source clip frame range reaches the plug-in and matches" \
+  "${TMP}/range_ok.ofx" --id com.testkit.control.rangeprobe \
+  --clip Source --clip Output --concurrency-threads 0 --size 64x48 \
+  --source-frame-range 4.25:9.5
+run_control "a plug-in expecting another clip range is refused" \
+  "FAIL kOfxImageEffectActionRender: kOfxStatFailed" \
+  "${TMP}/range_wrong.ofx" --id com.testkit.control.rangeprobe \
+  --clip Source --clip Output --concurrency-threads 0 --size 64x48 \
+  --source-frame-range 4.25:9.5
 
 run_control "parameter declared with the wrong type" "FAIL param 'gain' type: OfxParamTypeInteger (expected OfxParamTypeDouble)" \
   "${TMP}/bad_type.ofx" --id com.testkit.negative.badtype --param gain:double

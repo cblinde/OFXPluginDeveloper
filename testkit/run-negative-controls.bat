@@ -97,6 +97,17 @@ rem The picture half: the plug-in fetches the source at t-1 and at t and writes
 rem their mean, which is only right if the host served two different frames.
 call :stub neighbours "/DNEIGHBOURS" stub_sequence.c || goto :bad_stub
 call :stub neighbours_blind "/DNEIGHBOURS /DTIME_BLIND" stub_sequence.c || goto :bad_stub
+rem The fallback branch: the same neighbour read, but when the host refuses the
+rem older frame the plug-in uses the current one. The unguarded build must fail
+rem under /temporal-fallback, so the pass is the switch's doing.
+call :stub neighbours_fallback "/DNEIGHBOURS /DNEIGHBOURS_FALLBACK" stub_sequence.c || goto :bad_stub
+rem Host reporting controls: project resolution before createInstance and the
+rem source clip frame range. One build expects the right values, one the wrong
+rem values and must be refused.
+call :stub project_ok "/DPROJECT_PROBE /DPROJECT_W=80 /DPROJECT_H=60 /DPROJECT_PAR=1.5" stub_sequence.c || goto :bad_stub
+call :stub project_wrong "/DPROJECT_PROBE /DPROJECT_W=64 /DPROJECT_H=48 /DPROJECT_PAR=1.0" stub_sequence.c || goto :bad_stub
+call :stub range_ok "/DRANGE_PROBE /DRANGE_FIRST=4.25 /DRANGE_LAST=9.5" stub_sequence.c || goto :bad_stub
+call :stub range_wrong "/DRANGE_PROBE /DRANGE_FIRST=4 /DRANGE_LAST=9" stub_sequence.c || goto :bad_stub
 rem Same source, one decision apart: clamp the filter taps to the published
 rem source bounds (the context the plug-in asked for) or to the window it was
 rem told to render.
@@ -148,7 +159,7 @@ for %%I in ("%TMPDIR%\roi_source.bin") do set "FIXSIZE=%%~zI"
 if not "%FIXSIZE%"=="36864" goto :bad_fixture
 echo   3 x 48 x 64 float32 = %FIXSIZE% bytes
 
-echo == [4/4] twenty-eight controls ==
+echo == [4/4] thirty-four controls ==
 set "SRC=%TMPDIR%\roi_source.bin"
 set "ROI=--clip Source --clip Output --concurrency-threads 0 --roi-context --size 64x48 --src ""%SRC%"""
 set "TILED=--clip Source --clip Output --concurrency-threads 0 --roi-context-tolerance 0.02 --size 64x48 --src ""%SRC%"""
@@ -178,6 +189,25 @@ call :control pass "a temporal effect's frame is the mean of its neighbour frame
 
 set ARGV="%TMPDIR%\neighbours_blind.ofx" --id com.testkit.negative.neighbourblind %NBR%
 call :control fail "a plug-in that fetches the current frame twice" "FAIL temporal: the frame at time 1.000000 is the mean of source frames 0.000000 and 1.000000"
+
+set FB=--clip Source --clip Output --concurrency-threads 0 --size 64x48 --temporal-fallback
+set ARGV="%TMPDIR%\neighbours_fallback.ofx" --id com.testkit.control.neighboursfallback %FB%
+call :control pass "a temporal effect falls back to the current frame when the host refuses older frames" ""
+
+set ARGV="%TMPDIR%\neighbours.ofx" --id com.testkit.control.neighbours %FB%
+call :control fail "an unguarded neighbour fetch is refused by the host" "FAIL kOfxImageEffectActionRender: kOfxStatFailed"
+
+set ARGV="%TMPDIR%\project_ok.ofx" --id com.testkit.control.projectprobe --clip Source --clip Output --concurrency-threads 0 --size 64x48 --project-size 80x60 --project-par 1.5
+call :control pass "the project resolution reaches createInstance and matches" ""
+
+set ARGV="%TMPDIR%\project_wrong.ofx" --id com.testkit.control.projectprobe --clip Source --clip Output --concurrency-threads 0 --size 64x48 --project-size 80x60 --project-par 1.5
+call :control fail "a plug-in expecting another project size is refused" "FAIL kOfxActionCreateInstance: kOfxStatFailed"
+
+set ARGV="%TMPDIR%\range_ok.ofx" --id com.testkit.control.rangeprobe --clip Source --clip Output --concurrency-threads 0 --size 64x48 --source-frame-range 4.25:9.5
+call :control pass "the source clip frame range reaches the plug-in and matches" ""
+
+set ARGV="%TMPDIR%\range_wrong.ofx" --id com.testkit.control.rangeprobe --clip Source --clip Output --concurrency-threads 0 --size 64x48 --source-frame-range 4.25:9.5
+call :control fail "a plug-in expecting another clip range is refused" "FAIL kOfxImageEffectActionRender: kOfxStatFailed"
 
 set ARGV="%TMPDIR%\roi_ignored.ofx" --id com.testkit.negative.roiignored %ROI%
 call :control fail "declared context region ignored by render" "FAIL roi context: the inset window matches the whole frame bit for bit"

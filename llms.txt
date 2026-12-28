@@ -52,6 +52,7 @@
 - [Toolchain failures, and what causes them](references/toolchain-failures.md)
 - [Verification status](references/verification-status.md)
 - [Versions: what is pinned, what the machine supplies, what a run observed](references/versions.md)
+- [Viewer overlays inside the host (`OverlayInteractV1`)](references/viewer-overlays.md)
 - [Vulkan compute from inside an OFX plug-in](references/vulkan-compute.md)
 
 ## Templates

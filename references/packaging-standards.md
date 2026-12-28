@@ -28,6 +28,20 @@ four doctored bundles: `Contents/Win65/` and a stray `Contents/Info.plist` and a
 `Contents/@cache/` each fail with their own line, and a `.ofx` checked outside a
 bundle prints `layout: skipped` instead of inventing a verdict.
 
+**The C/C++ runtime is a dependency decision.** A default MSVC build imports
+`MSVCP140.dll`, `VCRUNTIME140.dll` and `VCRUNTIME140_1.dll` (or the UCRT
+`ucrtbase`/`api-ms-win-crt-*` set), which means the user needs the Visual C++
+Redistributable; an artifact allowlist that accepts those names does not show
+the requirement. For a module with no runtime dependency, set
+`CMAKE_MSVC_RUNTIME_LIBRARY` to `MultiThreaded$<$<CONFIG:Debug>:Debug>` (static
+`/MT`): the module then imports only `KERNEL32.dll` and grows (171 KB to
+414 KB on the project that measured it) **[B]** (2026-12-28 feedback; the
+artifact check accepted the new list with no change). To enforce that list, run
+`check-ofx-artifact.bat <plugin.ofx> --no-runtime-dlls`: it fails on every import
+other than `KERNEL32.dll` and `api-ms-win-core-*.dll`. The allowlist note is
+beside the check in `../testkit/README.md` §1 and in
+`../references/cmake-and-linking.md` §5.
+
 **What ships is part of the bundle.** The architecture directory decides whether
 a host finds the module; the files beside it decide whether it works and whether
 you may ship it. One list drives the copies, the dropdown labels and any generated

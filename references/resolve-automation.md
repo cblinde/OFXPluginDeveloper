@@ -12,6 +12,18 @@ closed; the run did **not** prove the plug-in's pixel path, and §13 says why.
 MCP - add the OFX node, wire it, set a parameter and export a frame - measured on
 Resolve Studio 21.2.2.9.
 
+**Start mode on Windows (2026-12-27, Resolve Studio 21.2.2.9): start with the
+UI.** Two `-nogui` launches failed in the host's script-server handshake and
+each ran to the 200 s connect timeout (`Failed to connect to script server,
+retrying`, then `RemoteApp::Connect ... ioctlsocket(block) err 1`, `HostApp
+destroy`, `Script Server Terminated: done: 1, err: 0`), while a UI start
+connected in under a minute and rendered a frame twice in a row **[B]**. Prefer
+a UI start on Windows; keep `-nogui` as the opt-in fallback, and if the host log
+shows the handshake failure line, fail the connect instead of waiting for the
+timeout. §3 has the full record, and
+[`SKILL_FEEDBACK.md`](../evidence/2026-12-28-feedback/SKILL_FEEDBACK.md) is the
+report.
+
 The question this answers: can the plug-in be tested *inside the host* that
 matters, automatically, without a human clicking? Short answer: the render half
 is documented and plausible; the OFX half is not, and that decides the
@@ -553,6 +565,13 @@ what it found in `OFXPluginCacheV2.xml`. Three consequences:
 A plugin that crashed once is blacklisted and silently skipped (§2.5): delete the
 cache with the host closed, then look again.
 
+**A second script-free scan check.** `OFXPluginCacheV2.xml` lists the bundle's
+binary with `status="0"` and the plug-in id, and `davinci_resolve.log` carries
+`OpenFX | INFO | ... | OFX: loading <plugin-id>` (on 21.2.2.9 the log sits under
+`%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\logs\`) **[B]** (2026-12-28
+feedback). Either file answers "did the host see the bundle?" without running a
+script.
+
 ### 14.6 Build the project through the API (this is what removes the `.drp`)
 
 ```python
@@ -577,6 +596,12 @@ dicts: the dict form answered `0` items on 21.2 while the string form answered 1
   entry.
 - `timelineItem.GetEffects("ofx")` then reports the applied effect, which is the
   assertion worth making before a render.
+
+**Any video clip works, not only a still.** The still in the run above is just
+the smallest source; a video clip imports the same way. `MarkIn`/`MarkOut` are
+timeline frame numbers, and the output file name carries the timeline frame
+number (§14.7). For a temporal effect, pick a frame far enough into the clip to
+cover its look-back window **[B]** (2026-12-28 feedback).
 
 ### 14.7 Render one frame, and what the settings are called
 
@@ -621,6 +646,17 @@ resolve.Quit()                    # then wait for the pid, terminate, kill
 reads like a permissions problem and is not one. After `Quit()` the process took
 about 14 s to exit here; the harness waits, then terminates, then kills, and
 asserts that no process is left.
+
+**Close and delete the test project before quitting.** A run that calls `Quit()`
+without `CloseProject` and `DeleteProject` leaves its test project (such as
+`<ProjectName>_<pid>`) in Resolve's project library on disk, and `new_project`
+only cleans a stale duplicate at the start of the next run. A run killed
+mid-render also leaves its project folder behind. On 21.2.2.9, `resolve.Quit()`
+closed cleanly with the test project still open (about 5 s); after a script had
+closed and deleted the project first, `Quit()` left the process on the "New
+Project" window, and the instance the run launched was then ended. Only kill a
+host you launched - never the user's open Resolve **[B]** (2026-12-28
+feedback).
 
 ### 14.9 The traps, as a table
 
@@ -957,6 +993,15 @@ any frame other than frame 0 of a one-clip timeline. The export renders inside
 the host, so what comes back is the host's 8-bit PNG conversion, not the
 plug-in's own buffer.
 
+**Repeated exports can come from the timeline cache (2026-12-27 feedback,
+[B]).** An export right after changing an input still returned the cached frame
+to one project; changing any input by a small amount forced a fresh render.
+`ExportFrame` with `{"outputType": "file", "filePath": path, "maxDimension":
+900}` also worked on 21.2.2.9, so `maxDimension` has been exercised by that
+project after all. `TimelineItem.SetFusionOutputCache("disabled")` returned
+false and `GetIsFusionOutputCacheEnabled()` returned -1 (Auto); neither switched
+the cache off. This paragraph is external feedback, not a run here.
+
 ### 15.7 Where to look next
 
 - `tests/resolve/resolve_api.py` - the calls as functions, each docstring carrying
@@ -1142,6 +1187,79 @@ the reference CPU plug-in; the GPU path, tiling, another frame, a render job on
 the Fusion comp, and a second host were not exercised here. The earlier
 host-dump probe in `host-resolve.md` §2.10 is still its own measurement; this
 recipe does not explain why that probe's `AddTool` added no tool.
+
+### 17.6 Driving the viewer UI with computer-use tools
+
+The 2026-12-28 report drove Resolve's viewer with a computer-use tool and the
+MCP together **[B]** (Resolve Studio 21.2.2.9 on Windows). What cost time:
+
+- **Window screenshots are often downscaled.** `computer_get_window_state`
+  returned a 1456x783 view of a 1918x1030 native window by default, and the
+  click and drag tools use the latest returned screenshot as their coordinate
+  basis. Call `computer_get_window_state` with `include_accessibility_tree:
+  false`, `max_image_dimension: 0` and `screenshot_out_file`, then use native
+  window coordinates directly; re-read a fresh native screenshot before every
+  drag because another screenshot changes the basis.
+- **Desktop clicks need a fresh desktop capture.** `computer_get_desktop_state`
+  set the basis to the 1920x1080 desktop screenshot; without it a click aimed
+  at (637,390) was sent at screen (764,468), landed on the timeline and moved
+  the playhead. `timeline.SetCurrentTimecode("01:00:00:00")` via the MCP put
+  the frame back.
+- **Desktop scope and a `pid`/`window_id` cannot be combined in one
+  `computer_run_steps` call.** Use separate desktop click calls, or a UIA
+  element token for in-window controls.
+- **Open top menus with UIA, popup items with desktop clicks.** A window query
+  for `View` returned a `MenuItem "View"` token; `expand` opened the menu, and
+  the popup items live in a desktop popup window with desktop coordinates
+  (View (445,18), Viewer Overlay (500,335), Open FX Overlay (780,432) on that
+  1920x1080 layout - read the screenshot for another layout).
+- **Treat `computer_click`/`computer_drag` success as unverified.** Their
+  results say "effect not verified" or "unverifiable". Confirm each step with
+  a fresh screenshot, Inspector value, path-log line or another independent
+  observation. `computer_drag` posts native window coordinates, and
+  `duration_ms`/`steps` work for viewer gestures.
+- **Do not automate the user's open app.** The user closed their Resolve
+  project first; every UI test ran on an instance launched for the test and
+  closed or killed afterwards.
+
+The general pattern: use the app's MCP or API for deterministic setup and
+cleanup (project, media, timeline, effect, playhead); add an in-app test hook
+(an opt-in environment-variable path log) for state the API cannot read; use
+screenshot automation only for what the API cannot drive (enabling an overlay
+mode, dragging in the viewer, checking a guide and a rotation direction);
+verify with more than one source (Inspector screenshot, path log, before/after
+frame); and clean up the instance you started, with a deterministic project
+name so the next run removes a stale copy. This is the same three-level rule as
+§16, with the UI as the last level.
+
+## 18. Defaults and teardown after the 2026-12-28 feedback
+
+**Start mode.** `resolve_api.launch()` now defaults to the UI start on Windows
+(`nogui=None` resolves to `False` there); `-nogui` remains the default on POSIX
+and is the opt-in fallback on Windows through `poc.py --nogui` or
+`resolve_api.launch(..., nogui=True)`. `poc.py --gui` stays as an alias for the
+default.
+
+**Connect diagnostics.** `resolve_api.connect(..., host_log=None)` now defaults
+to Resolve's host log (`davinci_resolve.log` under
+`%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\logs\`), includes its last
+lines in the timeout message, and raises `TimeoutError` at once when the log
+contains `Failed to connect to script server`. A handshake failure no longer
+waits out the full 200 s deadline with `last error: None`, and `start_host` can
+retry the other start mode as before.
+
+**Teardown.** `resolve_api.finish()` closes the project, deletes it, quits the
+host and removes the installed bundle, so a run that cancels or fails does not
+leave a cached project folder or a copied bundle behind. `poc.py` and
+`render_one.py` share this helper; a killed process still leaves its project
+folder (see §14.8).
+
+**One-frame script.** `tests/resolve/render_one.py --bundle ... --source ...
+--effect ... --out ... --frame N` is the small reusable render path (install,
+UI start, connect, build a timeline from a clip, apply the effect, export one
+PNG, check its size, `finish()`); `--selftest` exercises its validation, call
+order and teardown without a host. The details are in
+[`tests/resolve/README.md`](../tests/resolve/README.md).
 
 ## Provenance labels
 

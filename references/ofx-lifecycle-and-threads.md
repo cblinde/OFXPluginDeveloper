@@ -83,6 +83,30 @@ actions (one node in a comp).
   `GetFramesNeeded`, `GetRegionOfDefinition`, `GetRegionsOfInterest` are legal
   there. In particular you may **not** call the param suite to *set* values from
   `render()` on another thread without locking.
+- **Never write a parameter from `render()`.** OFX allows parameter writes only
+  in `createInstance`, `beginInstanceChanged`, `instanceChanged`,
+  `syncPrivateData` and interact actions; `paramSetValue`, `setValue`,
+  `setValueAtTime` and `setValueFromString` are refused there, and a read-only
+  string label is still a parameter write. Do not add a status or device label
+  that would have to be updated during a render: if no allowed callback knows
+  the value in time, omit the label or offer an opt-in debug log named by an
+  environment variable (one line per render, with no host API calls). In
+  Resolve Studio 21.2.2.9, labels written at the end of every `render()`
+  correlated with a Fusion composition that cached nothing for more than 20
+  minutes - `CacheClip` received no `.dvcc` files, the process held about 37 GB
+  private memory, and the host log held 1585 `Deferring Fusion notification
+  while in Fusion API call` warnings, 119 `Timeout waiting for interop
+  lookahead` messages and two `Render failed` entries; removing the labels and
+  every parameter write from `render()` let the full cache appear after a
+  restart **[B]** (2026-12-28 feedback, a strong correlation and not a
+  controlled A/B run). Refresh labels only from
+  `beginInstanceChanged`/`instanceChanged` in response to a real user edit.
+  The contract harness's `--label-param` option suits a label maintained in an
+  allowed callback; do not verify temporal or cache behaviour through labels
+  written in `render()`. The smart-cache diagnostic recipe is
+  `host-resolve.md` §2.12, and the review rule covers every render path for
+  `setValue`, `setValueAtTime`, `setValueFromString` and `paramSetValue`
+  ([`SKILL_FEEDBACK.md`](../evidence/2026-12-28-feedback/SKILL_FEEDBACK.md)).
 - **`createInstance` runs before any GPU context is guaranteed.** Doing
   `cudaSetDevice`/`cudaMalloc` in the constructor creates a context on a device
   the host may not be using. Defer to the first `render()` or to

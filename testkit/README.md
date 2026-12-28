@@ -24,14 +24,44 @@ here links the plug-in: the binary under test is whatever `build.sh` produced.
 
 | File | What it is |
 |---|---|
-| `fake_host.cpp/.h` | the host: property, image-effect, parameter, multithread, memory and message suites, one plug-in descriptor, any number of effect instances with their own parameter values, clips, and per-render source/destination images |
+| `fake_host.cpp/.h` | the host: property, image-effect, parameter, multithread, memory and message suites, one plug-in descriptor, any number of effect instances with their own parameter values, clips, and per-render source/destination images. Temporal controls: `setSourceTimeScale` makes frames time-varying, `setRefuseOtherTimes` refuses `fetchImage` for a time other than the current render, `fetchLog()` records each fetch with its time and refusal, `setClipFrameRange`/`clipFrameRange` set and read a clip's frame range, and `setProjectSize` reports project extent, size, offset and pixel aspect before `createInstance` |
 | `contract_main.cpp` | the checks and the command line (`.ofx` path + what the plug-in is expected to declare) |
 | `build-contract-test.sh` | compiles the two files into one binary, finding the OFX headers from the template's CMake cache |
 | `build-contract-test.bat` | the same build under MSVC; the loader path in `contract_main.cpp` is `LoadLibraryExW` there |
-| `check-ofx-artifact.bat` | Windows counterpart of the `nm`/`readelf` checks: `dumpbin /exports` must show the two entry points (or three with the optional `OfxSetHost`), `dumpbin /dependents` must stay on the load-time allowlist, and `cuobjdump -lelf` must find the cubins. It finds both tools itself (PATH, `VCToolsInstallDir`, vswhere, `CUDA_PATH`); every `build.bat` calls it with `--strict`, so a tool it cannot find fails the build instead of skipping. It counts lines with `set /a` and matches export rows on the eight-digit RVA column, never with the legacy `find` or a loose `[0-9A-Fa-f]*`, which Git-for-Windows' GNU `find` and dumpbin's `00000000 characteristics` header respectively turn into a hung build and a miscount ([`../references/cmake-and-linking.md`](../references/cmake-and-linking.md) §5) |
-| `negative-controls/` | three deliberately broken plug-ins (describe answers `ReplyDefault`, `gain` declared as an integer, and a gain read at the current settings instead of the frame's time) plus one ROI stub built twelve ways (plain or internally tiled with the context read or ignored, two for the label check — one that never writes the label, one that does — one that draws a mark at a fixed position, two that echo the source clip's `mediaID` label, one re-reading it per render and one caching the first answer, one that declares no context region at all, one that answers `NoSpatialAwareness` with `false`, one that fails its first device allocation with `kOfxStatGPUOutOfMemory` and a `-DSILENT` twin that fails it silently, and one that registers two plug-ins), plus `library_helper.c`, the shared object the unloadable-library control corrupts to make its module unloadable, so the harness is shown to fail when it should and to pass a plug-in that follows the pattern |
-| `run-negative-controls.sh` | builds those twenty-eight controls, asserts each fault is rejected with the right message, and that the context-reading, label-writing, clip-re-reading, time-aware and spatial builds pass while the mark build passes only in both bottom-up layouts, the clip-caching build fails on the second media id and the time-blind build's second frame is bit-identical to its first |
-| `selftest-compare.sh` / `.bat` | the comparator's own test: `contract_test --selftest-compare` runs the truth table of the golden comparison (identical, sub-LSB, over the bound, size mismatch, NaN, infinity, a reference corrupt at one pixel) plus the reference lookup (platform variant, `.fuzz` sidecar, CLI override). A comparison that cannot fail is not a test, so this one is shown failing on each defect it exists to catch |
+| `check-ofx-artifact.bat` | Windows counterpart of the `nm`/`readelf` checks: `dumpbin /exports` must show the two entry points (or three with the optional `OfxSetHost`), `dumpbin /dependents` must stay on the load-time allowlist, and `cuobjdump -lelf` must find the cubins. `--no-runtime-dlls` narrows the allowlist to Windows system DLLs (`KERNEL32.dll`, `api-ms-win-core-*.dll`), so a C/C++ runtime import fails the check instead of passing silently. It finds both tools itself (PATH, `VCToolsInstallDir`, vswhere, `CUDA_PATH`); every `build.bat` calls it with `--strict`, so a tool it cannot find fails the build instead of skipping. It counts lines with `set /a` and matches export rows on the eight-digit RVA column, never with the legacy `find` or a loose `[0-9A-Fa-f]*`, which Git-for-Windows' GNU `find` and dumpbin's `00000000 characteristics` header respectively turn into a hung build and a miscount ([`../references/cmake-and-linking.md`](../references/cmake-and-linking.md) §5) |
+| `negative-controls/` | deliberately broken plug-ins: describe answers `ReplyDefault`, `gain` declared as an integer, a gain read at the current settings instead of the frame's time, and a sequence stub built in several ways (time-aware, time-blind, temporal neighbours, a fallback-to-current build, and project-resolution and clip-frame-range probes that expect either the right or the wrong values); plus one ROI stub built twelve ways (plain or internally tiled with the context read or ignored, two for the label check — one that never writes the label, one that does — one that draws a mark at a fixed position, two that echo the source clip's `mediaID` label, one re-reading it per render and one caching the first answer, one that declares no context region at all, one that answers `NoSpatialAwareness` with `false`, one that fails its first device allocation with `kOfxStatGPUOutOfMemory` and a `-DSILENT` twin that fails it silently, and one that registers two plug-ins), plus `library_helper.c`, the shared object the unloadable-library control corrupts to make its module unloadable, so the harness is shown to fail when it should and to pass a plug-in that follows the pattern |
+| `run-negative-controls.sh` | builds those thirty-four controls, asserts each fault is rejected with the right message, and that the context-reading, label-writing, clip-re-reading, time-aware, temporal-fallback, project/range probe and spatial builds pass while the mark build passes only in both bottom-up layouts, the clip-caching build fails on the second media id, the time-blind build's second frame is bit-identical to its first, the unguarded neighbour fetch fails when the host refuses other times, and a probe expecting the wrong project size or clip range is refused |
+| `selftest-compare.sh` / `.bat` | the comparator's own test: `contract_test --selftest-compare` runs the truth table of the golden comparison (identical, sub-LSB, over the bound, size mismatch, NaN, infinity, a reference corrupt at one pixel) plus the reference lookup (platform variant, `.fuzz` sidecar, CLI override), then `contract_test --selftest-context` runs the context-name and skip-hint truth table. A comparison that cannot fail is not a test, so this one is shown failing on each defect it exists to catch |
+
+**Arguments that are easy to get wrong.** `--context` takes either the full OFX
+context name (`OfxImageEffectContextFilter`, `OfxImageEffectContextGenerator`,
+...) or its short name (`filter`, `generator`, `general`, `transition`, `paint`,
+`retimer`), in any letter case; an unknown value is refused before the module
+loads, with the accepted names in the message, so a typo no longer fails
+`describeInContext` and blames the plug-in. A run with `--concurrency-threads 0`
+reports skipped checks (for example `4 skipped`) for the multi-instance and
+thread-safety block and for render diagnostics without a declared record; each
+skip prints its name, and the summary line adds a one-line hint naming
+`--concurrency-threads 0` and a missing `$MCOFX_RENDER_LOG` record, so read the
+names before treating a skip as a pass.
+
+**The allowlist accepts the C++ runtime, and that is a dependency.**
+`MSVCP140*.dll`, `VCRUNTIME140*.dll` and `ucrtbase.dll` are allowed because a
+default MSVC build links the C/C++ runtime dynamically, which means the user
+needs the Visual C++ Redistributable; the artifact check accepts those names
+and so does not show the requirement. For a module with no runtime DLL
+dependency, set `CMAKE_MSVC_RUNTIME_LIBRARY` to
+`MultiThreaded$<$<CONFIG:Debug>:Debug>` (static `/MT`): the module then imports
+only `KERNEL32.dll` (171 KB -> 414 KB on the project that measured it
+**[B]**). The check accepted the new dependency list without changes. Pass
+`--no-runtime-dlls` to `check-ofx-artifact.bat` to verify the static build's
+claim: it then fails on any import outside Windows system DLLs (`KERNEL32.dll`
+and `api-ms-win-core-*.dll`), including `MSVCP140*.dll`, `VCRUNTIME140*.dll`,
+`ucrtbase.dll` and `api-ms-win-crt-*`; its self-test covers both outcomes
+([`artifact-selftest.log`](../evidence/2026-12-28-backlog/artifact-selftest.log)). See
+[`../references/packaging-standards.md`](../references/packaging-standards.md)
+§1 and [`../references/cmake-and-linking.md`](../references/cmake-and-linking.md)
+§5.
 
 ### Host profiles, references and thread counts
 
@@ -53,7 +83,7 @@ writes (`../references/testing-layers.md` §5). `--spatial-aware` is the other
 side of the same declaration: the plug-in is a neighbourhood effect, so
 `kOfxImageEffectPropNoSpatialAwareness` is expected unset (or `"false"`) and the
 thumbnail-render comparison is skipped by name, because that hint asks a spatial
-effect to leave its neighbourhood out (`../references/roi-tiling-and-render-hints.md` §2). `--temporal-neighbours` is the picture half of the temporal checks: it turns the source clip into a sequence (`FakeHost::setSourceTimeScale`, frame *t* is the base frame times *(1 + t)*, one image per time) and requires each render to be the mean of frames *t-1* and *t*, so an effect that reads another frame is graded on the picture and not only on the parameter it read (`../references/temporal-effects.md` §9). `--progress LABEL` runs the slow-render contract (`../references/progress-and-abort.md` §7): the fake host serves `OfxProgressSuiteV1` only, records the bar, and the run checks one start/end with the exact label, updates inside 0..1 ending at 1.0, a host abort after two polls, a Cancel from `progressUpdate`, a full retry after each stop, no message or parameter write, an untouched destination after each stop, and a render that still succeeds when `progressStart` fails.
+effect to leave its neighbourhood out (`../references/roi-tiling-and-render-hints.md` §2). `--temporal-neighbours` is the picture half of the temporal checks: it turns the source clip into a sequence (`FakeHost::setSourceTimeScale`, frame *t* is the base frame times *(1 + t)*, one image per time), requires `getFramesNeeded` to answer exactly *t-1..t* (including the current frame), requires each render to be the mean of frames *t-1* and *t*, and reads the fetch log to prove both fetches were served (`../references/temporal-effects.md` §9). `--temporal-fallback` keeps the same sequence but sets `setRefuseOtherTimes`, so a fetch for *t-1* is refused: the render must succeed with the current frame *t* and the fetch log must show one refused neighbour fetch and one accepted current fetch. `--refuse-other-times` applies the refusal without a temporal plan, so an unguarded neighbour fetch fails. `--source-frame-range FIRST:LAST` publishes the source clip's frame range of `FakeHost::setClipFrameRange` (fractional bounds are kept as given) for a clip-start or fractional-range test. `--project-size WxH|source|timeline` and `--project-par D` set `FakeHost::setProjectSize` before `createInstance` and check the project extent, size, offset (`0,0`) and pixel aspect the plug-in sees. `--progress LABEL` runs the slow-render contract (`../references/progress-and-abort.md` §7): the fake host serves `OfxProgressSuiteV1` only, records the bar, and the run checks one start/end with the exact label, updates inside 0..1 ending at 1.0, a host abort after two polls, a Cancel from `progressUpdate`, a full retry after each stop, no message or parameter write, an untouched destination after each stop, and a render that still succeeds when `progressStart` fails.
 
 ## 2. Two-tier host verification
 
@@ -136,9 +166,9 @@ stride reads the wrong row. `../references/generators.md` §2 is the document;
 `templates/minimal-generator-ofx/test/run-tests.sh` stages 6-9 are the worked
 example.
 
-`--context generator` is a different string: Support maps the context name to an
-enum and cannot map the short word, so the run stops at `DescribeInContext` with
-`kOfxStatFailed` before any plug-in code executes. `--clip Source` is passed even
+`--context generator` maps to the same `OfxImageEffectContextGenerator` value:
+short names are accepted in any letter case (and an unknown value exits 2 before
+the module loads). `--clip Source` is passed even
 though a generator marks the clip optional, because that is how the plug-in
 declares it; the source image the host publishes is simply not read. What the
 harness does *not* do for a generator is know what the frame should be - pass
@@ -412,8 +442,8 @@ and device-code claims are checked on the platform too - and a missing `dumpbin`
 fails the build rather than turning the check into a skip.
 
 `testkit/run-negative-controls.sh` proves the harness is not a rubber stamp, and
-`testkit/run-negative-controls.bat` is the same twenty-eight controls on Windows;
-the 2026-12-05 run is [`negative-controls-bat.log`](../evidence/2026-12-05-review/tools/negative-controls-bat.log). The
+`testkit/run-negative-controls.bat` is the same thirty-four controls on Windows;
+the 2026-12-05 run (twenty-eight controls at the time) is [`negative-controls-bat.log`](../evidence/2026-12-05-review/tools/negative-controls-bat.log). The
 `.bat` runs there. `./run-tests.sh` runs both, each on its own platform, as the
 last stage before the summary, and skips the stage by name when there is no C
 compiler. Both exit 0 only when every fault is caught, so neither turns a green

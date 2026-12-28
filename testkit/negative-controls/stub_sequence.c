@@ -27,6 +27,7 @@
  * --temporal-neighbours checks grade that picture against the source times
  * (1 + t - 0.5).
  */
+#include <math.h>
 #include <string.h>
 
 #include "ofxCore.h"
@@ -35,7 +36,13 @@
 #include "ofxParam.h"
 #include "ofxProperty.h"
 
-#if defined(NEIGHBOURS) && defined(TIME_BLIND)
+#if defined(PROJECT_PROBE)
+#define PLUGIN_ID "com.testkit.control.projectprobe"
+#elif defined(RANGE_PROBE)
+#define PLUGIN_ID "com.testkit.control.rangeprobe"
+#elif defined(NEIGHBOURS) && defined(NEIGHBOURS_FALLBACK)
+#define PLUGIN_ID "com.testkit.control.neighboursfallback"
+#elif defined(NEIGHBOURS) && defined(TIME_BLIND)
 #define PLUGIN_ID "com.testkit.negative.neighbourblind"
 #elif defined(NEIGHBOURS)
 #define PLUGIN_ID "com.testkit.control.neighbours"
@@ -95,9 +102,17 @@ static OfxStatus renderTwoFrames(void* handle, double time, const int window[4])
     return kOfxStatFailed;
   }
   if (g_effects->clipGetImage(srcClip, time, 0, &curProps) != kOfxStatOK) return kOfxStatFailed;
+  int otherIsCurrent = 0;
   if (g_effects->clipGetImage(srcClip, other, 0, &otherProps) != kOfxStatOK) {
+#ifdef NEIGHBOURS_FALLBACK
+    /* The fallback branch: a host that refuses another frame still gets the
+     * current frame for both samples, and the render succeeds. */
+    otherProps = curProps;
+    otherIsCurrent = 1;
+#else
     g_effects->clipReleaseImage(curProps);
     return kOfxStatFailed;
+#endif
   }
   if (g_effects->clipGetImage(dstClip, time, 0, &dstProps) != kOfxStatOK) {
     g_effects->clipReleaseImage(curProps);
@@ -142,7 +157,7 @@ static OfxStatus renderTwoFrames(void* handle, double time, const int window[4])
   }
 
   g_effects->clipReleaseImage(curProps);
-  g_effects->clipReleaseImage(otherProps);
+  if (!otherIsCurrent) g_effects->clipReleaseImage(otherProps);
   g_effects->clipReleaseImage(dstProps);
   return kOfxStatOK;
 }
@@ -191,6 +206,18 @@ static OfxStatus render(void* handle, OfxPropertySetHandle inArgs)
                                &dstClip, 0) != kOfxStatOK) {
     return kOfxStatFailed;
   }
+#ifdef RANGE_PROBE
+  {
+    OfxPropertySetHandle clipProps = 0;
+    double range[2] = {0.0, 0.0};
+    if (g_effects->clipGetPropertySet(srcClip, &clipProps) != kOfxStatOK || !clipProps ||
+        g_props->propGetDoubleN(clipProps, kOfxImageEffectPropFrameRange, 2, range) != kOfxStatOK ||
+        fabs(range[0] - (double)RANGE_FIRST) > 1e-9 ||
+        fabs(range[1] - (double)RANGE_LAST) > 1e-9) {
+      return kOfxStatFailed;
+    }
+  }
+#endif
   if (g_effects->clipGetImage(srcClip, time, 0, &srcProps) != kOfxStatOK) {
     return kOfxStatFailed;
   }
@@ -252,8 +279,36 @@ static OfxStatus mainEntry(const char* action, const void* handle, OfxPropertySe
     /* It reads a frame other than the one being rendered, so it has to say so. */
     g_props->propSetString(props, kOfxImageEffectPropTemporalClipAccess, 0, "true");
 #endif
+#ifdef PROJECT_PROBE
+    g_props->propSetString(props, kOfxImageEffectPropTemporalClipAccess, 0, "true");
+#endif
     return kOfxStatOK;
   }
+
+#ifdef PROJECT_PROBE
+  if (strcmp(action, kOfxActionCreateInstance) == 0) {
+    OfxPropertySetHandle props = (OfxPropertySetHandle)handle;
+    double extent[2] = {0.0, 0.0};
+    double size[2] = {0.0, 0.0};
+    double offset[2] = {1.0, 1.0};
+    double par = 0.0;
+    if (!props ||
+        g_props->propGetDoubleN(props, kOfxImageEffectPropProjectExtent, 2, extent) != kOfxStatOK ||
+        g_props->propGetDoubleN(props, kOfxImageEffectPropProjectSize, 2, size) != kOfxStatOK ||
+        g_props->propGetDoubleN(props, kOfxImageEffectPropProjectOffset, 2, offset) != kOfxStatOK ||
+        g_props->propGetDouble(props, kOfxImageEffectPropProjectPixelAspectRatio, 0, &par) != kOfxStatOK) {
+      return kOfxStatFailed;
+    }
+    if (fabs(extent[0] - (double)PROJECT_W) > 1e-9 ||
+        fabs(extent[1] - (double)PROJECT_H) > 1e-9 ||
+        fabs(size[0] - (double)PROJECT_W) > 1e-9 ||
+        fabs(size[1] - (double)PROJECT_H) > 1e-9 ||
+        fabs(offset[0]) > 1e-9 || fabs(offset[1]) > 1e-9 ||
+        fabs(par - (double)PROJECT_PAR) > 1e-9) {
+      return kOfxStatFailed;
+    }
+  }
+#endif
 
   if (strcmp(action, kOfxImageEffectActionDescribeInContext) == 0) {
     OfxPropertySetHandle srcProps = 0;

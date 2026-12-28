@@ -45,4 +45,5 @@ Reading frames other than the one you render	references/temporal-effects.md	temp
 The test layers	references/testing-layers.md	every layer from the docs gate to a host, and the tools on their own	20
 What is verified	references/verification-status.md	the [B] register and the first document to read for a host claim	11
 What is pinned	references/versions.md	the versions, what the machine supplies and what a run observed	6
+Viewer overlays inside the host	references/viewer-overlays.md	the OverlayInteractV1 registration, pixel scale, drag semantics and real-host checks	6
 Vulkan compute in a plug-in	references/vulkan-compute.md	the device, the queues, the shaders and the validation runs	10

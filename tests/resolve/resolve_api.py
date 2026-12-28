@@ -21,6 +21,7 @@ form of each call and the questions it still has.
 """
 
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -101,6 +102,28 @@ def host_log_tail(path, lines=15):
     return [line for line in text.splitlines() if line.strip()][-lines:]
 
 
+def default_host_log():
+    """Resolve's own log path on this platform.
+
+    Windows keeps it under `%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\
+    logs\davinci_resolve.log`; macOS and Linux use the application-support
+    directory. The path is returned even when the file does not exist yet, so a
+    caller can report where it looked.
+    """
+    if os.name == "nt":
+        base = os.environ.get("APPDATA")
+        if not base:
+            return None
+        return str(Path(base) / "Blackmagic Design/DaVinci Resolve/Support/logs"
+                   / "davinci_resolve.log")
+    if sys.platform == "darwin":
+        base = Path.home() / "Library/Application Support"
+    else:
+        base = Path.home() / ".local/share"
+    return str(base / "Blackmagic Design/DaVinci Resolve/Support/logs"
+               / "davinci_resolve.log")
+
+
 def describe_timeout(seconds, last_error, host_log=None):
     """The timeout message, with the host's own account when it is available."""
     message = f"no Resolve after {seconds}s (last error: {last_error})"
@@ -110,6 +133,44 @@ def describe_timeout(seconds, last_error, host_log=None):
     elif host_log:
         message += f"\n  no host log at {host_log}"
     return message
+
+
+def log_size(path):
+    """The current size of a log file, or 0 when it does not exist."""
+    if not path:
+        return 0
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
+
+def handshake_failure(host_log, offset=0):
+    """The script-server failure line written since `offset`, or None.
+
+    A `-nogui` start can announce `Failed to connect to script server` and
+    `RemoteApp::Connect ... ioctlsocket(block) err 1` in the host log and then
+    never answer the scripting API. Waiting out the whole timeout hides the
+    cause; reading the new log lines turns it into a fast, named failure. A
+    log that rotated smaller than `offset` is read from the start.
+    """
+    if not host_log:
+        return None
+    try:
+        data = Path(host_log).read_bytes()
+    except OSError:
+        return None
+    if len(data) < offset:
+        offset = 0
+    text = data[offset:].decode("utf-8", "replace")
+    for line in text.splitlines():
+        line = line.strip()
+        if "Failed to connect to script server" in line:
+            return line
+        if "RemoteApp::Connect" in line and "ioctlsocket(block)" in line \
+                and "err 1" in line:
+            return line
+    return None
 
 
 def connect(timeout=120, poll=2.0, executable=None, process=None,
@@ -127,7 +188,16 @@ def connect(timeout=120, poll=2.0, executable=None, process=None,
     started with `-nogui` and no last project sits on the project manager, where
     `GetCurrentProject()` is empty forever and every probe of the scripting API
     tears the server down instead of attaching.
+
+    `host_log=None` means the platform's default log (`default_host_log()`), and
+    its tail is included in the timeout message. A start whose log gains the
+    script-server handshake failure line fails at once instead of waiting for
+    the deadline.
     """
+    if host_log is None:
+        host_log = default_host_log()
+    log_offset = log_size(host_log)
+    started = time.monotonic()
     api_dir = scripting_api_dir()
     if not api_dir:
         raise NotRun("RESOLVE_SCRIPT_API is not set; see references/resolve-automation.md section 2")
@@ -158,13 +228,33 @@ def connect(timeout=120, poll=2.0, executable=None, process=None,
             raise RuntimeError(
                 f"the host exited (code {process.returncode}) and nothing answered "
                 f"the scripting API; last error: {last_error}")
+        failure = handshake_failure(host_log, log_offset)
+        if failure:
+            elapsed = time.monotonic() - started
+            message = (f"the host's script server failed after {elapsed:.1f}s: "
+                       f"{failure}")
+            tail = host_log_tail(host_log)
+            if tail:
+                message += ("\n  the host log ends with:\n"
+                            + "\n".join("    " + line for line in tail))
+            raise TimeoutError(message)
         time.sleep(poll_delay(attempt, poll))
         attempt += 1
     raise TimeoutError(describe_timeout(timeout, last_error, host_log))
 
 
-def launch(executable, nogui=True, environment=None):
+def default_nogui(platform=None):
+    """Whether `launch(..., nogui=None)` should add `-nogui`."""
+    return (os.name if platform is None else platform) != "nt"
+
+
+def launch(executable, nogui=None, environment=None):
     """Start Resolve and return the process; readiness is `connect`'s job.
+
+    On Windows the default is the UI start (`nogui=None` means no `-nogui`):
+    the UI path is the reliable start there and `-nogui` is the opt-in fallback
+    (`references/resolve-automation.md` start-mode note). Other platforms keep
+    the headless default. Pass `nogui=True` or `nogui=False` to choose.
 
     `environment` is the host's environment, for the variables a plug-in reads
     from inside the host: a process this harness starts is the only place where
@@ -173,6 +263,8 @@ def launch(executable, nogui=True, environment=None):
     executable = Path(executable)
     if not executable.exists():
         raise NotRun(f"no Resolve executable at {executable}")
+    if nogui is None:
+        nogui = default_nogui()
     arguments = [str(executable)]
     if nogui:
         arguments.append("-nogui")   # RUN: 18.2 s to a live scriptapp on Windows
@@ -403,6 +495,36 @@ def close_project(manager, project, name):
     closed = manager.CloseProject(project)                # RUN
     deleted = manager.DeleteProject(name)                 # RUN
     return closed and deleted
+
+
+def finish(resolve=None, process=None, manager=None, project=None, name=None,
+           installed=None, keep_installed=False):
+    """Close and delete the project, then quit the host and remove the bundle.
+
+    The order matters: quitting the host while a project is still open leaves
+    the test project in Resolve's project library on disk (`references/resolve-
+    automation.md` §14.8). Every step is best effort and reported in the
+    returned dict, so teardown never hides the run's own failure.
+    """
+    errors = {}
+    if manager is not None and project is not None and name:
+        try:
+            if not close_project(manager, project, name):
+                errors["close"] = f"the host refused to close/delete {name!r}"
+        except Exception as error:                        # noqa: BLE001
+            errors["close"] = f"{type(error).__name__}: {error}"
+    try:
+        quit_resolve(resolve, process)
+    except Exception as error:                            # noqa: BLE001
+        errors["quit"] = f"{type(error).__name__}: {error}"
+    if installed is not None and not keep_installed:
+        try:
+            shutil.rmtree(installed)
+        except FileNotFoundError:
+            pass
+        except OSError as error:
+            errors["installed"] = f"{type(error).__name__}: {error}"
+    return errors
 
 
 def _exit_code(process, grace=5.0):

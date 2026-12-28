@@ -347,6 +347,25 @@ struct Spec {
   // temporal checks before this one graded a parameter read and never the picture
   // (references/temporal-effects.md section 3).
   bool temporalNeighbours = false;
+  // --temporal-fallback: the same sequence, but the host refuses fetchImage for
+  // any time other than the rendered frame. The plug-in must still render the
+  // current frame and the fetch log proves the refused neighbour and current
+  // fetch actually happened (testkit/FakeHost::setRefuseOtherTimes).
+  bool temporalFallback = false;
+  // --refuse-other-times: apply the refusal switch without a temporal plan.
+  bool refuseOtherTimes = false;
+  // --source-frame-range FIRST:LAST: publish the source clip frame range, so a
+  // clip-start skip or a fractional-range test can be posed.
+  bool hasSourceFrameRange = false;
+  double sourceRangeFirst = 0.0;
+  double sourceRangeLast = 0.0;
+  // --project-size WxH|source and --project-par D: project resolution reported
+  // before createInstance; omitted/source means the image (source) size.
+  bool hasProjectSize = false;
+  double projectWidth = 0.0;
+  double projectHeight = 0.0;
+  double projectPar = 1.0;
+  bool projectParSet = false;
   // --sequence NAME: key a gain-like numeric parameter at times 0, 1 and 2 with
   // 1, 2 and 3 and render each frame on the same instance. The check a still
   // cannot make: a plug-in (or host) that reads the parameter's current value
@@ -359,6 +378,39 @@ struct Spec {
   // See references/progress-and-abort.md §7.
   std::string progressLabel;
 };
+
+// `--context` accepts either the OFX constant value or its short name. A short
+// word used to reach describeInContext unchanged and fail there with
+// kOfxStatFailed, which blamed the plug-in for the command line; normalising it
+// here (and refusing an unknown value before the module loads) makes that
+// mistake a usage error instead.
+bool normalizeContext(const std::string& value, std::string* out) {
+  static const char* const contexts[] = {
+      kOfxImageEffectContextGenerator, kOfxImageEffectContextFilter,
+      kOfxImageEffectContextTransition, kOfxImageEffectContextPaint,
+      kOfxImageEffectContextGeneral, kOfxImageEffectContextRetimer};
+  for (const char* full : contexts) {
+    const std::string name(full);
+    const std::string shortName = name.substr(std::strlen("OfxImageEffectContext"));
+    if (value == name || value == shortName) {
+      *out = name;
+      return true;
+    }
+    std::string lower = value;
+    for (char& c : lower) {
+      if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    std::string shortLower = shortName;
+    for (char& c : shortLower) {
+      if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    if (lower == shortLower) {
+      *out = name;
+      return true;
+    }
+  }
+  return false;
+}
 
 std::string canonicalType(const std::string& t) {
   if (t == "double") return kOfxParamTypeDouble;
@@ -1850,7 +1902,19 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
   // ---- the fake host ------------------------------------------------------
   // Before any image is built: the temporal run needs a source that moves with
   // time, and every frame of it carries the base frame's layout.
-  if (spec.temporalNeighbours) host.setSourceTimeScale(1.0);
+  if (spec.temporalNeighbours || spec.temporalFallback) {
+    host.setSourceTimeScale(1.0);
+  }
+  if (spec.refuseOtherTimes || spec.temporalFallback) host.setRefuseOtherTimes(true);
+  if (spec.hasSourceFrameRange) {
+    host.setClipFrameRange(kOfxImageEffectSimpleSourceClipName, spec.sourceRangeFirst,
+                           spec.sourceRangeLast);
+  }
+  if (spec.hasProjectSize) {
+    host.setProjectSize(spec.projectWidth, spec.projectHeight, spec.projectPar);
+  } else if (spec.projectParSet) {
+    host.setProjectSize(spec.width, spec.height, spec.projectPar);
+  }
   host.setImageSize(spec.width, spec.height);
   host.setPaddedRows(true);
   host.setNegativePitch(spec.negativePitch);
@@ -1985,9 +2049,59 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     }
   }
 
+  if (spec.hasSourceFrameRange) {
+    double first = 0.0;
+    double last = 0.0;
+    const bool haveRange = host.clipFrameRange(kOfxImageEffectSimpleSourceClipName, &first, &last);
+    if (!check("source clip publishes the requested frame range",
+               haveRange && std::fabs(first - spec.sourceRangeFirst) <= 1e-9 &&
+                   std::fabs(last - spec.sourceRangeLast) <= 1e-9,
+               haveRange ? std::to_string(first) + ".." + std::to_string(last)
+                         : "the source clip has no frame range")) {
+      return failCycle(host);
+    }
+  }
+
   const OfxStatus createStatus = host.createInstance(spec.context.c_str());
   if (!check("kOfxActionCreateInstance", createStatus == kOfxStatOK, statusName(createStatus))) {
     return failCycle(host);
+  }
+
+  if (spec.hasProjectSize || spec.projectParSet) {
+    const double wantW = spec.hasProjectSize ? spec.projectWidth : spec.width;
+    const double wantH = spec.hasProjectSize ? spec.projectHeight : spec.height;
+    const bool hasProject = host.instanceHas(kOfxImageEffectPropProjectExtent) &&
+                            host.instanceHas(kOfxImageEffectPropProjectSize) &&
+                            host.instanceHas(kOfxImageEffectPropProjectOffset) &&
+                            host.instanceHas(kOfxImageEffectPropProjectPixelAspectRatio);
+    if (!check("instance reports project extent, size, offset and pixel aspect",
+               hasProject, hasProject ? "present" : "one project property is missing")) {
+      return failCycle(host);
+    }
+    const double gotSizeW = host.instanceDouble(kOfxImageEffectPropProjectSize, 0);
+    const double gotSizeH = host.instanceDouble(kOfxImageEffectPropProjectSize, 1);
+    const double gotExtentW = host.instanceDouble(kOfxImageEffectPropProjectExtent, 0);
+    const double gotExtentH = host.instanceDouble(kOfxImageEffectPropProjectExtent, 1);
+    const double gotOffsetX = host.instanceDouble(kOfxImageEffectPropProjectOffset, 0);
+    const double gotOffsetY = host.instanceDouble(kOfxImageEffectPropProjectOffset, 1);
+    const double gotPar = host.instanceDouble(kOfxImageEffectPropProjectPixelAspectRatio);
+    if (!check("project size and extent match the requested project",
+               std::fabs(gotSizeW - wantW) <= 1e-9 &&
+                   std::fabs(gotSizeH - wantH) <= 1e-9 &&
+                   std::fabs(gotExtentW - wantW) <= 1e-9 &&
+                   std::fabs(gotExtentH - wantH) <= 1e-9 &&
+                   std::fabs(gotOffsetX) <= 1e-9 && std::fabs(gotOffsetY) <= 1e-9,
+               std::to_string(gotSizeW) + "x" + std::to_string(gotSizeH) +
+                   " extent " + std::to_string(gotExtentW) + "x" +
+                   std::to_string(gotExtentH) + " (expected " +
+                   std::to_string(wantW) + "x" + std::to_string(wantH) + ")")) {
+      return failCycle(host);
+    }
+    if (!check("project pixel aspect matches the requested project",
+               std::fabs(gotPar - spec.projectPar) <= 1e-9,
+               std::to_string(gotPar) + " (expected " + std::to_string(spec.projectPar) + ")")) {
+      return failCycle(host);
+    }
   }
 
   {
@@ -2365,7 +2479,7 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
     }
   }
 
-  if (spec.temporalNeighbours) {
+  if (spec.temporalNeighbours || spec.temporalFallback) {
     stage("temporal neighbours");
     // A plug-in that reads another frame has to declare it, or the host may
     // legally hand it the frame being rendered and nothing else.
@@ -2389,34 +2503,68 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
         ranges += std::to_string(requested.ranges[i].start) + ".." +
                   std::to_string(requested.ranges[i].end);
       }
+      // Exact range, including the current render frame (the host fetches it
+      // for the active frame): one range, t-1 through t, with no wider span and
+      // no extra range.
       const bool asksNeighbour =
           requested.ranges.size() == 1 &&
-          requested.ranges[0].start <= time - 1.0 + 1e-9 &&
-          requested.ranges[0].end >= time - 1e-9;
-      if (!check("temporal: the plug-in asks for frames " + std::to_string(time - 1.0) +
-                     " to " + std::to_string(time) + at,
+          std::fabs(requested.ranges[0].start - (time - 1.0)) <= 1e-9 &&
+          std::fabs(requested.ranges[0].end - time) <= 1e-9;
+      if (!check("temporal: the plug-in asks for exactly frames " +
+                     std::to_string(time - 1.0) + " to " + std::to_string(time) + at,
                  asksNeighbour, ranges.empty() ? "no range" : ranges)) {
         return failCycle(host);
       }
+      host.clearFetchLog();
       const OfxStatus status = host.render(time, window);
       if (!check("temporal: render" + at, status == kOfxStatOK, statusName(status))) {
         return failCycle(host);
       }
       const std::vector<float> pixels = host.destination();
       std::string where;
-      // The mean of two float frames is not bit-exact against a double product,
-      // so the bound is 1e-6; a plug-in that fetched the current frame twice is
-      // off by half the frame's value, which is nowhere near it.
-      const double mean = 1.0 + time - 0.5;
+      // Fallback: the neighbour fetch was refused, so the picture is the current
+      // source frame times (1 + time). Neighbours: the mean of frames t-1 and t.
+      const double expected = spec.temporalFallback ? 1.0 + time : 1.0 + time - 0.5;
       const double worst = pixels.size() == srcRGBA.size()
-                               ? deviationFromScaledSource(pixels, srcRGBA, mean, &where)
+                               ? deviationFromScaledSource(pixels, srcRGBA, expected, &where)
                                : std::numeric_limits<double>::infinity();
-      if (!check("temporal: the frame" + at + " is the mean of source frames " +
-                     std::to_string(time - 1.0) + " and " + std::to_string(time) +
+      const std::string expectedName = spec.temporalFallback
+          ? "the source frame " + std::to_string(time) + " after the refused neighbour"
+          : "the mean of source frames " + std::to_string(time - 1.0) +
+                " and " + std::to_string(time);
+      if (!check("temporal: the frame" + at + " is " + expectedName +
                      " (within 1e-6)",
                  worst <= 1e-6,
                  "max deviation " + std::to_string(worst) +
                      (where.empty() ? std::string() : " at " + where))) {
+        return failCycle(host);
+      }
+      const std::vector<testkit::FakeHost::FetchRecord> fetches = host.fetchLog();
+      int refusedNeighbour = 0;
+      int acceptedNeighbour = 0;
+      int acceptedCurrent = 0;
+      for (const testkit::FakeHost::FetchRecord& fetch : fetches) {
+        if (fetch.clip != kOfxImageEffectSimpleSourceClipName) continue;
+        if (std::fabs(fetch.time - (time - 1.0)) <= 1e-9) {
+          if (fetch.refused) ++refusedNeighbour; else ++acceptedNeighbour;
+        }
+        if (std::fabs(fetch.time - time) <= 1e-9 && !fetch.refused) ++acceptedCurrent;
+      }
+      if (spec.temporalFallback) {
+        if (!check("temporal fallback: the host refused the fetch at " +
+                       std::to_string(time - 1.0) + at,
+                   refusedNeighbour > 0 && acceptedNeighbour == 0,
+                   std::to_string(refusedNeighbour) + " refused, " +
+                       std::to_string(acceptedNeighbour) + " accepted")) {
+          return failCycle(host);
+        }
+      } else if (!check("temporal: the source fetches at " + std::to_string(time - 1.0) +
+                            " and " + std::to_string(time) + " were served" + at,
+                        acceptedNeighbour > 0 && acceptedCurrent > 0 &&
+                            refusedNeighbour == 0,
+                        std::to_string(acceptedNeighbour) + " neighbour, " +
+                            std::to_string(acceptedCurrent) + " current, " +
+                            std::to_string(refusedNeighbour) + " refused")) {
         return failCycle(host);
       }
     }
@@ -3140,6 +3288,45 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
   return true;
 }
 
+std::string skipHint() {
+  return "skips are named above; --concurrency-threads 0 and no "
+         "$MCOFX_RENDER_LOG record are the usual reasons";
+}
+
+void printSummary() {
+  std::printf("contract_test: %d checks, %d skipped, %d failed", g_checks, g_skips,
+              g_failed);
+  if (g_skips > 0) std::printf(" (%s)", skipHint().c_str());
+  std::printf("\n");
+}
+
+int runContextSelftest() {
+  int failures = 0;
+  const auto expect = [&](const std::string& what, bool condition,
+                          const std::string& detail) {
+    if (!check("self-test: " + what, condition, detail)) ++failures;
+  };
+  std::string out;
+  expect("short 'filter' maps to the OFX context",
+         normalizeContext("filter", &out) && out == kOfxImageEffectContextFilter, out);
+  expect("short 'generator' maps to the OFX context",
+         normalizeContext("generator", &out) && out == kOfxImageEffectContextGenerator, out);
+  expect("case-insensitive short 'General' maps to the OFX context",
+         normalizeContext("General", &out) && out == kOfxImageEffectContextGeneral, out);
+  expect("the full OFX context name is accepted unchanged",
+         normalizeContext(kOfxImageEffectContextRetimer, &out) &&
+             out == kOfxImageEffectContextRetimer, out);
+  expect("an unknown context is refused before loading a plug-in",
+         !normalizeContext("nonsense", &out), out);
+  const std::string hint = skipHint();
+  expect("the skip hint names --concurrency-threads 0 and the missing render record",
+         hint.find("--concurrency-threads 0") != std::string::npos &&
+             hint.find("$MCOFX_RENDER_LOG") != std::string::npos,
+         hint);
+  std::printf("contract_test: %d checks, %d skipped, %d failed\n", g_checks, g_skips, g_failed);
+  return failures == 0 ? 0 : 1;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -3162,11 +3349,16 @@ int main(int argc, char** argv) {
     if (std::string(argv[i]) == "--selftest-render-log") {
       return runRenderLogSelftest();
     }
+    if (std::string(argv[i]) == "--selftest-context") {
+      return runContextSelftest();
+    }
   }
   if (argc < 2) {
     std::fprintf(stderr,
                  "usage: contract_test <plugin.ofx> --id <identifier> [--param name:type]...\n"
-                 "       [--clip name]... [--set name=value]... [--context <context>]\n"
+                 "       [--clip name]... [--set name=value]...\n"
+                 "       [--context filter|generator|general|transition|paint|retimer|\n"
+                 "                  OfxImageEffectContext<Name>]\n"
                  "       [--identity] [--non-identity] [--not-identity-after-set]\n"
                  "       [--byte-dst-rejected] [--plugin-index N]\n"
                  "       [--render-status ok|GPUOutOfMemory|GPURenderFailed|ErrUnsupported|\n"
@@ -3196,6 +3388,8 @@ int main(int argc, char** argv) {
                  "        written)\n"
                  "       [--selftest-render-log] (run the render record's truth table,\n"
                  "        no plug-in or host needed)\n"
+                 "       [--selftest-context] (run the context-name and skip-hint\n"
+                 "        truth table, no plug-in or host needed)\n"
 
                  "       [--label-param NAME[=VALUE]] (a string the plug-in sets itself)\n"
                  "       [--cuda] [--cuda-stream] (device pointers from this host)\n"
@@ -3205,7 +3399,17 @@ int main(int argc, char** argv) {
                  "       [--sequence NAME] (key a gain-like parameter at 0/1/2 and render each time)\n"
                  "       [--temporal-neighbours] (the source is a sequence: frame t is the\n"
                  "        base frame times 1+t, and each render must be the mean of\n"
-                 "        frames t-1 and t)\n"
+                 "        frames t-1 and t; fetch times are checked in the fetch log)\n"
+                 "       [--temporal-fallback] (the host refuses fetchImage for times\n"
+                 "        other than the current frame; the render must use the\n"
+                 "        current frame and the fetch log must show the refusal)\n"
+                 "       [--refuse-other-times] (refuse fetchImage for non-current\n"
+                 "        times without a temporal plan)\n"
+                 "       [--source-frame-range FIRST:LAST] (publish the source clip's\n"
+                 "        frame range for a clip-start or fractional-range test)\n"
+                 "       [--project-size WxH|source|timeline] [--project-par D]\n"
+                 "        (project resolution reported before createInstance; the\n"
+                 "        default/source uses the image size, WxH is a timeline size)\n"
                  "         (string properties on the source clip; the change is written\n"
                  "          after the first render and rendered again, so a plug-in\n"
                  "          that caches on the clip handle has to re-read)\n"
@@ -3249,7 +3453,14 @@ int main(int argc, char** argv) {
       spec.versionMajor = std::atoi(v.substr(0, dot).c_str());
       spec.versionMinor = dot == std::string::npos ? 0 : std::atoi(v.substr(dot + 1).c_str());
     } else if (a == "--context") {
-      spec.context = next("--context");
+      const std::string v = next("--context");
+      if (!normalizeContext(v, &spec.context)) {
+        std::fprintf(stderr,
+                     "error: --context '%s' is not a context; use a short name "
+                     "(filter, generator, general, transition, paint, retimer) or "
+                     "OfxImageEffectContext<Name>\n", v.c_str());
+        return 2;
+      }
     } else if (a == "--reject-property") {
       spec.rejectedProperties.push_back(next("--reject-property"));
     } else if (a == "--spatial-aware") {
@@ -3456,6 +3667,77 @@ int main(int argc, char** argv) {
       spec.scaleParam = next("--concurrency-param");
     } else if (a == "--temporal-neighbours") {
       spec.temporalNeighbours = true;
+    } else if (a == "--temporal-fallback") {
+      spec.temporalFallback = true;
+    } else if (a == "--refuse-other-times") {
+      spec.refuseOtherTimes = true;
+    } else if (a == "--source-frame-range") {
+      const std::string v = next("--source-frame-range");
+      const size_t colon = v.find(':');
+      bool firstOk = false;
+      bool lastOk = false;
+      double first = 0.0;
+      double last = 0.0;
+      if (colon != std::string::npos) {
+        const std::string firstText = v.substr(0, colon);
+        const std::string lastText = v.substr(colon + 1);
+        char* endFirst = nullptr;
+        char* endLast = nullptr;
+        first = std::strtod(firstText.c_str(), &endFirst);
+        last = std::strtod(lastText.c_str(), &endLast);
+        firstOk = endFirst != firstText.c_str() && *endFirst == '\0';
+        lastOk = endLast != lastText.c_str() && *endLast == '\0';
+      }
+      if (colon == std::string::npos || !firstOk || !lastOk ||
+          !std::isfinite(first) || !std::isfinite(last) || last < first) {
+        std::fprintf(stderr, "error: --source-frame-range wants FIRST:LAST with last >= first\n");
+        return 2;
+      }
+      spec.hasSourceFrameRange = true;
+      spec.sourceRangeFirst = first;
+      spec.sourceRangeLast = last;
+    } else if (a == "--project-size") {
+      const std::string v = next("--project-size");
+      if (v == "source" || v == "timeline") {
+        spec.hasProjectSize = false;
+      } else {
+        const size_t x = v.find('x');
+        bool widthOk = false;
+        bool heightOk = false;
+        double width = 0.0;
+        double height = 0.0;
+        if (x != std::string::npos) {
+          const std::string widthText = v.substr(0, x);
+          const std::string heightText = v.substr(x + 1);
+          char* endW = nullptr;
+          char* endH = nullptr;
+          width = std::strtod(widthText.c_str(), &endW);
+          height = std::strtod(heightText.c_str(), &endH);
+          widthOk = endW != widthText.c_str() && *endW == '\0';
+          heightOk = endH != heightText.c_str() && *endH == '\0';
+        }
+        if (x == std::string::npos || !widthOk || !heightOk ||
+            !std::isfinite(width) || !std::isfinite(height) ||
+            width <= 0.0 || height <= 0.0) {
+          std::fprintf(stderr,
+                       "error: --project-size wants WxH, source (the image size) "
+                       "or timeline (same, for an explicit choice)\n");
+          return 2;
+        }
+        spec.hasProjectSize = true;
+        spec.projectWidth = width;
+        spec.projectHeight = height;
+      }
+    } else if (a == "--project-par") {
+      const std::string v = next("--project-par");
+      char* end = nullptr;
+      const double par = std::strtod(v.c_str(), &end);
+      if (end == v.c_str() || *end != '\0' || !std::isfinite(par) || par <= 0.0) {
+        std::fprintf(stderr, "error: --project-par wants a positive number\n");
+        return 2;
+      }
+      spec.projectPar = par;
+      spec.projectParSet = true;
     } else if (a == "--sequence") {
       spec.sequenceParam = next("--sequence");
     } else {
@@ -3495,8 +3777,7 @@ int main(int argc, char** argv) {
   std::printf("- host profile: %s (%s)\n", testkit::hostProfileName(spec.profile),
               testkit::hostShape(spec.profile).key);
   if (!runCycle(spec, std::string())) {
-    std::printf("contract_test: %d checks, %d skipped, %d failed\n", g_checks, g_skips,
-                g_failed);
+    printSummary();
     if (!spec.jsonFile.empty()) writeJsonReport(spec.jsonFile);
     return 1;
   }
@@ -3508,13 +3789,12 @@ int main(int argc, char** argv) {
   // end(), so an unload for a plug-in that was never described crashes inside
   // the library, not in the plug-in.
   if (!runCycle(spec, spec.id)) {
-    std::printf("contract_test: %d checks, %d skipped, %d failed\n", g_checks, g_skips,
-                g_failed);
+    printSummary();
     if (!spec.jsonFile.empty()) writeJsonReport(spec.jsonFile);
     return 1;
   }
 
-  std::printf("contract_test: %d checks, %d skipped, %d failed\n", g_checks, g_skips, g_failed);
+  printSummary();
   if (!spec.jsonFile.empty()) writeJsonReport(spec.jsonFile);
   return g_failed == 0 ? 0 : 1;
 }

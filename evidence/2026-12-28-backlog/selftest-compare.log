@@ -1,0 +1,35 @@
+== comparator self-test (contract_test --selftest-compare)
+Der Befehl "vswhere.exe" ist entweder falsch geschrieben oder
+konnte nicht gefunden werden.
+fake_host.cpp
+contract_main.cpp
+Code wird generiert...
+ok 1 - self-test: identical frames pass, and are reported identical
+ok 2 - self-test: one sub-LSB pixel fails an exact comparison
+ok 3 - self-test: the same pixel passes a 1e-5 bound
+ok 4 - self-test: a large deviation fails even a loose bound
+ok 5 - self-test: every pixel just under the bound passes
+ok 6 - self-test: every pixel just over the bound fails
+ok 7 - self-test: a reference of the wrong size is a categorical failure, not a small deviation
+ok 8 - self-test: NaN in the reference fails at any bound
+ok 9 - self-test: a non-finite render fails at any bound
+ok 10 - self-test: a reference corrupted at one pixel must fail
+ok 11 - self-test: an inverted frame scores a negative ssim, not a near-perfect one
+ok 12 - self-test: the same inverted frame still has a finite psnr
+ok 13 - self-test: a one-pixel shift loses ssim without losing the mean
+ok 14 - self-test: a larger error scores a lower psnr
+ok 15 - self-test: the platform variant wins over the generic reference on this platform
+ok 16 - self-test: the sidecar supplies the bound, and the log can name it
+ok 17 - self-test: the command line still overrides the sidecar
+error: C:\Users\cblinde\AppData\Local\Temp\ofx-selftest-compare\lookup/plain.cuda.fuzz does not hold a number
+ok 18 - self-test: a malformed sidecar is named as an error, not silently exact
+self-test: 0 case(s) failed
+== context and skip-hint self-test (contract_test --selftest-context)
+ok 1 - self-test: short 'filter' maps to the OFX context
+ok 2 - self-test: short 'generator' maps to the OFX context
+ok 3 - self-test: case-insensitive short 'General' maps to the OFX context
+ok 4 - self-test: the full OFX context name is accepted unchanged
+ok 5 - self-test: an unknown context is refused before loading a plug-in
+ok 6 - self-test: the skip hint names --concurrency-threads 0 and the missing render record
+contract_test: 6 checks, 0 skipped, 0 failed
+every case behaved: the comparison passes what it must and fails what it must

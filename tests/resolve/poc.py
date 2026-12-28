@@ -159,7 +159,15 @@ def start_host(args, facts, environment, report):
     while it waits on the project manager.
     """
     def start():
-        return resolve_api.launch(facts["resolve"], nogui=not args.gui,
+        # The UI start is the default on Windows; --nogui opts back in to the
+        # headless start the host sometimes drops in its handshake.
+        if getattr(args, "nogui", False):
+            nogui = True
+        elif getattr(args, "gui", False):
+            nogui = False
+        else:
+            nogui = None
+        return resolve_api.launch(facts["resolve"], nogui=nogui,
                                    environment=environment)
 
     def connect(process):
@@ -223,7 +231,7 @@ def validate(args):
         facts["effect"] = args.effect
         facts["upstream_effect"] = args.upstream_effect
         if not source.is_file():
-            problems.append(f"no still to build the timeline from at {source}")
+            problems.append(f"no clip to build the timeline from at {source}")
         if not args.effect:
             problems.append("--effect is required with --build-project")
         if args.upstream_effect and not args.effect:
@@ -413,11 +421,10 @@ def inspect_render_record(record, image, declared):
 
 def host_log_path():
     """Resolve's own log, where it states which compute API it picked."""
-    appdata = os.environ.get("APPDATA")
-    if not appdata:
+    configured = resolve_api.default_host_log()
+    if not configured:
         return None
-    path = (Path(appdata) / "Blackmagic Design/DaVinci Resolve/Support/logs"
-            / "davinci_resolve.log")
+    path = Path(configured)
     return path if path.is_file() else None
 
 
@@ -750,9 +757,12 @@ def main(argv=None):
     parser.add_argument("--kill-render-after", type=float, metavar="SECONDS",
                         help="kill the host once the job has been rendering this "
                              "long, to prove the harness fails instead of hanging")
+    parser.add_argument("--nogui", action="store_true",
+                        help="start the host with -nogui; the default is the UI "
+                             "start on Windows, where -nogui can fail its handshake")
     parser.add_argument("--gui", action="store_true",
-                        help="start the host with its UI instead of -nogui; the "
-                             "-nogui start does not always answer on every machine")
+                        help="deprecated: the UI start is the Windows default; "
+                             "kept so existing commands stay valid")
     parser.add_argument("--plan", action="store_true", help="run only what needs no host")
     parser.add_argument("--keep", action="store_true", help="leave the installed bundle in place")
     parser.add_argument("--json", help="write the report here as well")

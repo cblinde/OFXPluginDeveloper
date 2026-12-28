@@ -40,5 +40,7 @@ fi
 SANITIZE="${SANITIZE:-}" "${HERE}/build-contract-test.sh" "${TMP}/contract_test" "${OFX_DIR}"
 mkdir -p "${TMP}/lookup"
 "${TMP}/contract_test" --selftest-compare "${TMP}/lookup"
+echo "== context and skip-hint self-test (contract_test --selftest-context) =="
+"${TMP}/contract_test" --selftest-context
 
 echo "every case behaved: the comparison passes what it must and fails what it must"

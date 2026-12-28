@@ -51,6 +51,32 @@ Practical rules:
 - **Do not cache per-frame results across pages**; parameter values can be
   re-evaluated with a different `renderScale`.
 
+**Project size is not the timeline resolution on every page (measured on
+Resolve Studio 21.2.2.9, 2026-12-28 feedback, [B]).** On the Edit page a
+multi-resolution plug-in's `getRegionOfDefinition()` was not called at all and
+the effect rendered with destination bounds equal to the timeline resolution
+(a 640x360 source on a 1280x720 timeline gave `dst 0,0,1280,720`). In a
+single-clip Fusion composition Resolve reported `ProjectSize` and
+`ProjectExtent` as the source clip's size (640x360), even with a 1280x720
+timeline set before the clip import, and the output clip RoD was 640x360 too -
+a single-clip Fusion composition opens at the source resolution by design, and
+OFX gives the plug-in no timeline resolution there. Use a Fusion Clip or Fusion
+Composition (its project size is the timeline resolution) or connect another
+clip when the output size matters. With an optional Background clip connected,
+Fusion called `getRegionOfDefinition()` repeatedly and
+`clipGetRegionOfDefinition(Background)` returned the connected clip's size
+(320x180 from a Background generator, 1534x1184 from a Resize node), and
+returning that rectangle made Fusion render `dst 0,0,320,180` or
+`dst 0,0,1534,1184` - but only with Fusion's own **Use plugin RoD for output
+size** switch (`AllowResize`) set to 1. That switch defaults to 0 and is not a
+plug-in parameter; the final timeline render is still conformed to the timeline
+resolution (Scale to Fit). Do not assume `getProjectSize()` means timeline
+resolution in every Resolve page, and do not assume destination bounds equal
+the source bounds: resample inputs to the destination bounds and compute the
+layout from the destination frame. The plug-in side of this - declaring
+`setSupportsMultiResolution(true)` and returning the connected clip's RoD - is
+`roi-tiling-and-render-hints.md` §1.
+
 ### 2.2 The GPU mode switch is user-controlled and can be "Auto"
 
 Preferences → System → Memory and GPU → *GPU processing mode* selects OpenCL,
@@ -151,6 +177,15 @@ Operational consequence: after you fix a crash, **the plugin may still not appea
 Clear the cache (host closed), then re-enable in Preferences. Do this before
 concluding that a fix did not work — this wastes more debugging hours than any
 kernel bug.
+
+**A script-free check that the host scanned the bundle.** `OFXPluginCacheV2.xml`
+lists the bundle's binary with `status="0"` and the plug-in id, and
+`davinci_resolve.log` carries `OpenFX | INFO | ... | OFX: loading <plugin-id>`
+(on 21.2.2.9 that log sits under `%APPDATA%\Blackmagic Design\DaVinci
+Resolve\Support\logs\`; the 2026-11-25 run saw the same loading line in
+`ResolveDebug.txt`) **[B]** (2026-12-28 feedback). Either file answers "did the
+host see the bundle?" without running a script; `resolve-automation.md` §14.5
+has the install rules around it.
 
 ### 2.6 Free vs Studio
 
@@ -379,6 +414,36 @@ guard the host instantiated the effect, created the filter context and rendered
 came up on CUDA with every node there (`resolve-onnx-provider.log`); the frame is the model's output, not the source (`mae 94.87` against
 the source, and half an 8-bit level from the same model run on the CPU, which
 also pins the pixels the host hands over to 0..1).
+
+### 2.12 Resolve's smart cache: diagnosing a composition that never caches
+
+Measured on Resolve Studio 21.2.2.9 with smart caching on and Fusion Output
+Cache Auto (`-1`) **[B]** (2026-12-28 feedback). A Fusion composition cached
+nothing for more than 20 minutes: `CacheClip` received no `.dvcc` files, Resolve
+stayed busy on GPU and CPU with about 37 GB private memory and 10.5 GB VRAM,
+and `davinci_resolve.log` held 1585 `Deferring Fusion notification while in
+Fusion API call` warnings, 119 `Timeout waiting for interop lookahead` messages
+and two `Render failed ... Last frame rendered: 240.0` / `123.0` entries.
+
+Diagnostic recipe:
+
+1. Count `Deferring Fusion notification while in Fusion API call` and `Timeout
+   waiting for interop lookahead` in `davinci_resolve.log`.
+2. Check whether new `.dvcc` files appear in `CacheClip` while the timeline
+   plays or renders.
+3. Busy GPU and CPU with no `.dvcc` files and many `Deferring Fusion
+   notification` warnings points at host API calls from `render()`, including
+   parameter writes to read-only labels. The rule is
+   `ofx-lifecycle-and-threads.md` §2; removing the label parameters and every
+   parameter write from `render()` let the full set of `.dvcc` files appear
+   after a restart and reopening the project, with zero `Deferring Fusion
+   notification` and zero `Render failed` entries in that session, and the GPU
+   returned to idle.
+4. Do not use the project's `Edited` marker as evidence: it was shown both
+   before and after the fix while the cache worked.
+
+The report calls this a strong correlation, not a controlled A/B run. A new
+bundle is proved loaded by the OFX plugin cache (§2.5).
 
 ---
 
