@@ -158,14 +158,12 @@ void compare(Report& r, float v, const char* where)
     }
 
     uint16_t hw = 0;
-    bool hwChecked = false;
 #ifdef HALF_TEST_HAVE_F16C
     // imm8 is a rounding mode only (0 = nearest even); the suppress-exceptions
     // bit belongs to other instructions and is rejected here.
     const __m128i packed = _mm_cvtps_ph(_mm_set_ss(v), _MM_FROUND_TO_NEAREST_INT);
     hw = uint16_t(_mm_cvtsi128_si32(packed) & 0xFFFF);
     ++g_hardwareCompares;
-    hwChecked = true;
     if (std::isnan(v)) {
         if (!isHalfNaN(hw) || ((hw ^ doc) & 0x8000u) != 0u) ok = false;
     } else if (hw != doc) {
@@ -178,8 +176,7 @@ void compare(Report& r, float v, const char* where)
         r.firstValue = v;
         r.firstDoc = doc;
         r.firstRef = ref;
-        // hw is already zero when the binding was not checked.
-    r.firstHw = hw;
+        r.firstHw = hw;
     }
     if (!ok) ++r.failed;
 }
