@@ -56,6 +56,20 @@ def read_image(path):
     raise NotRun("no decoder: install OpenImageIO or put ffmpeg and ffprobe on PATH")
 
 
+def image_size(path):
+    """Width and height without decoding every frame (stills and video clips).
+
+    `ffprobe` reads the first video stream's dimensions without decoding the
+    whole clip; a still image works through the same probe. When ffprobe is not
+    available, fall back to reading the image.
+    """
+    if shutil.which("ffprobe"):
+        stream = _probe(path)
+        return int(stream["width"]), int(stream["height"])
+    image = read_image(path)
+    return image.width, image.height
+
+
 def _read_with_oiio(path):
     import numpy as np
     import OpenImageIO as oiio

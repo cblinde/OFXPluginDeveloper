@@ -339,9 +339,8 @@ public:
   // Sets the clip's published frame range (`OfxImageEffectPropFrameRange`, and
   // the unmapped range) the way a host states where a clip has images. The
   // range can be fractional; the property set keeps it verbatim. Returns false
-  // for an unknown clip, a non-finite bound, or last < first. The range may be
-  // set before describeInContext defines the clip, and is applied when the
-  // clip is defined.
+  // for a non-finite bound or last < first. A clip that is not defined yet is
+  // kept as a pending range and applied when describeInContext defines it.
   bool setClipFrameRange(const std::string& clip, double first, double last);
   bool clipFrameRange(const std::string& clip, double* first, double* last) const;
 

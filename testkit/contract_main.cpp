@@ -360,8 +360,10 @@ struct Spec {
   double sourceRangeFirst = 0.0;
   double sourceRangeLast = 0.0;
   // --project-size WxH|source and --project-par D: project resolution reported
-  // before createInstance; omitted/source means the image (source) size.
+  // before createInstance; source/timeline means the image (source) size,
+  // resolved in runCycle so --size can appear in any order.
   bool hasProjectSize = false;
+  bool projectSizeFromImage = false;
   double projectWidth = 0.0;
   double projectHeight = 0.0;
   double projectPar = 1.0;
@@ -1911,7 +1913,9 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
                            spec.sourceRangeLast);
   }
   if (spec.hasProjectSize) {
-    host.setProjectSize(spec.projectWidth, spec.projectHeight, spec.projectPar);
+    const double projectW = spec.projectSizeFromImage ? spec.width : spec.projectWidth;
+    const double projectH = spec.projectSizeFromImage ? spec.height : spec.projectHeight;
+    host.setProjectSize(projectW, projectH, spec.projectPar);
   } else if (spec.projectParSet) {
     host.setProjectSize(spec.width, spec.height, spec.projectPar);
   }
@@ -2068,8 +2072,10 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
   }
 
   if (spec.hasProjectSize || spec.projectParSet) {
-    const double wantW = spec.hasProjectSize ? spec.projectWidth : spec.width;
-    const double wantH = spec.hasProjectSize ? spec.projectHeight : spec.height;
+    const double wantW = spec.hasProjectSize
+        ? (spec.projectSizeFromImage ? spec.width : spec.projectWidth) : spec.width;
+    const double wantH = spec.hasProjectSize
+        ? (spec.projectSizeFromImage ? spec.height : spec.projectHeight) : spec.height;
     const bool hasProject = host.instanceHas(kOfxImageEffectPropProjectExtent) &&
                             host.instanceHas(kOfxImageEffectPropProjectSize) &&
                             host.instanceHas(kOfxImageEffectPropProjectOffset) &&
@@ -2552,10 +2558,12 @@ bool runCycle(const Spec& spec, const std::string& firstIdentifier) {
       }
       if (spec.temporalFallback) {
         if (!check("temporal fallback: the host refused the fetch at " +
-                       std::to_string(time - 1.0) + at,
-                   refusedNeighbour > 0 && acceptedNeighbour == 0,
+                       std::to_string(time - 1.0) + " and served the current frame" + at,
+                   refusedNeighbour > 0 && acceptedNeighbour == 0 &&
+                       acceptedCurrent > 0,
                    std::to_string(refusedNeighbour) + " refused, " +
-                       std::to_string(acceptedNeighbour) + " accepted")) {
+                       std::to_string(acceptedNeighbour) + " neighbour accepted, " +
+                       std::to_string(acceptedCurrent) + " current accepted")) {
           return failCycle(host);
         }
       } else if (!check("temporal: the source fetches at " + std::to_string(time - 1.0) +
@@ -3699,7 +3707,8 @@ int main(int argc, char** argv) {
     } else if (a == "--project-size") {
       const std::string v = next("--project-size");
       if (v == "source" || v == "timeline") {
-        spec.hasProjectSize = false;
+        spec.hasProjectSize = true;
+        spec.projectSizeFromImage = true;
       } else {
         const size_t x = v.find('x');
         bool widthOk = false;
@@ -3725,6 +3734,7 @@ int main(int argc, char** argv) {
           return 2;
         }
         spec.hasProjectSize = true;
+        spec.projectSizeFromImage = false;
         spec.projectWidth = width;
         spec.projectHeight = height;
       }

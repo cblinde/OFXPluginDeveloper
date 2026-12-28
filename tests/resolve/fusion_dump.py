@@ -302,8 +302,8 @@ def main(argv=None):
                          f"in {time.monotonic() - started:.1f}s")
 
         manager, project = resolve_api.new_project(resolve, args.timeline_name)
-        still = decode.read_image(args.source)
-        resolve_api.set_timeline_size(project, still.width, still.height)
+        source_width, source_height = decode.image_size(args.source)
+        resolve_api.set_timeline_size(project, source_width, source_height)
         timeline, item = build_timeline(project, args.source, args.timeline_name)
         line("build", f"{project.GetName()}: {timeline.GetName()} on {item.GetName()}")
 
@@ -425,7 +425,7 @@ def main(argv=None):
         # appears.
         started = time.monotonic()
         resolve_api.set_png_output(project, out, "fusion-dump", mark=1,
-                                    size=(still.width, still.height))
+                                    size=(source_width, source_height))
         rendered = resolve_api.render_one_frame(project, out, "fusion-dump",
                                                  args.timeout, process=process)
         line("render", f"{Path(rendered['file']).name} in "

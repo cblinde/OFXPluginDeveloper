@@ -40,14 +40,15 @@ Section 3 is what happens when the host cannot honour it.
 
 ---
 
-## 2. Ask for the frames you need, and start at the current one
+## 2. Ask for the frames you need, and include the current one
 
 `getFramesNeeded` fills `OfxImageClipPropFrameRange_<clip>` with pairs of times.
-Every range **must start at the current frame**: a plug-in that answers
+Every range **must include the current frame** (the OFX header's own example is
+`currentFrame - 1 .. currentFrame`): a plug-in that answers
 `kOfxStatReplyDefault` is then asking for exactly the current frame, which is how
 the fake host initialises the property before the call
-(`testkit/fake_host.cpp:2677`). A range that starts somewhere else is a range the
-host is entitled to ignore.
+(`testkit/fake_host.cpp:2677`). A range that leaves the current frame out is a
+range the host is entitled to ignore.
 
 Two habits that keep this honest:
 

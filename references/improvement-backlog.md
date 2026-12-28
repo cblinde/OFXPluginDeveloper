@@ -86,7 +86,9 @@ does not produce, or an owner decision to score only process cost). Rows 135 and
 154 closed on 2026-12-28 when the Linux CI run at commit `8d4d863` ran the
 generator's nine-stage ladder and all six `build.sh` POSIX branches, recorded in
 `generators.md` §5 and §7, `test-runs-and-tools.md` §1 and
-`evidence/2026-12-28-backlog/linux-suites.log` and `linux-vulkan.log`. Rows
+`evidence/2026-12-28-backlog/linux-suites.log` and `linux-vulkan.log`. Row 135
+closed the Linux half; rendering inside a commercial host remains **[U]** in
+`generators.md` §7. Rows
 156-160 arrived on 2026-12-28 from the temporal-filter review and closed the same
 day: their results are in `tests/resolve/README.md`, `resolve-automation.md` §18,
 `testkit/README.md`, `temporal-effects.md` §9, `cmake-and-linking.md` §5 and

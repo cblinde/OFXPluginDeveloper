@@ -115,8 +115,9 @@ with its helpers (`resolve_api.kill_tree`), so the retry cannot attach to a
 corpse - and says so in the report when a run needed the second start
 (`first_start`). `tests/resolve/test_start_retry.py` pins the three cases.
 
-Consequence for the framework: `-nogui` is the intended mode and the default
-choice, but a started process proves nothing. The readiness check is
+Consequence for the framework: on Windows the UI start is the default since
+2026-12-28 and `-nogui` is the opt-in fallback (§18); on POSIX `-nogui` remains
+the default. A started process proves nothing. The readiness check is
 `scriptapp("Resolve")` returning a project-backed object, and the first real
 assertion is a rendered file whose pixels pass §7.
 
@@ -598,10 +599,12 @@ dicts: the dict form answered `0` items on 21.2 while the string form answered 1
   assertion worth making before a render.
 
 **Any video clip works, not only a still.** The still in the run above is just
-the smallest source; a video clip imports the same way. `MarkIn`/`MarkOut` are
-timeline frame numbers, and the output file name carries the timeline frame
-number (§14.7). For a temporal effect, pick a frame far enough into the clip to
-cover its look-back window **[B]** (2026-12-28 feedback).
+the smallest source; a video clip imports the same way. The source size is read
+with `decode.image_size` (ffprobe stream dimensions), so a multi-frame clip does
+not trip the one-frame image decoder. `MarkIn`/`MarkOut` are timeline frame
+numbers, and the output file name carries the timeline frame number (§14.7). For
+a temporal effect, pick a frame far enough into the clip to cover its look-back
+window **[B]** (2026-12-28 feedback).
 
 ### 14.7 Render one frame, and what the settings are called
 
@@ -1250,9 +1253,10 @@ retry the other start mode as before.
 
 **Teardown.** `resolve_api.finish()` closes the project, deletes it, quits the
 host and removes the installed bundle, so a run that cancels or fails does not
-leave a cached project folder or a copied bundle behind. `poc.py` and
-`render_one.py` share this helper; a killed process still leaves its project
-folder (see §14.8).
+leave a cached project folder or a copied bundle behind. `render_one.py` uses
+this helper and fails the run when a teardown step reports an error; `poc.py`
+keeps its own close/quit/remove logic (§14.8). A killed process still leaves its
+project folder.
 
 **One-frame script.** `tests/resolve/render_one.py --bundle ... --source ...
 --effect ... --out ... --frame N` is the small reusable render path (install,

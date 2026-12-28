@@ -2,8 +2,9 @@
 """One frame through Resolve, end to end: the milestone, as a runnable script.
 
 The workflow is the one in `references/resolve-automation.md` section 9: validate
-the bundle, install it, launch `-nogui`, connect through the scripting API, open a
-prepared project, render one frame, decode it, check the pixels, quit, write a
+the bundle, install it, launch Resolve (the UI start on Windows; `-nogui` is
+opt-in there and the default on POSIX), connect through the scripting API, open
+a prepared project, render one frame, decode it, check the pixels, quit, write a
 report.
 
 Three modes, and the difference matters:
@@ -538,9 +539,9 @@ def run(args, report):
             started = time.monotonic()
             project_name = args.timeline_name
             manager, project = resolve_api.new_project(resolve, project_name)
-            still = decode.read_image(args.source)        # for its size, not its pixels
-            render_size = (still.width, still.height)
-            resolve_api.set_timeline_size(project, still.width, still.height)
+            width, height = decode.image_size(args.source)
+            render_size = (width, height)
+            resolve_api.set_timeline_size(project, width, height)
             effect_id = resolve_api.find_effect(resolve, args.effect)
             upstream_id = None
             if args.upstream_effect:

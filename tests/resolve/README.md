@@ -53,17 +53,20 @@ so a run leaves neither a cached project folder nor a copied bundle behind.
 ```bash
 python tests/resolve/render_one.py --bundle build/bundle/Name.ofx.bundle \\
     --source build/resolve/source.png --effect "Reference Gain" \\
-    --out build/resolve/frame.png --frame 7
+    --out build/resolve/frames --frame 7
 python tests/resolve/render_one.py --selftest   # no host: paths, order, teardown
 python tests/resolve/test_resolve_api.py        # launch/connect/finish defaults
 ```
 
-`--out` is the PNG path; the frame is written as `<stem><frame:08d>.png` when a
-sequence is wanted, and the check asserts width and height against the source.
-`poc.py` still carries the full modes (`--plan`, `--build-project`, `--import-project`,
-`--gui` alias, `--nogui` opt-in, kill tests). Both scripts share `resolve_api.py`;
-`run-tests.sh` runs the host-free self-tests with the other resolver checks. The
-2026-12-28 outputs are in
+`--out` is the render target directory; the host writes the frame there as
+`frame00000001.png` (its timeline frame number in the name), and the check asserts
+width and height against the source. A teardown error from `finish()` sets the
+run result to `fail` and exit code 1; `--keep` leaves the installed bundle and says
+`bundle kept` in the finish step. `poc.py` still carries the full modes (`--plan`,
+`--build-project`, `--import-project`, `--gui` alias, `--nogui` opt-in, kill
+tests) and its own teardown; both scripts share `resolve_api.py`. `run-tests.sh`
+runs the host-free self-tests with the other resolver checks. The 2026-12-28
+outputs are in
 [`resolve-selftests.log`](../../evidence/2026-12-28-backlog/resolve-selftests.log).
 
 ## What runs anywhere

@@ -457,6 +457,30 @@ if not errorlevel 1 (
   echo selftest: FAIL - --no-runtime-dlls accepted a C runtime api-set DLL
   set "ST=1"
 )
+> "%TMPST%" echo Image has the following dependencies:
+>> "%TMPST%" echo     KERNEL32.dll
+>> "%TMPST%" echo     VCRUNTIME140.dll
+call :dependents_check "%TMPST%" >nul 2>&1
+if not errorlevel 1 (
+  echo selftest: FAIL - --no-runtime-dlls accepted VCRUNTIME140.dll
+  set "ST=1"
+)
+> "%TMPST%" echo Image has the following dependencies:
+>> "%TMPST%" echo     KERNEL32.dll
+>> "%TMPST%" echo     ucrtbase.dll
+call :dependents_check "%TMPST%" >nul 2>&1
+if not errorlevel 1 (
+  echo selftest: FAIL - --no-runtime-dlls accepted ucrtbase.dll
+  set "ST=1"
+)
+> "%TMPST%" echo Image has the following dependencies:
+>> "%TMPST%" echo     KERNEL32.dll
+>> "%TMPST%" echo     onnxruntime.dll
+call :dependents_check "%TMPST%" >nul 2>&1
+if not errorlevel 1 (
+  echo selftest: FAIL - --no-runtime-dlls accepted a third-party runtime DLL
+  set "ST=1"
+)
 set "NO_RUNTIME=0"
 del "%TMPST%" >nul 2>&1
 

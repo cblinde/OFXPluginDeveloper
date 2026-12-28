@@ -132,10 +132,10 @@ def run(args, report):
         step(report, "validate", "fail", "; ".join(problems))
         report["result"] = "fail"
         return 2
-    still = decode.read_image(args.source)
+    source_width, source_height = decode.image_size(args.source)
     step(report, "validate", "pass",
          f"{len(facts['ofx'])} .ofx, decoders {facts['decoders']}, "
-         f"source {still.width}x{still.height}")
+         f"source {source_width}x{source_height}")
 
     resolve = None
     process = None
@@ -157,7 +157,7 @@ def run(args, report):
              f"{resolve.GetProductName()} {resolve.GetVersionString()}")
 
         manager, project = resolve_api.new_project(resolve, name)
-        resolve_api.set_timeline_size(project, still.width, still.height)
+        resolve_api.set_timeline_size(project, source_width, source_height)
         effect_id = resolve_api.find_effect(resolve, args.effect)
         timeline, item, _effect = resolve_api.build_timeline(
             project, Path(args.source), effect_id, name)
@@ -169,7 +169,7 @@ def run(args, report):
         # the size every export has to reproduce.
         job_dir = out / "job"
         resolve_api.set_png_output(project, job_dir, "poc", mark=1,
-                                   size=(still.width, still.height))
+                                   size=(source_width, source_height))
         started = time.monotonic()
         rendered = poc.call_with_deadline(
             lambda: resolve_api.render_one_frame(project, job_dir, "poc",

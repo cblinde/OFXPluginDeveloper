@@ -103,6 +103,7 @@ def run(args, report):
 
     process = resolve = effect = installed = manager = project = None
     project_name = args.project_name
+    outcome = 1
     try:
         installed = Path(facts["ofx_dir"]) / Path(args.bundle).name
         if installed.exists():
@@ -126,8 +127,8 @@ def run(args, report):
              round(time.monotonic() - started, 1))
 
         manager, project = resolve_api.new_project(resolve, project_name)
-        image = decode.read_image(str(Path(args.source)))
-        resolve_api.set_timeline_size(project, image.width, image.height)
+        source_width, source_height = decode.image_size(str(Path(args.source)))
+        resolve_api.set_timeline_size(project, source_width, source_height)
         effect_id = resolve_api.find_effect(resolve, args.effect)
         timeline, item, effect = resolve_api.build_timeline(
             project, Path(args.source), effect_id, project_name)
@@ -136,37 +137,43 @@ def run(args, report):
 
         out = resolve_api.set_png_output(project, args.out, "frame",
                                          mark=args.frame,
-                                         size=(image.width, image.height))
+                                         size=(source_width, source_height))
         rendered = resolve_api.render_one_frame(project, out, "frame",
                                                 args.timeout, process=process)
         frame = Path(rendered["file"])
         decoded = decode.read_image(str(frame))
-        found = checks.check_image(decoded, {"width": image.width,
-                                             "height": image.height})
+        found = checks.check_image(decoded, {"width": source_width,
+                                             "height": source_height})
         report["frame"] = {"file": str(frame), "width": decoded.width,
                            "height": decoded.height,
                            "timeline_frame": args.frame}
         if found:
             step(report, "check", "fail", "; ".join(found))
             report["result"] = "fail"
-            return 1
-        step(report, "check", "pass",
-             f"{frame.name} {decoded.width}x{decoded.height} at timeline frame {args.frame}")
-        report["result"] = "pass"
-        return 0
+            outcome = 1
+        else:
+            step(report, "check", "pass",
+                 f"{frame.name} {decoded.width}x{decoded.height} at timeline frame {args.frame}")
+            report["result"] = "pass"
+            outcome = 0
     except Exception as error:                             # noqa: BLE001
         step(report, "error", "fail", f"{type(error).__name__}: {error}")
         report["result"] = "fail"
-        return 1
+        outcome = 1
     finally:
         errors = resolve_api.finish(resolve=resolve, process=process,
                                     manager=manager, project=project,
                                     name=project_name, installed=installed,
                                     keep_installed=args.keep)
         report["teardown"] = errors
+        kept = "bundle kept" if args.keep else "bundle removed"
         step(report, "finish", "pass" if not errors else "fail",
              "; ".join(f"{key}: {value}" for key, value in errors.items())
-             or "project closed and deleted, host quit, bundle removed")
+             or f"project closed and deleted, host quit, {kept}")
+        if errors:
+            report["result"] = "fail"
+            outcome = 1
+    return outcome
 
 
 def selftest():
@@ -228,7 +235,7 @@ def selftest():
                             ("quit", None)])
         return ok, f"order {order}, errors {errors}, installed removed {gone}"
 
-    def run_uses_ui_start_frame_and_finish():
+    def run_with_fakes(finish_errors=None, keep=False):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             bundle = root / "Test.ofx.bundle"
@@ -314,12 +321,18 @@ def selftest():
 
                 def finish(self, **kwargs):
                     calls.append(("finish", kwargs["name"],
-                                  kwargs["installed"] is not None))
-                    if kwargs["installed"] is not None:
+                                  kwargs["installed"] is not None,
+                                  kwargs.get("keep_installed")))
+                    if (not kwargs.get("keep_installed")
+                            and kwargs["installed"] is not None):
                         shutil.rmtree(kwargs["installed"], ignore_errors=True)
-                    return {}
+                    return dict(finish_errors or {})
 
             class FakeDecode:
+                @staticmethod
+                def image_size(path):
+                    return 64, 48
+
                 @staticmethod
                 def read_image(path):
                     return SimpleNamespace(width=64, height=48)
@@ -334,25 +347,48 @@ def selftest():
             module.checks = FakeChecks()
             args = options(bundle=str(bundle), source=str(source),
                            effect="Reference Gain", out=str(out), frame=7,
-                           resolve=str(resolve_exe), ofx_dir=str(root / "ofx"))
+                           resolve=str(resolve_exe), ofx_dir=str(root / "ofx"),
+                           keep=keep)
             report = {"steps": []}
             try:
                 result = module.run(args, report)
             finally:
                 module.resolve_api, module.decode, module.checks = original
             install_left = not (root / "ofx" / bundle.name).exists()
+        return result, report, calls, install_left
+
+    def run_uses_ui_start_frame_and_finish():
+        result, report, calls, install_left = run_with_fakes()
         ok = (result == 0 and report.get("result") == "pass"
               and ("launch", False) in calls
               and ("png_output", "frame", 7, (64, 48)) in calls
-              and ("finish", "render-one", True) in calls
+              and ("finish", "render-one", True, False) in calls
               and install_left)
         return ok, f"result {result}, calls {calls}, install removed {install_left}"
+
+    def teardown_error_fails_the_run():
+        result, report, _calls, _left = run_with_fakes(
+            finish_errors={"close": "the host refused to close/delete render-one"})
+        finish = [entry for entry in report["steps"] if entry["name"] == "finish"]
+        ok = (result == 1 and report.get("result") == "fail" and finish
+              and finish[-1]["status"] == "fail"
+              and "refused to close" in finish[-1]["detail"])
+        return ok, f"result {result}, state {report.get('result')}, finish {finish}"
+
+    def keep_leaves_the_bundle_and_says_so():
+        result, report, calls, _left = run_with_fakes(keep=True)
+        finish = [entry for entry in report["steps"] if entry["name"] == "finish"]
+        ok = (result == 0 and ("finish", "render-one", True, True) in calls
+              and finish and "bundle kept" in finish[-1]["detail"])
+        return ok, f"result {result}, finish {finish}"
 
     case("missing paths are validation problems", missing_paths_are_reported)
     case("finish closes and deletes the project before quitting",
          finish_closes_deletes_then_quits)
     case("run uses the UI start, the requested frame and finish",
          run_uses_ui_start_frame_and_finish)
+    case("a teardown error fails the run", teardown_error_fails_the_run)
+    case("--keep leaves the bundle and says so", keep_leaves_the_bundle_and_says_so)
 
     failed = 0
     for index, (name, ok, detail) in enumerate(cases, 1):
