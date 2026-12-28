@@ -20,6 +20,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import resolve_api
 
+# The concrete Path class for the real platform. Tests that pretend `os.name`
+# is "nt" use this so a Linux runner can still build a temp path while the
+# default-platform branch is being exercised (pathlib.Path would otherwise pick
+# WindowsPath from os.name and refuse to instantiate).
+NATIVE_PATH = type(Path("."))
+
 
 class FakeProcess:
     def __init__(self, arguments):
@@ -40,7 +46,7 @@ def with_fake_popen(body):
         return FakeProcess(arguments)
 
     with tempfile.TemporaryDirectory() as tmp:
-        executable = Path(tmp) / "Resolve.exe"
+        executable = NATIVE_PATH(tmp) / "Resolve.exe"
         executable.write_bytes(b"x")
         resolve_api.subprocess.Popen = fake_popen
         try:
@@ -62,21 +68,27 @@ def run_cases():
 
     def windows_default_is_ui():
         original_name = resolve_api.os.name
+        original_path = resolve_api.Path
         resolve_api.os.name = "nt"
+        resolve_api.Path = NATIVE_PATH
         try:
             calls = with_fake_popen(lambda exe: resolve_api.launch(str(exe)))
         finally:
             resolve_api.os.name = original_name
+            resolve_api.Path = original_path
         ok = bool(calls) and "-nogui" not in calls[0]
         return ok, f"arguments {calls}"
 
     def windows_nogui_is_opt_in():
         original_name = resolve_api.os.name
+        original_path = resolve_api.Path
         resolve_api.os.name = "nt"
+        resolve_api.Path = NATIVE_PATH
         try:
             calls = with_fake_popen(lambda exe: resolve_api.launch(str(exe), nogui=True))
         finally:
             resolve_api.os.name = original_name
+            resolve_api.Path = original_path
         ok = bool(calls) and "-nogui" in calls[0]
         return ok, f"arguments {calls}"
 
@@ -87,13 +99,16 @@ def run_cases():
 
     def default_host_log_is_platform_path():
         original_name = resolve_api.os.name
+        original_path = resolve_api.Path
         original_appdata = os.environ.get("APPDATA")
         resolve_api.os.name = "nt"
+        resolve_api.Path = NATIVE_PATH
         os.environ["APPDATA"] = r"C:\Users\test\AppData\Roaming"
         try:
             path = resolve_api.default_host_log()
         finally:
             resolve_api.os.name = original_name
+            resolve_api.Path = original_path
             if original_appdata is None:
                 os.environ.pop("APPDATA", None)
             else:

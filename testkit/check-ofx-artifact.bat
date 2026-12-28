@@ -266,11 +266,9 @@ rem checked against the allowlist set at the top: the system C/C++ runtime, the
 rem UCRT's api-set stubs and the runtimes this repository bundles. An
 rem unexpected name is a dependency nobody planned for - what the check exists
 rem to catch - so it fails at the name instead of being printed beside it.
-if "%NO_RUNTIME%"=="1" (
-  echo   dependents (allowed: %DEPENDENTS_SYSTEM%):
-) else (
-  echo   dependents (allowed: %DEPENDENTS_ALLOWED%):
-)
+set "DEPENDENTS_ACTIVE=%DEPENDENTS_ALLOWED%"
+if "%NO_RUNTIME%"=="1" set "DEPENDENTS_ACTIVE=%DEPENDENTS_SYSTEM%"
+echo   dependents (allowed: %DEPENDENTS_ACTIVE%):
 set "TMPDEP=%TEMP%\ofx-dependents-%RANDOM%%RANDOM%.txt"
 "%DUMPBIN%" /nologo /dependents "%OFX%" > "%TMPDEP%" 2>nul
 call :dependents_check "%TMPDEP%"

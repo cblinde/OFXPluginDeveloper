@@ -103,7 +103,7 @@ def host_log_tail(path, lines=15):
 
 
 def default_host_log():
-    """Resolve's own log path on this platform.
+    r"""Resolve's own log path on this platform.
 
     Windows keeps it under `%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\
     logs\davinci_resolve.log`; macOS and Linux use the application-support
@@ -114,8 +114,8 @@ def default_host_log():
         base = os.environ.get("APPDATA")
         if not base:
             return None
-        return str(Path(base) / "Blackmagic Design/DaVinci Resolve/Support/logs"
-                   / "davinci_resolve.log")
+        return os.path.join(base, "Blackmagic Design", "DaVinci Resolve",
+                            "Support", "logs", "davinci_resolve.log")
     if sys.platform == "darwin":
         base = Path.home() / "Library/Application Support"
     else:
