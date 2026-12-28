@@ -93,8 +93,8 @@ The scripting README has exactly two sentences about it **[B]**:
 That is a statement about the *API*, not about rendering, the GPU, or a Windows
 session. One third-party project measured it on Resolve Studio 19.1.3.7 on macOS
 and reports all seven pages addressable, `SetRenderSettings` + `AddRenderJob` +
-`StartRendering(isInteractiveMode=False)` + polling to `Complete` + a non-empty file **[B]**. It has since run on Windows: every session in
-`tests/resolve/` launches `-nogui`, including the ones on a GPU and the ones with
+`StartRendering(isInteractiveMode=False)` + polling to `Complete` + a non-empty file **[B]**. It has since run on Windows: the earlier sessions in
+`tests/resolve/` used `-nogui`, including the ones on a GPU and the ones with
 the ONNX plug-in loaded, and the frame each one produced was compared against its
 source (**[V]**, [`resolve-fusion-path.log`](../evidence/2026-11-26-windows/resolve-fusion-path.log),
 [`resolve-provider-only.log`](../evidence/2026-11-26-windows/resolve-provider-only.log)).
@@ -601,7 +601,8 @@ dicts: the dict form answered `0` items on 21.2 while the string form answered 1
 **Any video clip works, not only a still.** The still in the run above is just
 the smallest source; a video clip imports the same way. The source size is read
 with `decode.image_size` (ffprobe stream dimensions), so a multi-frame clip does
-not trip the one-frame image decoder. `MarkIn`/`MarkOut` are timeline frame
+not trip the one-frame image decoder; that probe is checked on a generated MP4,
+but a video source has not been rendered in Resolve here **[I]**. `MarkIn`/`MarkOut` are timeline frame
 numbers, and the output file name carries the timeline frame number (§14.7). For
 a temporal effect, pick a frame far enough into the clip to cover its look-back
 window **[B]** (2026-12-28 feedback).
@@ -1261,8 +1262,8 @@ project folder.
 **One-frame script.** `tests/resolve/render_one.py --bundle ... --source ...
 --effect ... --out ... --frame N` is the small reusable render path (install,
 UI start, connect, build a timeline from a clip, apply the effect, export one
-PNG, check its size, `finish()`); `--selftest` exercises its validation, call
-order and teardown without a host. The details are in
+PNG, check its size, `finish()`); `tests/resolve/test_render_one.py` exercises
+its validation, call order and teardown without a host. The details are in
 [`tests/resolve/README.md`](../tests/resolve/README.md).
 
 ## Provenance labels

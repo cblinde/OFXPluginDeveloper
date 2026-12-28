@@ -297,7 +297,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description="measure TimelineItem.ExportFrame in both documented forms")
     parser.add_argument("--bundle", required=True, help="the .ofx.bundle to install")
-    parser.add_argument("--source", required=True, help="the still the timeline is built from")
+    parser.add_argument("--source", required=True, help="the clip (still or video) the timeline is built from")
     parser.add_argument("--effect", required=True, help="the OFX effect's menu name")
     parser.add_argument("--timeline-name", default="poc", help="the project and timeline name")
     parser.add_argument("--ofx-dir", help="where the host scans for plug-ins")

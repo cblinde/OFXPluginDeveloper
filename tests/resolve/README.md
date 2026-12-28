@@ -54,13 +54,15 @@ so a run leaves neither a cached project folder nor a copied bundle behind.
 python tests/resolve/render_one.py --bundle build/bundle/Name.ofx.bundle \\
     --source build/resolve/source.png --effect "Reference Gain" \\
     --out build/resolve/frames --frame 7
-python tests/resolve/render_one.py --selftest   # no host: paths, order, teardown
+python tests/resolve/test_render_one.py        # no host: paths, order, teardown
 python tests/resolve/test_resolve_api.py        # launch/connect/finish defaults
 ```
 
-`--out` is the render target directory; the host writes the frame there as
-`frame00000001.png` (its timeline frame number in the name), and the check asserts
-width and height against the source. A teardown error from `finish()` sets the
+`--out` is the render target directory; the host writes the frame there and names
+it after the timeline's own frame number (one run wrote `poc00108000.png`; do not
+assume `<name>00000001.png`, see
+[`references/resolve-automation.md`](../../references/resolve-automation.md) §14.7). The
+check asserts width and height against the source. A teardown error from `finish()` sets the
 run result to `fail` and exit code 1; `--keep` leaves the installed bundle and says
 `bundle kept` in the finish step. `poc.py` still carries the full modes (`--plan`,
 `--build-project`, `--import-project`, `--gui` alias, `--nogui` opt-in, kill
@@ -77,7 +79,7 @@ python tests/resolve/poc.py --bundle build/bundle/Name.ofx.bundle --plan --expec
 python tests/resolve/checks.py          # the pixel checks, with their self-test
 python tests/resolve/test_stale_file.py # two runs in one directory, the second must fail
 python tests/resolve/test_resolve_api.py # launch/connect/finish defaults, fake module
-python tests/resolve/render_one.py --selftest # one-frame script, no host
+python tests/resolve/test_render_one.py # one-frame script, no host
 ```
 
 `--plan` validates everything that needs no host - the bundle layout
@@ -256,7 +258,10 @@ GPU with a display attached. `RESOLVE_SCRIPT_LIB` can be omitted: it is derived
 from the executable's directory, which is what makes an install on a drive other
 than `C:` work at all.
 
-Any video clip works as `--source`, not only a still. `MarkIn`/`MarkOut` are
+Any video clip works as `--source`, not only a still: the source size is read with
+`ffprobe` stream dimensions (`decode.image_size`), checked on a generated
+multi-frame MP4. A video source has not been rendered inside Resolve here, so
+the timeline build from a video is still **[I]**. `MarkIn`/`MarkOut` are
 timeline frame numbers, and the output PNG is named after the timeline frame
 number. For a temporal effect, choose a frame far enough into the clip to cover
 its look-back window.

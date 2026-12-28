@@ -3,16 +3,18 @@
 Der Befehl "vswhere.exe" ist entweder falsch geschrieben oder
 konnte nicht gefunden werden.
 fake_host.cpp
+contract_cli.cpp
+contract_metrics.cpp
 contract_main.cpp
 Code wird generiert...
 == [2/4] control plug-ins (cl /LD) ==
 == [3/4] varying source fixture ==
   3 x 48 x 64 float32 = 36864 bytes
-== [4/4] thirty-four controls ==
+== [4/4] thirty-five controls ==
 
 --- negative control: describe returns kOfxStatReplyDefault ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\bad_status.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\bad_status.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -35,7 +37,7 @@ contract_test: 17 checks, 0 skipped, 1 failed
 
 --- negative control: parameter declared with the wrong type ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\bad_type.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\bad_type.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -63,7 +65,7 @@ contract_test: 22 checks, 0 skipped, 1 failed
 
 --- negative control: a time-blind plug-in reads the current value, not the frame's ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\sequence_blind.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\sequence_blind.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -115,7 +117,7 @@ contract_test: 42 checks, 1 skipped, 1 failed (skips are named above; --concurre
 
 --- negative control: gain read at the frame's time follows the animation ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\sequence_ok.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\sequence_ok.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -176,7 +178,7 @@ ok 52 - kOfxActionDestroyInstance
 [stage] unload
 ok 53 - kOfxActionUnload
 ok 54 - unload cycle completed
-ok 55 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\sequence_ok.ofx)
+ok 55 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\sequence_ok.ofx)
 ok 56 - OfxGetNumberOfPlugins is exported
 ok 57 - OfxGetPlugin is exported
 ok 58 - OfxGetNumberOfPlugins() >= 1
@@ -242,7 +244,7 @@ contract_test: 108 checks, 4 skipped, 0 failed (skips are named above; --concurr
 
 --- negative control: a temporal effect's frame is the mean of its neighbour frames ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\neighbours.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\neighbours.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -290,7 +292,7 @@ ok 39 - kOfxActionDestroyInstance
 [stage] unload
 ok 40 - kOfxActionUnload
 ok 41 - unload cycle completed
-ok 42 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\neighbours.ofx)
+ok 42 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\neighbours.ofx)
 ok 43 - OfxGetNumberOfPlugins is exported
 ok 44 - OfxGetPlugin is exported
 ok 45 - OfxGetNumberOfPlugins() >= 1
@@ -343,7 +345,7 @@ contract_test: 82 checks, 4 skipped, 0 failed (skips are named above; --concurre
 
 --- negative control: a plug-in that fetches the current frame twice ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\neighbours_blind.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\neighbours_blind.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -386,7 +388,7 @@ contract_test: 33 checks, 1 skipped, 1 failed (skips are named above; --concurre
 
 --- negative control: a temporal effect falls back to the current frame when the host refuses older frames ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\neighbours_fallback.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\neighbours_fallback.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -434,7 +436,7 @@ ok 39 - kOfxActionDestroyInstance
 [stage] unload
 ok 40 - kOfxActionUnload
 ok 41 - unload cycle completed
-ok 42 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\neighbours_fallback.ofx)
+ok 42 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\neighbours_fallback.ofx)
 ok 43 - OfxGetNumberOfPlugins is exported
 ok 44 - OfxGetPlugin is exported
 ok 45 - OfxGetNumberOfPlugins() >= 1
@@ -487,7 +489,7 @@ contract_test: 82 checks, 4 skipped, 0 failed (skips are named above; --concurre
 
 --- negative control: an unguarded neighbour fetch is refused by the host ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\neighbours.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\neighbours.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -519,7 +521,7 @@ contract_test: 25 checks, 0 skipped, 1 failed
 
 --- negative control: the project resolution reaches createInstance and matches ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\project_ok.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\project_ok.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -560,7 +562,7 @@ ok 33 - kOfxActionDestroyInstance
 [stage] unload
 ok 34 - kOfxActionUnload
 ok 35 - unload cycle completed
-ok 36 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\project_ok.ofx)
+ok 36 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\project_ok.ofx)
 ok 37 - OfxGetNumberOfPlugins is exported
 ok 38 - OfxGetPlugin is exported
 ok 39 - OfxGetNumberOfPlugins() >= 1
@@ -606,7 +608,7 @@ contract_test: 70 checks, 4 skipped, 0 failed (skips are named above; --concurre
 
 --- negative control: a plug-in expecting another project size is refused ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\project_wrong.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\project_wrong.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -633,9 +635,96 @@ FAIL kOfxActionCreateInstance: kOfxStatFailed
 contract_test: 23 checks, 0 skipped, 1 failed
   caught (exit 1) with: FAIL kOfxActionCreateInstance: kOfxStatFailed
 
+--- negative control: project size source reports the image size and default pixel aspect ---
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\project_wrong.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.testkit.control.projectprobe
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - clip 'Source' declared
+ok 22 - clip 'Output' declared
+ok 23 - kOfxActionCreateInstance
+ok 24 - instance reports project extent, size, offset and pixel aspect
+ok 25 - project size and extent match the requested project
+ok 26 - project pixel aspect matches the requested project
+ok 27 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 28 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 29 - descriptor declares CPURenderSupported
+ok 30 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 31 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 32 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 33 - kOfxActionDestroyInstance
+[stage] unload
+ok 34 - kOfxActionUnload
+ok 35 - unload cycle completed
+ok 36 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\project_wrong.ofx)
+ok 37 - OfxGetNumberOfPlugins is exported
+ok 38 - OfxGetPlugin is exported
+ok 39 - OfxGetNumberOfPlugins() >= 1
+ok 40 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 41 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.testkit.control.projectprobe
+ok 42 - OfxGetPlugin(0) returns a plug-in
+ok 43 - pluginApi
+ok 44 - apiVersion
+ok 45 - pluginIdentifier is non-empty
+ok 46 - pluginIdentifier
+ok 47 - pluginIdentifier stable across loads
+ok 48 - pluginVersion
+ok 49 - setHost is non-null
+ok 50 - mainEntry is non-null
+ok 51 - kOfxActionLoad
+ok 52 - kOfxActionDescribe
+ok 53 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 54 - descriptor lists the requested context
+ok 55 - descriptor sets a legal render thread safety
+ok 56 - clip 'Source' declared
+ok 57 - clip 'Output' declared
+ok 58 - kOfxActionCreateInstance
+ok 59 - instance reports project extent, size, offset and pixel aspect
+ok 60 - project size and extent match the requested project
+ok 61 - project pixel aspect matches the requested project
+ok 62 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 63 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 64 - descriptor declares CPURenderSupported
+ok 65 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 66 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 67 - thumbnail render produces the same frame as a full render
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 68 - kOfxActionDestroyInstance
+[stage] unload
+ok 69 - kOfxActionUnload
+ok 70 - unload cycle completed
+contract_test: 70 checks, 4 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+  passed, as a plug-in following the pattern must
+
 --- negative control: the source clip frame range reaches the plug-in and matches ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\range_ok.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\range_ok.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -674,7 +763,7 @@ ok 31 - kOfxActionDestroyInstance
 [stage] unload
 ok 32 - kOfxActionUnload
 ok 33 - unload cycle completed
-ok 34 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\range_ok.ofx)
+ok 34 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\range_ok.ofx)
 ok 35 - OfxGetNumberOfPlugins is exported
 ok 36 - OfxGetPlugin is exported
 ok 37 - OfxGetNumberOfPlugins() >= 1
@@ -718,7 +807,7 @@ contract_test: 66 checks, 4 skipped, 0 failed (skips are named above; --concurre
 
 --- negative control: a plug-in expecting another clip range is refused ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\range_wrong.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\range_wrong.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -751,7 +840,7 @@ contract_test: 26 checks, 0 skipped, 1 failed
 
 --- negative control: declared context region ignored by render ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_ignored.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_ignored.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -767,7 +856,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -796,7 +885,7 @@ contract_test: 34 checks, 2 skipped, 1 failed (skips are named above; --concurre
 
 --- negative control: declared context region honoured by render ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_honoured.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_honoured.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -812,7 +901,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -842,7 +931,7 @@ ok 37 - kOfxActionDestroyInstance
 [stage] unload
 ok 38 - kOfxActionUnload
 ok 39 - unload cycle completed
-ok 40 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_honoured.ofx)
+ok 40 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_honoured.ofx)
 ok 41 - OfxGetNumberOfPlugins is exported
 ok 42 - OfxGetPlugin is exported
 ok 43 - OfxGetNumberOfPlugins() >= 1
@@ -858,7 +947,7 @@ ok 51 - pluginIdentifier stable across loads
 ok 52 - pluginVersion
 ok 53 - setHost is non-null
 ok 54 - mainEntry is non-null
-ok 55 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 55 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 56 - kOfxActionLoad
 ok 57 - kOfxActionDescribe
 ok 58 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -893,7 +982,7 @@ contract_test: 78 checks, 4 skipped, 0 failed (skips are named above; --concurre
 
 --- negative control: spatial effect passes the cycle with --spatial-aware ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_spatial.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_spatial.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -909,7 +998,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -939,7 +1028,7 @@ ok 36 - kOfxActionDestroyInstance
 [stage] unload
 ok 37 - kOfxActionUnload
 ok 38 - unload cycle completed
-ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_spatial.ofx)
+ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_spatial.ofx)
 ok 40 - OfxGetNumberOfPlugins is exported
 ok 41 - OfxGetPlugin is exported
 ok 42 - OfxGetNumberOfPlugins() >= 1
@@ -955,7 +1044,7 @@ ok 50 - pluginIdentifier stable across loads
 ok 51 - pluginVersion
 ok 52 - setHost is non-null
 ok 53 - mainEntry is non-null
-ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 55 - kOfxActionLoad
 ok 56 - kOfxActionDescribe
 ok 57 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -990,7 +1079,7 @@ contract_test: 76 checks, 6 skipped, 0 failed (skips are named above; --concurre
 
 --- negative control: spatial effect refused when the run did not ask for one ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_spatial.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_spatial.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1025,7 +1114,7 @@ contract_test: 27 checks, 1 skipped, 1 failed (skips are named above; --concurre
 
 --- negative control: global effect declares no context ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_global.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_global.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1041,7 +1130,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1070,7 +1159,7 @@ ok 35 - kOfxActionDestroyInstance
 [stage] unload
 ok 36 - kOfxActionUnload
 ok 37 - unload cycle completed
-ok 38 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_global.ofx)
+ok 38 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_global.ofx)
 ok 39 - OfxGetNumberOfPlugins is exported
 ok 40 - OfxGetPlugin is exported
 ok 41 - OfxGetNumberOfPlugins() >= 1
@@ -1086,7 +1175,7 @@ ok 49 - pluginIdentifier stable across loads
 ok 50 - pluginVersion
 ok 51 - setHost is non-null
 ok 52 - mainEntry is non-null
-ok 53 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 53 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 54 - kOfxActionLoad
 ok 55 - kOfxActionDescribe
 ok 56 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1120,7 +1209,7 @@ contract_test: 74 checks, 6 skipped, 0 failed (skips are named above; --concurre
 
 --- negative control: internally tiled render ignores the declared context ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_tiled_ignored.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_tiled_ignored.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1136,7 +1225,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1165,7 +1254,7 @@ contract_test: 34 checks, 2 skipped, 1 failed (skips are named above; --concurre
 
 --- negative control: internally tiled render honours the declared context ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_tiled_ok.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_tiled_ok.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1181,7 +1270,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1211,7 +1300,7 @@ ok 37 - kOfxActionDestroyInstance
 [stage] unload
 ok 38 - kOfxActionUnload
 ok 39 - unload cycle completed
-ok 40 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_tiled_ok.ofx)
+ok 40 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_tiled_ok.ofx)
 ok 41 - OfxGetNumberOfPlugins is exported
 ok 42 - OfxGetPlugin is exported
 ok 43 - OfxGetNumberOfPlugins() >= 1
@@ -1227,7 +1316,7 @@ ok 51 - pluginIdentifier stable across loads
 ok 52 - pluginVersion
 ok 53 - setHost is non-null
 ok 54 - mainEntry is non-null
-ok 55 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 55 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 56 - kOfxActionLoad
 ok 57 - kOfxActionDescribe
 ok 58 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1262,7 +1351,7 @@ contract_test: 78 checks, 4 skipped, 0 failed (skips are named above; --concurre
 
 --- negative control: label parameter declared and never written ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_no_label.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_no_label.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1278,7 +1367,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1302,7 +1391,7 @@ contract_test: 31 checks, 1 skipped, 1 failed (skips are named above; --concurre
 
 --- negative control: label parameter written by the plug-in ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_label_ok.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_label_ok.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1318,7 +1407,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1342,7 +1431,7 @@ ok 32 - kOfxActionDestroyInstance
 [stage] unload
 ok 33 - kOfxActionUnload
 ok 34 - unload cycle completed
-ok 35 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_label_ok.ofx)
+ok 35 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_label_ok.ofx)
 ok 36 - OfxGetNumberOfPlugins is exported
 ok 37 - OfxGetPlugin is exported
 ok 38 - OfxGetNumberOfPlugins() >= 1
@@ -1358,7 +1447,7 @@ ok 46 - pluginIdentifier stable across loads
 ok 47 - pluginVersion
 ok 48 - setHost is non-null
 ok 49 - mainEntry is non-null
-ok 50 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 50 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 51 - kOfxActionLoad
 ok 52 - kOfxActionDescribe
 ok 53 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1387,7 +1476,7 @@ contract_test: 68 checks, 4 skipped, 0 failed (skips are named above; --concurre
 
 --- negative control: clip property change reaches a plug-in that re-reads it ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\clip_echo.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\clip_echo.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1403,7 +1492,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1432,7 +1521,7 @@ ok 36 - kOfxActionDestroyInstance
 [stage] unload
 ok 37 - kOfxActionUnload
 ok 38 - unload cycle completed
-ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\clip_echo.ofx)
+ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\clip_echo.ofx)
 ok 40 - OfxGetNumberOfPlugins is exported
 ok 41 - OfxGetPlugin is exported
 ok 42 - OfxGetNumberOfPlugins() >= 1
@@ -1448,7 +1537,7 @@ ok 50 - pluginIdentifier stable across loads
 ok 51 - pluginVersion
 ok 52 - setHost is non-null
 ok 53 - mainEntry is non-null
-ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 55 - kOfxActionLoad
 ok 56 - kOfxActionDescribe
 ok 57 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1482,7 +1571,7 @@ contract_test: 76 checks, 4 skipped, 0 failed (skips are named above; --concurre
 
 --- negative control: plug-in caches the clip property on the handle ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\clip_stale.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\clip_stale.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1498,7 +1587,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1527,7 +1616,7 @@ contract_test: 35 checks, 1 skipped, 1 failed (skips are named above; --concurre
 
 --- negative control: mark drawn in a bottom-up frame arrives where the frame says ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_mark.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_mark.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1543,7 +1632,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1572,7 +1661,7 @@ ok 36 - kOfxActionDestroyInstance
 [stage] unload
 ok 37 - kOfxActionUnload
 ok 38 - unload cycle completed
-ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_mark.ofx)
+ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_mark.ofx)
 ok 40 - OfxGetNumberOfPlugins is exported
 ok 41 - OfxGetPlugin is exported
 ok 42 - OfxGetNumberOfPlugins() >= 1
@@ -1588,7 +1677,7 @@ ok 50 - pluginIdentifier stable across loads
 ok 51 - pluginVersion
 ok 52 - setHost is non-null
 ok 53 - mainEntry is non-null
-ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 55 - kOfxActionLoad
 ok 56 - kOfxActionDescribe
 ok 57 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1622,7 +1711,7 @@ contract_test: 76 checks, 4 skipped, 0 failed (skips are named above; --concurre
 
 --- negative control: mark drawn with a bottom-up, negative-pitch frame ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_mark.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_mark.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1638,7 +1727,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1667,7 +1756,7 @@ ok 36 - kOfxActionDestroyInstance
 [stage] unload
 ok 37 - kOfxActionUnload
 ok 38 - unload cycle completed
-ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_mark.ofx)
+ok 39 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_mark.ofx)
 ok 40 - OfxGetNumberOfPlugins is exported
 ok 41 - OfxGetPlugin is exported
 ok 42 - OfxGetNumberOfPlugins() >= 1
@@ -1683,7 +1772,7 @@ ok 50 - pluginIdentifier stable across loads
 ok 51 - pluginVersion
 ok 52 - setHost is non-null
 ok 53 - mainEntry is non-null
-ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 54 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 55 - kOfxActionLoad
 ok 56 - kOfxActionDescribe
 ok 57 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1717,7 +1806,7 @@ contract_test: 76 checks, 4 skipped, 0 failed (skips are named above; --concurre
 
 --- negative control: mark drawn into a top-down frame is mirrored ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_mark.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_mark.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1733,7 +1822,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1762,7 +1851,7 @@ contract_test: 35 checks, 1 skipped, 1 failed (skips are named above; --concurre
 
 --- negative control: mark drawn into a top-down, negative-pitch frame is mirrored ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_mark.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_mark.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1778,7 +1867,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1807,7 +1896,7 @@ contract_test: 35 checks, 1 skipped, 1 failed (skips are named above; --concurre
 
 --- negative control: a write one row past the render window ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\dst_past_window.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\dst_past_window.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1823,7 +1912,7 @@ ok 12 - pluginIdentifier stable across loads
 ok 13 - pluginVersion
 ok 14 - setHost is non-null
 ok 15 - mainEntry is non-null
-ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\roi_source.bin
+ok 16 - read source fixture C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\roi_source.bin
 ok 17 - kOfxActionLoad
 ok 18 - kOfxActionDescribe
 ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
@@ -1839,7 +1928,7 @@ fake_host: destination canary broken after a render: byte 0 of 64 after the last
 
 --- negative control: a module registering two plug-ins reports both identifiers ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\two_factories.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\two_factories.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1879,7 +1968,7 @@ ok 32 - kOfxActionDestroyInstance
 [stage] unload
 ok 33 - kOfxActionUnload
 ok 34 - unload cycle completed
-ok 35 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\two_factories.ofx)
+ok 35 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\two_factories.ofx)
 ok 36 - OfxGetNumberOfPlugins is exported
 ok 37 - OfxGetPlugin is exported
 ok 38 - OfxGetNumberOfPlugins() >= 1
@@ -1924,7 +2013,7 @@ contract_test: 68 checks, 4 skipped, 0 failed (skips are named above; --concurre
 
 --- negative control: index 0 does not answer for the second identifier ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\two_factories.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\two_factories.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1941,7 +2030,7 @@ contract_test: 11 checks, 0 skipped, 1 failed
 
 --- negative control: a failed device allocation is answered with kOfxStatGPUOutOfMemory ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\cuda_alloc.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\cuda_alloc.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -1971,7 +2060,7 @@ ok 26 - host publishes the properties a probing plug-in reads
 [stage] render
 cuda alloc failed: cudaErrorMemoryAllocation -> kOfxStatGPUOutOfMemory
 ok 27 - render status
-ok 28 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\cuda_alloc.ofx)
+ok 28 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\cuda_alloc.ofx)
 ok 29 - OfxGetNumberOfPlugins is exported
 ok 30 - OfxGetPlugin is exported
 ok 31 - OfxGetNumberOfPlugins() >= 1
@@ -2006,7 +2095,7 @@ contract_test: 54 checks, 0 skipped, 0 failed
 
 --- negative control: a silent allocation failure is named, not accepted ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\cuda_silent.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\cuda_silent.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -2040,7 +2129,7 @@ contract_test: 27 checks, 0 skipped, 1 failed
 
 --- negative control: the module loads while its shipped library is intact ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\bad_deps.ofx)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\bad_deps.ofx)
 ok 2 - OfxGetNumberOfPlugins is exported
 ok 3 - OfxGetPlugin is exported
 ok 4 - OfxGetNumberOfPlugins() >= 1
@@ -2080,7 +2169,7 @@ ok 32 - kOfxActionDestroyInstance
 [stage] unload
 ok 33 - kOfxActionUnload
 ok 34 - unload cycle completed
-ok 35 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\bad_deps.ofx)
+ok 35 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\bad_deps.ofx)
 ok 36 - OfxGetNumberOfPlugins is exported
 ok 37 - OfxGetPlugin is exported
 ok 38 - OfxGetNumberOfPlugins() >= 1
@@ -2125,7 +2214,7 @@ contract_test: 68 checks, 4 skipped, 0 failed (skips are named above; --concurre
 
 --- negative control: the shipped library is present but unloadable ---
 - host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
-FAIL dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2201316403\bad_deps.ofx): %1 ist keine zulässige Win32-Anwendung (Win32 error 193)
+FAIL dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-negative-2692216634\bad_deps.ofx): %1 ist keine zulässige Win32-Anwendung (Win32 error 193)
 contract_test: 1 checks, 0 skipped, 1 failed
   caught (exit 1) with: FAIL dlopen(
 

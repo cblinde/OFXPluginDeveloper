@@ -4,7 +4,7 @@ rem
 rem Windows counterpart of run-negative-controls.sh: proves that contract_test
 rem detects faults instead of merely passing.
 rem
-rem Twenty-eight controls are fed to the same harness the templates use. Three are
+rem Thirty-five controls are fed to the same harness the templates use. Three are
 rem separate broken plug-ins (stub_bad_status.c answers describe with
 rem ReplyDefault, stub_bad_type.c declares the wrong parameter type, and stub_sequence.c
 rem built with /DTIME_BLIND reads its gain at the current settings instead of at the
@@ -159,7 +159,7 @@ for %%I in ("%TMPDIR%\roi_source.bin") do set "FIXSIZE=%%~zI"
 if not "%FIXSIZE%"=="36864" goto :bad_fixture
 echo   3 x 48 x 64 float32 = %FIXSIZE% bytes
 
-echo == [4/4] thirty-four controls ==
+echo == [4/4] thirty-five controls ==
 set "SRC=%TMPDIR%\roi_source.bin"
 set "ROI=--clip Source --clip Output --concurrency-threads 0 --roi-context --size 64x48 --src ""%SRC%"""
 set "TILED=--clip Source --clip Output --concurrency-threads 0 --roi-context-tolerance 0.02 --size 64x48 --src ""%SRC%"""
@@ -202,6 +202,9 @@ call :control pass "the project resolution reaches createInstance and matches" "
 
 set ARGV="%TMPDIR%\project_wrong.ofx" --id com.testkit.control.projectprobe --clip Source --clip Output --concurrency-threads 0 --size 64x48 --project-size 80x60 --project-par 1.5
 call :control fail "a plug-in expecting another project size is refused" "FAIL kOfxActionCreateInstance: kOfxStatFailed"
+
+set ARGV="%TMPDIR%\project_wrong.ofx" --id com.testkit.control.projectprobe --clip Source --clip Output --concurrency-threads 0 --size 64x48 --project-size source
+call :control pass "project size source reports the image size and default pixel aspect" ""
 
 set ARGV="%TMPDIR%\range_ok.ofx" --id com.testkit.control.rangeprobe --clip Source --clip Output --concurrency-threads 0 --size 64x48 --source-frame-range 4.25:9.5
 call :control pass "the source clip frame range reaches the plug-in and matches" ""

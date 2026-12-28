@@ -57,11 +57,11 @@ def read_image(path):
 
 
 def image_size(path):
-    """Width and height without decoding every frame (stills and video clips).
+    """Width and height for a still or a video clip.
 
     `ffprobe` reads the first video stream's dimensions without decoding the
-    whole clip; a still image works through the same probe. When ffprobe is not
-    available, fall back to reading the image.
+    whole clip; a still image works through the same probe. Without ffprobe the
+    fallback calls `read_image`, which decodes the image.
     """
     if shutil.which("ffprobe"):
         stream = _probe(path)
@@ -97,7 +97,10 @@ def _probe(path):
     streams = json.loads(result.stdout or "{}").get("streams") or []
     if not streams:
         raise RuntimeError(f"no video stream in {path}")
-    return streams[0]
+    stream = streams[0]
+    if "width" not in stream or "height" not in stream:
+        raise RuntimeError(f"ffprobe gave no width/height for {path}")
+    return stream
 
 
 def _read_with_ffmpeg(path):

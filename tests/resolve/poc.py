@@ -728,7 +728,7 @@ def main(argv=None):
                              "the project it lands as, then render")
     parser.add_argument("--build-project", action="store_true",
                         help="build the project, timeline and effect through the API")
-    parser.add_argument("--source", help="the still image --build-project imports")
+    parser.add_argument("--source", help="the clip (still or video) --build-project imports")
     parser.add_argument("--effect", help="the OFX menu name --build-project applies")
     parser.add_argument("--upstream-effect",
                         help="an OFX menu name applied first on the same item, so it "

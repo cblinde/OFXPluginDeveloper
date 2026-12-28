@@ -2,7 +2,8 @@
 rem SPDX-License-Identifier: BSD-3-Clause
 rem ---------------------------------------------------------------------------
 rem Windows counterpart of build-contract-test.sh: compiles the shared contract
-rem harness (fake_host.cpp + contract_main.cpp) into one binary with MSVC.
+rem harness (fake_host.cpp, contract_cli.cpp, contract_metrics.cpp and
+rem contract_main.cpp) into one binary with MSVC.
 rem
 rem   build-contract-test.bat <out-binary> <ofx-include-dir> [main-source] [cuda]
 rem
@@ -94,7 +95,8 @@ rem directory only decides where the .obj files land.
 pushd "%OBJDIR%" || exit /b 1
 cl /nologo /std:c++17 /O2 /EHsc /W3 /D_CRT_SECURE_NO_WARNINGS %CUDA_DEF% ^
   /I "%HERE%." /I "%INC%" %CUDA_INC% ^
-  "%HERE%fake_host.cpp" "%HERE%%MAIN%" ^
+  "%HERE%fake_host.cpp" "%HERE%contract_cli.cpp" "%HERE%contract_metrics.cpp" ^
+  "%HERE%%MAIN%" ^
   /Fe:"%OUT%" /link /SUBSYSTEM:CONSOLE %CUDA_LIB%
 set "CL_STATUS=%ERRORLEVEL%"
 popd

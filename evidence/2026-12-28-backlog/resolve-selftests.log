@@ -1,6 +1,6 @@
 == tests/resolve/test_resolve_api.py ==
-case 1: Windows default launch uses the UI start ... ok (arguments [['C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmpogk6cv47\\Resolve.exe']])
-case 2: --nogui stays an opt-in on Windows ... ok (arguments [['C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmpg3_gv19f\\Resolve.exe', '-nogui']])
+case 1: Windows default launch uses the UI start ... ok (arguments [['C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmpdn2mk5r8\\Resolve.exe']])
+case 2: --nogui stays an opt-in on Windows ... ok (arguments [['C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmp8whef6by\\Resolve.exe', '-nogui']])
 case 3: other platforms keep the headless default ... ok (default_nogui(posix) and default_nogui(nt) differ)
 case 4: default host_log is the platform log path ... ok (path C:\Users\test\AppData\Roaming\Blackmagic Design\DaVinci Resolve\Support\logs\davinci_resolve.log)
 case 5: handshake failure is read only after the start offset ... ok (old ignored True, found 'RemoteApp::Connect ... ioctlsocket(block) err 1')
@@ -25,31 +25,31 @@ case 2: a start the host kills is retried once ... ok (starts 2, killed [1001], 
 case 3: two starts it kills still fail ... ok (error TimeoutError, starts 2, steps ['launch'])
 start-retry test: 0 case(s) failed
 exit=0
-== tests/resolve/render_one.py --selftest ==
+== tests/resolve/test_render_one.py ==
   validate   pass     1 .ofx
-  install    pass     C:\Users\cblinde\AppData\Local\Temp\tmp0n6lh8jy\ofx\Test.ofx.bundle
+  install    pass     C:\Users\cblinde\AppData\Local\Temp\tmpuebl_r50\ofx\Test.ofx.bundle
   launch     pass     pid 4321
   connect    pass     DaVinci Resolve Studio 21.2.2.9
   build      pass     render-one: Open FX/Test on clip
-  check      pass     frame00000001.png 64x48 at timeline frame 7
+  check      pass     frame00000007.png 64x48 at timeline frame 7
   finish     pass     project closed and deleted, host quit, bundle removed
   validate   pass     1 .ofx
-  install    pass     C:\Users\cblinde\AppData\Local\Temp\tmpiswq8pfr\ofx\Test.ofx.bundle
+  install    pass     C:\Users\cblinde\AppData\Local\Temp\tmpwxfnhxtp\ofx\Test.ofx.bundle
   launch     pass     pid 4321
   connect    pass     DaVinci Resolve Studio 21.2.2.9
   build      pass     render-one: Open FX/Test on clip
-  check      pass     frame00000001.png 64x48 at timeline frame 7
+  check      pass     frame00000007.png 64x48 at timeline frame 7
   finish     fail     close: the host refused to close/delete render-one
   validate   pass     1 .ofx
-  install    pass     C:\Users\cblinde\AppData\Local\Temp\tmpqt15sljh\ofx\Test.ofx.bundle
+  install    pass     C:\Users\cblinde\AppData\Local\Temp\tmpe7okxu3n\ofx\Test.ofx.bundle
   launch     pass     pid 4321
   connect    pass     DaVinci Resolve Studio 21.2.2.9
   build      pass     render-one: Open FX/Test on clip
-  check      pass     frame00000001.png 64x48 at timeline frame 7
+  check      pass     frame00000007.png 64x48 at timeline frame 7
   finish     pass     project closed and deleted, host quit, bundle kept
-case 1: missing paths are validation problems ... ok (problems: ['no bundle directory at C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmpv968dfa4\\missing.bundle', 'no clip to build the timeline from at C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmpv968dfa4\\missing.png', 'no Resolve executable at C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmpv968dfa4\\Resolve.exe'])
+case 1: missing paths are validation problems ... ok (problems: ['no bundle directory at C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmpp0fyfxs3\\missing.bundle', 'no clip to build the timeline from at C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmpp0fyfxs3\\missing.png', 'no Resolve executable at C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmpp0fyfxs3\\Resolve.exe'])
 case 2: finish closes and deletes the project before quitting ... ok (order [('close', 'render-one'), ('delete', 'render-one'), ('quit', None)], errors {}, installed removed True)
-case 3: run uses the UI start, the requested frame and finish ... ok (result 0, calls [('launch', False), ('connect', False), ('new_project', 'render-one'), ('timeline_size', 64, 48), ('find_effect', 'Reference Gain'), ('build_timeline', 'C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmp0n6lh8jy\\clip.png', 'Open FX/Test'), ('png_output', 'frame', 7, (64, 48)), ('render_one_frame', 'frame'), ('finish', 'render-one', True, False)], install removed True)
+case 3: run uses the UI start, the requested frame and finish ... ok (result 0, calls [('launch', False), ('connect', False), ('new_project', 'render-one'), ('timeline_size', 64, 48), ('find_effect', 'Reference Gain'), ('build_timeline', 'C:\\Users\\cblinde\\AppData\\Local\\Temp\\tmpuebl_r50\\clip.png', 'Open FX/Test'), ('png_output', 'frame', 7, (64, 48)), ('render_one_frame', 'frame'), ('finish', 'render-one', True, False)], install removed True)
 case 4: a teardown error fails the run ... ok (result 1, state fail, finish [{'name': 'finish', 'status': 'fail', 'detail': 'close: the host refused to close/delete render-one'}])
 case 5: --keep leaves the bundle and says so ... ok (result 0, finish [{'name': 'finish', 'status': 'pass', 'detail': 'project closed and deleted, host quit, bundle kept'}])
 render-one test: 0 case(s) failed

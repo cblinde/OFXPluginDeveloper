@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# Compiles the shared contract harness (fake_host.cpp + contract_main.cpp) into
-# one binary. Both templates call this; the harness itself is not duplicated.
+# Compiles the shared contract harness (fake_host.cpp, contract_cli.cpp,
+# contract_metrics.cpp and contract_main.cpp) into one binary. Both templates
+# call this; the harness itself is not duplicated.
 #
 #   testkit/build-contract-test.sh <out-binary> [openfx-checkout] [main-source]
 #
@@ -46,4 +47,5 @@ else
 fi
 
 "${CXX:-g++}" "${FLAGS[@]}" -I "${HERE}" -I "${INC}" \
-  "${HERE}/fake_host.cpp" "${HERE}/${MAIN}" -o "${OUT}" -ldl
+  "${HERE}/fake_host.cpp" "${HERE}/contract_cli.cpp" "${HERE}/contract_metrics.cpp" \
+  "${HERE}/${MAIN}" -o "${OUT}" -ldl

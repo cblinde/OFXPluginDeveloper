@@ -617,7 +617,7 @@ run_tool_self_tests() {
   "${documentation_python}" "${ROOT}/tests/resolve/test_resolve_api.py"
   echo
   echo "== resolve render-one test: validation, UI start, frame and teardown =="
-  "${documentation_python}" "${ROOT}/tests/resolve/render_one.py" --selftest
+  "${documentation_python}" "${ROOT}/tests/resolve/test_render_one.py"
 
   # The matrix has host-free halves too, and its writers are what a CI failure
   # is read from: a failed case has to be counted in JUnit and named in HTML

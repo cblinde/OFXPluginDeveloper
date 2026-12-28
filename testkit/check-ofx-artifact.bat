@@ -431,56 +431,21 @@ if not errorlevel 1 (
   echo selftest: FAIL - an unexpected dependency was accepted
   set "ST=1"
 )
-rem --no-runtime-dlls: system DLLs pass, the C++ runtime and a shipped runtime fail.
+set "NO_RUNTIME=1"
 > "%TMPST%" echo Image has the following dependencies:
 >> "%TMPST%" echo     KERNEL32.dll
 >> "%TMPST%" echo     api-ms-win-core-libraryloader-l1-1-0.dll
-set "NO_RUNTIME=1"
 call :dependents_check "%TMPST%" >nul 2>&1
 if errorlevel 1 (
   echo selftest: FAIL - --no-runtime-dlls rejected Windows system DLLs
   set "ST=1"
 )
-> "%TMPST%" echo Image has the following dependencies:
->> "%TMPST%" echo     KERNEL32.dll
->> "%TMPST%" echo     MSVCP140.dll
-call :dependents_check "%TMPST%" >nul 2>&1
-if not errorlevel 1 (
-  echo selftest: FAIL - --no-runtime-dlls accepted the C++ runtime DLL
-  set "ST=1"
-)
-> "%TMPST%" echo Image has the following dependencies:
->> "%TMPST%" echo     KERNEL32.dll
->> "%TMPST%" echo     api-ms-win-crt-runtime-l1-1-0.dll
-call :dependents_check "%TMPST%" >nul 2>&1
-if not errorlevel 1 (
-  echo selftest: FAIL - --no-runtime-dlls accepted a C runtime api-set DLL
-  set "ST=1"
-)
-> "%TMPST%" echo Image has the following dependencies:
->> "%TMPST%" echo     KERNEL32.dll
->> "%TMPST%" echo     VCRUNTIME140.dll
-call :dependents_check "%TMPST%" >nul 2>&1
-if not errorlevel 1 (
-  echo selftest: FAIL - --no-runtime-dlls accepted VCRUNTIME140.dll
-  set "ST=1"
-)
-> "%TMPST%" echo Image has the following dependencies:
->> "%TMPST%" echo     KERNEL32.dll
->> "%TMPST%" echo     ucrtbase.dll
-call :dependents_check "%TMPST%" >nul 2>&1
-if not errorlevel 1 (
-  echo selftest: FAIL - --no-runtime-dlls accepted ucrtbase.dll
-  set "ST=1"
-)
-> "%TMPST%" echo Image has the following dependencies:
->> "%TMPST%" echo     KERNEL32.dll
->> "%TMPST%" echo     onnxruntime.dll
-call :dependents_check "%TMPST%" >nul 2>&1
-if not errorlevel 1 (
-  echo selftest: FAIL - --no-runtime-dlls accepted a third-party runtime DLL
-  set "ST=1"
-)
+rem --no-runtime-dlls: the C++ runtime and shipped runtimes must fail.
+call :selftest_reject_dependency MSVCP140.dll
+call :selftest_reject_dependency api-ms-win-crt-runtime-l1-1-0.dll
+call :selftest_reject_dependency VCRUNTIME140.dll
+call :selftest_reject_dependency ucrtbase.dll
+call :selftest_reject_dependency onnxruntime.dll
 set "NO_RUNTIME=0"
 del "%TMPST%" >nul 2>&1
 
@@ -536,3 +501,15 @@ if not errorlevel 1 (
 del "%TMPEXP2%" >nul 2>&1
 if "%ST%"=="0" echo selftest: pass ^(two exports and the optional OfxSetHost accepted, a missing entry point, a substring name and a leaked third refused, an unexpected dependency refused, --no-runtime-dlls accepts system DLLs and refuses runtime DLLs^)
 exit /b %ST%
+
+:selftest_reject_dependency
+rem One dependency that --no-runtime-dlls must refuse; %1 is the DLL name.
+> "%TMPST%" echo Image has the following dependencies:
+>> "%TMPST%" echo     KERNEL32.dll
+>> "%TMPST%" echo     %~1
+call :dependents_check "%TMPST%" >nul 2>&1
+if not errorlevel 1 (
+  echo selftest: FAIL - --no-runtime-dlls accepted %~1
+  set "ST=1"
+)
+exit /b 0

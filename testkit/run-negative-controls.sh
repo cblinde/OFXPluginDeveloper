@@ -3,7 +3,7 @@
 #
 # Proves that contract_test detects faults instead of merely passing.
 #
-# Twenty-eight controls are fed to the same harness the templates use. Three are
+# Thirty-five controls are fed to the same harness the templates use. Three are
 # separate broken plug-ins (stub_bad_status.c answers describe with ReplyDefault,
 # stub_bad_type.c declares the wrong parameter type, and stub_sequence.c built
 # with -DTIME_BLIND reads its gain at the current settings instead of at the
@@ -29,7 +29,7 @@
 # variant without needing the ONNX template's model or bundle.
 #
 # ../run-tests.sh runs this after the template suites, and its Windows
-# counterpart - run-negative-controls.bat, the same thirty-four controls built with
+# counterpart - run-negative-controls.bat, the same thirty-five controls built with
 # MSVC - after them on that platform. Both exit 0 when every fault is caught, so
 # neither turns a green run red; run-tests.sh skips this stage by name when no C
 # compiler is installed rather than pretending it ran. Run it directly to read
@@ -294,6 +294,11 @@ run_control "a plug-in expecting another project size is refused" \
   "${TMP}/project_wrong.ofx" --id com.testkit.control.projectprobe \
   --clip Source --clip Output --concurrency-threads 0 --size 64x48 \
   --project-size 80x60 --project-par 1.5
+
+run_pass "project size source reports the image size and default pixel aspect" \
+  "${TMP}/project_wrong.ofx" --id com.testkit.control.projectprobe \
+  --clip Source --clip Output --concurrency-threads 0 --size 64x48 \
+  --project-size source
 
 run_pass "the source clip frame range reaches the plug-in and matches" \
   "${TMP}/range_ok.ofx" --id com.testkit.control.rangeprobe \
