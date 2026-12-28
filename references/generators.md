@@ -213,11 +213,12 @@ times with a mask clip (`--mask alpha`, `--mask alpha --mask-inset 6`, `--mask
 rgba`, and `--mask rgb` for the unsupported case). Nine stages, then. The results
 here, on Windows, are in §7.
 
-The root `./run-tests.sh` runs this ladder in its Windows branch, next to the
-reference filter's (proved on 2026-12-10: the run reached the stage and it exited
-0). Its POSIX branch does not: that branch would run `test/run-tests.sh`, which has
-never run on Linux, and a script is not evidence until it has. A Linux runner is
-the dependency (backlog row 135).
+The root `./run-tests.sh` runs this ladder in both branches, next to the
+reference filter's. It ran on Windows on 2026-12-10 and on Linux in CI on
+2026-12-28 (run `52360802222`, `suites` job `161951975117`, commit `8d4d863`):
+all nine stages passed on Linux-x86-64, with `half_test: 1158765 conversions, 0
+mismatches` and the contract, golden, controls and mask runs green
+([`linux-suites.log`](../evidence/2026-12-28-backlog/linux-suites.log)).
 
 **Where this template comes from, and what stops it drifting.** It is a
 hand-written fork of `templates/minimal-ofx`. `tools/new-template.py` emits a
@@ -235,8 +236,9 @@ this template should take now fails there instead of drifting quietly. The root
 `./run-tests.sh` runs it beside `--check-spec` for `minimal-ofx` and the tool's
 own eleven-case selftest.
 
-One harness detail costs an hour if it is guessed: `--context` wants the **value
-of the OFX constant**, not the short word.
+One harness detail costs an hour if it is guessed: `--context` accepts either the
+**value of the OFX constant** or its short name (`generator`), in any letter
+case; an unknown value is refused before the module loads.
 
 ```sh
 templates/minimal-generator-ofx/test/run-tests.sh
@@ -303,6 +305,17 @@ Windows, 2026-12-10, this machine (MSVC 19.50, OpenFX 1.5.1 at the pinned commit
 | Top-origin control | `test/run-tests.bat`, `--image-origin top` | refused **[V]**: `max deviation 0.750000 at pixel 0,0 channel 0: 0.100000 vs 0.850000` - the host's pointer/`bounds` disagreement reads back mirrored, the flip the other way round (`../evidence/2026-12-10-feedback/generator-ladder.log`) |
 | Rendering inside `openfx-runner` | `tests/openfx-runner/render-templates.py` | **64x48 Generator frame matches `test/golden-gradient.bin`: mae 0.0 and max 0.0, alpha max 0.0 [V]** (`../evidence/2026-12-15-backlog/render-templates.log`) |
 | Rendering inside a commercial host | - | **not run [U]**: no Resolve, Nuke, SCRATCH or Natron session has rendered this template |
+
+Linux, 2026-12-28, GitHub Actions `linux` run `52360802222` (`suites` job
+`161951975117`, commit `8d4d863`, log
+[`../evidence/2026-12-28-backlog/linux-suites.log`](../evidence/2026-12-28-backlog/linux-suites.log)):
+`test/run-tests.sh` ran all nine stages on Linux-x86-64 and exited 0 - build and
+artifact check OK, `half_test: 1158765 conversions, 0 mismatches` (reference-only
+path, no F16C in that build), contract **90 checks, 4 skipped, 0 failed** in both
+legal layouts and the golden matched in both, both controls refused, and the four
+mask runs at **100 / 104 / 102 / 76 checks, 0 failed** (skips 8 / 6 / 6 / 0). The
+root `linux.yml` step also asserts the generator stage and the `half_test` line
+are present in the log.
 
 The two measured runs are the reason this document can state the row mapping as a
 rule instead of advice: the comparison names the pixel row it found wrong.
