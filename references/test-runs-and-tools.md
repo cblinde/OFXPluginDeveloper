@@ -111,6 +111,34 @@ walk does not add twice ([`vulkan-lavapipe.log`](../evidence/2026-12-02-linux/vu
 Vulkan SDK)`) because the runner has no SDK, which is why the device route is a job
 of its own.
 
+### Quick start, doctor and the `ofx.py` entry point
+
+For a person starting out, go to [`../docs/quickstart.md`](../docs/quickstart.md)
+instead of the full gate above. The short path is `python tools/probe-env.py`
+(now prints a `next steps` block with the action for each missing capability,
+still `--json` for machines) and the template's own build and test scripts.
+`tools/ofx.py` is the one entry point over the existing tools:
+
+```bash
+python tools/ofx.py doctor [--json] [--connect] [--need CAP]
+python tools/ofx.py examples [--json]
+python tools/ofx.py init NAME [--template minimal-ofx] [--out DIR]
+python tools/ofx.py build [TEMPLATE|DIR] [--config Release] [--cpu-only] [--install]
+python tools/ofx.py test [TEMPLATE|DIR] [--config Release] [--cpu-only]
+python tools/ofx.py validate [TEMPLATE|DIR|.ofx.bundle]   # install in scratch, load, uninstall
+```
+
+It delegates every verb to the existing script and returns its exit code; the
+`init` verb writes a spec under `.validation/ofx-cli/specs` and calls
+`tools/new-template.py`, and `validate` uses `tools/ofx-install.py` with its
+staging under `.validation/ofx-cli/validate`. Self-test: `python tools/ofx.py
+--selftest` (11 checks). On 2026-12-29 a clean Windows clone ran the quick-start
+commands ([`quickstart.log`](../evidence/2026-12-29-usability/quickstart.log))
+and `init`, `build`, `test`, `validate` ran on a generated smoke plug-in
+([`cli.log`](../evidence/2026-12-29-usability/cli.log)); the audit baseline is
+[`audit.log`](../evidence/2026-12-29-usability/audit.log). Linux and macOS runs
+of the quick start are row 161 in the backlog.
+
 ### Choosing the interpreter
 
 `py -3.12` fails on a machine whose CPython installs are not registered with the

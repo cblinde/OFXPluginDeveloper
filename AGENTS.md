@@ -9,18 +9,18 @@ reasoning lives in the documents it points at. Keep it a router.
 ./run-tests.sh                              # docs check + every build + every suite
 templates/minimal-ofx/build.sh              # one plug-in, from a clean checkout
 python3 tools/check-docs.py                 # documentation drift, ~4 s
-python3 tools/probe-env.py                  # which toolchain this machine has
+python3 tools/ofx.py doctor                 # probe-env + next steps (doctor, examples, init, build, test, validate)
 ```
 
 The rest - `check-runtime.py`, `bench_ep.py`, `model_probe.py`, `fetch-ort.ps1`,
-`make-testmodels.py`, `measure-halo.sh`, `sweep-vram.sh` - each with its
-arguments, and the `ONNXRUNTIME_ROOT`, `CPU_ONLY` and `.venv/` rules:
-`references/test-runs-and-tools.md` §1, "The tools on their own".
+`make-testmodels.py`, `measure-halo.sh`, `sweep-vram.sh`, and `ofx.py` - each with
+its arguments, and the `ONNXRUNTIME_ROOT`, `CPU_ONLY` and `.venv/` rules: `references/test-runs-and-tools.md` §1, "The tools on their own".
 
 ## Read order
 
 | Task | Read, in this order | Skip |
 |---|---|---|
+| First plug-in, or a person new to this repo | `docs/quickstart.md` -> `docs/troubleshooting.md` -> `docs/examples.md`; `python3 tools/ofx.py doctor`, then `init`/`build`/`test`/`validate` | the design docs until a step fails |
 | New plug-in | `python3 tools/probe-env.py` -> `SKILL.md` §1 and §3 -> `references/cmake-and-linking.md` -> copy `templates/minimal-cuda-ofx/` (CPU only: `templates/minimal-ofx/`; no source clip: `templates/minimal-generator-ofx/` and `references/generators.md`; OpenCL, host queue or its own device: `templates/minimal-opencl-ofx/` and `references/opencl-backend.md`; Vulkan it owns: `templates/minimal-vulkan-ofx/` and `references/vulkan-compute.md`) | host quirks until a host misbehaves |
 | Debug a symptom | `references/debugging-and-symptoms.md` -> `references/pattern-index.md` -> `references/cuda-streams-and-memory.md` or `references/pixel-formats-and-pitch.md` | the design docs, until the symptom names a file |
 | A slow render, progress bar, Cancel or host abort | `references/progress-and-abort.md` -> `references/ofx-lifecycle-and-threads.md` | the model and packaging docs |
@@ -28,7 +28,7 @@ arguments, and the `ONNXRUNTIME_ROOT`, `CPU_ONLY` and `.venv/` rules:
 | Check a `[B]` claim | `references/verification-status.md` -> its `evidence/` link | the design docs, until the evidence contradicts them |
 | Host behaviour differs | `references/host-resolve.md` -> `references/host-nuke-scratch-natron.md`, grades A/B/C | anything claiming a host was tested |
 | Test in Resolve | `references/resolve-automation.md` §14, §15, §17 -> `tests/resolve/README.md` | the host quirks until a run fails |
-| Plan an improvement, or the agent platform | `references/improvement-backlog.md` -> the document that owns the subject; for the platform, `references/competitive-analysis.md` and `references/ai-plugin-factory.md` | nothing: a row is a candidate, not a claim |
+| Plan an improvement, or the agent platform | `references/improvement-backlog.md` -> the document that owns the subject; for the platform, `references/strategic-roadmap.md` -> `references/autonomous-plugin-engineering.md`, `references/factory-evolution.md`, `references/autonomous-validation.md`, `references/competitive-analysis.md` and `references/ai-plugin-factory.md` | nothing: a row is a candidate, not a claim |
 ## Hard rules
 
 1. **Never claim a host render is verified beyond what ran.** Resolve Studio 21.2

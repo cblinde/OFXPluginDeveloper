@@ -1,0 +1,949 @@
+# OFX CLI and doctor smoke test, 2026-12-29.
+# Commands ran in the project checkout on Windows 11; output is from this pass.
+
+$ python tools/probe-env.py --self-test
+case 1: nvcc 12.9 ... ok
+case 2: nvcc 13.0 ... ok
+case 3: nvcc 11.8 without V token ... ok
+case 4: nvcc absent ... ok
+case 5: versions compare numerically ... ok
+case 6: gpu row with compute_cap ... ok
+case 7: gpu row without compute_cap ... ok
+case 8: gpu row that is a message ... ok
+case 9: the _MSC_VER window CUDA 13 spells in host_config.h ... ok
+case 10: a host_config.h without that guard is unknown, not assumed ... ok
+case 11: a toolset directory name is its _MSC_VER ... ok
+case 12: a too-new newest toolset names the older one that lies beside it ... ok
+case 13: a newest toolset inside the window needs no pin ... ok
+case 14: no accepted toolset on disk is said, not papered over ... ok
+case 15: without a readable limit nothing is claimed either way ... ok
+case 16: everything present, everything ready ... ok
+case 17: no nvcc blocks the device suite only ... ok
+case 18: a missing cmake is named, not blamed on the compiler that is present ... ok
+case 19: next steps name the missing CMake install ... ok
+case 20: next steps name the missing compiler install ... ok
+case 21: next steps name ONNXRUNTIME_ROOT when the ONNX capability is missing ... ok
+case 22: a ready machine points at the quick start ... ok
+case 23: a missing compiler is named when cmake is present ... ok
+case 24: both prerequisites missing are both named ... ok
+case 25: an unprobed Studio is unknown, not ready ... ok
+case 26: no ONNX Runtime blocks the inference suite ... ok
+case 27: a suite naming an unknown capability is refused, not silently unknown ... ok
+case 28: a connect that reached no host leaves both Resolve capabilities unprobed ... ok
+case 29: an unreached host leaves the Resolve suite unknown, not blocked ... ok
+case 30: a connected Studio answers both Resolve capabilities ... ok
+case 31: only a product name that carries the edition decides it ... ok
+case 32: a host that names no edition stays unprobed, not blocked ... ok
+self-test: 0 case(s) failed
+[exit 0]
+
+$ python tools/ofx.py --selftest
+ofx: selftest 11 checks, 0 failed
+[exit 0]
+
+$ python tools/ofx.py doctor
+environment probe (2026-12-29T12:53:11+00:00)
+  platform        Windows 11 (build 26300) / AMD64
+  python          3.10.6 (64-bit)
+  packages        numpy 2.2.6, onnx 1.23.2, onnxruntime 1.23.2
+  cmake           cmake version 4.4.4
+  msvc            18.4.11605.240
+  gcc             not found
+  g++             not found
+  clang           not found
+  clang++         not found
+  ffmpeg          ffmpeg version 2023-08-30-git-7aa71ab5c0-full_build-www.gyan.dev
+  msvc toolsets   14.29.30133, 14.44.35207, 14.50.35717   (newest 14.50.35717: _MSC_VER 1950)
+  cuda toolkits   12.9, 13.0   (active: 13.0)
+  gpu             NVIDIA GeForce RTX 3060, driver 621.47, 12288 MiB, sm_86
+  cuda host       CUDA 13.0 accepts _MSC_VER 1920..1949: 14.50.35717 is newer - pin 14.44.35207 (vcvars64 -vcvars_ver=14.44.35207)
+  resolve         E:\Program Files\Blackmagic Design\DaVinci Resolve\Resolve.exe
+  resolve sdk     C:\ProgramData\Blackmagic Design\DaVinci Resolve\Support\Developer\Scripting
+  resolve studio  unknown (pass --connect while Resolve runs)
+  ofx             46 bundles in C:\Program Files\Common Files\OFX\Plugins
+  onnx runtime    not found (set ONNXRUNTIME_ROOT)
+
+capabilities
+  [ok] compile.cpu
+  [ok] compile.cuda
+  [ok] run.cuda
+  [ok] host.resolve
+  [??] host.resolve.studio
+  [??] host.resolve.scripting
+  [--] build.onnx
+  [ok] decode.image
+
+what this machine can run
+  [ok] templates/minimal-ofx/test/run-tests
+  [ok] templates/minimal-cuda-ofx/test/run-tests (CPU_ONLY=1)
+  [ok] templates/minimal-cuda-ofx/test/gpu-kernel-test.cu
+  [--] templates/onnx-inference-ofx/test/run-tests   missing: build.onnx
+  [??] tests/resolve/poc.py --build-project   unprobed: host.resolve.studio, host.resolve.scripting
+
+templates that fit this machine
+  templates/minimal-ofx, templates/minimal-cuda-ofx
+
+not answered here
+  - host.resolve.studio, host.resolve.scripting: pass --connect while Resolve runs (a free install has no listener, so it cannot answer)
+
+next steps
+  - set ONNXRUNTIME_ROOT to an extracted ONNX Runtime tree (include/ headers and lib/ libraries)
+  - for Resolve automation, start Resolve Studio with external scripting enabled and run: python tools/probe-env.py --connect
+  - first CPU plug-in: see docs/quickstart.md, then build templates/minimal-ofx
+[exit 0]
+
+$ python tools/ofx.py examples --json
+[
+  {
+    "template": "templates/minimal-ofx",
+    "title": "Reference gain (CPU filter)",
+    "teaches": "OFX life cycle, bundle layout and the fake-host contract",
+    "needs": "CMake and a C++ compiler"
+  },
+  {
+    "template": "templates/minimal-generator-ofx",
+    "title": "Solid gradient (generator)",
+    "teaches": "Generator context, no source clip and top-down row order",
+    "needs": "CMake and a C++ compiler"
+  },
+  {
+    "template": "templates/minimal-cuda-ofx",
+    "title": "CUDA gain with CPU fallback",
+    "teaches": "Stream contract, pitch, device guard and the CPU/device parity",
+    "needs": "CUDA Toolkit; a device for the GPU path"
+  },
+  {
+    "template": "templates/minimal-opencl-ofx",
+    "title": "OpenCL gain",
+    "teaches": "Host-provided OpenCL queue and the plug-in's own device path",
+    "needs": "An OpenCL device"
+  },
+  {
+    "template": "templates/minimal-vulkan-ofx",
+    "title": "Vulkan gain",
+    "teaches": "A Vulkan device and pipelines the plug-in owns",
+    "needs": "Vulkan SDK with headers and glslc"
+  },
+  {
+    "template": "templates/onnx-inference-ofx",
+    "title": "ONNX inference",
+    "teaches": "Model session, packing, tiling and provider labels",
+    "needs": "ONNXRUNTIME_ROOT"
+  }
+]
+[exit 0]
+
+$ python tools/ofx.py init smoke-effect --out .validation/ofx-cli-evidence
+new-template: wrote 8 file(s) from .validation\ofx-cli\specs\smoke-effect.json into .validation/ofx-cli-evidence
+ofx init: wrote .validation/ofx-cli-evidence
+ofx init: next: edit src/Plugin.cpp and CMakeLists.txt, then
+  python tools/ofx.py build .validation/ofx-cli-evidence
+  python tools/ofx.py test .validation/ofx-cli-evidence
+[exit 0]
+
+$ python tools/ofx.py build .validation/ofx-cli-evidence
+[build] generator: Visual Studio 18 2026
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26300.
+-- The CXX compiler identification is MSVC 19.50.35726.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/VC/Tools/MSVC/14.50.35717/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- OpenFX SDK: ab779510b265 from 'Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ofx-cli-evidence/build/_deps/openfx-src'
+-- Bundle     : Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ofx-cli-evidence/build/bundle/SmokeEffect.ofx.bundle
+-- Default gain: 1.0
+-- OFX plugin : SmokeEffect
+-- Configuring done (46.8s)
+-- Generating done (0.0s)
+-- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ofx-cli-evidence/build
+MSBuild-Version 18.4.0+6e61e96ac für .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ofx-cli-evidence/CMakeLists.txt
+  Plugin.cpp
+  ofxsCore.cpp
+  ofxsInteract.cpp
+  ofxsLog.cpp
+  ofxsMultiThread.cpp
+  ofxsParams.cpp
+  ofxsProperty.cpp
+  ofxsPropertyValidation.cpp
+  Code wird generiert...
+  ofxsImageEffect-guarded.cpp
+     Bibliothek "Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ofx-cli-evidence/build/Release/SmokeEffect.lib" und Objekt "Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ofx-cli-evidence/build/Release/SmokeEffect.exp" werden erstellt.
+  SmokeEffect.vcxproj -> Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli-evidence\build\bundle\SmokeEffect.ofx.bundle\Contents\Win64\SmokeEffect.ofx
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ofx-cli-evidence/CMakeLists.txt
+
+Bundle: Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli-evidence\build\bundle\SmokeEffect.ofx.bundle
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli-evidence\build\bundle\SmokeEffect.ofx.bundle\Contents\Win64\SmokeEffect.ofx
+  CPU only: this plug-in has no CUDA path.
+  layout: SmokeEffect.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents (allowed: KERNEL32.dll MSVCP140*.dll VCRUNTIME140*.dll api-ms-win-*.dll ucrtbase.dll onnxruntime*.dll cudart64_*.dll nvinfer*.dll cublas*.dll cudnn*.dll cufft*.dll):
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    KERNEL32.dll
+[exit 0]
+
+$ python tools/ofx.py test .validation/ofx-cli-evidence
+== [1/4] build (Release) ==
+[build] generator: Visual Studio 18 2026
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26300.
+-- OpenFX SDK: ab779510b265 from 'Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ofx-cli-evidence/build/_deps/openfx-src'
+-- Bundle     : Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ofx-cli-evidence/build/bundle/SmokeEffect.ofx.bundle
+-- Default gain: 1.0
+-- OFX plugin : SmokeEffect
+-- Configuring done (0.1s)
+-- Generating done (0.1s)
+-- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ofx-cli-evidence/build
+MSBuild-Version 18.4.0+6e61e96ac für .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ofx-cli-evidence/CMakeLists.txt
+  ofxsImageEffect-guarded.cpp
+     Bibliothek "Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ofx-cli-evidence/build/Release/SmokeEffect.lib" und Objekt "Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ofx-cli-evidence/build/Release/SmokeEffect.exp" werden erstellt.
+  SmokeEffect.vcxproj -> Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli-evidence\build\bundle\SmokeEffect.ofx.bundle\Contents\Win64\SmokeEffect.ofx
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/.validation/ofx-cli-evidence/CMakeLists.txt
+
+Bundle: Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli-evidence\build\bundle\SmokeEffect.ofx.bundle
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli-evidence\build\bundle\SmokeEffect.ofx.bundle\Contents\Win64\SmokeEffect.ofx
+  CPU only: this plug-in has no CUDA path.
+  layout: SmokeEffect.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents (allowed: KERNEL32.dll MSVCP140*.dll VCRUNTIME140*.dll api-ms-win-*.dll ucrtbase.dll onnxruntime*.dll cudart64_*.dll nvinfer*.dll cublas*.dll cudnn*.dll cufft*.dll):
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    KERNEL32.dll
+
+== [2/4] artifact (exports, dependents) ==
+  layout: SmokeEffect.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents (allowed: KERNEL32.dll MSVCP140*.dll VCRUNTIME140*.dll api-ms-win-*.dll ucrtbase.dll onnxruntime*.dll cudart64_*.dll nvinfer*.dll cublas*.dll cudnn*.dll cufft*.dll):
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    KERNEL32.dll
+
+== [3/4] host contract (LoadLibraryExW + fake host) ==
+Der Befehl "vswhere.exe" ist entweder falsch geschrieben oder
+konnte nicht gefunden werden.
+fake_host.cpp
+contract_cli.cpp
+contract_metrics.cpp
+contract_main.cpp
+Code wird generiert...
+  host profile: nuke
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli-evidence\build\bundle\SmokeEffect.ofx.bundle\Contents\Win64\SmokeEffect.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.example.smokeeffect
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - clip 'Source' declared
+ok 24 - clip 'Output' declared
+ok 25 - kOfxActionCreateInstance
+ok 26 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 27 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 28 - descriptor declares CPURenderSupported
+ok 29 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 30 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 31 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 32 - a second instance can be created
+ok 33 - two instances are live at the same time
+ok 34 - instance 0 accepts its own gain
+ok 35 - instance 1 accepts a different gain
+ok 36 - render instance 0 while instance 1 is alive
+ok 37 - render instance 1 with its own settings
+ok 38 - instance 0 used its own value, not its neighbour's
+ok 39 - instance 1 used its own value, not its neighbour's
+ok 40 - instance for parallel worker 2
+ok 41 - instance for parallel worker 3
+ok 42 - set gain on the instance of parallel worker 0
+ok 43 - set gain on the instance of parallel worker 1
+ok 44 - set gain on the instance of parallel worker 2
+ok 45 - set gain on the instance of parallel worker 3
+ok 46 - concurrent renders produced every record
+ok 47 - every concurrent render returned kOfxStatOK
+ok 48 - every concurrent render produced a readable destination
+ok 49 - concurrent instances kept their own parameter values
+ok 50 - destroy instance 3
+ok 51 - destroy instance 2
+ok 52 - destroy instance 1
+[stage] byte destination
+ok 53 - render rejects a byte image
+ok 54 - baseline render before the rejected window
+ok 55 - render rejects a window outside the source bounds
+ok 56 - destination is unchanged after the rejected render
+ok 57 - baseline render inside the destination bounds
+ok 58 - render rejects a window outside the destination bounds
+ok 59 - destination is unchanged after the rejected render
+ok 60 - kOfxActionDestroyInstance
+[stage] unload
+ok 61 - kOfxActionUnload
+ok 62 - unload cycle completed
+ok 63 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli-evidence\build\bundle\SmokeEffect.ofx.bundle\Contents\Win64\SmokeEffect.ofx)
+ok 64 - OfxGetNumberOfPlugins is exported
+ok 65 - OfxGetPlugin is exported
+ok 66 - OfxGetNumberOfPlugins() >= 1
+ok 67 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 68 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.example.smokeeffect
+ok 69 - OfxGetPlugin(0) returns a plug-in
+ok 70 - pluginApi
+ok 71 - apiVersion
+ok 72 - pluginIdentifier is non-empty
+ok 73 - pluginIdentifier
+ok 74 - pluginIdentifier stable across loads
+ok 75 - pluginVersion
+ok 76 - setHost is non-null
+ok 77 - mainEntry is non-null
+ok 78 - kOfxActionLoad
+ok 79 - kOfxActionDescribe
+ok 80 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 81 - descriptor lists the requested context
+ok 82 - descriptor sets a legal render thread safety
+ok 83 - param 'gain' declared
+ok 84 - param 'gain' type
+ok 85 - clip 'Source' declared
+ok 86 - clip 'Output' declared
+ok 87 - kOfxActionCreateInstance
+ok 88 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 89 - kOfxImageEffectActionRender
+skip 2 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 90 - descriptor declares CPURenderSupported
+ok 91 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 92 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 93 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 94 - a second instance can be created
+ok 95 - two instances are live at the same time
+ok 96 - instance 0 accepts its own gain
+ok 97 - instance 1 accepts a different gain
+ok 98 - render instance 0 while instance 1 is alive
+ok 99 - render instance 1 with its own settings
+ok 100 - instance 0 used its own value, not its neighbour's
+ok 101 - instance 1 used its own value, not its neighbour's
+ok 102 - instance for parallel worker 2
+ok 103 - instance for parallel worker 3
+ok 104 - set gain on the instance of parallel worker 0
+ok 105 - set gain on the instance of parallel worker 1
+ok 106 - set gain on the instance of parallel worker 2
+ok 107 - set gain on the instance of parallel worker 3
+ok 108 - concurrent renders produced every record
+ok 109 - every concurrent render returned kOfxStatOK
+ok 110 - every concurrent render produced a readable destination
+ok 111 - concurrent instances kept their own parameter values
+ok 112 - destroy instance 3
+ok 113 - destroy instance 2
+ok 114 - destroy instance 1
+[stage] byte destination
+ok 115 - render rejects a byte image
+ok 116 - baseline render before the rejected window
+ok 117 - render rejects a window outside the source bounds
+ok 118 - destination is unchanged after the rejected render
+ok 119 - baseline render inside the destination bounds
+ok 120 - render rejects a window outside the destination bounds
+ok 121 - destination is unchanged after the rejected render
+ok 122 - kOfxActionDestroyInstance
+[stage] unload
+ok 123 - kOfxActionUnload
+ok 124 - unload cycle completed
+contract_test: 124 checks, 2 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+  host profile: resolve
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli-evidence\build\bundle\SmokeEffect.ofx.bundle\Contents\Win64\SmokeEffect.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.example.smokeeffect
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - clip 'Source' declared
+ok 24 - clip 'Output' declared
+ok 25 - kOfxActionCreateInstance
+ok 26 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 27 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 28 - descriptor declares CPURenderSupported
+ok 29 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 30 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 31 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 32 - a second instance can be created
+ok 33 - two instances are live at the same time
+ok 34 - instance 0 accepts its own gain
+ok 35 - instance 1 accepts a different gain
+ok 36 - render instance 0 while instance 1 is alive
+ok 37 - render instance 1 with its own settings
+ok 38 - instance 0 used its own value, not its neighbour's
+ok 39 - instance 1 used its own value, not its neighbour's
+ok 40 - instance for parallel worker 2
+ok 41 - instance for parallel worker 3
+ok 42 - set gain on the instance of parallel worker 0
+ok 43 - set gain on the instance of parallel worker 1
+ok 44 - set gain on the instance of parallel worker 2
+ok 45 - set gain on the instance of parallel worker 3
+ok 46 - concurrent renders produced every record
+ok 47 - every concurrent render returned kOfxStatOK
+ok 48 - every concurrent render produced a readable destination
+ok 49 - concurrent instances kept their own parameter values
+ok 50 - destroy instance 3
+ok 51 - destroy instance 2
+ok 52 - destroy instance 1
+[stage] byte destination
+ok 53 - render rejects a byte image
+ok 54 - baseline render before the rejected window
+ok 55 - render rejects a window outside the source bounds
+ok 56 - destination is unchanged after the rejected render
+ok 57 - baseline render inside the destination bounds
+ok 58 - render rejects a window outside the destination bounds
+ok 59 - destination is unchanged after the rejected render
+ok 60 - kOfxActionDestroyInstance
+[stage] unload
+ok 61 - kOfxActionUnload
+ok 62 - unload cycle completed
+ok 63 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli-evidence\build\bundle\SmokeEffect.ofx.bundle\Contents\Win64\SmokeEffect.ofx)
+ok 64 - OfxGetNumberOfPlugins is exported
+ok 65 - OfxGetPlugin is exported
+ok 66 - OfxGetNumberOfPlugins() >= 1
+ok 67 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 68 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.example.smokeeffect
+ok 69 - OfxGetPlugin(0) returns a plug-in
+ok 70 - pluginApi
+ok 71 - apiVersion
+ok 72 - pluginIdentifier is non-empty
+ok 73 - pluginIdentifier
+ok 74 - pluginIdentifier stable across loads
+ok 75 - pluginVersion
+ok 76 - setHost is non-null
+ok 77 - mainEntry is non-null
+ok 78 - kOfxActionLoad
+ok 79 - kOfxActionDescribe
+ok 80 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 81 - descriptor lists the requested context
+ok 82 - descriptor sets a legal render thread safety
+ok 83 - param 'gain' declared
+ok 84 - param 'gain' type
+ok 85 - clip 'Source' declared
+ok 86 - clip 'Output' declared
+ok 87 - kOfxActionCreateInstance
+ok 88 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 89 - kOfxImageEffectActionRender
+skip 2 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 90 - descriptor declares CPURenderSupported
+ok 91 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 92 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 93 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 94 - a second instance can be created
+ok 95 - two instances are live at the same time
+ok 96 - instance 0 accepts its own gain
+ok 97 - instance 1 accepts a different gain
+ok 98 - render instance 0 while instance 1 is alive
+ok 99 - render instance 1 with its own settings
+ok 100 - instance 0 used its own value, not its neighbour's
+ok 101 - instance 1 used its own value, not its neighbour's
+ok 102 - instance for parallel worker 2
+ok 103 - instance for parallel worker 3
+ok 104 - set gain on the instance of parallel worker 0
+ok 105 - set gain on the instance of parallel worker 1
+ok 106 - set gain on the instance of parallel worker 2
+ok 107 - set gain on the instance of parallel worker 3
+ok 108 - concurrent renders produced every record
+ok 109 - every concurrent render returned kOfxStatOK
+ok 110 - every concurrent render produced a readable destination
+ok 111 - concurrent instances kept their own parameter values
+ok 112 - destroy instance 3
+ok 113 - destroy instance 2
+ok 114 - destroy instance 1
+[stage] byte destination
+ok 115 - render rejects a byte image
+ok 116 - baseline render before the rejected window
+ok 117 - render rejects a window outside the source bounds
+ok 118 - destination is unchanged after the rejected render
+ok 119 - baseline render inside the destination bounds
+ok 120 - render rejects a window outside the destination bounds
+ok 121 - destination is unchanged after the rejected render
+ok 122 - kOfxActionDestroyInstance
+[stage] unload
+ok 123 - kOfxActionUnload
+ok 124 - unload cycle completed
+contract_test: 124 checks, 2 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+  host profile: natron
+- host profile: Testkit Fake Host (natron: tiles, background renderer) (natron)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli-evidence\build\bundle\SmokeEffect.ofx.bundle\Contents\Win64\SmokeEffect.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.example.smokeeffect
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - clip 'Source' declared
+ok 24 - clip 'Output' declared
+ok 25 - kOfxActionCreateInstance
+ok 26 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 27 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 28 - descriptor declares CPURenderSupported
+ok 29 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 30 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 31 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 32 - a second instance can be created
+ok 33 - two instances are live at the same time
+ok 34 - instance 0 accepts its own gain
+ok 35 - instance 1 accepts a different gain
+ok 36 - render instance 0 while instance 1 is alive
+ok 37 - render instance 1 with its own settings
+ok 38 - instance 0 used its own value, not its neighbour's
+ok 39 - instance 1 used its own value, not its neighbour's
+ok 40 - instance for parallel worker 2
+ok 41 - instance for parallel worker 3
+ok 42 - set gain on the instance of parallel worker 0
+ok 43 - set gain on the instance of parallel worker 1
+ok 44 - set gain on the instance of parallel worker 2
+ok 45 - set gain on the instance of parallel worker 3
+ok 46 - concurrent renders produced every record
+ok 47 - every concurrent render returned kOfxStatOK
+ok 48 - every concurrent render produced a readable destination
+ok 49 - concurrent instances kept their own parameter values
+ok 50 - destroy instance 3
+ok 51 - destroy instance 2
+ok 52 - destroy instance 1
+[stage] byte destination
+ok 53 - render rejects a byte image
+ok 54 - baseline render before the rejected window
+ok 55 - render rejects a window outside the source bounds
+ok 56 - destination is unchanged after the rejected render
+ok 57 - baseline render inside the destination bounds
+ok 58 - render rejects a window outside the destination bounds
+ok 59 - destination is unchanged after the rejected render
+ok 60 - kOfxActionDestroyInstance
+[stage] unload
+ok 61 - kOfxActionUnload
+ok 62 - unload cycle completed
+ok 63 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli-evidence\build\bundle\SmokeEffect.ofx.bundle\Contents\Win64\SmokeEffect.ofx)
+ok 64 - OfxGetNumberOfPlugins is exported
+ok 65 - OfxGetPlugin is exported
+ok 66 - OfxGetNumberOfPlugins() >= 1
+ok 67 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 68 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.example.smokeeffect
+ok 69 - OfxGetPlugin(0) returns a plug-in
+ok 70 - pluginApi
+ok 71 - apiVersion
+ok 72 - pluginIdentifier is non-empty
+ok 73 - pluginIdentifier
+ok 74 - pluginIdentifier stable across loads
+ok 75 - pluginVersion
+ok 76 - setHost is non-null
+ok 77 - mainEntry is non-null
+ok 78 - kOfxActionLoad
+ok 79 - kOfxActionDescribe
+ok 80 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 81 - descriptor lists the requested context
+ok 82 - descriptor sets a legal render thread safety
+ok 83 - param 'gain' declared
+ok 84 - param 'gain' type
+ok 85 - clip 'Source' declared
+ok 86 - clip 'Output' declared
+ok 87 - kOfxActionCreateInstance
+ok 88 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 89 - kOfxImageEffectActionRender
+skip 2 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 90 - descriptor declares CPURenderSupported
+ok 91 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 92 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 93 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 94 - a second instance can be created
+ok 95 - two instances are live at the same time
+ok 96 - instance 0 accepts its own gain
+ok 97 - instance 1 accepts a different gain
+ok 98 - render instance 0 while instance 1 is alive
+ok 99 - render instance 1 with its own settings
+ok 100 - instance 0 used its own value, not its neighbour's
+ok 101 - instance 1 used its own value, not its neighbour's
+ok 102 - instance for parallel worker 2
+ok 103 - instance for parallel worker 3
+ok 104 - set gain on the instance of parallel worker 0
+ok 105 - set gain on the instance of parallel worker 1
+ok 106 - set gain on the instance of parallel worker 2
+ok 107 - set gain on the instance of parallel worker 3
+ok 108 - concurrent renders produced every record
+ok 109 - every concurrent render returned kOfxStatOK
+ok 110 - every concurrent render produced a readable destination
+ok 111 - concurrent instances kept their own parameter values
+ok 112 - destroy instance 3
+ok 113 - destroy instance 2
+ok 114 - destroy instance 1
+[stage] byte destination
+ok 115 - render rejects a byte image
+ok 116 - baseline render before the rejected window
+ok 117 - render rejects a window outside the source bounds
+ok 118 - destination is unchanged after the rejected render
+ok 119 - baseline render inside the destination bounds
+ok 120 - render rejects a window outside the destination bounds
+ok 121 - destination is unchanged after the rejected render
+ok 122 - kOfxActionDestroyInstance
+[stage] unload
+ok 123 - kOfxActionUnload
+ok 124 - unload cycle completed
+contract_test: 124 checks, 2 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+  host profile: resolve, refusing both capability writes
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+host refuses a write of kOfxImageEffectPropCPURenderSupported
+host refuses a write of kOfxImageEffectPropNoSpatialAwareness
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli-evidence\build\bundle\SmokeEffect.ofx.bundle\Contents\Win64\SmokeEffect.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.example.smokeeffect
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - clip 'Source' declared
+ok 24 - clip 'Output' declared
+ok 25 - kOfxActionCreateInstance
+ok 26 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 27 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 28 - descriptor: CPURenderSupported refused by this host, the plug-in still described
+ok 29 - descriptor: NoSpatialAwareness refused by this host, the plug-in still described
+[stage] thumbnail render
+ok 30 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 31 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 32 - a second instance can be created
+ok 33 - two instances are live at the same time
+ok 34 - instance 0 accepts its own gain
+ok 35 - instance 1 accepts a different gain
+ok 36 - render instance 0 while instance 1 is alive
+ok 37 - render instance 1 with its own settings
+ok 38 - instance 0 used its own value, not its neighbour's
+ok 39 - instance 1 used its own value, not its neighbour's
+ok 40 - instance for parallel worker 2
+ok 41 - instance for parallel worker 3
+ok 42 - set gain on the instance of parallel worker 0
+ok 43 - set gain on the instance of parallel worker 1
+ok 44 - set gain on the instance of parallel worker 2
+ok 45 - set gain on the instance of parallel worker 3
+ok 46 - concurrent renders produced every record
+ok 47 - every concurrent render returned kOfxStatOK
+ok 48 - every concurrent render produced a readable destination
+ok 49 - concurrent instances kept their own parameter values
+ok 50 - destroy instance 3
+ok 51 - destroy instance 2
+ok 52 - destroy instance 1
+[stage] byte destination
+ok 53 - render rejects a byte image
+ok 54 - baseline render before the rejected window
+ok 55 - render rejects a window outside the source bounds
+ok 56 - destination is unchanged after the rejected render
+ok 57 - baseline render inside the destination bounds
+ok 58 - render rejects a window outside the destination bounds
+ok 59 - destination is unchanged after the rejected render
+ok 60 - kOfxActionDestroyInstance
+[stage] unload
+ok 61 - kOfxActionUnload
+ok 62 - unload cycle completed
+host refuses a write of kOfxImageEffectPropCPURenderSupported
+host refuses a write of kOfxImageEffectPropNoSpatialAwareness
+ok 63 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli-evidence\build\bundle\SmokeEffect.ofx.bundle\Contents\Win64\SmokeEffect.ofx)
+ok 64 - OfxGetNumberOfPlugins is exported
+ok 65 - OfxGetPlugin is exported
+ok 66 - OfxGetNumberOfPlugins() >= 1
+ok 67 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 68 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.example.smokeeffect
+ok 69 - OfxGetPlugin(0) returns a plug-in
+ok 70 - pluginApi
+ok 71 - apiVersion
+ok 72 - pluginIdentifier is non-empty
+ok 73 - pluginIdentifier
+ok 74 - pluginIdentifier stable across loads
+ok 75 - pluginVersion
+ok 76 - setHost is non-null
+ok 77 - mainEntry is non-null
+ok 78 - kOfxActionLoad
+ok 79 - kOfxActionDescribe
+ok 80 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 81 - descriptor lists the requested context
+ok 82 - descriptor sets a legal render thread safety
+ok 83 - param 'gain' declared
+ok 84 - param 'gain' type
+ok 85 - clip 'Source' declared
+ok 86 - clip 'Output' declared
+ok 87 - kOfxActionCreateInstance
+ok 88 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 89 - kOfxImageEffectActionRender
+skip 2 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 90 - descriptor: CPURenderSupported refused by this host, the plug-in still described
+ok 91 - descriptor: NoSpatialAwareness refused by this host, the plug-in still described
+[stage] thumbnail render
+ok 92 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 93 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 94 - a second instance can be created
+ok 95 - two instances are live at the same time
+ok 96 - instance 0 accepts its own gain
+ok 97 - instance 1 accepts a different gain
+ok 98 - render instance 0 while instance 1 is alive
+ok 99 - render instance 1 with its own settings
+ok 100 - instance 0 used its own value, not its neighbour's
+ok 101 - instance 1 used its own value, not its neighbour's
+ok 102 - instance for parallel worker 2
+ok 103 - instance for parallel worker 3
+ok 104 - set gain on the instance of parallel worker 0
+ok 105 - set gain on the instance of parallel worker 1
+ok 106 - set gain on the instance of parallel worker 2
+ok 107 - set gain on the instance of parallel worker 3
+ok 108 - concurrent renders produced every record
+ok 109 - every concurrent render returned kOfxStatOK
+ok 110 - every concurrent render produced a readable destination
+ok 111 - concurrent instances kept their own parameter values
+ok 112 - destroy instance 3
+ok 113 - destroy instance 2
+ok 114 - destroy instance 1
+[stage] byte destination
+ok 115 - render rejects a byte image
+ok 116 - baseline render before the rejected window
+ok 117 - render rejects a window outside the source bounds
+ok 118 - destination is unchanged after the rejected render
+ok 119 - baseline render inside the destination bounds
+ok 120 - render rejects a window outside the destination bounds
+ok 121 - destination is unchanged after the rejected render
+ok 122 - kOfxActionDestroyInstance
+[stage] unload
+ok 123 - kOfxActionUnload
+ok 124 - unload cycle completed
+contract_test: 124 checks, 2 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+
+== [4/4] install and load the installed copy ==
+  C:\Users\cblinde\AppData\Local\Temp\ofx-install-2978225925\OFX\Plugins\SmokeEffect.ofx.bundle\Contents\Win64\SmokeEffect.ofx
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-install-2978225925\OFX\Plugins\SmokeEffect.ofx.bundle\Contents\Win64\SmokeEffect.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.example.smokeeffect
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'gain' declared
+ok 22 - param 'gain' type
+ok 23 - clip 'Source' declared
+ok 24 - clip 'Output' declared
+ok 25 - kOfxActionCreateInstance
+ok 26 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 27 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 28 - descriptor declares CPURenderSupported
+ok 29 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 30 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 31 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 32 - a second instance can be created
+ok 33 - two instances are live at the same time
+ok 34 - render instance 0 while instance 1 is alive
+ok 35 - render instance 1 with its own settings
+ok 36 - two instances with identical settings produce identical pixels
+ok 37 - instance for parallel worker 2
+ok 38 - instance for parallel worker 3
+ok 39 - concurrent renders produced every record
+ok 40 - every concurrent render returned kOfxStatOK
+ok 41 - every concurrent render produced a readable destination
+ok 42 - concurrent renders with identical settings are identical
+ok 43 - destroy instance 3
+ok 44 - destroy instance 2
+ok 45 - destroy instance 1
+ok 46 - kOfxActionDestroyInstance
+[stage] unload
+ok 47 - kOfxActionUnload
+ok 48 - unload cycle completed
+ok 49 - dlopen(C:\Users\cblinde\AppData\Local\Temp\ofx-install-2978225925\OFX\Plugins\SmokeEffect.ofx.bundle\Contents\Win64\SmokeEffect.ofx)
+ok 50 - OfxGetNumberOfPlugins is exported
+ok 51 - OfxGetPlugin is exported
+ok 52 - OfxGetNumberOfPlugins() >= 1
+ok 53 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 54 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.example.smokeeffect
+ok 55 - OfxGetPlugin(0) returns a plug-in
+ok 56 - pluginApi
+ok 57 - apiVersion
+ok 58 - pluginIdentifier is non-empty
+ok 59 - pluginIdentifier
+ok 60 - pluginIdentifier stable across loads
+ok 61 - pluginVersion
+ok 62 - setHost is non-null
+ok 63 - mainEntry is non-null
+ok 64 - kOfxActionLoad
+ok 65 - kOfxActionDescribe
+ok 66 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 67 - descriptor lists the requested context
+ok 68 - descriptor sets a legal render thread safety
+ok 69 - param 'gain' declared
+ok 70 - param 'gain' type
+ok 71 - clip 'Source' declared
+ok 72 - clip 'Output' declared
+ok 73 - kOfxActionCreateInstance
+ok 74 - host publishes the properties a probing plug-in reads
+[stage] render
+ok 75 - kOfxImageEffectActionRender
+skip 2 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 76 - descriptor declares CPURenderSupported
+ok 77 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 78 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 79 - thumbnail render produces the same frame as a full render
+[stage] concurrency
+ok 80 - a second instance can be created
+ok 81 - two instances are live at the same time
+ok 82 - render instance 0 while instance 1 is alive
+ok 83 - render instance 1 with its own settings
+ok 84 - two instances with identical settings produce identical pixels
+ok 85 - instance for parallel worker 2
+ok 86 - instance for parallel worker 3
+ok 87 - concurrent renders produced every record
+ok 88 - every concurrent render returned kOfxStatOK
+ok 89 - every concurrent render produced a readable destination
+ok 90 - concurrent renders with identical settings are identical
+ok 91 - destroy instance 3
+ok 92 - destroy instance 2
+ok 93 - destroy instance 1
+ok 94 - kOfxActionDestroyInstance
+[stage] unload
+ok 95 - kOfxActionUnload
+ok 96 - unload cycle completed
+contract_test: 96 checks, 2 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+
+all Windows checks passed
+[exit 0]
+
+$ python tools/ofx.py validate .validation/ofx-cli-evidence
+installed SmokeEffect.ofx.bundle into Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli\validate\SmokeEffect.ofx.bundle (1 file(s))
+loaded SmokeEffect.ofx.bundle: 1 plug-in(s): com.example.smokeeffect
+uninstalled SmokeEffect.ofx.bundle from Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli\validate\SmokeEffect.ofx.bundle (1 file(s))
+uninstalled: 1 bundle(s) removed, .ofx-install.json deleted
+ofx validate: bundle layout and OFX entry points loaded: Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\ofx-cli-evidence\build\bundle\SmokeEffect.ofx.bundle
+[exit 0]

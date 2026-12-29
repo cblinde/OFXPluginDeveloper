@@ -1,0 +1,59 @@
+# Usability audit baseline checks, 2026-12-29.
+# No files were changed by this step.
+
+$ ls docs
+ls: cannot access 'docs': No such file or directory
+
+$ ls examples
+ls: cannot access 'examples': No such file or directory
+
+$ python tools/ofx.py --help
+C:\Users\cblinde\AppData\Local\Programs\Python\Python310\python.exe: can't open file 'Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\tools\\ofx.py': [Errno 2] No such file or directory
+
+$ python tools/probe-env.py
+environment probe (2026-12-29T12:42:08+00:00)
+  platform        Windows 11 (build 26300) / AMD64
+  python          3.10.6 (64-bit)
+  packages        numpy 2.2.6, onnx 1.23.2, onnxruntime 1.23.2
+  cmake           cmake version 4.4.4
+  msvc            18.4.11605.240
+  gcc             not found
+  g++             not found
+  clang           not found
+  clang++         not found
+  ffmpeg          ffmpeg version 2023-08-30-git-7aa71ab5c0-full_build-www.gyan.dev
+  msvc toolsets   14.29.30133, 14.44.35207, 14.50.35717   (newest 14.50.35717: _MSC_VER 1950)
+  cuda toolkits   12.9, 13.0   (active: 13.0)
+  gpu             NVIDIA GeForce RTX 3060, driver 621.47, 12288 MiB, sm_86
+  cuda host       CUDA 13.0 accepts _MSC_VER 1920..1949: 14.50.35717 is newer - pin 14.44.35207 (vcvars64 -vcvars_ver=14.44.35207)
+  resolve         E:\Program Files\Blackmagic Design\DaVinci Resolve\Resolve.exe
+  resolve sdk     C:\ProgramData\Blackmagic Design\DaVinci Resolve\Support\Developer\Scripting
+  resolve studio  unknown (pass --connect while Resolve runs)
+  ofx             46 bundles in C:\Program Files\Common Files\OFX\Plugins
+  onnx runtime    not found (set ONNXRUNTIME_ROOT)
+
+capabilities
+  [ok] compile.cpu
+  [ok] compile.cuda
+  [ok] run.cuda
+  [ok] host.resolve
+  [??] host.resolve.studio
+  [??] host.resolve.scripting
+  [--] build.onnx
+  [ok] decode.image
+
+what this machine can run
+  [ok] templates/minimal-ofx/test/run-tests
+  [ok] templates/minimal-cuda-ofx/test/run-tests (CPU_ONLY=1)
+  [ok] templates/minimal-cuda-ofx/test/gpu-kernel-test.cu
+  [--] templates/onnx-inference-ofx/test/run-tests   missing: build.onnx
+  [??] tests/resolve/poc.py --build-project   unprobed: host.resolve.studio, host.resolve.scripting
+
+templates that fit this machine
+  templates/minimal-ofx, templates/minimal-cuda-ofx
+
+not answered here
+  - host.resolve.studio, host.resolve.scripting: pass --connect while Resolve runs (a free install has no listener, so it cannot answer)
+
+$ git log --oneline -1
+294fdf7 Add the GPU nightly job and the held-out answer store

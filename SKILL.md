@@ -116,6 +116,12 @@ relative to this file.
 
 | Task in front of you | Load | Do not load |
 | --- | --- | --- |
+| A first plug-in as a person: quick start, a failing step, or what to run next | `docs/quickstart.md`, `docs/troubleshooting.md`, `docs/examples.md` | the design and roadmap docs until the first build passes |
+| Why the entry path is shaped this way, and the first-time friction behind it | `references/usability-audit.md` | the architecture design |
+| What to build next: phases, priorities, dependencies and acceptance criteria | `references/strategic-roadmap.md` | the detailed interfaces |
+| The autonomous pipeline's components, data flow, interfaces and security boundaries | `references/autonomous-plugin-engineering.md` | the current factory gates |
+| How the factory can grow without breaking existing specs, templates or evidence | `references/factory-evolution.md` | the validation layer table |
+| What each validation layer proves and what it does not | `references/autonomous-validation.md` | how to implement a gate |
 | A property string, a depth/support name, "which constant does X" | `references/ofx-api-constants.md` | host quirks, performance |
 | Building a plug-in end to end, phase 0 to phase 8, and what each phase ends in | `references/build-workflow.md` | host quirks until a phase names one |
 | A frame with no source clip: a generator, a page, a layout, an optional or mask clip, an upside-down page | `references/generators.md`, and `templates/minimal-generator-ofx/` as the worked example | pitch arithmetic (that file points at it) |
@@ -162,6 +168,9 @@ relative to this file.
 Two rules for this table. If the task is "make it work at all", it is §3 below,
 not a reference file. If two rows seem to apply, the narrower one is the one to
 load first; the other is usually a consequence.
+
+For a person rather than an agent, start at [`docs/quickstart.md`](docs/quickstart.md);
+the command-line entry point over the existing tools is `python3 tools/ofx.py --help`.
 
 ---
 

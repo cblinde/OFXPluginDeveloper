@@ -47,3 +47,8 @@ What is verified	references/verification-status.md	the [B] register and the firs
 What is pinned	references/versions.md	the versions, what the machine supplies and what a run observed	6
 Viewer overlays inside the host	references/viewer-overlays.md	the OverlayInteractV1 registration, pixel scale, drag semantics and real-host checks	6
 Vulkan compute in a plug-in	references/vulkan-compute.md	the device, the queues, the shaders and the validation runs	10
+The usability audit of the first-time journey	references/usability-audit.md	the twelve questions, verified friction, existing reuse and priorities	7
+The strategic roadmap	references/strategic-roadmap.md	current and missing capabilities, phases, dependencies and acceptance criteria	7
+The autonomous engineering architecture	references/autonomous-plugin-engineering.md	the components, data flow, interfaces, specification format, host adapter and security boundaries	10
+Factory evolution	references/factory-evolution.md	compatibility rules, extension points, stages and stop conditions for the factory	5
+Autonomous validation strategy	references/autonomous-validation.md	the layers that separate source checks, build, host load, host render, visual and performance evidence	6

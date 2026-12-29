@@ -679,6 +679,46 @@ def verdict(capabilities):
     return templates
 
 
+def next_steps(report):
+    """What to do next, from the missing capabilities - never a guess at fixed tools.
+
+    A probe that reports `[--] compile.cpu` and stops sends the reader to the
+    references to learn that CMake and a compiler are separate installs. The
+    steps name the action and the quick start that uses the result; `--json`
+    still carries the raw facts, so a machine reader is not given prose.
+    """
+    facts = report.get("facts") or {}
+    capabilities = report.get("capabilities") or {}
+    tools = facts.get("tools") or {}
+    steps = []
+    if capabilities.get("compile.cpu") is False:
+        if not tools.get("cmake"):
+            steps.append("install CMake 3.21 or newer, then rerun: python tools/probe-env.py")
+        if not any(tools.get(name) for name in COMPILER_TOOLS):
+            steps.append("install a C++17 compiler (Visual Studio C++ workload on "
+                         "Windows, GCC or Clang on Linux), then rerun: python tools/probe-env.py")
+    if capabilities.get("compile.cuda") is False:
+        steps.append("install the CUDA Toolkit so nvcc is on PATH (or set CUDA_PATH), "
+                     "or build the CUDA template with CPU_ONLY=1")
+    elif capabilities.get("run.cuda") is False:
+        steps.append("nvcc is present but nvidia-smi reported no device: use "
+                     "CPU_ONLY=1 for the CUDA template, or install a GPU driver/device")
+    if capabilities.get("build.onnx") is False:
+        steps.append("set ONNXRUNTIME_ROOT to an extracted ONNX Runtime tree "
+                     "(include/ headers and lib/ libraries)")
+    if (capabilities.get("host.resolve.studio") is None
+            or capabilities.get("host.resolve.scripting") is None):
+        steps.append("for Resolve automation, start Resolve Studio with external "
+                     "scripting enabled and run: python tools/probe-env.py --connect")
+    if verdict(capabilities):
+        steps.append("first CPU plug-in: see docs/quickstart.md, then build "
+                     "templates/minimal-ofx")
+    elif capabilities.get("compile.cpu") is False:
+        steps.append("no template fits until the missing items above are installed; "
+                     "then see docs/quickstart.md")
+    return steps
+
+
 def mark(value):
     return "ok" if value is True else ("--" if value is False else "??")
 
@@ -794,6 +834,11 @@ def show(report):
         print("\nnot answered here")
         for note in report["unknown"]:
             print(f"  - {note}")
+    steps = next_steps(report)
+    if steps:
+        print("\nnext steps")
+        for step in steps:
+            print(f"  - {step}")
 
 
 def selftest():
@@ -880,6 +925,31 @@ def selftest():
     case("a missing cmake is named, not blamed on the compiler that is present",
          verdict_note({"tools": {"cmake": None, "g++": {"version": "canned"}}}),
          "none: missing cmake")
+
+    missing_cmake = {"facts": {"tools": {"cmake": None, "g++": {"version": "canned"}}},
+                     "capabilities": {"compile.cpu": False, "compile.cuda": False,
+                                      "run.cuda": False, "build.onnx": False,
+                                      "host.resolve.studio": None,
+                                      "host.resolve.scripting": None}}
+    case("next steps name the missing CMake install",
+         any("CMake" in step for step in next_steps(missing_cmake)), True)
+    missing_compiler = {"facts": {"tools": {"cmake": {"version": "canned"}, "g++": None}},
+                        "capabilities": {"compile.cpu": False, "compile.cuda": False,
+                                         "run.cuda": False, "build.onnx": False,
+                                         "host.resolve.studio": None,
+                                         "host.resolve.scripting": None}}
+    case("next steps name the missing compiler install",
+         any("compiler" in step for step in next_steps(missing_compiler)), True)
+    case("next steps name ONNXRUNTIME_ROOT when the ONNX capability is missing",
+         any("ONNXRUNTIME_ROOT" in step for step in next_steps(missing_compiler)), True)
+    ready_facts = {"facts": {"tools": {"cmake": {"version": "canned"},
+                                       "g++": {"version": "canned"}}},
+                   "capabilities": {"compile.cpu": True, "compile.cuda": True,
+                                    "run.cuda": True, "build.onnx": True,
+                                    "host.resolve.studio": True,
+                                    "host.resolve.scripting": True}}
+    case("a ready machine points at the quick start",
+         any("docs/quickstart.md" in step for step in next_steps(ready_facts)), True)
     case("a missing compiler is named when cmake is present",
          verdict_note({"tools": {"cmake": {"version": "canned"}, "g++": None}}),
          "none: missing a C++ compiler")
