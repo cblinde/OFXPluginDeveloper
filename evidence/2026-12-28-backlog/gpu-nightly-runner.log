@@ -1,0 +1,83 @@
+   Compiling num-traits v0.2.19
+   Compiling crossbeam-epoch v0.9.17
+   Compiling syn v3.0.10
+   Compiling syn v1.0.109
+   Compiling spin v0.9.8
+   Compiling rayon-core v1.12.0
+   Compiling cust_raw v0.11.3
+   Compiling syn v2.0.15
+   Compiling anstyle-wincon v3.0.2
+   Compiling anstyle-query v1.0.2
+   Compiling winapi v0.3.9
+   Compiling cust v0.3.2
+   Compiling mint v0.5.9
+   Compiling hashbrown v0.12.3
+   Compiling strsim v0.10.0
+   Compiling anstream v0.6.5
+   Compiling powerfmt v0.2.1
+   Compiling heck v0.4.1
+   Compiling crossbeam-deque v0.8.4
+   Compiling cc v1.0.79
+   Compiling libc v0.2.191
+   Compiling anyhow v1.0.105
+   Compiling num-conv v0.2.2
+   Compiling deranged v0.5.9
+   Compiling safemem v0.3.3
+   Compiling num-integer v0.1.47
+   Compiling approx v0.5.1
+   Compiling glam v0.20.5
+   Compiling serde_json v1.0.96
+   Compiling adler v1.0.2
+   Compiling simd-adler32 v0.3.7
+   Compiling time-core v0.1.9
+   Compiling vek v0.15.10
+   Compiling clap_lex v0.6.0
+   Compiling miniz_oxide v0.7.1
+   Compiling clap_builder v4.4.12
+   Compiling zune-inflate v0.2.54
+   Compiling line-wrap v0.1.1
+   Compiling time v0.3.55
+   Compiling indexmap v1.9.3
+   Compiling openfx-runner v0.1.0 (Z:\Tools-DEV\OFXPluginDeveloper_Local\build\openfx-runner)
+   Compiling flume v0.11.0
+   Compiling quick-xml v0.28.2
+   Compiling cust_derive v0.2.0
+   Compiling serde_derive v1.0.229
+   Compiling bitflags v1.3.2
+   Compiling half v2.2.1
+   Compiling smallvec v1.11.2
+   Compiling base64 v0.21.0
+   Compiling bit_field v0.10.2
+   Compiling itoa v1.0.6
+   Compiling ryu v1.0.13
+   Compiling bytemuck v1.25.2
+   Compiling cust_core v0.1.1
+   Compiling lebe v0.5.2
+   Compiling libloading v0.7.4
+   Compiling exr v1.71.0
+   Compiling clap_derive v4.4.7
+   Compiling serde v1.0.229
+   Compiling clap v4.4.12
+   Compiling openfx-sys v0.1.0 (https://codeberg.org/nweston/openfx-sys#99995141)
+   Compiling plist v1.4.3
+   Compiling openfx-rs v0.1.0 (https://github.com/nweston/openfx-rs#90400014)
+warning: unused import: `log_error`
+ --> src\suite_impls.rs:5:69
+  |
+5 |     FromProperty, OfxError, ParamValue, PropertySet, PropertyValue, log_error, output,
+  |                                                                     ^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `openfx-runner` (lib) generated 1 warning (run `cargo fix --lib -p openfx-runner` to apply 1 suggestion)
+warning: linker stdout: LINK : warning LNK4098: Standardbibliothek "LIBCMT" steht in Konflikt mit anderen Bibliotheken; /NODEFAULTLIB:Bibliothek verwenden.
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `openfx-runner` (bin "openfx-runner") generated 1 warning
+    Finished `release` profile [optimized] target(s) in 25.51s
+HOST=/z/Tools-DEV/OFXPluginDeveloper_Local/build/openfx-runner/target-cuda/release/openfx-runner.exe
+GPU 0: NVIDIA GeForce RTX 3060 (UUID: GPU-779f0a20-32e7-cfd0-d0f8-f87f69ec5e2d)
+  gpu           PASS     1 frame(s)  mae 0, max 0, alpha max 0
+  1 case(s), pass
+report: evidence\2026-12-28-backlog\gpu-nightly-runner.json

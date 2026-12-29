@@ -1,0 +1,25 @@
+$ python3 tools/factory.py --spec tools/factory-specs/blank-requirement.json --out .validation/factory/token-cost --transcript .validation/token-cost/transcript.json
+factory: checks are read from Z:\Tools-DEV\OFXPluginDeveloper_Local\tools\factory-specs\checks
+factory: G1  requirements  fail     blank field(s): performance_budget
+factory: G2  architecture  not run  G1: a blank requirement stops the run before any work
+factory: G3  build         not run  G1: a blank requirement stops the run before any work
+factory: G4  analysis      not run  G1: a blank requirement stops the run before any work
+factory: G5  artifact      not run  G1: a blank requirement stops the run before any work
+factory: G6  correctness   not run  G1: a blank requirement stops the run before any work
+factory: G7  sanitizers    not run  G1: a blank requirement stops the run before any work
+factory: G8  host          not run  G1: a blank requirement stops the run before any work
+factory: G9  visual        not run  G1: a blank requirement stops the run before any work
+factory: G10 package       not run  G1: a blank requirement stops the run before any work
+factory: stopped - G1: a blank requirement stops the run before any work
+factory: report .validation/factory/token-cost/report.json
+
+$ python3 -c "import json; print(json.load(open(\".validation/factory/token-cost/report.json\"))[\"cost\"])"
+{'seconds': 0, 'calls': 0, 'log_bytes': 476, 'tokens_in': 1200, 'tokens_out': 340, 'gates': {'G3': {'seconds': 0.0, 'calls': 0, 'tokens_in': 900, 'tokens_out': 200}}}
+
+$ python3 tools/factory.py --selftest
+factory: selftest 49 checks, 0 failed
+
+$ python3 tools/agent-benchmark.py --selftest
+  ok   a task whose runs agree is not flaky
+  ok   one run per task is two samples of 1 and 0: the interval is the whole range and pass^1 is pass@1 - the reason the row asks for repeats
+agent-benchmark: selftest 27 checks, 0 failed

@@ -14,4 +14,6 @@ references/testing-layers.md	9544412c67476ce3ac1ed770d4e2c63eb2a7c79ee81f7a78205
 references/testing-layers.md	2d19cae27cf51b509443b808aa4a436437243a64896177423347fffb9e64d471	owner edit: CUDA CPU loop row now cites suites.log for the derived count
 references/testing-layers.md	d59a2f17e85684458bfda0c02edf4973aa0fef6baf042f5194782fcd7194bf52	owner edit: host profiles row now cites suites.log for the derived count
 references/testing-layers.md	4dec7c79c9ecc8e96188e1a0c7e73977e77f0742b3121a03bfc74770fc488328	owner edit: check-docs row now says the duplicate-measurement table reads committed suite logs
+references/testing-layers.md	9c16380a616821c4a8039e1127db6b9bbd4841ba3a2dc7f0b35fa5744044de2d	owner edit: factory row now accepts the project-local .validation/answer-store and names 51 self-tests
+references/testing-layers.md	2ebb0e8afef9fe2573ab84d91e3156b4e2dc2ed70414ea114dad0817062f52db	owner edit: agent-benchmark row now says every task is graded from the store, 28 self-tests and transcript totals
 

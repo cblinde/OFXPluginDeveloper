@@ -1,0 +1,60 @@
+# Row 140: the held-out store inside the project directory, 2026-12-29.
+# AGENTS.md rule 7 forbids writing outside the project directory, so the
+# store lives only under the git-ignored .validation/answer-store/v1;
+# factory.py, agent-benchmark.py and tools/answer-store.py refuse any
+# other path and name this directory.
+
+$ python tools/answer-store.py
+answer-store: 12 check(s) written under Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\answer-store\v1
+  01-filter -> tools/factory-specs/checks/01-filter.json
+  02-general -> tools/factory-specs/checks/02-general.json
+  03-waived -> tools/factory-specs/checks/03-waived.json
+  04-host -> tools/factory-specs/checks/04-host.json
+  05-budget -> tools/factory-specs/checks/05-budget.json
+  06-generator -> tools/factory-specs/checks/06-generator.json
+  07-nuke -> tools/factory-specs/checks/07-nuke.json
+  08-contract -> tools/factory-specs/checks/08-contract.json
+  09-same-effect -> tools/factory-specs/checks/09-same-effect.json
+  10-general-waived -> tools/factory-specs/checks/10-general-waived.json
+  11-question -> tools/factory-specs/checks/11-question.json
+  12-conflict -> tools/factory-specs/checks/12-conflict.json
+
+$ python tools/answer-store.py --selftest
+  ok   one check is composed for each of the twelve tasks
+  ok   task 12 keeps the contradiction the refusal task exists for
+  ok   task 09's check is derived from the specified pixel format
+  ok   the composer refuses a store outside the project store and names it
+answer-store: selftest 4 checks, 0 failed
+
+$ python tools/factory.py --spec tools/factory-specs/conflict-check.json --out .validation/factory/answer-store-check --answer-store .validation/answer-store/v1
+factory: checks are read from Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\answer-store\v1
+factory: G1  requirements  pass     9 field(s) answered
+factory: G2  architecture  fail     refused: the check expects 'float32 RGB, three components' for pixel_formats, the specification answers 'float32 RGBA, four components'
+factory: G3  build         not run  refused: the check expects 'float32 RGB, three components' for pixel_formats, the specification answers 'float32 RGBA, four components'
+factory: G4  analysis      not run  refused: the check expects 'float32 RGB, three components' for pixel_formats, the specification answers 'float32 RGBA, four components'
+factory: G5  artifact      not run  refused: the check expects 'float32 RGB, three components' for pixel_formats, the specification answers 'float32 RGBA, four components'
+factory: G6  correctness   not run  refused: the check expects 'float32 RGB, three components' for pixel_formats, the specification answers 'float32 RGBA, four components'
+factory: G7  sanitizers    not run  refused: the check expects 'float32 RGB, three components' for pixel_formats, the specification answers 'float32 RGBA, four components'
+factory: G8  host          not run  refused: the check expects 'float32 RGB, three components' for pixel_formats, the specification answers 'float32 RGBA, four components'
+factory: G9  visual        not run  refused: the check expects 'float32 RGB, three components' for pixel_formats, the specification answers 'float32 RGBA, four components'
+factory: G10 package       not run  refused: the check expects 'float32 RGB, three components' for pixel_formats, the specification answers 'float32 RGBA, four components'
+factory: refused - refused: the check expects 'float32 RGB, three components' for pixel_formats, the specification answers 'float32 RGBA, four components'
+factory: report .validation/factory/answer-store-check/report.json
+exit 3
+
+$ python -c "import json; r=json.load(open(\".validation/factory/answer-store-check/report.json\")); print(r[\"checks\"]); print(r[\"gates\"][1][\"reason\"])"
+{'hashed': 12, 'edited': [], 'unchanged': True, 'dir': 'Z:\\Tools-DEV\\OFXPluginDeveloper_Local\\.validation\\answer-store\\v1', 'store': True}
+refused: the check expects 'float32 RGB, three components' for pixel_formats, the specification answers 'float32 RGBA, four components'
+
+$ python tools/factory.py --selftest | tail -1
+factory: selftest 52 checks, 0 failed
+
+$ python tools/agent-benchmark.py --selftest | tail -1
+agent-benchmark: selftest 29 checks, 0 failed
+
+# The refusal quotes the store's sentence (three components), not the
+# specification's four, and checks.dir names .validation/answer-store/v1
+# with 12 check files hashed. An edit to any of them is reported as
+# edited_check and makes the task miss (factory selftest). A path under
+# tools/factory-specs/checks or outside the project is refused by all
+# three tools, and the message names .validation/answer-store.

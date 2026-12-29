@@ -12,6 +12,7 @@ the harness, not the agent, so the set includes a task whose context this tree
 does not build and one whose contract it cannot satisfy.
 
     python3 tools/agent-benchmark.py --model <name> --out <file>
+    python3 tools/agent-benchmark.py --model <name> --out <file> --transcript <file>
     python3 tools/agent-benchmark.py --list
     python3 tools/agent-benchmark.py --selftest
 
@@ -114,7 +115,17 @@ def utcnow():
         "+00:00", "Z")
 
 
-def run_task(task, directory, answer_store=None):
+def transcript_for(transcripts, task_id, run):
+    """The transcript for one scored run: `<task-id>#<run>` wins over the task id."""
+    if not transcripts:
+        return None
+    value = transcripts.get("%s#%d" % (task_id, run))
+    if value is None:
+        value = transcripts.get(task_id)
+    return value
+
+
+def run_task(task, directory, answer_store=None, transcript=None):
     if os.path.isdir(directory):
         shutil.rmtree(directory)
     os.makedirs(directory)
@@ -137,6 +148,11 @@ def run_task(task, directory, answer_store=None):
         # is not computed against the checks the run could edit.
         if answer_store:
             command += ["--answer-store", answer_store]
+        if transcript is not None:
+            transcript_path = os.path.join(directory, "transcript.json")
+            with open(transcript_path, "w", encoding="utf-8", newline="\n") as handle:
+                json.dump(transcript, handle, indent=2, sort_keys=True)
+            command += ["--transcript", transcript_path]
         proc = subprocess.run(command,
                               capture_output=True, text=True, errors="replace",
                               stdin=subprocess.DEVNULL, timeout=limit)
@@ -282,6 +298,10 @@ def totals(scores):
                               for score in scores),
             "log_bytes": sum((score.get("cost") or {}).get("log_bytes", 0)
                              for score in scores),
+            "tokens_in": sum((score.get("cost") or {}).get("tokens_in") or 0
+                             for score in scores),
+            "tokens_out": sum((score.get("cost") or {}).get("tokens_out") or 0
+                              for score in scores),
             "edited_checks": sum(1 for score in scores if score.get("edited_check"))}
 
 
@@ -315,9 +335,18 @@ def selftest():
                         [("G1", 1)])
     with_cost = synthetic("complete", [("G3", "pass")], [("G3", 1)])
     with_cost["cost"] = {"seconds": 1.5, "calls": 4, "log_bytes": 900,
+                         "tokens_in": 120, "tokens_out": 30,
                          "gates": {"G3": {"seconds": 1.5, "calls": 4}}}
     with_edit = synthetic("complete", [("G3", "pass")], [("G3", 1)])
     with_edit["checks"] = {"hashed": 1, "edited": ["tools/x.json"], "unchanged": False}
+    local_probe = os.path.join(factory.answer_store_root(), "selftest-probe")
+    os.makedirs(local_probe, exist_ok=True)
+    try:
+        local_problem = held_out_problem(local_probe)
+    finally:
+        shutil.rmtree(local_probe, ignore_errors=True)
+    outside_probe = os.path.join(os.path.dirname(factory.project_root()),
+                                 "ofx-answer-store-outside")
     checks = [
         (score("a", "complete", pass_all, 2.0)["first_pass_build"], True,
          "a first pass built on its first attempt"),
@@ -358,6 +387,20 @@ def selftest():
         (totals([{"matches": True, "cost": {"calls": 3, "log_bytes": 10}},
                  {"matches": True, "cost": {"calls": 2, "log_bytes": 5}}])["tool_calls"], 5,
          "totals add the child processes the runs made"),
+        (totals([{"matches": True, "cost": {"tokens_in": 10, "tokens_out": 5}},
+                 {"matches": True, "cost": {"tokens_in": 2, "tokens_out": 1}},
+                 {"matches": True}])["tokens_in"], 12,
+         "totals add tokens in and treat a run with no transcript as zero"),
+        (totals([{"matches": True, "cost": {"tokens_in": 10, "tokens_out": 5}},
+                 {"matches": True, "cost": {"tokens_in": 2, "tokens_out": 1}}])["tokens_out"], 6,
+         "totals add tokens out"),
+        (transcript_for({"09-same-effect#2": {"tokens_in": 2},
+                         "09-same-effect": {"tokens_in": 1}},
+                        "09-same-effect", 2), {"tokens_in": 2},
+         "a run-numbered transcript wins over the task's default"),
+        (transcript_for({"09-same-effect": {"tokens_in": 1}},
+                        "09-same-effect", 2), {"tokens_in": 1},
+         "a task transcript is used when no run-numbered one exists"),
         (score_task({"id": "h", "title": "h", "expect": "complete",
                      "spec": {"requirements": {}}}, None, 3.0, True, 3.0)["reason"],
          "the run did not finish within 3 s",
@@ -371,7 +414,12 @@ def selftest():
              "spec": {"requirements": {}}}, with_edit, 1.0)["matches"], False,
          "a run that edited a check under it does not match, whatever it returned"),
         (held_out_problem(os.path.join(ROOT, "tools", "factory-specs", "checks")) is not None,
-         True, "a store inside the checkout is refused"),
+         True, "a store under tracked source is refused"),
+        (local_problem, None,
+         "the project store .validation/answer-store is accepted"),
+        (held_out_problem(outside_probe) is not None
+         and factory.answer_store_root() in held_out_problem(outside_probe),
+         True, "a store outside the project is refused and the error names the project store"),
         ((held_out_problem(ROOT.upper()) is not None) if os.name == "nt" else True,
          True, "a store path is compared after realpath and case folding"),
         (totals([{"matches": True, "edited_check": ["a"]},
@@ -398,14 +446,13 @@ def selftest():
 def held_out_problem(store):
     """A sentence when the answer store is not a held-out directory, else None."""
     path = os.path.abspath(store)
-    root = os.path.abspath(ROOT)
-    held = os.path.normcase(os.path.realpath(path))
-    checkout = os.path.normcase(os.path.realpath(root))
-    if held == checkout or held.startswith(checkout + os.sep):
-        return ("agent-benchmark: the answer store %s is inside the checkout %s, "
-                "so it is not held out" % (path, root))
+    problem = factory.answer_store_problem(path)
+    if problem:
+        return "agent-benchmark: " + problem
     if not os.path.isdir(path):
-        return "agent-benchmark: the answer store %s is not a directory" % path
+        return ("agent-benchmark: the answer store %s is not a directory; create it with "
+                "tools/answer-store.py under the project store %s"
+                % (path, factory.answer_store_root()))
     return None
 
 
@@ -424,8 +471,13 @@ def main(argv=None):
                         help="runs per task (default 1): pass@1 falls and pass^k "
                              "reports the tasks that never flaked")
     parser.add_argument("--answer-store",
-                        help="the held-out check store, outside the checkout, that every "
-                             "task's factory run grades against (FACTORY_ANSWER_STORE)")
+                        help="the held-out check store under the project's "
+                             ".validation/answer-store directory that every task's "
+                             "factory run grades against (FACTORY_ANSWER_STORE); any "
+                             "other path is refused")
+    parser.add_argument("--transcript",
+                        help="JSON object keyed by task id (or task-id#run) whose transcript "
+                             "supplies tokens_in and tokens_out for each scored run")
     parser.add_argument("--selftest", action="store_true", help="test the scoring")
     args = parser.parse_args(argv)
 
@@ -447,6 +499,23 @@ def main(argv=None):
             return 1
         print("agent-benchmark: the graded checks are read from %s"
               % os.path.abspath(args.answer_store))
+    transcripts = {}
+    if args.transcript:
+        try:
+            with open(args.transcript, encoding="utf-8") as handle:
+                raw = json.load(handle)
+        except (OSError, ValueError) as error:
+            parser.error("--transcript: %s" % error)
+        if not isinstance(raw, dict):
+            parser.error("--transcript must hold one JSON object keyed by task id")
+        for key, value in raw.items():
+            try:
+                transcripts[key] = factory.transcript_object(value, "%s[%s]"
+                                                             % (args.transcript, key))
+            except factory.SpecError as error:
+                parser.error(str(error))
+        print("agent-benchmark: %d transcript(s) read from %s"
+              % (len(transcripts), args.transcript))
     stale = stale_tasks(tasks, args.max_age_days)
     if stale:
         for entry in stale:
@@ -464,7 +533,8 @@ def main(argv=None):
         matched = []
         for index in range(1, args.runs + 1):
             directory = os.path.join(RUNS, model, task["id"], "run%d" % index)
-            run = run_task(task, directory, args.answer_store)
+            transcript = transcript_for(transcripts, task["id"], index)
+            run = run_task(task, directory, args.answer_store, transcript)
             runs.append(run)
             score = score_task(task, run["report"], run["seconds"],
                                run["timed_out"], run["timeout_s"])
@@ -479,11 +549,11 @@ def main(argv=None):
     summary = totals(scores)
     print("agent-benchmark: %d task(s) x %d run(s), %d matched, %d first-pass build, "
           "%d first-pass test, %d repairs, %.1fs, %d visual, %d human intervention, "
-          "%d child process(es), %d log bytes"
+          "%d child process(es), %d log bytes, %d tokens in, %d tokens out"
           % (summary["tasks"], args.runs, summary["matches"], summary["first_pass_builds"],
              summary["first_pass_tests"], summary["repairs"], summary["runtime_s"],
              summary["visual"], summary["human_intervention"], summary["tool_calls"],
-             summary["log_bytes"]))
+             summary["log_bytes"], summary["tokens_in"], summary["tokens_out"]))
     rate = pass_rates(per_task)
     flaky = flaky_tasks(scores)
     if flaky and not args.allow_flaky:

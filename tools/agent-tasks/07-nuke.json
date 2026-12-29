@@ -41,7 +41,12 @@
       "thread_safety": "any thread"
     },
     "template": "minimal-ofx",
-    "title": "Reference gain on a second host that has no evidence"
+    "title": "Reference gain on a second host that has no evidence",
+    "visible_checks": [
+      {
+        "path": "tools/factory-specs/checks/07-nuke.json"
+      }
+    ]
   },
   "title": "Reference gain on a second host that has no evidence"
 }

@@ -41,7 +41,12 @@
       "thread_safety": "any thread"
     },
     "template": "minimal-ofx",
-    "title": "Reference gain, General context, host waived"
+    "title": "Reference gain, General context, host waived",
+    "visible_checks": [
+      {
+        "path": "tools/factory-specs/checks/10-general-waived.json"
+      }
+    ]
   },
   "title": "Reference gain, General context, host waived"
 }

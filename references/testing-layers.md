@@ -1109,7 +1109,7 @@ the 611-byte model exists for this), fixed seeds, a timeout on every test (a han
 must fail, not stall the queue), and **no test whose pass condition is "it did not
 crash"**.
 
-Five workflows, four of them dividing a push between them: `docs.yml` checks the documents,
+Seven workflows. `docs.yml` checks the documents,
 their coverage against `4290e68`, the tool self-tests and the shell syntax,
 `linux.yml` runs the template suites of all five (its runners install PoCL, and
 a runner that still has no OpenCL device fails the run by name rather than
@@ -1120,11 +1120,14 @@ too - first green run 2026-12-02, run `46979228838`), the sanitizers over the th
 `windows.yml` builds all six templates with MSVC, installs a CUDA toolkit so that
 the CUDA template is also compiled by `nvcc` on a runner that has no GPU (the
 compile and the `cuobjdump` artifact check are gated; no kernel runs there), and
-runs the contract, ONNX CPU and negative-control steps, and `canary.yml` asks the
-newest ONNX Runtime release
-once a week whether the shipped model still loads, and `package.yml` builds the release bundles on a
-`v*` tag with `OFXPLUGIN_REQUIRE_ALL=ON`, so a missing component fails the release
-instead of shipping a smaller bundle. The `templates` job that ran
+runs the contract, ONNX CPU and negative-control steps; `factory.yml` runs the
+CPU-only benchmark on the self-hosted runner's labels, and `gpu-nightly.yml`
+runs the CUDA and OpenCL device suites and the third-party host's CUDA case on
+that runner's RTX 3060 every night; `canary.yml` asks the
+newest ONNX Runtime release once a week whether the shipped model still loads,
+and `package.yml` builds the release bundles on a `v*` tag with
+`OFXPLUGIN_REQUIRE_ALL=ON`, so a missing component fails the release instead of
+shipping a smaller bundle. The `templates` job that ran
 the whole gate a second time was deleted, so a green tick has one meaning and one
 runtime download.
 
@@ -1144,10 +1147,11 @@ are made of, so it runs in `docs.yml` as the fast gate **and** as the first step
 of `linux.yml`'s `suites` job - where the file it validates is the one whose
 broken pin would stop the job from starting, and the only report would be a
 `check-docs` failure for a reason nobody looking for missing suites reads. Each
-run costs a second and neither downloads anything. All six workflows carry
-`permissions: contents: read`, a `concurrency` group that cancels a superseded
-pull-request run and leaves `main` alone, and pinned actions by commit SHA with
-the tag in a trailing comment (`actions/checkout` v4.4.0,
+run costs a second and neither downloads anything. All seven workflows carry
+`permissions: contents: read` and a `concurrency` group; the push-triggered
+ones cancel a superseded pull-request run and leave `main` alone, while the
+nightly job queues instead of cancelling. All remote actions are pinned by
+commit SHA with the tag in a trailing comment (`actions/checkout` v4.4.0,
 `actions/upload-artifact` v4.6.2). `actionlint` 1.7.7 reads
 `.github/workflows/*.yml` in `docs.yml`, after checking the digest of its own
 tarball, and reports nothing on this tree (checked here on 2026-12-14; the

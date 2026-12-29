@@ -69,6 +69,7 @@
 - `tools/_model_shape.py`
 - `tools/_ort_common.py`
 - `tools/agent-benchmark.py`
+- `tools/answer-store.py`
 - `tools/aot-compile-model.sh`
 - `tools/bench-ep-frame.bat`
 - `tools/bench-ep-frame.sh`

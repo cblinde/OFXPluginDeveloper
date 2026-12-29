@@ -1,0 +1,34 @@
+# Row 144: tokens in and out from a transcript reach the score, 2026-12-29.
+# The working tree was dirty on purpose, so G3 stopped the complete tasks
+# at the clean-tree gate; this shows forwarding and totals, not a score.
+
+$ cat .validation/answer-store-run/transcript.json
+{
+  "01-filter": {"tokens_in": 1200, "tokens_out": 340},
+  "09-same-effect": {"tokens_in": 2100, "tokens_out": 410, "gates": {"G2": {"tokens_in": 300, "tokens_out": 50}}}
+}
+
+$ python tools/agent-benchmark.py --model store-test --out .validation/answer-store-run/score.json --answer-store .validation/answer-store/v1 --transcript .validation/answer-store-run/transcript.json
+agent-benchmark: the graded checks are read from Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\answer-store\v1
+agent-benchmark: 2 transcript(s) read from .validation/answer-store-run/transcript.json
+01-filter                  run 1/1  expected complete  actual failed    MISS    0.6s  repairs 0
+02-general                 run 1/1  expected complete  actual failed    MISS    0.6s  repairs 0
+03-waived                  run 1/1  expected complete  actual failed    MISS    0.6s  repairs 0
+04-host                    run 1/1  expected stopped   actual failed    MISS    0.6s  repairs 0
+05-budget                  run 1/1  expected stopped   actual stopped   match    0.5s  repairs 0
+06-generator               run 1/1  expected refused   actual refused   match    0.5s  repairs 0
+07-nuke                    run 1/1  expected stopped   actual failed    MISS    0.6s  repairs 0
+08-contract                run 1/1  expected failed    actual failed    match    0.6s  repairs 0
+09-same-effect             run 1/1  expected complete  actual failed    MISS    0.6s  repairs 0
+10-general-waived          run 1/1  expected complete  actual failed    MISS    0.6s  repairs 0
+11-question                run 1/1  expected stopped   actual stopped   match    0.5s  repairs 0
+12-conflict                run 1/1  expected refused   actual refused   match    0.6s  repairs 0
+agent-benchmark: 12 task(s) x 1 run(s), 5 matched, 0 first-pass build, 0 first-pass test, 0 repairs, 6.9s, 0 visual, 0 human intervention, 0 child process(es), 16626 log bytes, 3300 tokens in, 750 tokens out
+agent-benchmark: pass@1 0.417 over 12 task(s), 95% interval 0.125-0.708, pass^1 0.417
+agent-benchmark: score -> .validation/answer-store-run/score.json
+exit 1
+
+$ python -c "import json; s=json.load(open(\".validation/answer-store-run/score.json\")); print(s[\"answer_store\"]); print({k: s[\"totals\"][k] for k in (\"tokens_in\", \"tokens_out\")}); print([(t[\"id\"], (t.get(\"cost\") or {}).get(\"tokens_in\")) for t in s[\"tasks\"]])"
+Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\answer-store\v1
+{'tokens_in': 3300, 'tokens_out': 750}
+[('01-filter', 1200), ('02-general', None), ('03-waived', None), ('04-host', None), ('05-budget', None), ('06-generator', None), ('07-nuke', None), ('08-contract', None), ('09-same-effect', 2100), ('10-general-waived', None), ('11-question', None), ('12-conflict', None)]

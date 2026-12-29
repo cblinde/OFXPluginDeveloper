@@ -1,0 +1,38 @@
+# Row 73 owner-step checks on this machine, 2026-12-29.
+# No token or credential is printed. Nothing outside the project was changed.
+
+$ gh auth status
+You are not logged into any GitHub hosts. To log in, run: gh auth login
+[exit 1]
+$ gh --version | head -1
+gh version 2.106.1 (2026-12-04)
+$ git branch --show-current; git symbolic-ref --short refs/remotes/origin/HEAD
+main
+origin/main
+
+$ runner directory root files
+.runner: present
+.service: absent
+svc.cmd: absent
+svc.sh: absent
+run.cmd: present
+config.cmd: present
+$ Runner.Listener.exe --version
+2.338.2
+$ Runner.Listener.exe configure --help | grep runasservice/windowslogon
+ --runasservice   Run the runner as a service
+ --windowslogonaccount string   Account to run the service as. Requires runasservice
+ --windowslogonpassword string  Password for the service account. Requires runasservice
+  .\config.cmd --url <url> --token <token> --runasservice
+
+$ sc.exe query actions.runner.cblinde-OFXPluginDeveloper.ofx-win-rtx3060
+[SC] EnumQueryServicesStatus:OpenService FEHLER 1060:
+
+Der angegebene Dienst ist kein installierter Dienst.
+
+[exit 36]
+$ Get-Service -Name "actions.runner.*" -ErrorAction SilentlyContinue
+
+# The runner is registered (.runner) but has no service configuration
+# (.service absent, no service). Runner 2.338.2 has no svc.cmd; the
+# service option is config.cmd --runasservice. gh has no login.

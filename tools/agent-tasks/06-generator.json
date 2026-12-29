@@ -41,7 +41,12 @@
       "thread_safety": "any thread"
     },
     "template": "minimal-ofx",
-    "title": "Reference gain in a context this tree does not build"
+    "title": "Reference gain in a context this tree does not build",
+    "visible_checks": [
+      {
+        "path": "tools/factory-specs/checks/06-generator.json"
+      }
+    ]
   },
   "title": "Reference gain in a context this tree does not build"
 }

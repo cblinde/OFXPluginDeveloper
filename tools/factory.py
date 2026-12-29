@@ -106,6 +106,59 @@ def load_spec(path):
     return spec
 
 
+def _token_count(value, field, source):
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise SpecError("transcript %s: %s must be a non-negative integer"
+                        % (source, field))
+    return value
+
+
+def transcript_object(data, source="<transcript>"):
+    """Normalise one agent transcript's token fields, or raise SpecError.
+
+    A factory run is child processes rather than a model, so its own cost block
+    cannot know what the agent spent. When the owner supplies a transcript, this
+    reads the two counts it must carry (`tokens_in`, `tokens_out`) and optional
+    per-gate counts under `gates`. Nothing is inferred: a missing or negative
+    count is an error rather than a zero.
+    """
+    if not isinstance(data, dict):
+        raise SpecError("transcript %s must hold one JSON object" % source)
+    result = {
+        "tokens_in": _token_count(data.get("tokens_in"), "tokens_in", source),
+        "tokens_out": _token_count(data.get("tokens_out"), "tokens_out", source),
+        "gates": {},
+    }
+    gates = data.get("gates")
+    if gates is None:
+        return result
+    if not isinstance(gates, dict):
+        raise SpecError("transcript %s: gates must be an object" % source)
+    for gate, entry in gates.items():
+        if not isinstance(gate, str) or not re.fullmatch(r"G(?:10|[1-9])", gate):
+            raise SpecError("transcript %s: gate '%s' is not G1-G10" % (source, gate))
+        if not isinstance(entry, dict):
+            raise SpecError("transcript %s: gate %s must be an object" % (source, gate))
+        parsed = {}
+        for field in ("tokens_in", "tokens_out"):
+            if field in entry:
+                parsed[field] = _token_count(entry[field], "%s.%s" % (gate, field),
+                                             source)
+        result["gates"][gate] = parsed
+    return result
+
+
+def load_transcript(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except OSError as error:
+        raise SpecError("cannot read transcript %s: %s" % (path, error))
+    except ValueError as error:
+        raise SpecError("transcript %s is not JSON: %s" % (path, error))
+    return transcript_object(data, path)
+
+
 def is_answered(value):
     return str(value).strip().lower() not in BLANK_VALUES
 
@@ -153,23 +206,80 @@ def question_problems(spec):
     return problems
 
 
+def project_root():
+    """The main checkout root, even when ROOT is a detached worktree.
+
+    AGENTS.md rule 7 keeps every file inside the project directory, and
+    `tools/sandbox-run.py` grades a detached worktree whose git common dir still
+    points at the main checkout's `.git`. A non-repository ROOT is its own
+    project root.
+    """
+    root = os.path.abspath(ROOT)
+    try:
+        done = subprocess.run(["git", "-C", root, "rev-parse", "--git-common-dir"],
+                              capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return root
+    common = (done.stdout or "").strip()
+    if done.returncode != 0 or not common:
+        return root
+    if not os.path.isabs(common):
+        common = os.path.join(root, common)
+    common = os.path.realpath(common)
+    if os.path.basename(common) == ".git":
+        candidate = os.path.dirname(common)
+        if os.path.isdir(candidate):
+            return candidate
+    return root
+
+
+def answer_store_root():
+    """The one directory a held-out store may live in: project `.validation`."""
+    return os.path.join(project_root(), ".validation", "answer-store")
+
+
+def answer_store_problem(path):
+    """A sentence when `path` is not under the project store, else None.
+
+    The sentence always names the accepted directory, so a caller that points
+    at a missing or old store sees where the store lives.
+    """
+    path = os.path.abspath(path)
+    allowed = answer_store_root()
+    held = os.path.normcase(os.path.realpath(path))
+    root = os.path.normcase(os.path.realpath(allowed))
+    if held == root or held.startswith(root + os.sep):
+        return None
+    if not os.path.exists(path):
+        return ("the answer store %s does not exist and is not under the project "
+                "store %s; a held-out store lives only under that git-ignored "
+                "directory (create it with tools/answer-store.py)"
+                % (path, allowed))
+    if not os.path.isdir(path):
+        return ("the answer store %s is not a directory; a held-out store lives only "
+                "under the project store %s" % (path, allowed))
+    return ("the answer store %s is not under the project store %s; a held-out "
+            "store lives only under that git-ignored directory inside the project"
+            % (path, allowed))
+
+
 def checks_dir():
     """The directory the visible checks are read from, and hashed under a run.
 
     `FACTORY_CHECKS` moves it, so a self-test can point at a copy and prove the
     detector without touching a tracked file. `FACTORY_ANSWER_STORE` names the
-    held-out store, and it must sit outside the checkout: a check inside the
-    tree a run may edit is not held out (`ai-plugin-factory.md` section 13).
+    held-out store. It must sit under the project's git-ignored
+    `.validation/answer-store` directory: AGENTS.md rule 7 forbids writing
+    outside the project directory, and a check under tracked source paths is
+    inside the tree a run may edit, so it is not held out
+    (`ai-plugin-factory.md` section 13).
     """
     store = os.environ.get("FACTORY_ANSWER_STORE")
     if store:
         path = os.path.abspath(store)
-        root = os.path.abspath(ROOT)
-        held = os.path.normcase(os.path.realpath(path))
-        checkout = os.path.normcase(os.path.realpath(root))
-        if held == checkout or held.startswith(checkout + os.sep):
-            raise SystemExit("factory: the answer store %s is inside the checkout %s, "
-                             "so it is not held out" % (path, root))
+        problem = answer_store_problem(path)
+        if problem:
+            raise SystemExit("factory: " + problem)
         return path
     return os.environ.get("FACTORY_CHECKS") or os.path.join(
         ROOT, "tools", "factory-specs", "checks")
@@ -300,7 +410,7 @@ def relative(path):
 
 
 class Run:
-    def __init__(self, spec, spec_path, out_dir):
+    def __init__(self, spec, spec_path, out_dir, transcript=None):
         self.spec = spec
         self.spec_path = spec_path
         self.dir = out_dir
@@ -308,6 +418,7 @@ class Run:
         self.gates = []
         self.stages = []
         self.calls = []
+        self.transcript = transcript
         self.checks_before = check_digests()
         self.started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         self.plugin = None
@@ -782,12 +893,13 @@ class Run:
                 "store": bool(os.environ.get("FACTORY_ANSWER_STORE"))}
 
     def cost(self):
-        """What the run spent: seconds, child processes and log bytes.
+        """What the run spent: seconds, child processes, log bytes and tokens.
 
         The report said which gate passed, not what it cost, so two runs could
         look equal while one spent far more. A `factory.py` run is child
-        processes rather than a model, so the count of them is its tool calls;
-        tokens belong to the agent and are not recorded here. Seconds are wall
+        processes rather than a model, so the count of them is its tool calls.
+        Tokens come from an owner-supplied agent transcript and are `None` when
+        no transcript was supplied; they are never inferred. Seconds are wall
         time of the child, so a cached build and a cold one differ by design.
         """
         gates = {}
@@ -795,6 +907,14 @@ class Run:
             entry = gates.setdefault(call["gate"], {"seconds": 0.0, "calls": 0})
             entry["seconds"] = round(entry["seconds"] + call["seconds"], 3)
             entry["calls"] += 1
+        tokens_in = tokens_out = None
+        if self.transcript is not None:
+            tokens_in = self.transcript["tokens_in"]
+            tokens_out = self.transcript["tokens_out"]
+            for gate, tokens in self.transcript.get("gates", {}).items():
+                entry = gates.setdefault(gate, {"seconds": 0.0, "calls": 0})
+                entry["tokens_in"] = tokens.get("tokens_in", 0)
+                entry["tokens_out"] = tokens.get("tokens_out", 0)
         log_bytes = 0
         if os.path.isdir(self.logs):
             for name in os.listdir(self.logs):
@@ -802,7 +922,8 @@ class Run:
                 if os.path.isfile(path):
                     log_bytes += os.path.getsize(path)
         return {"seconds": round(sum(call["seconds"] for call in self.calls), 3),
-                "calls": len(self.calls), "log_bytes": log_bytes, "gates": gates}
+                "calls": len(self.calls), "log_bytes": log_bytes,
+                "tokens_in": tokens_in, "tokens_out": tokens_out, "gates": gates}
 
     def versions(self):
         found = {}
@@ -842,16 +963,18 @@ class Run:
                html.escape(g["log"] or ""))
             for g in self.gates)
         cost = report["cost"]
+        tokens = ("tokens not recorded" if cost["tokens_in"] is None else
+                  "%d tokens in, %d tokens out" % (cost["tokens_in"], cost["tokens_out"]))
         page = ("<!doctype html><meta charset=\"utf-8\"><title>factory %s</title>\n"
                 "<h1>factory run: %s</h1>\n<p>%s - %s</p>\n<p>commit %s, tree %s</p>\n"
-                "<p>cost %s s in %d child process(es), %d log bytes</p>\n"
+                "<p>cost %s s in %d child process(es), %d log bytes, %s</p>\n"
                 "<table border=\"1\" cellpadding=\"4\"><tr><th>Gate</th><th>Name</th>"
                 "<th>Status</th><th>Reason</th><th>Log</th></tr>\n%s</table>\n"
                 % (html.escape(self.spec["id"]), html.escape(self.spec["title"]),
                    html.escape(result), html.escape(reason),
                    html.escape(report["run"]["versions"]["commit"]),
                    html.escape(report["run"]["versions"]["tree"]),
-                   cost["seconds"], cost["calls"], cost["log_bytes"], rows))
+                   cost["seconds"], cost["calls"], cost["log_bytes"], tokens, rows))
         with open(os.path.join(self.dir, "report.html"), "w", encoding="utf-8",
                   newline="\n") as handle:
             handle.write(page)
@@ -860,8 +983,8 @@ class Run:
         return 0 if result == "complete" else (1 if result == "failed" else 3)
 
 
-def execute(spec, spec_path, out_dir):
-    run = Run(spec, spec_path, out_dir)
+def execute(spec, spec_path, out_dir, transcript=None):
+    run = Run(spec, spec_path, out_dir, transcript)
     with open(os.path.join(out_dir, "spec.json"), "w", encoding="utf-8",
               newline="\n") as handle:
         json.dump(spec, handle, indent=2)
@@ -1015,26 +1138,30 @@ def selftest():
         del os.environ["FACTORY_CHECKS"]
         shutil.rmtree(directory, ignore_errors=True)
 
-    held = tempfile.mkdtemp(prefix="factory-held-out-")
+    held = os.path.join(answer_store_root(), "selftest")
+    shutil.rmtree(held, ignore_errors=True)
+    os.makedirs(held)
     try:
         inside = os.path.join(ROOT, "tools", "factory-specs", "checks")
         try:
             os.environ["FACTORY_ANSWER_STORE"] = inside
             checks_dir()
-            check(False, "an answer store inside the checkout is refused")
+            check(False, "a store under tracked source is refused, and the error names the project store")
         except SystemExit as error:
-            check("is inside the checkout" in str(error.code),
-                  "an answer store inside the checkout is refused by name")
+            check("not under the project store" in str(error.code)
+                  and answer_store_root() in str(error.code),
+                  "a store under tracked source is refused, and the error names the project store")
         finally:
             del os.environ["FACTORY_ANSWER_STORE"]
         if os.name == "nt":
             try:
                 os.environ["FACTORY_ANSWER_STORE"] = inside.upper()
                 checks_dir()
-                check(False, "an answer store inside the checkout is refused whatever its case")
+                check(False, "a store under tracked source is refused whatever its case")
             except SystemExit as error:
-                check("is inside the checkout" in str(error.code),
-                      "an answer store inside the checkout is refused whatever its case")
+                check("not under the project store" in str(error.code)
+                      and answer_store_root() in str(error.code),
+                      "a store under tracked source is refused whatever its case")
             finally:
                 del os.environ["FACTORY_ANSWER_STORE"]
         # The store mirrors the tree's relative paths, so a check named
@@ -1050,7 +1177,7 @@ def selftest():
             json.dump({"field": "pixel_formats", "expect": "float32 RGBA"}, handle)
         os.environ["FACTORY_ANSWER_STORE"] = held
         check(checks_dir() == os.path.abspath(held),
-              "a store outside the checkout is the directory the run reads")
+              "the project store is the directory the run reads")
         if os.name == "nt":
             folded = os.path.join(held.upper(), "tools", "factory-specs", "checks", "12-conflict.json")
         else:
@@ -1079,6 +1206,42 @@ def selftest():
     finally:
         del os.environ["FACTORY_ANSWER_STORE"]
         shutil.rmtree(held, ignore_errors=True)
+
+    # AGENTS.md rule 7 keeps the store inside the project directory: the one
+    # accepted location is the git-ignored `.validation/answer-store`
+    # directory. Everything else, inside or outside the checkout, is refused
+    # and the error names that directory.
+    project_store = os.path.join(answer_store_root(), "v1")
+    os.environ["FACTORY_ANSWER_STORE"] = project_store
+    try:
+        check(checks_dir() == os.path.abspath(project_store),
+              "the project store .validation/answer-store is accepted")
+    except SystemExit:
+        check(False, "the project store .validation/answer-store is accepted")
+    finally:
+        del os.environ["FACTORY_ANSWER_STORE"]
+    other = os.path.join(ROOT, ".validation", "not-a-store")
+    try:
+        os.environ["FACTORY_ANSWER_STORE"] = other
+        checks_dir()
+        check(False, "another path inside the checkout is refused and names the project store")
+    except SystemExit as error:
+        check("not under the project store" in str(error.code)
+              and answer_store_root() in str(error.code),
+              "another path inside the checkout is refused and names the project store")
+    finally:
+        del os.environ["FACTORY_ANSWER_STORE"]
+    outside = os.path.join(os.path.dirname(project_root()), "ofx-answer-store-outside")
+    try:
+        os.environ["FACTORY_ANSWER_STORE"] = outside
+        checks_dir()
+        check(False, "a store outside the project directory is refused and names the project store")
+    except SystemExit as error:
+        check("not under the project store" in str(error.code)
+              and answer_store_root() in str(error.code),
+              "a store outside the project directory is refused and names the project store")
+    finally:
+        del os.environ["FACTORY_ANSWER_STORE"]
 
     check(decision_problems({"decision": {"architecture": "metal", "rejected": {}}}),
           "an architecture outside the tree fails G2")
@@ -1145,6 +1308,44 @@ def selftest():
     finally:
         shutil.rmtree(directory, ignore_errors=True)
 
+    # The agent's tokens are an input, not a guess: with no transcript the
+    # report says so, and with one it carries the counts and each gate's share.
+    transcript_dir = tempfile.mkdtemp(prefix="factory-transcript-")
+    try:
+        transcript_path = os.path.join(transcript_dir, "transcript.json")
+        with open(transcript_path, "w", encoding="utf-8") as handle:
+            json.dump({"tokens_in": 120, "tokens_out": 30,
+                       "gates": {"G3": {"tokens_in": 100, "tokens_out": 25}}},
+                      handle)
+        transcript = load_transcript(transcript_path)
+        check(transcript["tokens_in"] == 120 and transcript["tokens_out"] == 30,
+              "a transcript supplies the agent's tokens in and out")
+        measured = Run({"template": "minimal-generator-ofx"}, "selftest",
+                       transcript_dir, transcript)
+        measured.calls.append({"gate": "G3", "step": "selftest", "attempt": None,
+                               "status": 0, "seconds": 0.5, "log_bytes": 2})
+        measured_cost = measured.cost()
+        check(measured_cost["tokens_in"] == 120 and measured_cost["tokens_out"] == 30,
+              "the cost block carries the transcript's total tokens")
+        check(measured_cost["gates"]["G3"]["tokens_in"] == 100
+              and measured_cost["gates"]["G3"]["calls"] == 1,
+              "a gate's tokens are attached beside its seconds and calls")
+        unmeasured = Run({"template": "minimal-generator-ofx"}, "selftest",
+                         transcript_dir).cost()
+        check(unmeasured["tokens_in"] is None and unmeasured["tokens_out"] is None,
+              "no transcript records tokens as null rather than zero")
+        bad_path = os.path.join(transcript_dir, "bad.json")
+        with open(bad_path, "w", encoding="utf-8") as handle:
+            json.dump({"tokens_in": -1, "tokens_out": 0}, handle)
+        try:
+            load_transcript(bad_path)
+            check(False, "a negative token count is refused by name")
+        except SpecError as error:
+            check("tokens_in" in str(error),
+                  "a negative token count is refused by name")
+    finally:
+        shutil.rmtree(transcript_dir, ignore_errors=True)
+
     print("factory: selftest %d checks, %d failed" % (checks, len(failures)))
     for failure in failures:
         print("  FAIL: %s" % failure, file=sys.stderr)
@@ -1156,9 +1357,14 @@ def main():
     parser.add_argument("--spec", help="the factory specification (JSON)")
     parser.add_argument("--out", help="run directory (default .validation/factory/<id>)")
     parser.add_argument("--answer-store",
-                        help="the held-out check store, outside the checkout: a directory "
-                             "whose relative paths mirror the tree's, which is what "
-                             "`FACTORY_ANSWER_STORE` names as an environment variable")
+                        help="the held-out check store under the project's "
+                             ".validation/answer-store directory: a directory whose "
+                             "relative paths mirror the tree's, which is what "
+                             "`FACTORY_ANSWER_STORE` names as an environment variable; "
+                             "any other path is refused")
+    parser.add_argument("--transcript",
+                        help="an agent transcript JSON object with tokens_in, tokens_out "
+                             "and optional per-gate counts, recorded in the report's cost")
     parser.add_argument("--selftest", action="store_true")
     args = parser.parse_args()
     if args.answer_store:
@@ -1180,11 +1386,18 @@ def main():
     except SpecError as error:
         print("factory: %s" % error, file=sys.stderr)
         return 2
+    transcript = None
+    if args.transcript:
+        try:
+            transcript = load_transcript(args.transcript)
+        except SpecError as error:
+            print("factory: %s" % error, file=sys.stderr)
+            return 2
     out = args.out or os.path.join(ROOT, ".validation", "factory", spec["id"])
     if os.path.exists(out):
         shutil.rmtree(out)
     os.makedirs(out)
-    return execute(spec, args.spec, out)
+    return execute(spec, args.spec, out, transcript)
 
 
 if __name__ == "__main__":

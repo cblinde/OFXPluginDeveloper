@@ -251,10 +251,15 @@ document names):
 - **An agent benchmark with a fixed task set.** It exists (§13). The scoring is
   the easy half; the hard half is a task set whose answer is not memorised by
   whoever writes the next prompt.
-- **A GPU CI runner.** Row 73 is still open for nightly device rows. The runner
-  is registered and `.github/workflows/factory.yml` already runs the CPU-only
-  benchmark on its labels; the service install, a nightly device job and the
-  policy for what a GPU job may spend remain owner decisions.
+- **A GPU CI runner.** `.github/workflows/gpu-nightly.yml` (2026-12-28) runs the
+  CUDA and OpenCL template suites and the third-party host's CUDA case nightly on
+  the self-hosted runner's RTX 3060; its header records the spend policy and the
+  exact owner steps still open. The runner service is not installed: runner
+  2.338.2 has no `svc.cmd`, and the existing runner has `.runner` and no
+  `.service`. An administrator must reconfigure it with `config.cmd --runasservice`
+  (it writes `.service` in the runner directory outside the project; AGENTS.md
+  rule 7 keeps that with the owner), and a GitHub login must push the workflow to
+  `main` and start the first run. Row 73 stays open for those owner steps.
 
 Rows 139-146 in [`improvement-backlog.md`](improvement-backlog.md) are what a
 2025-26 literature pass added to this list, each with the paper that argues for
@@ -394,7 +399,7 @@ refreshed, the score file records it per task, and `--max-age-days` (180 by
 default) refuses a set whose tasks are older than that - the date makes the age
 visible, and the refusal is what stops an old set being scored quietly.
 
-The checks a run is graded on need not be in the tree either. `FACTORY_ANSWER_STORE` names a directory outside the checkout whose relative paths mirror the tree's: the runner reads every named check there, refuses a store that resolves inside the checkout, and never opens the in-tree copy. `--answer-store PATH` names it on the command line for both `tools/factory.py` and `tools/agent-benchmark.py`, which forwards it to every task's run, and `report.json` records `checks.dir` and `checks.store` so a run's own artifacts say which directory graded it. The location is `C:\ofx-answer-store\v1` on the machine that runs the factory - outside the checkout, the same path on the runner because the checkout lives under the runner's work folder - and the owner authors the checks there. CI uses the same variable: `.github/workflows/factory.yml` runs the benchmark on the self-hosted Windows runner with `FACTORY_ANSWER_STORE` taken from the repository variable of that name, and its first step fails by name when the variable is empty, when the path is not a directory, or when it resolves inside the checkout - so the job cannot quietly grade the in-tree checks (`../evidence/2026-12-11-answer-store/workflow-guard.log`). Measured 2026-12-11: a run with that path read the store (`../evidence/2026-12-11-answer-store/answer-store.log`).
+The checks a run is graded on need not be in the tree either. `tools/answer-store.py` composes one held-out check per task (derived from the specification's `pixel_formats` answer; task 12-conflict keeps its deliberate contradiction) into `.validation/answer-store/v1`, the project's git-ignored scratch: AGENTS.md rule 7 keeps every file inside the project directory, the directory is absent from a detached worktree of committed bytes, and `factory.py` hashes every check before and after a run so an edit is caught. `FACTORY_ANSWER_STORE` names the store: it must resolve under the project's git-ignored `.validation/answer-store` directory (the main checkout root, even when the factory runs in a detached worktree), and any other path, inside or outside the checkout, is refused by name with that directory quoted; with the store set the in-tree copy is never read. `--answer-store PATH` names it on the command line for both `tools/factory.py` and `tools/agent-benchmark.py`, which forwards it to every task's run, and `report.json` records `checks.dir` and `checks.store` so a run's own artifacts say which directory graded it. CI uses the same path: `.github/workflows/factory.yml` runs `tools/answer-store.py` on the self-hosted Windows runner and fails by name when the path is outside the project store, carries no checks, or is tracked in the tree - so the job cannot quietly grade the in-tree checks. Measured 2026-12-29: the composer wrote twelve checks, `conflict-check.json` was refused quoting the store's own sentence with `checks.hashed` 12 and `checks.store` true, and the benchmark read the store and summed transcript tokens (`../evidence/2026-12-29-backlog/answer-store.log`, `../evidence/2026-12-29-backlog/transcript-score.log`). The 2026-12-11 outside-checkout measurement predates AGENTS.md rule 7 and remains in `../evidence/2026-12-11-answer-store/answer-store.log`, and the earlier repository-variable guard is in `../evidence/2026-12-11-answer-store/workflow-guard.log`.
 
 A run can also be taken out of the tree it grades. `tools/sandbox-run.py` makes a
 detached worktree of a commit, runs the factory there, and hashes every tracked
@@ -427,10 +432,17 @@ another model needs another run of the ten, and the clock is wall time on this
 machine, so `runtime_s` compares machines only after the recorded environment
 says they match. The score also carries what each task spent - `cost` seconds,
 child processes and log bytes per task, summed in the totals as `tool_calls` and
-`log_bytes` - so two models with the same runtime can still be told apart;
-tokens are not recorded, because a factory run is child processes rather than a
-model. `human_intervention` is 0 by construction because the
-benchmark runs unattended - it cannot measure a session a person sat in.
+`log_bytes` - so two models with the same runtime can still be told apart. An
+agent's tokens are not produced by a factory run, which is child processes
+rather than a model, so `--transcript FILE` takes an owner-supplied transcript
+JSON (`tokens_in` and `tokens_out`, with optional per-gate counts) through
+`factory.py --transcript`; `report.json` then carries the counts per gate and in
+total, `--transcript FILE` on `tools/agent-benchmark.py` keys them by task id
+(or `task-id#run`) and sums them in the score totals, and with no transcript the
+counts are `null` rather than zero. Measured 2026-12-29: a twelve-task run with
+`--transcript` summed 3,300 tokens in and 750 tokens out (`../evidence/2026-12-29-backlog/transcript-score.log`);
+the tree was dirty there, so it shows forwarding, not a score. `human_intervention` is 0 by construction
+because the benchmark runs unattended - it cannot measure a session a person sat in.
 
 What it still does not do: stages 1-4 are the specification file rather than an
 agent - the interpreter and architect roles stay a person - there is no host on

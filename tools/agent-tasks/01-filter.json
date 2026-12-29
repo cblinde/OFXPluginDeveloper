@@ -41,7 +41,12 @@
       "thread_safety": "any thread"
     },
     "template": "minimal-ofx",
-    "title": "Reference gain, Filter context"
+    "title": "Reference gain, Filter context",
+    "visible_checks": [
+      {
+        "path": "tools/factory-specs/checks/01-filter.json"
+      }
+    ]
   },
   "title": "Reference gain, Filter context"
 }

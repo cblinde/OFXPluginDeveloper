@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: BSD-3-Clause
+name: gpu-nightly
+
+# Nightly device rows on the self-hosted runner registered for row 73
+# (`ofx-win-rtx3060`, labels self-hosted/Windows/X64/cuda/gpu, RTX 3060).
+#
+# Spend policy for this job, written here because it is the owner decision row
+# 73 was waiting for: it runs only on that self-hosted runner and spends no
+# hosted-runner minutes; one concurrency group never cancels a run in progress;
+# one scheduled run per night plus manual dispatch; 90-minute deadline; it
+# downloads no CUDA toolkit but uses the toolkit already installed on the
+# runner, and fails by name when `nvidia-smi`, `nvcc` or `cuobjdump` cannot
+# answer.
+#
+# The device rows the runner's own card closes:
+#   - templates/minimal-cuda-ofx/test/run-tests.bat: GPU kernel harness,
+#     CUDA contract with a host stream, hybrid execution mode, host-stream
+#     negative control and execution-mode gates.
+#   - templates/minimal-opencl-ofx/test/run-tests.bat: OpenCL device suite and
+#     CPU/device parity on the card's OpenCL runtime.
+#   - tests/openfx-runner/run.py --suite gpu: the third-party host's CUDA path
+#     against the same golden as the CPU suites.
+# What it cannot close: a host that hands the plug-in a queue (Resolve answers
+# opencl=0 and pOpenCLCmdQ null) and a second GPU are still not here. The
+# Vulkan SDK is not installed on the runner, so the Vulkan template's device
+# suite stays a named gap rather than a skipped command.
+# not built here: templates/minimal-ofx - CPU reference template, run on every push by windows.yml
+# not built here: templates/minimal-generator-ofx - CPU generator, run on every push by windows.yml
+# not built here: templates/minimal-vulkan-ofx - no Vulkan SDK on this runner (vulkan/vulkan.h and glslc absent)
+# not built here: templates/onnx-inference-ofx - CUDA provider needs ONNXRUNTIME_ROOT, unset on this runner
+#
+# Owner steps still open for row 73, checked 2026-12-29
+# (evidence/2026-12-29-backlog/runner-service.log). None of these steps ran here.
+# Done in the tree: this workflow and its spend policy; the device commands ran
+# green by hand on the runner's RTX 3060 (evidence/2026-12-28-backlog/).
+#
+# 1. GitHub login - a repository admin or an account allowed to manage runners.
+#    gh 2.106.1 is installed and has no login today. The default web login adds
+#    repo and read:org; workflow is asked for explicitly. A classic token needs
+#    repo, workflow and read:org. A fine-grained token needs Administration
+#    (read and write), Actions (read and write) and Contents (read and write).
+#      gh auth login --hostname github.com --git-protocol https --web --scopes "read:org,workflow"
+#      gh auth status
+#    If a login already exists with the wrong scopes:
+#      gh auth refresh --hostname github.com --scopes "read:org,workflow"
+#    Get the one-hour registration token after login (or copy it from
+#    Settings -> Actions -> Runners -> New self-hosted runner):
+#      $reg = gh api -X POST repos/cblinde/OFXPluginDeveloper/actions/runners/registration-token --jq .token
+#
+# 2. Administrator - elevated PowerShell ("Run as administrator"); creating a
+#    Windows service needs it. Runner 2.338.2 has no svc.cmd: the service switch
+#    exists only in config.cmd, and an already configured runner must be removed
+#    and configured again. The current runner lives in
+#    C:\Users\cblinde\actions-runner-ofx and has .runner, no .service and no
+#    service installed, so it runs only in the logged-in session.
+#      Get-Process Runner.Listener -ErrorAction SilentlyContinue | Stop-Process
+#      Set-Location C:\Users\cblinde\actions-runner-ofx
+#      .\config.cmd remove --local
+#      Test-Path .runner        # False
+#      .\config.cmd --unattended `
+#        --url https://github.com/cblinde/OFXPluginDeveloper `
+#        --token $reg --name ofx-win-rtx3060 `
+#        --labels "self-hosted,Windows,X64,cuda,gpu" --work _work `
+#        --runasservice --windowslogonaccount ".\cblinde" `
+#        --windowslogonpassword "<cblinde password>" --replace
+#    The service install writes .service in the runner directory (outside this
+#    project, AGENTS.md rule 7) and installs
+#    actions.runner.cblinde-OFXPluginDeveloper.ofx-win-rtx3060. The default
+#    NETWORK SERVICE account cannot read C:\Users\cblinde or the user's
+#    ~/.cargo; either use .\cblinde as above (if Windows refuses, grant cblinde
+#    Log on as a service in Local Security Policy), or grant NETWORK SERVICE
+#    access to the runner folder and toolchains. Check and start the service:
+#      Get-Service "actions.runner.*" | Format-Table Name,Status,StartType
+#      Get-CimInstance Win32_Service -Filter "Name LIKE 'actions.runner.%'" | Select-Object Name,State,StartName
+#      Start-Service "actions.runner.cblinde-OFXPluginDeveloper.ofx-win-rtx3060"
+#    Expect Status Running and StartType Automatic.
+#
+# 3. Publish and first run - the schedule runs only from the default branch main.
+#    Confirm the runner is online first:
+#      gh api repos/cblinde/OFXPluginDeveloper/actions/runners --jq '.runners[] | select(.name=="ofx-win-rtx3060") | {name,status,labels:[.labels[].name]}'
+#    Expect status online with labels self-hosted, Windows, X64, cuda, gpu.
+#      git add .github/workflows/gpu-nightly.yml
+#      git commit -m "Add nightly GPU device job for row 73"
+#      git push origin main
+#      gh workflow list | grep gpu-nightly
+#      gh workflow run gpu-nightly.yml --ref main
+#      gh run list --workflow=gpu-nightly.yml --limit 1
+#      gh run view <run-id> --log
+#    workflow_dispatch gives the first run at once; the cron "37 3 * * *" is
+#    03:37 UTC daily and starts only after the file is on main. Row 73 closes
+#    when the service reports Running/Automatic, the runner reports online, and
+#    a gpu-nightly run on main is green with its URL recorded in
+#    references/test-runs-and-tools.md section 1.
+
+on:
+  schedule:
+    - cron: "37 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A nightly run is not superseded by a manual dispatch: queue it instead, so
+  # two GPU jobs never share the card.
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  device:
+    runs-on: [self-hosted, Windows, X64, cuda]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+
+      - name: The device and its toolkit answer
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! nvidia-smi -L; then
+            echo "::error title=No GPU::nvidia-smi -L did not answer on this self-hosted runner"
+            exit 1
+          fi
+          if ! nvidia-smi -L 2>/dev/null | grep -q '^GPU'; then
+            echo "::error title=No GPU::nvidia-smi -L answered without a GPU line"
+            exit 1
+          fi
+          if ! command -v nvcc >/dev/null 2>&1; then
+            echo "::error title=No CUDA toolkit::nvcc is not on PATH on this runner"
+            exit 1
+          fi
+          if ! command -v cuobjdump >/dev/null 2>&1; then
+            echo "::error title=No CUDA toolkit::cuobjdump is not on PATH on this runner"
+            exit 1
+          fi
+          if [[ -z "${CUDA_PATH:-}" ]]; then
+            nvcc_path="$(command -v nvcc)"
+            root="$(cygpath -w "$(dirname "$(dirname "$nvcc_path")")")"
+            echo "CUDA_PATH=${root}" >> "$GITHUB_ENV"
+            echo "CUDA_PATH=${root} (from nvcc)"
+          else
+            echo "CUDA_PATH=${CUDA_PATH}"
+          fi
+          nvcc --version
+          cuobjdump --version
+          if [[ -z "${VULKAN_SDK:-}" || ! -f "${VULKAN_SDK}/Include/vulkan/vulkan.h" ]]; then
+            echo "::notice title=No Vulkan SDK::minimal-vulkan-ofx device suite is not run on this runner"
+          fi
+
+      - name: CUDA template on the device
+        shell: cmd
+        env:
+          CPU_ONLY: ""
+        run: call templates\minimal-cuda-ofx\test\run-tests.bat Release || exit /b 1
+
+      - name: OpenCL template on the device
+        shell: cmd
+        run: call templates\minimal-opencl-ofx\test\run-tests.bat Release || exit /b 1
+
+      - name: Third-party host's CUDA case
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f "${HOME}/.cargo/env" ]]; then . "${HOME}/.cargo/env"; fi
+          if ! command -v cargo >/dev/null 2>&1; then
+            echo "::error title=No Rust toolchain::cargo is not on PATH; tests/openfx-runner needs it"
+            exit 1
+          fi
+          python -c "import cv2" 2>/dev/null || \
+            python -m pip install --quiet --disable-pip-version-check opencv-python-headless
+          host="$(tests/openfx-runner/build-runner.sh --features cuda)"
+          test -x "$host" || { echo "::error::no CUDA host at $host"; exit 1; }
+          python tests/openfx-runner/run.py \
+            --runner "$host" \
+            --cuda-runner "$host" \
+            --bundle templates/minimal-cuda-ofx/build/bundle/MinimalCudaGain.ofx.bundle \
+            --cuda-bundle templates/minimal-cuda-ofx/build/bundle/MinimalCudaGain.ofx.bundle \
+            --suite gpu \
+            --out "$RUNNER_TEMP/openfx-runner-gpu" \
+            --json openfx-runner-gpu.json
+          python - <<'EOF'
+          import json, sys
+          report = json.load(open("openfx-runner-gpu.json", encoding="utf-8"))
+          case = report["cases"][0]
+          print("openfx-runner gpu:", case["result"], "mae", case.get("mae"),
+                "max", case.get("max"), "alpha max", case.get("alpha_max"))
+          sys.exit(0 if case["result"] == "PASS" else 1)
+          EOF

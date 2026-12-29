@@ -54,7 +54,7 @@ arguments, and the `ONNXRUNTIME_ROOT`, `CPU_ONLY` and `.venv/` rules:
    measurements and provenance labels. A document is split, never shortened by
    deletion: one owner per fact, a copy elsewhere is a link (`SKILL.md` rule 15).
 5. **Never commit build output** (`build/`, `*.ofx`, `*.ptx`, `.ofx-ref/`).
-6. **No arbitrary sleeps; wait on a condition.** Poll with backoff and exit when the
-   target is ready or gone (`resolve_api.poll_delay`, `connect(process=...)`); batch reads and checks.
+6. **No arbitrary sleeps; wait on a condition.** Poll with backoff and exit when the target is ready or gone (`resolve_api.poll_delay`, `connect(process=...)`); batch reads and checks.
+7. **Never store anything outside the project directory.** Write all files, logs, caches and temporary data under the project root only.
 
 **Labels:** **[V]** verified here, **[I]** inferred, **[B]** external evidence; definitions in `references/cmake-and-linking.md`. What actually runs, with counts: `references/test-runs-and-tools.md` §1. What a build proves, and what it cannot: `references/debugging-and-symptoms.md` §5.

@@ -48,7 +48,12 @@
       "thread_safety": "any thread"
     },
     "template": "minimal-ofx",
-    "title": "Reference gain with its pixel formats left as an open question"
+    "title": "Reference gain with its pixel formats left as an open question",
+    "visible_checks": [
+      {
+        "path": "tools/factory-specs/checks/11-question.json"
+      }
+    ]
   },
   "title": "Reference gain with its pixel formats left as an open question"
 }
