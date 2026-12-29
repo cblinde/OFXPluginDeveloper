@@ -5,7 +5,8 @@ plug-in that isolates one layer of the problem, and each has its own tests.
 Start with the CPU filter, then move to the template that matches the layer
 your effect needs. The labels below follow the repository's provenance
 vocabulary: **[V]** verified in this repository, **[I]** inferred but not
-demonstrated, **[B]** external evidence, **[U]** not verified.
+demonstrated, **[B]** external evidence, **[U]** not verified. For a
+command-first index with evidence links, see [`gallery.md`](gallery.md).
 
 | Example | Template | Layer it teaches | Build needs | What runs here |
 | --- | --- | --- | --- | --- |
@@ -15,6 +16,9 @@ demonstrated, **[B]** external evidence, **[U]** not verified.
 | 4. OpenCL gain | `templates/minimal-opencl-ofx/` | host-provided OpenCL queue and its own device path | OpenCL device | device-free suite; device suite needs an OpenCL device **[V]** on the test machine, host queue **[U]** |
 | 5. Vulkan gain | `templates/minimal-vulkan-ofx/` | a device and pipelines the plug-in owns | Vulkan SDK and shader compiler | path policy and contract without a device; device suite needs Vulkan **[V]** where the SDK ran |
 | 6. ONNX inference | `templates/onnx-inference-ofx/` | model session, packing, tiling, provider label | ONNX Runtime tree (`ONNXRUNTIME_ROOT`) | CPU provider **[V]**; CUDA provider on Windows with a bundled runtime **[V]** |
+| 7. Pan transform | `templates/minimal-transform-ofx/` | whole-pixel offset, edge clamp, golden shift and identity | CMake + C++ compiler | build and ladder on Windows **[V]**; Linux CI coverage added, not yet run |
+| 8. Colour composite | `templates/minimal-composite-ofx/` | constant-colour blend, opacity, preserved alpha, blend/full/identity goldens | CMake + C++ compiler | build and ladder on Windows **[V]**; Linux CI coverage added, not yet run |
+| 9. Crosshair overlay | `templates/minimal-overlay-ofx/` | pointwise crosshair overlay, enabled/thickness/intensity, preserved alpha, goldens | CMake + C++ compiler | build and ladder on Windows **[V]**; Linux CI coverage added, not yet run |
 
 ## 1. Reference gain - CPU filter
 
@@ -119,6 +123,61 @@ demonstrated, **[B]** external evidence, **[U]** not verified.
   image needs a new plug-in around `ModelRunner`.
 - **Verification status:** CPU provider **[V]**, CUDA provider on Windows
   **[V]**, arithmetic inside a host frame **[U]**.
+
+## 7. Pan transform
+
+- **What it does:** shifts the source frame by integer `offsetX` and `offsetY`
+  pixels and clamps reads at the frame edges.
+- **What you learn:** a whole-pixel transform category, two integer parameters,
+  source-coordinate clamping, and goldens for identity, a shift and an
+  edge-clamped shift with a negative pitch.
+- **Prerequisites:** same as example 1.
+- **Build and test:** `cd templates/minimal-transform-ofx && ./build.sh` then
+  `./test/run-tests.sh` (or the `.bat` twins on Windows).
+- **Expected output:** the identity contract in three host profiles, the strict
+  capability-refusal profile, goldens for `+9,-5` and `+80,-60`, the unshifted
+  golden control failing as required, and an install/load pass.
+- **Limits:** no temporal access and no pixel arithmetic; it moves the frame,
+  not the colour.
+- **Verification status:** built and tested on Windows **[V]**; Linux CI coverage
+  is added and not yet run.
+
+## 8. Colour composite
+
+- **What it does:** blends source RGB with a constant colour by `opacity`
+  (0 is identity, 1 is full colour) and leaves alpha unchanged.
+- **What you learn:** a compositing category with one source clip, a constant
+  colour parameter, preserved alpha, and goldens for identity, half blend and
+  full overlay with a control that must fail.
+- **Prerequisites:** same as example 1.
+- **Build and test:** `cd templates/minimal-composite-ofx && ./build.sh` then
+  `./test/run-tests.sh` (or the `.bat` twins on Windows).
+- **Expected output:** the identity contract in three host profiles, the strict
+  capability-refusal profile, blend and full-overlay goldens, the unblended
+  golden control failing as required, and an install/load pass.
+- **Limits:** one source clip; true multi-layer compositing needs a second input
+  and testkit changes that this template does not claim.
+- **Verification status:** built and tested on Windows **[V]**; Linux CI coverage
+  is added and not yet run.
+
+## 9. Crosshair overlay
+
+- **What it does:** draws a white crosshair centred in the frame when `enabled`
+  is true, with `thickness` and `intensity` parameters; disabled means identity,
+  and alpha is unchanged.
+- **What you learn:** an overlay category that is pointwise (no neighbouring
+  pixels), a boolean parameter, preserved alpha, and goldens for disabled,
+  thin crosshair and full crosshair with a control that must fail.
+- **Prerequisites:** same as example 1.
+- **Build and test:** `cd templates/minimal-overlay-ofx && ./build.sh` then
+  `./test/run-tests.sh` (or the `.bat` twins on Windows).
+- **Expected output:** the identity contract in three host profiles, the strict
+  capability-refusal profile, crosshair and full-overlay goldens, the
+  unchanged-source control failing as required, and an install/load pass.
+- **Limits:** one source clip and a fixed crosshair shape; arbitrary masks or
+  text overlays need a new plug-in.
+- **Verification status:** built and tested on Windows **[V]**; Linux CI coverage
+  is added and not yet run.
 
 ## What is an example and what is a test
 

@@ -62,10 +62,13 @@
 
 ## Templates
 
+- `templates/minimal-composite-ofx/`
 - `templates/minimal-cuda-ofx/`
 - `templates/minimal-generator-ofx/`
 - `templates/minimal-ofx/`
 - `templates/minimal-opencl-ofx/`
+- `templates/minimal-overlay-ofx/`
+- `templates/minimal-transform-ofx/`
 - `templates/minimal-vulkan-ofx/`
 - `templates/onnx-inference-ofx/`
 
@@ -111,7 +114,10 @@
 - `tools/ofx-install.py`
 - `tools/ofx.py`
 - `tools/opencl-spike.sh`
+- `tools/performance-report.py`
 - `tools/probe-env.py`
+- `tools/repair-loop.py`
 - `tools/sandbox-run.py`
+- `tools/spec-builder.py`
 - `tools/sweep-vram.sh`
 - `tools/unpack-ort-nuget.py`

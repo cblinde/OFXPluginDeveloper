@@ -1,6 +1,6 @@
 # AGENTS.md
 
-A plan library plus six buildable OpenFX plug-ins. This file routes; the
+A plan library plus nine buildable OpenFX plug-ins. This file routes; the
 reasoning lives in the documents it points at. Keep it a router.
 
 ## Commands
@@ -21,7 +21,7 @@ its arguments, and the `ONNXRUNTIME_ROOT`, `CPU_ONLY` and `.venv/` rules: `refer
 | Task | Read, in this order | Skip |
 |---|---|---|
 | First plug-in, or a person new to this repo | `docs/quickstart.md` -> `docs/troubleshooting.md` -> `docs/examples.md`; `python3 tools/ofx.py doctor`, then `init`/`build`/`test`/`validate` | the design docs until a step fails |
-| New plug-in | `python3 tools/probe-env.py` -> `SKILL.md` §1 and §3 -> `references/cmake-and-linking.md` -> copy `templates/minimal-cuda-ofx/` (CPU only: `templates/minimal-ofx/`; no source clip: `templates/minimal-generator-ofx/` and `references/generators.md`; OpenCL, host queue or its own device: `templates/minimal-opencl-ofx/` and `references/opencl-backend.md`; Vulkan it owns: `templates/minimal-vulkan-ofx/` and `references/vulkan-compute.md`) | host quirks until a host misbehaves |
+| New plug-in | `python3 tools/probe-env.py` -> `SKILL.md` §1 and §3 -> `references/cmake-and-linking.md` -> copy `templates/minimal-cuda-ofx/` (CPU only: `templates/minimal-ofx/`; no source clip: `templates/minimal-generator-ofx/` and `references/generators.md`; pixel shift or coordinate map: `templates/minimal-transform-ofx/` and `references/build-workflow.md`; constant-colour blend: `templates/minimal-composite-ofx/` and `references/build-workflow.md`; pointwise overlay: `templates/minimal-overlay-ofx/` and `references/build-workflow.md`; OpenCL, host queue or its own device: `templates/minimal-opencl-ofx/` and `references/opencl-backend.md`; Vulkan it owns: `templates/minimal-vulkan-ofx/` and `references/vulkan-compute.md`) | host quirks until a host misbehaves |
 | Debug a symptom | `references/debugging-and-symptoms.md` -> `references/pattern-index.md` -> `references/cuda-streams-and-memory.md` or `references/pixel-formats-and-pitch.md` | the design docs, until the symptom names a file |
 | A slow render, progress bar, Cancel or host abort | `references/progress-and-abort.md` -> `references/ofx-lifecycle-and-threads.md` | the model and packaging docs |
 | AI-model decision | `references/ai-architectures-and-runtimes.md` -> `references/onnx-and-tensorrt.md` -> `templates/onnx-inference-ofx/` | CUDA kernel detail |

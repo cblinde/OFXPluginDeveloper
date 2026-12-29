@@ -58,6 +58,11 @@ Numerical validation is mandatory where frames are compared:
 - **Alpha and premultiplication** checked against the host convention in
   [`colour-and-alpha.md`](colour-and-alpha.md).
 - **Spatial alignment and boundary** checks so a shifted or clipped frame fails
+  (`tools/check-fixtures.py --compare --metrics-thresholds
+  tests/fixtures/extended-thresholds.json --profile <name>` with `--max-shift`,
+  boundary and temporal delta; the tool refuses to compare without thresholds or
+  a profile; limits in `tests/fixtures/extended-thresholds.json`, evidence in
+  [`checks.log`](../evidence/2026-12-29-parallel/checks.log))
   even when average error looks small.
 - **Temporal consistency** for effects that read other frames, per
   [`temporal-effects.md`](temporal-effects.md).

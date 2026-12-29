@@ -29,7 +29,7 @@ Each of them became a row in
 [`improvement-backlog.md`](improvement-backlog.md) while it was open, and each
 has since closed into a document; the list now holds only the open points. Each
 row was tagged **P1**, **P2** or **P3**. **No row is P0**, and that is a statement about
-the tree rather than modesty: the foundation a P0 would name - the six
+the tree rather than modesty: the foundation a P0 would name - the nine
 templates, the fake host, the contract harness, the sanitizers, the artifact
 gates, the host record - is here and green ([`testing-layers.md`](testing-layers.md)
 §13). What is missing is the layer above it.
@@ -72,9 +72,9 @@ shared C++ infrastructure". None of those questions can be answered from a 404.
 What can be said without the source:
 
 - **The concept is not new here.** The templates already are the boilerplate:
-  six buildable plug-ins that share one CMake shape, one bundle layout, one
+  nine buildable plug-ins that share one CMake shape, one bundle layout, one
   test ladder ([`testing-layers.md`](testing-layers.md) §1) and one Support-library
-  entry point. A sixth scaffold would have to beat that, and the way to prove it
+  entry point. A tenth scaffold would have to beat that, and the way to prove it
   is a generated template that passes the same ladder (`cmake-and-linking.md` §4), not a parallel
   base class.
 - **The licence is the first question, not the last.** A boilerplate is code a
@@ -93,8 +93,8 @@ following are already in use, not candidates:
 
 | Support class | What it replaces | Where this tree relies on it |
 |---|---|---|
-| `OFX::PropertySet` | hand-written `propGet*`/`propSet*` suites | every `describe()` and `describeInContext()` in the six templates |
-| `OFX::ImageEffect`, `OFX::Clip`, `OFX::Image`, `OFX::ImageMemory` | image fetching, locking, ownership | `Plugin.cpp` in all six templates (`fetchImage`, `ImageMemory`) |
+| `OFX::PropertySet` | hand-written `propGet*`/`propSet*` suites | every `describe()` and `describeInContext()` in the nine templates |
+| `OFX::ImageEffect`, `OFX::Clip`, `OFX::Image`, `OFX::ImageMemory` | image fetching, locking, ownership | `Plugin.cpp` in all nine templates (`fetchImage`, `ImageMemory`) |
 | `OFX::MultiThread::Processor`, `Mutex`, `AutoMutex` | thread pools and locking | the CPU path (`multiThreadProcessImages`) |
 | `OFX::PluginFactoryHelper`, `OFX::Plugin::getPluginIDs` | `OfxGetNumberOfPlugins`/`OfxGetPlugin`/`OfxSetHost` | the single registration hook each template implements |
 
@@ -105,7 +105,7 @@ with the SDK tag - which is why no row proposes one.
 
 ### 4.2 Gap: contexts beyond Filter and Generator are never exercised
 
-Five of the six templates register through `OFX::PluginFactoryHelper` with
+Eight of the nine templates register through `OFX::PluginFactoryHelper` with
 identifier and version only, i.e. the Support library's default **Filter**
 context; `templates/minimal-generator-ofx` names `Generator` and is the one
 second context this tree builds, with its own clip set, RoD and row mapping. No
@@ -115,7 +115,7 @@ plus the raw-C `Rectangle`, `Overlay`, `DrawSuite`), and this tree's five-seam
 skeleton ([`reference-projects.md`](reference-projects.md) §2) is written from
 the Filter side. The three contexts left are where `describeInContext` diverges
 again, and nothing here tests them. That is not a defect in the templates - one
-effect, deliberately - but it is a real limit on what the "six templates" prove,
+effect, deliberately - but it is a real limit on what the "nine templates" prove,
 and it belongs in the factory's architecture (§8 of
 [`ai-plugin-factory.md`](ai-plugin-factory.md)) rather than in a row of its own:
 the first Transition template is the row.
@@ -251,7 +251,7 @@ carry.
 
 | Already here | Where | Consequence for this analysis |
 |---|---|---|
-| Six buildable templates, one CMake shape | `templates/*/CMakeLists.txt` | a generator has a target to emit, not a design to invent |
+| Nine buildable templates, one CMake shape | `templates/*/CMakeLists.txt` | a generator has a target to emit, not a design to invent |
 | Fake host with actions, GPU queues, streams | `testkit/fake_host.cpp` | the runner is a second host, not a better one |
 | The SDK's own host demo built unmodified | `testkit/official-host` | "a third-party host loads it" is half-answered already - it loads and describes |
 | Contract harness with tiled/whole, bounds insets, depths | `testkit/contract_main.cpp` | metrics attach to an existing comparison, not a new runner |

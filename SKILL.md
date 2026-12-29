@@ -162,8 +162,8 @@ relative to this file.
 | Pre-flight review, sign-off, the questions with their settling sentence | `references/checklists.md` | tutorials |
 | Run it: artifact + contract with no host, then a headless host render | `testkit/README.md` | prose |
 | Vulkan compute the plug-in owns: its own device, its pipeline, barriers, the validation layer | `references/vulkan-compute.md`, and `templates/minimal-vulkan-ofx/` | host behaviour |
-| Copy a working scaffold | `templates/minimal-ofx/` (CPU), `templates/minimal-cuda-ofx/` (CUDA + fallback), `templates/minimal-opencl-ofx/` (the host's OpenCL queue + fallback),
-`templates/minimal-vulkan-ofx/` (Vulkan compute the plug-in owns + fallback), `templates/onnx-inference-ofx/` (model per frame) | the docs |
+| Copy a working scaffold | `templates/minimal-ofx/` (CPU), `templates/minimal-transform-ofx/` (whole-pixel pan and clamped coordinate map), `templates/minimal-composite-ofx/` (constant-colour blend over the source), `templates/minimal-overlay-ofx/` (pointwise crosshair overlay), `templates/minimal-cuda-ofx/` (CUDA + fallback), `templates/minimal-opencl-ofx/` (the host's OpenCL queue + fallback),
+`templates/minimal-vulkan-ofx/` (Vulkan compute the plug-in owns + fallback), `templates/onnx-inference-ofx/` (model per frame), `templates/minimal-generator-ofx/` (generator with no source clip) | the docs |
 
 Two rules for this table. If the task is "make it work at all", it is §3 below,
 not a reference file. If two rows seem to apply, the narrower one is the one to
@@ -171,6 +171,9 @@ load first; the other is usually a consequence.
 
 For a person rather than an agent, start at [`docs/quickstart.md`](docs/quickstart.md);
 the command-line entry point over the existing tools is `python3 tools/ofx.py --help`.
+The machine-readable template list is `templates/manifest.json` (checked by
+`tools/check-docs.py`), and `python3 tools/spec-builder.py --help` turns an
+effect description into a factory specification with blocking open questions.
 
 ---
 
@@ -211,7 +214,7 @@ stride"); verify before pushing, not after. Types: `feat`, `fix`, `build`, `docs
 The full ledger - what is **V**erified, by which command, and what is not - is
 `references/verification-status.md`. The short version, so it is not skipped:
 
-- Compiled and run here: the six templates, the contract harness and its
+- Compiled and run here: the nine templates, the contract harness and its
   negative controls, the GPU kernel harness on an RTX 3060 (bit-exact),
   `compute-sanitizer` clean, and the CPU-only configure gate that hides the CUDA
   compiler.

@@ -65,7 +65,16 @@ run_template() {
     return
   fi
   local status=0
-  "$@" || status=$?
+  if [[ "$(type -t "$1")" == "function" ]]; then
+    # A shell function called in an `||` list runs with `set -e` ignored, so
+    # an early failure inside run_tool_self_tests (check-bundles, for one) was
+    # swallowed and the stage returned the last command's status. Run function
+    # stages in a background subshell with their own `set -e` and wait for it.
+    ( set -e; "$@" ) &
+    wait "$!" || status=$?
+  else
+    "$@" || status=$?
+  fi
   if [[ ${status} -ne 0 ]]; then
     record_failure "${name} (exit ${status})"
   fi
@@ -90,6 +99,9 @@ posix_cpu_only() {
 }
 posix_test_minimal() { "${ROOT}/templates/minimal-ofx/test/run-tests.sh"; }
 posix_test_generator() { "${ROOT}/templates/minimal-generator-ofx/test/run-tests.sh"; }
+posix_test_transform() { "${ROOT}/templates/minimal-transform-ofx/test/run-tests.sh"; }
+posix_test_composite() { "${ROOT}/templates/minimal-composite-ofx/test/run-tests.sh"; }
+posix_test_overlay() { "${ROOT}/templates/minimal-overlay-ofx/test/run-tests.sh"; }
 posix_test_cuda() { "${ROOT}/templates/minimal-cuda-ofx/test/run-tests.sh"; }
 posix_test_onnx() { "${ROOT}/templates/onnx-inference-ofx/test/run-tests.sh"; }
 posix_test_vulkan() { "${ROOT}/templates/minimal-vulkan-ofx/test/run-tests.sh"; }
@@ -195,6 +207,9 @@ if [[ "${DRY_RUN}" == "1" ]]; then
   echo "  templates emitted or held to a spec        new-template.py --check-spec, --check-fork, --selftest"
   echo "  minimal-ofx                                build, artifact, contract, install"
   echo "  minimal-generator-ofx                      build, artifact, contract, binary16, four mask runs"
+  echo "  minimal-transform-ofx                      build, artifact, contract, golden shift/clamp/identity"
+  echo "  minimal-composite-ofx                      build, artifact, contract, golden blend/full/identity"
+  echo "  minimal-overlay-ofx                        build, artifact, contract, golden crosshair/full/identity"
   echo "  minimal-cuda-ofx                           build, artifact, contract ($(plan_gpu))"
   echo "  minimal-cuda-ofx, CPU_ONLY=1               compile + artifact + contract, no device"
   echo "  minimal-opencl-ofx                         build, artifact, contract, opencl_suite (a device, or NOT RUN)"
@@ -253,6 +268,9 @@ echo
 echo "== templates: emitted, or held to their spec =="
 run_template "new-template --check-spec" "${documentation_python}" "${ROOT}/tools/new-template.py" --check-spec "${ROOT}/tools/template-specs/minimal-ofx.json"
 run_template "new-template --check-fork" "${documentation_python}" "${ROOT}/tools/new-template.py" --check-fork "${ROOT}/tools/template-specs/minimal-generator-ofx.json"
+run_template "new-template --check-fork" "${documentation_python}" "${ROOT}/tools/new-template.py" --check-fork "${ROOT}/tools/template-specs/minimal-transform-ofx.json"
+run_template "new-template --check-fork" "${documentation_python}" "${ROOT}/tools/new-template.py" --check-fork "${ROOT}/tools/template-specs/minimal-composite-ofx.json"
+run_template "new-template --check-fork" "${documentation_python}" "${ROOT}/tools/new-template.py" --check-fork "${ROOT}/tools/template-specs/minimal-overlay-ofx.json"
 run_template "new-template --selftest" "${documentation_python}" "${ROOT}/tools/new-template.py" --selftest
 
 # The licence and provenance claims are documentation too: `LICENSE` grants
@@ -449,12 +467,10 @@ run_tool_self_tests() {
   # where PowerShell is. Its 25 checks cover a missing file, a mid-copy read
   # error, a wrong cudnn generation and a run killed between the two renames.
   echo
-  staging="skipped"
   if command -v powershell.exe >/dev/null 2>&1; then
     echo "== bundle staging self-test: a run killed between the renames must recover =="
     powershell.exe -NoProfile -ExecutionPolicy Bypass \
       -File "${ROOT}/tools/stage-bundle-test.ps1"
-    staging="ran"
   else
     echo "== bundle staging self-test (skipped: powershell.exe is not on PATH)"
   fi
@@ -579,6 +595,18 @@ run_tool_self_tests() {
   echo "== sandbox self-test: a run that changes the tree is not credited =="
   "${documentation_python}" "${ROOT}/tools/sandbox-run.py" --selftest
 
+  # The bounded repair loop is shown refusing a protected test or threshold edit,
+  # stopping at its attempt limit, and requiring approval for destructive work.
+  echo
+  echo "== bounded repair self-test: a protected edit or unapproved deletion must stop =="
+  "${documentation_python}" "${ROOT}/tools/repair-loop.py" --selftest
+
+  # The performance report aggregates only measured sources; a missing stage is
+  # named, not estimated.
+  echo
+  echo "== performance report self-test: missing stages stay n/a =="
+  "${documentation_python}" "${ROOT}/tools/performance-report.py" --selftest
+
   # A provider is refused by a host whose CUDA major differs, and the host's
   # report is `Error 1114` with no file named. The gate reads the major from the
   # provider's import names, so its fixtures are the 13-against-12 pair a host
@@ -625,6 +653,9 @@ run_tool_self_tests() {
   echo
   echo "== resolve matrix self-test: a failed case must be counted in JUnit and HTML =="
   "${documentation_python}" "${ROOT}/tests/resolve/matrix.py" --selftest
+  echo
+  echo "== resolve adapter self-test: isolation refusals and the host-rendered label gate =="
+  "${documentation_python}" "${ROOT}/tests/resolve/adapter.py" --selftest
 
   # Writing the fixtures and loading them back is a test of the tool. It imports
   # all three packages, so all three are asked for in one line - a missing one
@@ -633,7 +664,6 @@ run_tool_self_tests() {
   echo
   if ! "${documentation_python}" -c 'import numpy, onnx, onnxruntime' >/dev/null 2>&1; then
     echo "== test fixtures (skipped: numpy, onnx or onnxruntime is not installed)"
-    fixtures="skipped"
     return 0
   fi
   echo "== test fixtures: synthetic models must load and match their shapes =="
@@ -645,13 +675,12 @@ run_tool_self_tests() {
   echo
   echo "== VRAM model: a model without its weights file must not load =="
   "${documentation_python}" "${ROOT}/tools/make-vram-model.py" --selftest
-  fixtures="ran"
 }
 
 summary_tool_tests() {
   echo "  halo value check                (models/test_conv.onnx)"
   echo "  glibc bound self-test           (tools/check-glibc.sh --selftest)"
-  if [[ "${staging}" == "ran" ]]; then
+  if command -v powershell.exe >/dev/null 2>&1; then
     echo "  bundle staging self-test        (tools/stage-bundle-test.ps1)"
   else
     echo "  NOT RUN: bundle staging         (powershell.exe is not on PATH)"
@@ -671,6 +700,8 @@ summary_tool_tests() {
   echo "  NuGet package pin self-test      (tools/unpack-ort-nuget.py --selftest)"
   echo "  mutation scoring self-test       (tools/mutate.py --selftest)"
   echo "  sandbox self-test                (tools/sandbox-run.py --selftest)"
+  echo "  repair loop self-test            (tools/repair-loop.py --selftest)"
+  echo "  performance report self-test     (tools/performance-report.py --selftest)"
   echo "  environment probe self-test     (tools/probe-env.py --self-test)"
   echo "  runtime inspection self-test    (tools/check-runtime.py --self-test)"
   echo "  frame benchmark self-test       (tools/bench-frames.py --selftest)"
@@ -679,7 +710,8 @@ summary_tool_tests() {
   echo "  resolve stale-file test         (tests/resolve/test_stale_file.py)"
   echo "  resolve start-retry test        (tests/resolve/test_start_retry.py)"
   echo "  resolve matrix self-test         (tests/resolve/matrix.py --selftest)"
-  if [[ "${fixtures}" == "ran" ]]; then
+  echo "  resolve adapter self-test        (tests/resolve/adapter.py --selftest)"
+  if "${documentation_python}" -c 'import numpy, onnx, onnxruntime' >/dev/null 2>&1; then
     echo "  test fixtures                   (tools/make-testmodels.py)"
     echo "  VRAM model self-test            (tools/make-vram-model.py --selftest)"
   else
@@ -742,6 +774,21 @@ if [[ "${windows}" == "1" ]]; then
   # ladder.
   run_template "minimal-generator-ofx" \
     cmd //c "$(cygpath -w "${ROOT}/templates/minimal-generator-ofx/test/run-tests.bat")" Release
+
+  echo
+  echo "== test: minimal-transform-ofx (build, artifact, contract, golden shift/clamp/identity) =="
+  run_template "minimal-transform-ofx" \
+    cmd //c "$(cygpath -w "${ROOT}/templates/minimal-transform-ofx/test/run-tests.bat")" Release
+
+  echo
+  echo "== test: minimal-composite-ofx (build, artifact, contract, golden blend/full/identity) =="
+  run_template "minimal-composite-ofx" \
+    cmd //c "$(cygpath -w "${ROOT}/templates/minimal-composite-ofx/test/run-tests.bat")" Release
+
+  echo
+  echo "== test: minimal-overlay-ofx (build, artifact, contract, golden crosshair/full/identity) =="
+  run_template "minimal-overlay-ofx" \
+    cmd //c "$(cygpath -w "${ROOT}/templates/minimal-overlay-ofx/test/run-tests.bat")" Release
 
   echo
   echo "== test: minimal-cuda-ofx (build, artifact, contract) =="
@@ -901,6 +948,18 @@ echo "== test: minimal-generator-ofx (build, artifact, contract, binary16, masks
 run_template "minimal-generator-ofx" posix_test_generator
 
 echo
+echo "== test: minimal-transform-ofx (build, artifact, contract, golden shift/clamp/identity) =="
+run_template "minimal-transform-ofx" posix_test_transform
+
+echo
+echo "== test: minimal-composite-ofx (build, artifact, contract, golden blend/full/identity) =="
+run_template "minimal-composite-ofx" posix_test_composite
+
+echo
+echo "== test: minimal-overlay-ofx (build, artifact, contract, golden crosshair/full/identity) =="
+run_template "minimal-overlay-ofx" posix_test_overlay
+
+echo
 echo "== test: minimal-cuda-ofx =="
 run_template "minimal-cuda-ofx" posix_test_cuda
 
@@ -1007,15 +1066,21 @@ glibc_gate "minimal-ofx" "${glibc_max_minimal}" \
   "$(template_build_dir minimal-ofx)"/bundle/*.ofx.bundle
 glibc_gate "minimal-generator-ofx" "${glibc_max_minimal}" \
   "$(template_build_dir minimal-generator-ofx)"/bundle/*.ofx.bundle
+glibc_gate "minimal-transform-ofx" "${glibc_max_minimal}" \
+  "$(template_build_dir minimal-transform-ofx)"/bundle/*.ofx.bundle
+glibc_gate "minimal-composite-ofx" "${glibc_max_minimal}" \
+  "$(template_build_dir minimal-composite-ofx)"/bundle/*.ofx.bundle
+glibc_gate "minimal-overlay-ofx" "${glibc_max_minimal}" \
+  "$(template_build_dir minimal-overlay-ofx)"/bundle/*.ofx.bundle
 glibc_gate "minimal-cuda-ofx" "${glibc_max_cuda}" \
   "$(template_build_dir minimal-cuda-ofx)"/bundle/*.ofx.bundle
 glibc_gate "minimal-opencl-ofx" "${glibc_max_minimal}" \
   "$(template_build_dir minimal-opencl-ofx)"/bundle/*.ofx.bundle
-glibc_217="4"
+glibc_217="7"
 if [[ "${vulkan}" == "ran" ]]; then
   glibc_gate "minimal-vulkan-ofx" "${glibc_max_minimal}" \
     "$(template_build_dir minimal-vulkan-ofx)"/bundle/*.ofx.bundle
-  glibc_217="5"
+  glibc_217="8"
 fi
 if [[ "${onnx}" == "1" ]]; then
   glibc_gate "onnx-inference-ofx" "${glibc_max_onnx}" \
@@ -1058,6 +1123,9 @@ artifact_check() {
 }
 artifact_check minimal-ofx
 artifact_check minimal-generator-ofx
+artifact_check minimal-transform-ofx
+artifact_check minimal-composite-ofx
+artifact_check minimal-overlay-ofx
 artifact_check minimal-cuda-ofx
 artifact_check minimal-opencl-ofx
 if [[ "${vulkan}" == "ran" ]]; then
@@ -1099,6 +1167,9 @@ manifest_gate() {
 }
 manifest_gate minimal-ofx
 manifest_gate minimal-generator-ofx
+manifest_gate minimal-transform-ofx
+manifest_gate minimal-composite-ofx
+manifest_gate minimal-overlay-ofx
 manifest_gate minimal-cuda-ofx
 manifest_gate minimal-opencl-ofx
 if [[ "${vulkan}" == "ran" ]]; then
@@ -1161,6 +1232,9 @@ else
   echo "  NOT RUN: minimal-vulkan-ofx     (no Vulkan SDK: set VULKAN_SDK)"
 fi
 echo "  generator ladder                (minimal-generator-ofx, binary16 + four mask runs)"
+echo "  transform scaffold              (minimal-transform-ofx, golden shift/clamp/identity)"
+echo "  compositing scaffold            (minimal-composite-ofx, golden blend/full/identity)"
+echo "  overlay scaffold                (minimal-overlay-ofx, golden crosshair/full/identity)"
 echo "  glibc bound per bundle          (2.17 x${glibc_217} / 2.32, cmake-and-linking.md §5)"
 echo "  artifact check per bundle       (exports, dependents, device code)"
 if [[ "${gpu_mode}" == "CUDA" ]]; then

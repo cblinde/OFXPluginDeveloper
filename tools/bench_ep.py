@@ -27,7 +27,11 @@ missing dependency.
 """
 
 import argparse
+import ctypes
+import ctypes.util
 import json
+import os
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -42,9 +46,161 @@ def percentile(sorted_values, fraction):
     return sorted_values[index]
 
 
+def probe_cuda_copy(size, channels, iterations):
+    """Measure one ONNX-sized frame copy and its synchronisation separately.
+
+    Loads the CUDA runtime at run time so a CPU-only machine still times CPU
+    providers. The probe uses pinned host memory and CUDA events: pageable H2D
+    copy wall time, D2H copy GPU time from events, and host wall time blocked in
+    cudaEventSynchronize for the D2H copy (which overlaps that transfer). It is a
+    standalone frame-copy probe, not a split of session.run()'s internal copies.
+    Returns None when no CUDA runtime or allocation is available.
+    """
+    width, height = size
+    names = ["cudart64_13.dll", "cudart64_12.dll", "cudart64_11.dll"]
+    if sys.platform != "win32":
+        names = ["libcudart.so.13", "libcudart.so.12", "libcudart.so.11",
+                 "libcudart.so"]
+    library = None
+    search = []
+    for entry in os.environ.get("PATH", "").split(os.pathsep):
+        entry = entry.strip('"')
+        if entry:
+            search.append(entry)
+    for variable in ("CUDA_PATH", "CUDA_PATH_V13_0", "CUDA_PATH_V12_9", "CUDA_PATH_V12_4"):
+        if os.environ.get(variable):
+            search.append(os.path.join(os.environ[variable], "bin"))
+    for name in names:
+        candidates = [os.path.join(directory, name) for directory in search]
+        candidates.append(name)
+        for candidate in candidates:
+            if os.sep in candidate and not os.path.isfile(candidate):
+                continue
+            try:
+                # Windows Python 3.8+ does not search PATH by name; use a found file.
+                library = ctypes.CDLL(candidate)
+                break
+            except OSError:
+                continue
+        if library is not None:
+            break
+    if library is None and sys.platform != "win32":
+        found = ctypes.util.find_library("cudart")
+        if found:
+            try:
+                library = ctypes.CDLL(found)
+            except OSError:
+                library = None
+    if library is None:
+        return None
+    ptr = ctypes.c_void_p
+    size_t = ctypes.c_size_t
+    try:
+        library.cudaMalloc.argtypes = [ctypes.POINTER(ptr), size_t]
+        library.cudaMalloc.restype = ctypes.c_int
+        library.cudaFree.argtypes = [ptr]
+        library.cudaFree.restype = ctypes.c_int
+        library.cudaMallocHost.argtypes = [ctypes.POINTER(ptr), size_t]
+        library.cudaMallocHost.restype = ctypes.c_int
+        library.cudaFreeHost.argtypes = [ptr]
+        library.cudaFreeHost.restype = ctypes.c_int
+        library.cudaMemcpy.argtypes = [ptr, ptr, size_t, ctypes.c_int]
+        library.cudaMemcpy.restype = ctypes.c_int
+        library.cudaMemcpyAsync.argtypes = [ptr, ptr, size_t, ctypes.c_int, ptr]
+        library.cudaMemcpyAsync.restype = ctypes.c_int
+        library.cudaStreamCreate.argtypes = [ctypes.POINTER(ptr)]
+        library.cudaStreamCreate.restype = ctypes.c_int
+        library.cudaStreamDestroy.argtypes = [ptr]
+        library.cudaStreamDestroy.restype = ctypes.c_int
+        library.cudaEventCreate.argtypes = [ctypes.POINTER(ptr)]
+        library.cudaEventCreate.restype = ctypes.c_int
+        library.cudaEventDestroy.argtypes = [ptr]
+        library.cudaEventDestroy.restype = ctypes.c_int
+        library.cudaEventRecord.argtypes = [ptr, ptr]
+        library.cudaEventRecord.restype = ctypes.c_int
+        library.cudaEventSynchronize.argtypes = [ptr]
+        library.cudaEventSynchronize.restype = ctypes.c_int
+        library.cudaEventElapsedTime.argtypes = [ctypes.POINTER(ctypes.c_float), ptr, ptr]
+        library.cudaEventElapsedTime.restype = ctypes.c_int
+    except AttributeError:
+        return None
+
+    bytes_ = width * height * channels * 4
+    host = ptr()
+    device = ptr()
+    stream = ptr()
+    start_event = ptr()
+    end_event = ptr()
+    allocated = []
+    try:
+        if library.cudaMallocHost(ctypes.byref(host), bytes_) != 0:
+            return None
+        allocated.append(("host", host))
+        if library.cudaMalloc(ctypes.byref(device), bytes_) != 0:
+            return None
+        allocated.append(("device", device))
+        if library.cudaStreamCreate(ctypes.byref(stream)) != 0:
+            return None
+        allocated.append(("stream", stream))
+        if library.cudaEventCreate(ctypes.byref(start_event)) != 0:
+            return None
+        allocated.append(("event", start_event))
+        if library.cudaEventCreate(ctypes.byref(end_event)) != 0:
+            return None
+        allocated.append(("event", end_event))
+        ctypes.memset(host, 0, bytes_)
+        for _ in range(2):
+            library.cudaMemcpy(device, host, bytes_, 1)  # H2D
+            library.cudaMemcpyAsync(host, device, bytes_, 2, stream)  # D2H
+            library.cudaEventRecord(end_event, stream)
+            library.cudaEventSynchronize(end_event)
+        h2d_ms, d2h_ms, wait_ms = [], [], []
+        for _ in range(iterations):
+            started = time.perf_counter()
+            library.cudaMemcpy(device, host, bytes_, 1)
+            h2d_ms.append((time.perf_counter() - started) * 1000.0)
+            library.cudaEventRecord(start_event, stream)
+            library.cudaMemcpyAsync(host, device, bytes_, 2, stream)
+            library.cudaEventRecord(end_event, stream)
+            wait_started = time.perf_counter()
+            library.cudaEventSynchronize(end_event)
+            wait_ms.append((time.perf_counter() - wait_started) * 1000.0)
+            elapsed = ctypes.c_float(0.0)
+            if library.cudaEventElapsedTime(ctypes.byref(elapsed), start_event, end_event) == 0:
+                d2h_ms.append(float(elapsed.value))
+        if not d2h_ms:
+            return None
+        h2d = statistics.median(h2d_ms)
+        d2h = statistics.median(d2h_ms)
+        return {
+            "transfer_ms": round(h2d + d2h, 3),
+            "transfer_h2d_ms": round(h2d, 3),
+            "transfer_d2h_ms": round(d2h, 3),
+            "sync_ms": round(statistics.median(wait_ms), 3),
+            "stage_method": "standalone CUDA frame-copy probe at this size (pinned host): "
+                            "pageable H2D wall + D2H GPU event; sync is host wait in "
+                            "cudaEventSynchronize for the D2H copy (overlaps transfer); "
+                            "not a split of session.run internals",
+        }
+    finally:
+        for kind, handle in reversed(allocated):
+            if not handle:
+                continue
+            if kind == "event":
+                library.cudaEventDestroy(handle)
+            elif kind == "stream":
+                library.cudaStreamDestroy(handle)
+            elif kind == "device":
+                library.cudaFree(handle)
+            else:
+                library.cudaFreeHost(handle)
+
+
 def bench(path, provider, size, channels, iterations, warmup, options=None):
     """Return a result row. A provider that cannot run the model is an error row."""
-    row = {"provider": provider, "error": None}
+    row = {"provider": provider, "error": None, "model_load_ms": None,
+           "first_frame_ms": None}
+    started = time.perf_counter()
     try:
         # The named provider with its options, or the bare name when none were
         # given: a key/value pair the provider does not know is refused by the
@@ -57,14 +213,22 @@ def bench(path, provider, size, channels, iterations, warmup, options=None):
     except Exception as exc:  # noqa: BLE001 - the message is the result
         row["error"] = first_line(exc)
         return row
+    # Session creation is the model-load stage (graph optimisation and provider
+    # setup); it belongs to cold start, not to a frame.
+    row["model_load_ms"] = round((time.perf_counter() - started) * 1000.0, 3)
 
     feed = {session.get_inputs()[0].name: make_input(size, channels)}
-    for _ in range(warmup):
+    for index in range(warmup):
         try:
+            started = time.perf_counter()
             session.run(None, feed)
         except Exception as exc:  # noqa: BLE001 - the message is the result
             row["error"] = first_line(exc)
             return row
+        if index == 0:
+            # A provider's first run pays for context, kernel or library loading;
+            # keep it separate from the timed steady runs.
+            row["first_frame_ms"] = round((time.perf_counter() - started) * 1000.0, 3)
 
     times = []
     for _ in range(iterations):
@@ -89,6 +253,10 @@ def bench(path, provider, size, channels, iterations, warmup, options=None):
             "fps": round(1.0 / median, 2),
         }
     )
+    if ("CUDA" in provider or "Tensorrt" in provider) and provider in row["session_providers"]:
+        stage = probe_cuda_copy(size, channels, iterations)
+        if stage is not None:
+            row.update(stage)
     return row
 
 

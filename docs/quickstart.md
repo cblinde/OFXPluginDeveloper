@@ -122,6 +122,9 @@ parent when the effect needs a different layer:
 | Vulkan compute the plug-in owns | `templates/minimal-vulkan-ofx/` |
 | One ONNX inference per frame | `templates/onnx-inference-ofx/` |
 | A frame with no source clip (generator) | `templates/minimal-generator-ofx/` |
+| A whole-pixel pan or coordinate shift (transform) | `templates/minimal-transform-ofx/` |
+| A constant-colour blend over the source (compositing) | `templates/minimal-composite-ofx/` |
+| A pointwise crosshair overlay (overlay) | `templates/minimal-overlay-ofx/` |
 
 The full selection table with cost and limits is in
 [`../references/build-workflow.md`](../references/build-workflow.md) §1 and the

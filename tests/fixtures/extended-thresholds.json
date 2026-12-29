@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "generator": "tools/check-fixtures.py --compare on tools/make-fixtures.py --extended material, 2026-12-29",
+  "instrument": "tools/check-fixtures.py --compare (file-level metrics); the contract harness reports the same MAE/RMSE/per-channel/alpha values in its --json report",
+  "rule": "identity is exact zero for every difference metric (MAE, RMSE, per-channel, alpha, boundary) and requires shift [0, 0]; the quantise8 profiles cap each max metric at the measured 8-bit round-trip loss rounded up and floor PSNR/SSIM at the measured loss truncated, so a path that loses more fails. The measured values are recorded beside the limits. Seeded faults are shown failing the identity profile by the self-test.",
+  "profiles": {
+    "identity": {
+      "why": "an identity render must have zero difference in every metric and no alignment shift",
+      "limits": {
+        "mae_max": 0.0,
+        "rmse_max": 0.0,
+        "psnr_min": 60.0,
+        "ssim_min": 1.0,
+        "channels": {
+          "R": {"mae_max": 0.0, "rmse_max": 0.0, "max_abs_max": 0.0, "psnr_min": 60.0},
+          "G": {"mae_max": 0.0, "rmse_max": 0.0, "max_abs_max": 0.0, "psnr_min": 60.0},
+          "B": {"mae_max": 0.0, "rmse_max": 0.0, "max_abs_max": 0.0, "psnr_min": 60.0},
+          "A": {"mae_max": 0.0, "rmse_max": 0.0, "max_abs_max": 0.0, "psnr_min": 60.0}
+        },
+        "alpha_mae_max": 0.0,
+        "alpha_max_max": 0.0,
+        "boundary_mae_max": 0.0,
+        "boundary_max_max": 0.0,
+        "require_alignment": true,
+        "temporal_delta_mae_max": 0.0,
+        "temporal_delta_max_max": 0.0
+      }
+    },
+    "quantise8-gradient-32x24": {
+      "measured": {
+        "mae": 0.0009554523276165128,
+        "rmse": 0.0011178637186760934,
+        "psnr_db": 59.032222781131026,
+        "ssim": 0.9999401852880869,
+        "boundary_mae": 0.000652463,
+        "boundary_max": 0.001960814,
+        "channels": {
+          "R": {"mae": 0.0009487679926678538, "rmse": 0.0011136515016691168, "psnr_db": 59.065013859743694, "max_abs": 0.001897573471069336},
+          "G": {"mae": 0.0009377651537458102, "rmse": 0.0011071782119535549, "psnr_db": 59.11564938479561, "max_abs": 0.001875549554824829},
+          "B": {"mae": 0.0009798238364358742, "rmse": 0.001132605235906352, "psnr_db": 58.91842870020815, "max_abs": 0.0019608139991760254}
+        }
+      },
+      "why": "8-bit quantisation of depth-32x24.gradient.rgb; limits are the measured loss rounded outward",
+      "limits": {
+        "mae_max": 0.0010,
+        "rmse_max": 0.0012,
+        "psnr_min": 59.0,
+        "ssim_min": 0.999,
+        "channels": {
+          "R": {"mae_max": 0.00095, "rmse_max": 0.00112, "max_abs_max": 0.00190, "psnr_min": 59.0},
+          "G": {"mae_max": 0.00094, "rmse_max": 0.00111, "max_abs_max": 0.00188, "psnr_min": 59.0},
+          "B": {"mae_max": 0.00098, "rmse_max": 0.00114, "max_abs_max": 0.00197, "psnr_min": 58.0}
+        },
+        "alpha_mae_max": 0.0,
+        "alpha_max_max": 0.0,
+        "boundary_mae_max": 0.00066,
+        "boundary_max_max": 0.00197,
+        "require_alignment": true
+      }
+    },
+    "quantise8-hdr-32x24": {
+      "measured": {
+        "mae": 0.028288317611441016,
+        "rmse": 0.43750140645652835,
+        "psnr_db": 25.24221066968583,
+        "ssim": 0.8156343762750761,
+        "boundary_mae": 0.00101275,
+        "boundary_max": 0.001960814,
+        "channels": {
+          "R": {"mae": 0.08294172515161335, "rmse": 0.7577729912660062, "psnr_db": 20.47101730018769, "max_abs": 7.0},
+          "G": {"mae": 0.0009537059813737869, "rmse": 0.0011205873704465644, "psnr_db": 59.01108553093094, "max_abs": 0.0019133687019348145},
+          "B": {"mae": 0.000969521701335907, "rmse": 0.0011313470006262135, "psnr_db": 58.92808340381089, "max_abs": 0.0019528865814208984}
+        }
+      },
+      "why": "8-bit clamping of the 8.0 highlight in hdr-32x24.golden.rgb affects R most; English rounding up, truncated floors",
+      "limits": {
+        "mae_max": 0.03,
+        "rmse_max": 0.44,
+        "psnr_min": 25.0,
+        "ssim_min": 0.81,
+        "channels": {
+          "R": {"mae_max": 0.083, "rmse_max": 0.76, "max_abs_max": 7.0, "psnr_min": 20.0},
+          "G": {"mae_max": 0.00096, "rmse_max": 0.00113, "max_abs_max": 0.00192, "psnr_min": 59.0},
+          "B": {"mae_max": 0.00097, "rmse_max": 0.00114, "max_abs_max": 0.00196, "psnr_min": 58.0}
+        },
+        "alpha_mae_max": 0.0,
+        "alpha_max_max": 0.0,
+        "boundary_mae_max": 0.00102,
+        "boundary_max_max": 0.00197,
+        "require_alignment": true
+      }
+    }
+  }
+}

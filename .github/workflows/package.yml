@@ -52,6 +52,12 @@ concurrency:
 # not built here: templates/minimal-generator-ofx - this workflow packages the
 # CUDA and ONNX bundles; the generator has no bundle to publish, and windows.yml
 # builds and tests it.
+# not built here: templates/minimal-transform-ofx - a CPU transform has no
+# optional component to guard, and windows.yml builds and tests it.
+# not built here: templates/minimal-composite-ofx - a CPU compositing scaffold
+# has no optional component to guard, and windows.yml builds and tests it.
+# not built here: templates/minimal-overlay-ofx - a CPU overlay scaffold has no
+# optional component to guard, and windows.yml builds and tests it.
 jobs:
   bundles:
     runs-on: windows-latest

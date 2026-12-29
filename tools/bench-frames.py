@@ -26,8 +26,14 @@ What each row answers, and what it cannot:
   delta of free device memory around the run); a bare `nvidia-smi` figure is
   the process's whole allocation sampled from outside, and a `*` marks the
   machine-wide delta, which can include another application.
-* host stream vs own stream - NOT measured: the fake host supplies no
-  kOfxImageEffectPropCudaStream (cuda-streams-and-memory.md §2).
+* host stream - pass --cuda --cuda-stream to supply
+  kOfxImageEffectPropCudaStream (cuda-streams-and-memory.md §2); without
+  --cuda-stream the host gives no stream and the row measures that path.
+* transfers and synchronisation - for the CUDA stream path the harness records,
+  in a separate pass after the steady loop, the host wait in
+  cudaEventSynchronize for the plug-in kernel and the destination D2H copy's GPU
+  duration with CUDA events; the two columns show those medians and other paths
+  print n/a. They are not added to the steady render time.
 
 Exit status: 0 at least one bundle rendered, 1 none did, 2 bad usage or a build
 that failed.
@@ -161,7 +167,8 @@ def sample_peak_vram(process, stop, peak, baseline):
         stop.wait(0.2)
 
 
-def run_one(bench, bundle, size, frames, warmup, extra, opencl, cuda=False):
+def run_one(bench, bundle, size, frames, warmup, extra, opencl, cuda=False,
+            cuda_stream=False):
     width, height = (int(v) for v in size.split("x"))
     command = [str(bench), str(bundle), "--width", str(width), "--height", str(height),
                "--frames", str(frames), "--warmup", str(warmup), "--json"]
@@ -169,6 +176,8 @@ def run_one(bench, bundle, size, frames, warmup, extra, opencl, cuda=False):
         command.append("--opencl")
     if cuda:
         command.append("--cuda")
+        if cuda_stream:
+            command.append("--cuda-stream")
     command += extra
     # [per-process MiB, machine-wide delta MiB, machine-wide max seen]
     # The third slot is the running maximum of the delta; with only two slots the
@@ -372,6 +381,9 @@ def main():
                         help="hand the CUDA template device pointers (FakeHost::setCuda); "
                              "the binary has to be built with the cuda flag, and the row "
                              "then reports cuMemGetInfo's free-memory delta")
+    parser.add_argument("--cuda-stream", action="store_true",
+                        help="also supply a host CUDA stream (needs --cuda); enables the "
+                             "separate transfer_ms and sync_ms stage samples")
     parser.add_argument("--out", help="write the Markdown table here as well")
     parser.add_argument("--json", help="write the raw results here")
     parser.add_argument("--no-build", action="store_true", help="reuse .validation/bench/bench_main")
@@ -387,6 +399,9 @@ def main():
 
     if args.selftest:
         return selftest()
+    if args.cuda_stream and not args.cuda:
+        print("bench-frames: --cuda-stream needs --cuda", file=sys.stderr)
+        return 2
 
     name = "bench_main-cuda" if args.cuda else "bench_main"
     bench = Path(".validation/bench") / (name + ".exe" if platform.system() == "Windows" else name)
@@ -412,14 +427,16 @@ def main():
             result = run_one(bench, bundle, size.strip(), args.frames, args.warmup,
                              [arg for value in args.param for arg in ("--param", value)],
                              args.opencl and template == "minimal-opencl-ofx",
-                             args.cuda and template == "minimal-cuda-ofx")
+                             args.cuda and template == "minimal-cuda-ofx",
+                             args.cuda_stream)
             rows.append({"template": template, "label": label, "size": size.strip(), **result})
 
-    lines = ["| Plug-in | Size | Path | Median ms | p90 | p99 | FPS | GB/s | VRAM MiB |",
-             "|---|---|---|---|---|---|---|---|---|"]
+    lines = ["| Plug-in | Size | Path | Median ms | p90 | p99 | FPS | GB/s | VRAM MiB | "
+             "Transfer ms | Sync ms |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
     for row in rows:
         if "error" in row:
-            lines.append("| %s | %s | FAILED | %s | - | - | - | - | - |" %
+            lines.append("| %s | %s | FAILED | %s | - | - | - | - | - | - | - |" %
                          (row["label"], row["size"], row["error"]))
             continue
         if row.get("vram_mib") is None:
@@ -430,17 +447,23 @@ def main():
             vram = "%d" % row["vram_mib"]
         else:
             vram = "%d*" % row["vram_mib"]
-        lines.append("| %s | %s | %s | %.3f | %.3f | %.3f | %.1f | %.1f | %s |" % (
+        transfer = ("%.3f" % row["transfer_ms"]) if row.get("transfer_ms") is not None else "n/a"
+        sync = ("%.3f" % row["sync_ms"]) if row.get("sync_ms") is not None else "n/a"
+        lines.append("| %s | %s | %s | %.3f | %.3f | %.3f | %.1f | %.1f | %s | %s | %s |" % (
             row["label"], row["size"], row["path"], row["median_ms"], row["p90_ms"],
-            row["p99_ms"], row["fps"], row["gbps"], vram))
+            row["p99_ms"], row["fps"], row["gbps"], vram, transfer, sync))
     for template, why in missing:
-        lines.append("| %s | - | NOT RUN | %s | - | - | - | - | - |" % (template, why))
+        lines.append("| %s | - | NOT RUN | %s | - | - | - | - | - | - | - |" % (template, why))
 
     lines.append("")
     lines.append("VRAM: `(driver)` is `cuMemGetInfo`'s free-memory delta around the "
                  "run; a bare number is nvidia-smi's per-process figure; `*` is the "
                  "machine-wide delta, an upper bound that can include another "
                  "application; `n/a` means neither answered.")
+    lines.append("Transfer/Sync: CUDA stream rows only, median of a separate pass after the "
+                 "steady loop; Sync is host wall time in cudaEventSynchronize waiting for "
+                 "the plug-in kernel, Transfer is the destination D2H copy GPU time from "
+                 "CUDA events after it; `n/a` means not measured.")
     table = "\n".join(lines)
     print(table)
     if args.out:

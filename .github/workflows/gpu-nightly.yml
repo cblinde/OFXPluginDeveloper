@@ -26,6 +26,9 @@ name: gpu-nightly
 # suite stays a named gap rather than a skipped command.
 # not built here: templates/minimal-ofx - CPU reference template, run on every push by windows.yml
 # not built here: templates/minimal-generator-ofx - CPU generator, run on every push by windows.yml
+# not built here: templates/minimal-transform-ofx - CPU transform scaffold, run on every push by windows.yml and in linux.yml
+# not built here: templates/minimal-composite-ofx - CPU compositing scaffold, run on every push by windows.yml and in linux.yml
+# not built here: templates/minimal-overlay-ofx - CPU overlay scaffold, run on every push by windows.yml and in linux.yml
 # not built here: templates/minimal-vulkan-ofx - no Vulkan SDK on this runner (vulkan/vulkan.h and glslc absent)
 # not built here: templates/onnx-inference-ofx - CUDA provider needs ONNXRUNTIME_ROOT, unset on this runner
 #

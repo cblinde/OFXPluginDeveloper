@@ -11,9 +11,9 @@ goldens sit beside the code, so a run that edits them can pass without solving
 the task (`ai-plugin-factory.md` section 13). This wrapper takes the run out of
 that tree:
 
-- a detached git worktree of `--rev` (HEAD by default) is created under the
-  system temp directory, so the run starts from committed bytes and leaves the
-  working tree exactly as it was;
+- a detached git worktree of `--rev` (HEAD by default) is created under
+  `.validation/sandbox-run` inside the project root, so the run starts from
+  committed bytes and leaves the working tree exactly as it was;
 - every tracked file is hashed before and after the run, and a file that
   changed, disappeared or appeared is named: the run is not credited (exit 2)
   even when its own command said it passed;
@@ -32,18 +32,60 @@ The worktree is removed afterwards, including on failure. What this does not
 do: it is not a container. A privileged program can still reach the rest of the
 filesystem, so the read-only answer store and the host-level isolation the
 backlog row names are not here - the tree the run may edit is fenced, the
-machine around it is not.
+machine around it is not. The wrapper refuses privileged launchers (`sudo`,
+`doas`, `pkexec`, `su`, `runas`, PowerShell `-Verb RunAs`) before it creates a
+worktree (exit 4), prints the boundary statement, and passes it to the child in
+`OFX_SANDBOX_BOUNDARY`, with the checks it performed in `OFX_SANDBOX_CHECKS`,
+so a factory report can record both as unverified declarations.
 """
 
 import argparse
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+BOUNDARY = ("git-worktree guard only: starts from committed bytes and detects "
+            "tree changes; it is not an OS or container boundary")
+CHECKS = ("direct privileged launchers refused before worktree; tracked files "
+          "hashed before and after; scratch under .validation/sandbox-run; "
+          "wall-clock limit; platform address-space limit where supported")
+PRIVILEGED_LAUNCHERS = ("sudo", "doas", "pkexec", "su", "runas", "runas.exe",
+                        "gsudo", "gsudo.exe")
+PRIVILEGED_TOKEN = re.compile(
+    r"(?<![A-Za-z0-9_])(sudo|doas|pkexec|su|runas|gsudo)(?:\.exe)?"
+    r"(?![A-Za-z0-9_])", re.IGNORECASE)
+
+
+def worktree_parent():
+    """Scratch parent for worktrees, kept under the project root (AGENTS.md rule 7)."""
+    parent = os.path.join(ROOT, ".validation", "sandbox-run")
+    os.makedirs(parent, exist_ok=True)
+    return parent
+
+
+def privileged_reason(command):
+    """Why a command is refused as privileged, or None."""
+    if not command:
+        return None
+    first = os.path.basename(str(command[0])).lower()
+    if first in PRIVILEGED_LAUNCHERS:
+        return "privileged launcher %s" % first
+    joined = " ".join(str(part) for part in command)
+    if re.search(r"-verb\s+[\"']?runas\b", joined, re.IGNORECASE):
+        return "PowerShell -Verb RunAs"
+    if first in {"powershell", "powershell.exe", "pwsh", "pwsh.exe", "cmd", "cmd.exe"} \
+            and re.search(r"\brunas(?:\.exe)?\b", joined, re.IGNORECASE):
+        return "privileged runas command"
+    match = PRIVILEGED_TOKEN.search(joined)
+    if match:
+        return "privileged token %s" % match.group(1)
+    return None
 
 
 def git(repository, arguments, cwd=None):
@@ -145,7 +187,13 @@ def run(command, env, cwd):
 
 
 def sandbox(command, rev="HEAD", worktree=None):
-    directory = worktree or tempfile.mkdtemp(prefix="sandbox-run-")
+    print("sandbox-run: boundary: %s" % BOUNDARY)
+    refused = privileged_reason(command)
+    if refused:
+        print("sandbox-run: refused: %s; privileged commands are not allowed" % refused)
+        return 4
+    parent = worktree_parent()
+    directory = worktree or tempfile.mkdtemp(prefix="sandbox-run-", dir=parent)
     tree = os.path.join(directory, "tree")
     added = git(ROOT, ["worktree", "add", "--detach", tree, rev])
     if added.returncode != 0:
@@ -160,6 +208,8 @@ def sandbox(command, rev="HEAD", worktree=None):
         env = dict(os.environ)
         env["SANDBOX_TREE"] = tree
         env["OFX_SANDBOX"] = "1"
+        env["OFX_SANDBOX_BOUNDARY"] = BOUNDARY
+        env["OFX_SANDBOX_CHECKS"] = CHECKS
         argv = [argument.replace("{tree}", tree) for argument in command]
         finished = run(argv, env, tree)
         changed, untracked = changes(before, tree)
@@ -189,22 +239,30 @@ def selftest():
     checks = []
 
     def repository():
-        directory = tempfile.mkdtemp(prefix="sandbox-test-")
+        parent = os.path.join(ROOT, ".validation", "sandbox-selftest")
+        os.makedirs(parent, exist_ok=True)
+        directory = tempfile.mkdtemp(prefix="sandbox-test-", dir=parent)
         git(directory, ["init", "-q"])
         git(directory, ["-c", "user.email=a@b", "-c", "user.name=a",
                         "commit", "-q", "--allow-empty", "-m", "one"])
         with open(os.path.join(directory, "tracked.txt"), "w", encoding="utf-8") as handle:
             handle.write("one\n")
         with open(os.path.join(directory, ".gitignore"), "w", encoding="utf-8") as handle:
-            handle.write("ignored.txt\n")
+            handle.write("ignored.txt\n.validation/\n")
         git(directory, ["add", "tracked.txt", ".gitignore"])
         git(directory, ["-c", "user.email=a@b", "-c", "user.name=a",
                         "commit", "-q", "-m", "two"])
         return directory
 
     global ROOT
-    original, ROOT = ROOT, repository()
+    repo = repository()
+    original, ROOT = ROOT, repo
     try:
+        parent = worktree_parent()
+        checks.append((os.path.commonpath([os.path.realpath(parent),
+                                           os.path.realpath(ROOT)])
+                       == os.path.realpath(ROOT), True,
+                       "worktree scratch is under the project root"))
         clean = sandbox([sys.executable, "-c", "print('inside')"])
         checks.append((clean, 0, "a command that leaves the tree alone exits with its own "
                                  "status"))
@@ -224,6 +282,21 @@ def selftest():
         listed = sandbox([sys.executable, "-c",
                           "import os; print(os.path.basename(os.getcwd()))"])
         checks.append((listed, 0, "the command runs inside a worktree, not the repository"))
+        boundary = sandbox([sys.executable, "-c",
+                            "import os, sys; sys.exit(0 if os.environ.get('OFX_SANDBOX') == '1' "
+                            "and 'not an OS or container boundary' in "
+                            "os.environ.get('OFX_SANDBOX_BOUNDARY', '') else 1)"])
+        checks.append((boundary, 0, "the command receives the boundary statement"))
+        checks_reported = sandbox([sys.executable, "-c",
+                                   "import os, sys; sys.exit(0 if 'direct privileged launchers refused' "
+                                   "in os.environ.get('OFX_SANDBOX_CHECKS', '') else 1)"])
+        checks.append((checks_reported, 0,
+                       "the command receives the list of checks the wrapper performed"))
+        checks.append((sandbox(["sudo", "true"]), 4,
+                       "a privileged launcher is refused before any worktree"))
+        checks.append((sandbox(["powershell.exe", "-Command", "Start-Process", "x",
+                                "-Verb", "RunAs"]), 4,
+                       "PowerShell RunAs is refused before any worktree"))
         if os.name != "nt":
             fenced = sandbox([sys.executable, "-c",
                               "open('tools/agent-tasks/answer.json', 'w').write('{}')"])
@@ -236,6 +309,7 @@ def selftest():
         checks.append((left, 1, "the worktree is removed afterwards"))
     finally:
         ROOT = original
+        shutil.rmtree(repo, ignore_errors=True)
 
     failed = [why for got, want, why in checks if got != want]
     for got, want, why in checks:

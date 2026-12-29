@@ -12,6 +12,8 @@ tells you the next command when a prerequisite is missing.
     python tools/ofx.py build minimal-ofx  # build one template or plug-in
     python tools/ofx.py test minimal-ofx   # run its test ladder
     python tools/ofx.py validate minimal-ofx  # install-check and load the bundle
+    python tools/ofx.py report             # summarize factory report.json files
+    python tools/ofx.py diagnose build.log # classify a failure log
 
 Exit codes: 0 success, 1 a command failed or a prerequisite is missing, 2 usage.
 No verb prompts; everything works in CI. Generated files stay under the project
@@ -38,6 +40,12 @@ EXAMPLES = (
      "OFX life cycle, bundle layout and the fake-host contract", "CMake and a C++ compiler"),
     ("minimal-generator-ofx", "Solid gradient (generator)",
      "Generator context, no source clip and top-down row order", "CMake and a C++ compiler"),
+    ("minimal-transform-ofx", "Pan transform (whole-pixel shift)",
+     "Whole-pixel offsets, edge clamping and golden shift/clamp checks", "CMake and a C++ compiler"),
+    ("minimal-composite-ofx", "Colour composite (constant-colour blend)",
+     "Constant-colour blend over the source with opacity and preserved alpha", "CMake and a C++ compiler"),
+    ("minimal-overlay-ofx", "Crosshair overlay (pointwise overlay)",
+     "Crosshair overlay with enabled, thickness and intensity parameters", "CMake and a C++ compiler"),
     ("minimal-cuda-ofx", "CUDA gain with CPU fallback",
      "Stream contract, pitch, device guard and the CPU/device parity", "CUDA Toolkit; a device for the GPU path"),
     ("minimal-opencl-ofx", "OpenCL gain",
@@ -291,6 +299,233 @@ def verb_validate(args):
     return code
 
 
+def summarize_report(data, source):
+    """One factory report as a small summary; a non-report is an error, not a guess."""
+    if not isinstance(data, dict):
+        return {"source": source, "error": "not a JSON report object"}
+    if isinstance(data.get("fixtures"), list) and data.get("generator"):
+        fixtures = [entry for entry in data["fixtures"] if isinstance(entry, dict)]
+        return {"source": source, "kind": "fixtures", "count": len(fixtures),
+                "format": data.get("format"),
+                "fixtures": [{"name": entry.get("name"), "class": entry.get("class"),
+                              "width": entry.get("width"), "height": entry.get("height")}
+                             for entry in fixtures]}
+    if isinstance(data.get("cases"), list) and "started" in data:
+        cases = [entry for entry in data["cases"] if isinstance(entry, dict)]
+        comparison = data.get("cpu_vs_gpu") if isinstance(data.get("cpu_vs_gpu"), dict) else {}
+        return {"source": source, "kind": "resolve-matrix", "result": data.get("result"),
+                "started": data.get("started"), "seconds": data.get("seconds"),
+                "cpu_vs_gpu": comparison.get("result"),
+                "cases": [{"id": entry.get("id"), "status": entry.get("status"),
+                           "exit_code": entry.get("exit_code")} for entry in cases]}
+    if not isinstance(data.get("run"), dict):
+        return {"source": source,
+                "error": "not a factory, resolve-matrix or fixtures report"}
+    run = data["run"]
+    gates = []
+    for entry in data.get("gates") or []:
+        if isinstance(entry, dict):
+            gates.append({"gate": entry.get("gate"), "name": entry.get("name"),
+                          "status": entry.get("status"), "reason": entry.get("reason", "")})
+    cost = data.get("cost") if isinstance(data.get("cost"), dict) else {}
+    return {"source": source, "kind": "factory", "id": run.get("id"),
+            "title": run.get("title"),
+            "result": run.get("result"), "reason": run.get("reason"),
+            "started": run.get("started"), "finished": run.get("finished"),
+            "gates": gates, "seconds": cost.get("seconds"), "calls": cost.get("calls"),
+            "tokens_in": cost.get("tokens_in"), "tokens_out": cost.get("tokens_out")}
+
+
+# Ordered rules for `diagnose`; categories match autonomous-validation.md and
+# autonomous-plugin-engineering.md. A log can match several; the category with
+# the most matching lines wins, ties resolve by this order.
+DIAGNOSIS_RULES = (
+    ("compilation", r"BUILD FAILED|CMake Error|error C\d+|fatal error|unsupported configuration",
+     "the build or configure step failed",
+     "read the full build log, then fix the first error and rerun: python tools/ofx.py build <dir>",
+     "docs/troubleshooting.md"),
+    ("cuda", r"\bnvcc\b|cudaError|CUDA_PATH|CUDAToolkit|unsupported Microsoft Visual Studio|cudaSetDevice",
+     "the CUDA toolkit, device or host compiler is missing or mismatched",
+     "run: python tools/ofx.py doctor   (or build with CPU_ONLY=1 to test the fallback)",
+     "references/toolchain-failures.md"),
+    ("gpu-sync", r"cudaDeviceSynchronize|host stream|stream sync|synchroniz",
+     "the host stream contract is not honoured",
+     "check whether the host supplied a stream and wait only on your own stream",
+     "references/cuda-streams-and-memory.md"),
+    ("pitch-stride", r"rowBytes|stride|shear|pitch",
+     "the row stride or pitch arithmetic is wrong",
+     "re-run with a non-square odd frame such as 1919x1081 and check rowBytes",
+     "references/pixel-formats-and-pitch.md"),
+    ("image-memory", r"AddressSanitizer|heap-buffer|use-after-free|segmentation fault|access violation|out of memory|memory allocation",
+     "a buffer overrun, use-after-free or allocation failure occurred",
+     "re-run the template tests with SANITIZE=address,undefined",
+     "references/testing-layers.md"),
+    ("pixel-format", r"pixel format|ePixelComponent|eBitDepth|byte-dst-rejected",
+     "the pixel format or depth is not the one the plug-in declared",
+     "check the declared formats against the host profile",
+     "references/ofx-api-constants.md"),
+    ("colour-alpha", r"colour space|color space|premultipl|\balpha\b",
+     "alpha or colour-management handling differs from the host convention",
+     "check the premultiplication rule for this host",
+     "references/colour-and-alpha.md"),
+    ("temporal", r"temporal|args\.time|fetchImage.*frame",
+     "a temporal clip or frame-range request failed",
+     "check the clip handle lifetime and frame range",
+     "references/temporal-effects.md"),
+    ("packaging", r"NOT LOADED|not loaded|\.ofx\.bundle|no Contents|entry points|bundle layout",
+     "the bundle layout or exported symbols do not match what a host loads",
+     "run: python tools/ofx.py validate <dir>",
+     "references/packaging-and-install.md"),
+    ("runtime-dependencies", r"DLL load failed|cannot open shared object|NEEDED|onnxruntime|cudnn|libcudart",
+     "a runtime dependency is missing from the bundle or the search path",
+     "run: python tools/check-runtime.py --root <bundle> (or check NEEDED/DLL imports)",
+     "references/onnx-and-tensorrt.md"),
+    ("host-integration", r"Resolve|Nuke|Natron|SCRATCH|blacklist|OFXPluginCache",
+     "the host did not load or render the plug-in",
+     "check the host cache and its log; a started host is not a render",
+     "references/host-resolve.md"),
+    ("ofx-lifecycle", r"contract_test|describeInContext|createInstance|OfxGetPlugin|OfxStatus|not a library|dlopen|LoadLibraryExW",
+     "the OFX life cycle or a host call failed",
+     "run the template contract: python tools/ofx.py test <dir>",
+     "references/ofx-lifecycle-and-threads.md"),
+    ("performance", r"timeout|deadline|too slow|throughput|frame time|did not finish within",
+     "the run exceeded a time limit or missed a performance budget",
+     "measure with the frame benchmark and separate cold start from steady state",
+     "references/performance-model.md"),
+)
+
+
+def diagnose_text(text, source="<text>"):
+    """Classify a log by failure evidence and keyword rules.
+
+    A keyword alone is not a failure: `OfxGetPlugin` is printed by a passing
+    contract test, `exports: 2` describes a good bundle, and `.ofx.bundle`
+    appears in normal build paths. Only lines that carry failure wording (for
+    example failed, error, crash, mismatch, not found, timeout) are candidates,
+    and passing summary lines (`0 failed`, `all checks passed`, TAP `ok N - ...`)
+    and expected negative-control lines (`failed as required`) are ignored. If no
+    rule matches a candidate line the result is `unknown`, never a guess.
+    """
+    pass_line = re.compile(
+        r"\b0 failed\b|\b0 errors?\b|all checks passed|checks passed|tests passed|"
+        r"^\s*ok\s+\d+\s+-|^\s*(?:PASS(?:ED)?|\[stage\]|--|==)\b|"
+        r"failed as required|fail as required|expected failure|negative control",
+        re.IGNORECASE)
+    failure_evidence = re.compile(
+        r"fail(?:ed|s|ure)?|error|fatal|crash|abort|exception|panic|"
+        r"segmentation fault|access violation|assert|denied|refused|missing|"
+        r"not found|cannot|can't|unable|invalid|wrong|mismatch|misalign|corrupt|"
+        r"out of memory|timed out|timeout|deadline|exceeded|too slow|smaller|"
+        r"not loaded|not a library|no contents|blacklist|non-zero|"
+        r"heap-buffer|use-after-free|overflow|killed|did not finish|"
+        r"returned\s+[1-9]\d*", re.IGNORECASE)
+    lines = [(number, line)
+             for number, line in enumerate(text.splitlines(), 1)
+             if not pass_line.search(line) and failure_evidence.search(line)]
+    matches = []
+    for order, (category, pattern, cause, action, doc) in enumerate(DIAGNOSIS_RULES):
+        regex = re.compile(pattern, re.IGNORECASE)
+        hits = [(number, line.strip()) for number, line in lines
+                if regex.search(line)]
+        if hits:
+            matches.append({"order": order, "category": category, "count": len(hits),
+                            "line": hits[0][0], "evidence": hits[0][1][:200],
+                            "likely_cause": cause, "next_step": action, "doc": doc})
+    if not matches:
+        return {"source": source, "result": "unknown", "primary": None, "matches": []}
+    matches.sort(key=lambda item: (-item["count"], item["order"]))
+    for item in matches:
+        del item["order"]
+    return {"source": source, "result": "diagnosed", "primary": matches[0],
+            "matches": matches}
+
+
+def verb_report(args):
+    paths = []
+    if args.paths:
+        paths = list(args.paths)
+    else:
+        factory = os.path.join(ROOT, ".validation", "factory")
+        if os.path.isdir(factory):
+            for dirpath, _dirs, names in os.walk(factory):
+                if "report.json" in names:
+                    paths.append(os.path.join(dirpath, "report.json"))
+    reports = []
+    for path in sorted(paths):
+        if os.path.isdir(path):
+            candidate = os.path.join(path, "report.json")
+            path = candidate if os.path.isfile(candidate) else path
+        try:
+            with open(path, encoding="utf-8") as handle:
+                data = json.load(handle)
+        except (OSError, ValueError) as error:
+            reports.append({"source": path, "error": "cannot read report: %s" % error})
+            continue
+        reports.append(summarize_report(data, path))
+    if not reports:
+        print("ofx report: no factory report.json found; pass a report path or run "
+              "tools/factory.py --spec <spec>", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps({"reports": reports}, indent=2))
+    else:
+        for report in reports:
+            if "error" in report:
+                print("%s: %s" % (report["source"], report["error"]))
+                continue
+            kind = report.get("kind")
+            if kind == "fixtures":
+                print("%s: %d fixture(s), %s" % (report["source"], report["count"],
+                                                  report.get("format")))
+                continue
+            if kind == "resolve-matrix":
+                print("%s: %s in %s s, cpu-vs-gpu %s, %d case(s)" % (
+                    report["source"], report.get("result"), report.get("seconds"),
+                    report.get("cpu_vs_gpu"), len(report["cases"])))
+                for entry in report["cases"]:
+                    if entry["status"] != "pass":
+                        print("  %-16s %-8s exit %s" % (entry["id"], entry["status"],
+                                                        entry["exit_code"]))
+                continue
+            print("%s: %s - %s" % (report.get("id"), report.get("result"),
+                                    report.get("reason")))
+            for gate in report["gates"]:
+                print("  %-4s %-14s %-8s %s" % (gate["gate"], gate["name"],
+                                               gate["status"], gate["reason"]))
+    return 0 if all("error" not in report for report in reports) else 1
+
+
+def verb_diagnose(args):
+    if args.log and args.text:
+        raise UsageError("pass a log path or --text, not both")
+    if not args.log and args.text is None:
+        raise UsageError("pass a log path or --text \"...\"")
+    if args.log:
+        try:
+            with open(args.log, encoding="utf-8", errors="replace") as handle:
+                text = handle.read()
+        except OSError as error:
+            raise UsageError("cannot read log '%s': %s" % (args.log, error))
+        source = args.log
+    else:
+        text, source = args.text, "<text>"
+    result = diagnose_text(text, source)
+    if args.json:
+        print(json.dumps(result, indent=2))
+    elif result["primary"] is None:
+        print("ofx diagnose: no known failure pattern matched; read the full log")
+    else:
+        primary = result["primary"]
+        print("ofx diagnose: %s (%s)" % (primary["category"], primary["likely_cause"]))
+        print("  first evidence: line %d: %s" % (primary["line"], primary["evidence"]))
+        print("  next step: %s" % primary["next_step"])
+        print("  owner doc: %s" % primary["doc"])
+        others = [item["category"] for item in result["matches"][1:]]
+        if others:
+            print("  also matched: %s" % ", ".join(others))
+    return 0 if result["result"] == "diagnosed" else 1
+
+
 def selftest():
     checks = 0
     failures = []
@@ -318,6 +553,69 @@ def selftest():
           "a plugin directory under the project root is allowed")
     check(not inside_root(os.path.join(os.path.dirname(ROOT), "outside")),
           "a path outside the project root is refused")
+    summary = summarize_report({"run": {"id": "x", "title": "X", "result": "complete",
+                                        "reason": "ok"},
+                                "gates": [{"gate": "G1", "name": "requirements",
+                                           "status": "pass", "reason": "1"}],
+                                "cost": {"seconds": 1.0, "calls": 2}},
+                               "synthetic")
+    check(summary["result"] == "complete" and len(summary["gates"]) == 1,
+          "a factory report summarizes to its result and gates")
+    check(summarize_report({"generator": "g", "format": "f",
+                            "fixtures": [{"name": "a", "width": 2, "height": 2}]},
+                           "synthetic")["kind"] == "fixtures",
+          "a fixtures manifest summarizes to its fixture list")
+    check(summarize_report({"started": "t", "seconds": 1, "result": "pass",
+                            "cases": [{"id": "c", "status": "pass", "exit_code": 0}],
+                            "cpu_vs_gpu": {"result": "pass"}},
+                           "synthetic")["kind"] == "resolve-matrix",
+          "a resolve matrix summarizes to its cases and result")
+    check("error" in summarize_report({"not": "a report"}, "synthetic"),
+          "a non-report JSON is an error, not an empty pass")
+    check(diagnose_text("nvcc: command not found\nBUILD FAILED")["primary"]["category"] in
+          ("cuda", "compilation"), "a CUDA build failure is classified")
+    check(diagnose_text("rowBytes 1024 is smaller than width * bytesPerPixel")["primary"]
+          ["category"] == "pitch-stride", "a stride failure is classified as pitch-stride")
+    check(diagnose_text("DLL load failed while importing onnxruntime")["primary"]
+          ["category"] == "runtime-dependencies", "a missing runtime DLL is classified")
+    check(diagnose_text("all checks passed")["result"] == "unknown",
+          "a clean log is unknown, not a guessed failure")
+    check(diagnose_text("contract_test: 96 checks, 0 failed")["result"] == "unknown",
+          "a passing contract summary is not read as a failure")
+    clean_composite = "\n".join((
+        "  layout: ColourComposite.ofx.bundle/Contents/Win64 (an architecture the spec names)",
+        "  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)",
+        "ok 3 - OfxGetPlugin is exported",
+        "ok 36 - descriptor: CPURenderSupported refused by this host, the plug-in still described",
+        "FAIL render matches the golden: max deviation 0.877451 at pixel 63,47 channel 1",
+        "contract_test: 98 checks, 4 skipped, 0 failed (skips are named above)",
+        "the unblended control failed as required, and the installed copy loads",
+    ))
+    check(diagnose_text(clean_composite)["result"] == "unknown",
+          "a clean composite log with normal bundle and export lines is unknown")
+    clean_transform = "\n".join((
+        "-- Bundle     : PanTransform.ofx.bundle",
+        "ok 7 - OfxGetPlugin(0) returns a plug-in",
+        "contract_test: 88 checks, 6 skipped, 0 failed",
+        "unshifted control failed as required, and the installed copy loads",
+    ))
+    check(diagnose_text(clean_transform)["result"] == "unknown",
+          "a clean transform log with normal bundle and export lines is unknown")
+    check(diagnose_text("OfxGetPlugin is exported\nexports: 2 (OfxGetPlugin)")["result"]
+          == "unknown", "a keyword without failure wording is not enough")
+    check(diagnose_text("contract_test: 12 checks, 1 failed")["primary"]["category"]
+          == "ofx-lifecycle", "a failing contract summary is classified as ofx-lifecycle")
+    check(diagnose_text("FAIL OfxGetPlugin: kOfxStatErrMissingHostFeature")["primary"]
+          ["category"] == "ofx-lifecycle", "a failed OfxGetPlugin call is classified")
+    check(diagnose_text("segmentation fault at address 0x0")["primary"]["category"]
+          == "image-memory", "a crash is classified as image-memory")
+    check(diagnose_text("ERROR: AddressSanitizer: heap-buffer-overflow")["primary"]
+          ["category"] == "image-memory", "a sanitizer buffer error is classified")
+    check(diagnose_text("cudaSetDevice returned 100")["primary"]["category"] == "cuda",
+          "a CUDA device error without the word failed is classified")
+    check(diagnose_text("sandbox-run: command did not finish within 1 s, so it was killed")
+          ["primary"]["category"] == "performance",
+          "a timeout message is classified as performance")
     print("ofx: selftest %d checks, %d failed" % (checks, len(failures)))
     for failure in failures:
         print("  FAIL: %s" % failure, file=sys.stderr)
@@ -378,6 +676,17 @@ def build_parser():
                               help="install a built bundle in scratch and check that it loads")
     validate.add_argument("target", help="template/plug-in directory or a .ofx.bundle path")
     validate.set_defaults(handler=verb_validate)
+
+    report = sub.add_parser("report", help="summarize factory report.json files")
+    report.add_argument("paths", nargs="*", help="report.json paths or run directories")
+    report.add_argument("--json", action="store_true", help="print the summary as JSON")
+    report.set_defaults(handler=verb_report)
+
+    diagnose = sub.add_parser("diagnose", help="classify a failure log by known categories")
+    diagnose.add_argument("log", nargs="?", help="path to a log file")
+    diagnose.add_argument("--text", help="classify this text instead of a file")
+    diagnose.add_argument("--json", action="store_true", help="print the diagnosis as JSON")
+    diagnose.set_defaults(handler=verb_diagnose)
     return parser
 
 

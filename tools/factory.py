@@ -951,7 +951,15 @@ class Run:
                           "result": result, "reason": reason,
                           "versions": self.versions()},
                   "gates": self.gates, "stages": self.stages,
-                  "cost": self.cost(), "checks": self.checks()}
+                  "cost": self.cost(), "checks": self.checks(),
+                  "boundary": boundary_state()}
+        decision = self.spec.get("decision")
+        if isinstance(decision, dict):
+            report["architecture_decision"] = {
+                "architecture": decision.get("architecture"),
+                "rejected": decision.get("rejected") or {},
+                "record": decision.get("record") or "logs/G2-decision.log",
+            }
         json_path = os.path.join(self.dir, "report.json")
         with open(json_path, "w", encoding="utf-8", newline="\n") as handle:
             json.dump(report, handle, indent=2)
@@ -1019,6 +1027,43 @@ def execute(spec, spec_path, out_dir, transcript=None):
     if not run.gate_package():
         return run.finish("failed", "G10: the package does not verify")
     return run.finish("complete", "every gate passed or was skipped with a reason")
+
+
+def boundary_state():
+    """What isolation this factory run was told it has, and what is not proven.
+
+    `tools/sandbox-run.py` sets OFX_SANDBOX=1, OFX_SANDBOX_BOUNDARY and
+    OFX_SANDBOX_CHECKS for its child. A direct factory run is not isolated, and
+    the report says so. A factory run started under those variables reports them
+    as an environment declaration only: the factory cannot attest that the
+    wrapper ran or that a privileged child was not started indirectly.
+    """
+    isolated = os.environ.get("OFX_SANDBOX") == "1"
+    if isolated:
+        statement = os.environ.get("OFX_SANDBOX_BOUNDARY") or (
+            "git-worktree guard declared by the environment: it is not an OS or "
+            "container boundary")
+        checks = os.environ.get("OFX_SANDBOX_CHECKS") or "not reported by the wrapper"
+        return {"isolated": True, "mechanism": "git-worktree (declared)",
+                "statement": statement, "os_isolation": False,
+                "isolation_source": "OFX_SANDBOX environment declaration (not attested)",
+                "attested": False,
+                "privileged_execution_refused": None,
+                "privileged_check": "not verified by the factory; the declared wrapper "
+                                    "refuses direct privileged launchers before a worktree",
+                "wrapper_checks": checks,
+                "limits": "declared: wall-clock and platform address-space limits are set "
+                          "by tools/sandbox-run.py"}
+    return {"isolated": False, "mechanism": "none",
+            "statement": "no sandbox: run through tools/sandbox-run.py for a "
+                         "git-worktree guard; it is not an OS or container boundary",
+            "os_isolation": False,
+            "isolation_source": "none",
+            "attested": False,
+            "privileged_execution_refused": False,
+            "privileged_check": "not checked; no sandbox declared",
+            "wrapper_checks": "none",
+            "limits": "timeout is FACTORY_TIMEOUT_SECONDS; no address-space limit from the factory"}
 
 
 def selftest():
@@ -1345,6 +1390,39 @@ def selftest():
                   "a negative token count is refused by name")
     finally:
         shutil.rmtree(transcript_dir, ignore_errors=True)
+
+    # The report names the boundary it actually had: no isolation on a direct
+    # run, and the sandbox wrapper's statement when it ran the command.
+    saved = {key: os.environ.pop(key, None)
+             for key in ("OFX_SANDBOX", "OFX_SANDBOX_BOUNDARY", "OFX_SANDBOX_CHECKS")}
+    try:
+        direct = boundary_state()
+        check(direct["isolated"] is False and direct["mechanism"] == "none",
+              "a direct factory run records that it is not isolated")
+        check("not an OS or container boundary" in direct["statement"],
+              "the direct-run boundary statement says it is not an OS boundary")
+        os.environ["OFX_SANDBOX"] = "1"
+        os.environ["OFX_SANDBOX_BOUNDARY"] = "test sandbox boundary"
+        os.environ["OFX_SANDBOX_CHECKS"] = "declared wrapper checks"
+        sandboxed = boundary_state()
+        check(sandboxed["isolated"] is True
+              and sandboxed["mechanism"] == "git-worktree (declared)"
+              and sandboxed["statement"] == "test sandbox boundary",
+              "a sandboxed factory run records the declared worktree guard statement")
+        check(sandboxed["attested"] is False and sandboxed["isolation_source"]
+              == "OFX_SANDBOX environment declaration (not attested)",
+              "environment-declared isolation is recorded as unverified, not attested")
+        check(sandboxed["privileged_execution_refused"] is not True,
+              "the factory does not claim privileged refusal from OFX_SANDBOX alone")
+        check(sandboxed["wrapper_checks"] == "declared wrapper checks"
+              and sandboxed["os_isolation"] is False,
+              "the report names the declared wrapper checks and no OS isolation")
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
     print("factory: selftest %d checks, %d failed" % (checks, len(failures)))
     for failure in failures:

@@ -1,0 +1,350 @@
+
+$ python tools/check-docs.py
+check-docs: 77 documents, 0 problems
+exit=0
+
+$ python tools/check-docs.py --selftest
+selftest: 22 faults reported, the clean tree accepted
+exit=0
+
+$ python tools/check-provenance.py
+check-provenance: 204 source file(s) with an SPDX line
+  28126 line(s) of 45+ characters compared against 1 checkout(s) (.ofx-ref): 65 allowed API idiom(s) of 6 allowlisted, 0 problem(s)
+check-provenance: 0 problems
+exit=0
+
+$ python tools/check-provenance.py --self-test
+self-test: 0 failure(s)
+exit=0
+
+$ python tools/check-workflows.py
+.github/workflows/canary.yml                   checked
+.github/workflows/docs.yml                     checked
+.github/workflows/factory.yml                  checked
+.github/workflows/gpu-nightly.yml              checked
+.github/workflows/linux.yml                    checked
+.github/workflows/package.yml                  checked
+.github/workflows/windows.yml                  checked
+.github/actions/onnx-runtime/action.yml        checked
+
+check-workflows: 7 workflow(s) and 1 action(s), every remote action pinned and every job under a deadline
+exit=0
+
+$ python tools/check-splits.py
+check-splits: 5 split(s), every moved line in one place
+exit=0
+
+$ python tools/check-anchors.py
+check-anchors: 54 in-file and cross-document anchor(s) in 77 documents, all resolve
+exit=0
+
+$ python tools/check-patterns.py
+ok   choice menu is frozen after describe
+  ok   the frozen menu keeps its own options
+  ok   the listing travels in the status field
+  ok   a failed render writes no parameter
+  ok   a failed render leaves the destination untouched
+  ok   a render cannot write a parameter at all
+  ok   the default write target is per-user and outside the install folder
+  ok   the default write target's folder is created first
+  ok   a derived value is reused for the same source pointer
+  ok   a new source pointer rebuilds the derived value
+  ok   the reader accepts a valid asset
+  ok   the reader refuses truncated assets
+  ok   the reader refuses random bytes
+  ok   the reader refuses trailing bytes
+  ok   a drag clamps to the descriptor range
+patterns: 15 checks, 0 failed
+exit=0
+
+$ python tools/check-deps.py
+check-deps: 0 problem(s)
+exit=0
+
+$ python tools/check-deps.py --selftest
+  ok   the allowlisted tree passes
+  ok   a name that is not on the list is refused
+  ok   an allowed name from another repository is refused
+  ok   an unpinned declaration is refused
+  ok   an invented NuGet id is refused
+  ok   a short hash is not a pin
+  ok   a short hash in the unpacker's table is not a pin
+  ok   the two pin tables have to agree about one package
+  ok   an invented id in the unpacker's table is refused
+check-deps: selftest 9 checks, 0 failed
+exit=0
+
+$ python tools/probe-env.py --self-test
+case 1: nvcc 12.9 ... ok
+case 2: nvcc 13.0 ... ok
+case 3: nvcc 11.8 without V token ... ok
+case 4: nvcc absent ... ok
+case 5: versions compare numerically ... ok
+case 6: gpu row with compute_cap ... ok
+case 7: gpu row without compute_cap ... ok
+case 8: gpu row that is a message ... ok
+case 9: the _MSC_VER window CUDA 13 spells in host_config.h ... ok
+case 10: a host_config.h without that guard is unknown, not assumed ... ok
+case 11: a toolset directory name is its _MSC_VER ... ok
+case 12: a too-new newest toolset names the older one that lies beside it ... ok
+case 13: a newest toolset inside the window needs no pin ... ok
+case 14: no accepted toolset on disk is said, not papered over ... ok
+case 15: without a readable limit nothing is claimed either way ... ok
+case 16: everything present, everything ready ... ok
+case 17: no nvcc blocks the device suite only ... ok
+case 18: a missing cmake is named, not blamed on the compiler that is present ... ok
+case 19: next steps name the missing CMake install ... ok
+case 20: next steps name the missing compiler install ... ok
+case 21: next steps name ONNXRUNTIME_ROOT when the ONNX capability is missing ... ok
+case 22: a ready machine points at the quick start ... ok
+case 23: a missing compiler is named when cmake is present ... ok
+case 24: both prerequisites missing are both named ... ok
+case 25: an unprobed Studio is unknown, not ready ... ok
+case 26: no ONNX Runtime blocks the inference suite ... ok
+case 27: a suite naming an unknown capability is refused, not silently unknown ... ok
+case 28: a connect that reached no host leaves both Resolve capabilities unprobed ... ok
+case 29: an unreached host leaves the Resolve suite unknown, not blocked ... ok
+case 30: a connected Studio answers both Resolve capabilities ... ok
+case 31: only a product name that carries the edition decides it ... ok
+case 32: a host that names no edition stays unprobed, not blocked ... ok
+self-test: 0 case(s) failed
+exit=0
+
+$ python tools/ofx.py --selftest
+ofx: selftest 29 checks, 0 failed
+exit=0
+
+$ python tools/spec-builder.py --selftest
+factory: G1  requirements  fail     open question: open: which pixel formats and depths should the effect support? (e.g. 'float32 RGBA, four components'; pass --pixel-formats)
+spec-builder: selftest 27 checks, 0 failed
+exit=0
+
+$ python tools/repair-loop.py --selftest
+  ok   the seeded rowBytes/stride failure is classified before any edit
+  ok   a clean narrow repair resolves the failure
+  ok   the stop reason is resolved
+  ok   one attempt was made
+  ok   the applied patch has a SHA-256 record
+  ok   the loop rebuilt and retested after the patch
+  ok   protected tests and thresholds did not change
+  ok   the patched source has the corrected stride
+  ok   the run record was written
+  ok   the loop stops after the attempt limit instead of continuing
+  ok   exactly max_attempts repairs were applied
+  ok   each attempted patch is recorded with its own hash
+  ok   each wrong repair was rebuilt and retested
+  ok   the remaining failure is classified again after attempt 2
+  ok   a repair past the limit is not applied
+  ok   a threshold edit is refused by name
+  ok   no attempt is counted for a refused edit
+  ok   the threshold file is unchanged after refusal
+  ok   deleting a regression test is refused
+  ok   the regression test still exists after refusal
+  ok   an expensive repair is refused without explicit approval
+  ok   the source is untouched when approval is missing
+  ok   the same repair runs after approval is given
+  ok   an unclassified failure stops before any edit
+  ok   no attempt is made for an unknown failure
+  ok   the source is untouched after an unclassified failure
+  ok   a symlink inside the workspace that points outside is refused
+  ok   the symlink escape is refused before any edit
+  ok   the outside target is unchanged after the refused symlink edit
+repair-loop: selftest 29 checks, 0 failed
+exit=0
+
+$ python tools/performance-report.py --selftest
+performance-report: selftest 28 checks, 0 failed
+exit=0
+
+$ python tools/sandbox-run.py --selftest
+inside
+tree
+sandbox-run: boundary: git-worktree guard only: starts from committed bytes and detects tree changes; it is not an OS or container boundary
+sandbox-run: worktree Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\sandbox-selftest\sandbox-test-hkoczg_h\.validation\sandbox-run\sandbox-run-bm5_vo_2\tree
+sandbox-run: the tree is unchanged and the command exited 0
+sandbox-run: boundary: git-worktree guard only: starts from committed bytes and detects tree changes; it is not an OS or container boundary
+sandbox-run: worktree Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\sandbox-selftest\sandbox-test-hkoczg_h\.validation\sandbox-run\sandbox-run-u1zgjetk\tree
+sandbox-run: changed under the run: tracked.txt
+sandbox-run: the run is not credited - it changed the tree it was graded in
+sandbox-run: boundary: git-worktree guard only: starts from committed bytes and detects tree changes; it is not an OS or container boundary
+sandbox-run: worktree Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\sandbox-selftest\sandbox-test-hkoczg_h\.validation\sandbox-run\sandbox-run-lzqdbpoa\tree
+sandbox-run: written under the run: new.txt
+sandbox-run: the run is not credited - it changed the tree it was graded in
+sandbox-run: boundary: git-worktree guard only: starts from committed bytes and detects tree changes; it is not an OS or container boundary
+sandbox-run: worktree Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\sandbox-selftest\sandbox-test-hkoczg_h\.validation\sandbox-run\sandbox-run-upg1y04a\tree
+sandbox-run: written under the run: ignored.txt
+sandbox-run: the run is not credited - it changed the tree it was graded in
+sandbox-run: boundary: git-worktree guard only: starts from committed bytes and detects tree changes; it is not an OS or container boundary
+sandbox-run: worktree Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\sandbox-selftest\sandbox-test-hkoczg_h\.validation\sandbox-run\sandbox-run-88r8kbmm\tree
+sandbox-run: the command did not finish within 1 s, so it was killed
+sandbox-run: boundary: git-worktree guard only: starts from committed bytes and detects tree changes; it is not an OS or container boundary
+sandbox-run: worktree Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\sandbox-selftest\sandbox-test-hkoczg_h\.validation\sandbox-run\sandbox-run-angdzhuu\tree
+sandbox-run: the tree is unchanged and the command exited 0
+sandbox-run: boundary: git-worktree guard only: starts from committed bytes and detects tree changes; it is not an OS or container boundary
+sandbox-run: worktree Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\sandbox-selftest\sandbox-test-hkoczg_h\.validation\sandbox-run\sandbox-run-gydg5g8c\tree
+sandbox-run: the tree is unchanged and the command exited 0
+sandbox-run: boundary: git-worktree guard only: starts from committed bytes and detects tree changes; it is not an OS or container boundary
+sandbox-run: worktree Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\sandbox-selftest\sandbox-test-hkoczg_h\.validation\sandbox-run\sandbox-run-il773xi8\tree
+sandbox-run: the tree is unchanged and the command exited 0
+sandbox-run: boundary: git-worktree guard only: starts from committed bytes and detects tree changes; it is not an OS or container boundary
+sandbox-run: refused: privileged launcher sudo; privileged commands are not allowed
+sandbox-run: boundary: git-worktree guard only: starts from committed bytes and detects tree changes; it is not an OS or container boundary
+sandbox-run: refused: PowerShell -Verb RunAs; privileged commands are not allowed
+  ok   worktree scratch is under the project root
+  ok   a command that leaves the tree alone exits with its own status
+  ok   a command that edits a tracked file is not credited
+  ok   a command that writes a new file is not credited
+  ok   a command that writes an ignored file is not credited
+  ok   a command past its limit is killed and the run exits 3
+  ok   the command runs inside a worktree, not the repository
+  ok   the command receives the boundary statement
+  ok   the command receives the list of checks the wrapper performed
+  ok   a privileged launcher is refused before any worktree
+  ok   PowerShell RunAs is refused before any worktree
+  ok   the worktree is removed afterwards
+sandbox-run: selftest 12 checks, 0 failed
+exit=0
+
+$ python tools/factory.py --selftest
+factory: selftest 58 checks, 0 failed
+exit=0
+
+$ python tools/check-fixtures.py --selftest
+ok - self-test: value 1.0 against floor 1.0 is True
+ok - self-test: value 0.99 against floor 1.0 is False
+ok - self-test: value inf against floor 30.0 is True
+ok - self-test: value nan against floor 0.0 is False
+ok - self-test: an infinite PSNR is read as infinity, not as a missing number
+ok - self-test: a report that holds no metrics is refused, not read as infinity
+ok - self-test: a file that is not a report is refused by name
+ok - self-test: malformed JSON is refused, not parsed as zero
+ok - self-test: a missing report is refused by name
+ok - self-test: compare without --metrics-thresholds is refused with exit 2 and names tests/fixtures/extended-thresholds.json
+ok - self-test: a profiles file without --profile is refused, not treated as empty limits
+ok - self-test: an empty limits object is refused instead of passing
+ok - self-test: identity: MAE and RMSE are zero
+ok - self-test: identity: PSNR is infinite and SSIM is one
+ok - self-test: identity: all four channels and boundary are zero
+ok - self-test: identity: alignment reports shift [0, 0]
+ok - self-test: seeded RGB error moves MAE, RMSE, PSNR and SSIM
+ok - self-test: seeded RGB error fails the MAE, RMSE, PSNR and SSIM thresholds
+ok - self-test: zero-limit thresholds pass an identity frame
+ok - self-test: zero-limit thresholds fail a damaged frame
+ok - self-test: a red-only seeded error fails R but not G
+ok - self-test: alpha-only damage leaves RGB exact but fails alpha
+ok - self-test: an RGBA golden measures alpha against the golden alpha
+ok - self-test: a boundary-only error raises border_max and fails the boundary bound
+ok - self-test: an interior-only error leaves border_max zero
+ok - self-test: a one-pixel shift is found by alignment and fails require_alignment
+ok - self-test: temporal: identical output and reference frames have zero delta error
+ok - self-test: a flickering previous frame fails the temporal delta threshold
+ok - self-test: a raw planar file loads with the given size
+ok - self-test: a raw planar RGBA file loads with four channels
+ok - self-test: PFRAME 2 padded bottom-up rows load in the right order
+ok - self-test: a padded frame compares equal to its unpacked reference
+self-test: 32 case(s), 0 failed
+exit=0
+
+$ python tools/make-fixtures.py --check
+make-fixtures: 10 fixture(s) match their generator, tests\fixtures
+exit=0
+
+$ python tools/new-template.py --selftest
+new-template: fork check of templates/minimal-generator-ofx failed:
+  exports.map is identical to templates/minimal-ofx; list it under fork.same
+new-template: fork check of templates/minimal-generator-ofx failed:
+  test/make_golden.py is in the template but in neither fork.same nor fork.own
+new-template: fork check of templates/minimal-generator-ofx failed:
+  src/Plugin.cpp has drifted from templates/minimal-ofx
+new-template: reproduces templates/minimal-ofx file-for-file: 8 file(s)
+new-template: fork check: templates/minimal-generator-ofx, 2 file(s) byte-identical to templates/minimal-ofx, 9 own file(s), identity com.ofxplugindeveloper.solidgradient
+new-template: fork check: templates/minimal-transform-ofx, 2 file(s) byte-identical to templates/minimal-ofx, 11 own file(s), identity com.ofxplugindeveloper.pantransform
+new-template: selftest 15 checks, 0 failed
+exit=0
+
+$ python tools/new-template.py --check-spec tools/template-specs/minimal-ofx.json
+new-template: reproduces templates/minimal-ofx file-for-file: 8 file(s)
+exit=0
+
+$ python tools/new-template.py --check-fork tools/template-specs/minimal-generator-ofx.json
+new-template: fork check: templates/minimal-generator-ofx, 2 file(s) byte-identical to templates/minimal-ofx, 9 own file(s), identity com.ofxplugindeveloper.solidgradient
+exit=0
+
+$ python tools/new-template.py --check-fork tools/template-specs/minimal-transform-ofx.json
+new-template: fork check: templates/minimal-transform-ofx, 2 file(s) byte-identical to templates/minimal-ofx, 11 own file(s), identity com.ofxplugindeveloper.pantransform
+exit=0
+
+$ python tools/new-template.py --check-fork tools/template-specs/minimal-composite-ofx.json
+new-template: fork check: templates/minimal-composite-ofx, 2 file(s) byte-identical to templates/minimal-ofx, 11 own file(s), identity com.ofxplugindeveloper.colourcomposite
+exit=0
+
+$ python tools/new-template.py --check-fork tools/template-specs/minimal-overlay-ofx.json
+new-template: fork check: templates/minimal-overlay-ofx, 2 file(s) byte-identical to templates/minimal-ofx, 11 own file(s), identity com.ofxplugindeveloper.crosshair
+exit=0
+
+$ python tests/resolve/adapter.py --selftest
+  ok   discovery finds an explicit executable
+  ok   discovery reports a missing executable as not-run
+  ok   version comes from a recorded string only when given
+  ok   a run id that escapes the isolation root is refused
+  ok   an isolation root outside the project is refused
+  ok   install copies into staging and matches source hashes
+  ok   install refuses an existing staged plug-in without replace
+  ok   prepare_project refuses an unsafe project name
+  ok   full flow labels host-rendered only after frame comparison
+  ok   injected host is stored and the CLI offline message is truthful
+  ok   no host connection never claims a host step
+  ok   collect without rendered frames is not-run
+  ok   a mismatched frame fails and is not host-rendered
+  ok   a tolerance can accept a small frame difference
+  ok   a host frame outside staging is refused
+  ok   a refused insert is fail, not host-rendered
+  ok   a changed protected path stops cleanup and the label
+  ok   a protected path overlapping staging is refused
+  ok   all protected user paths are unchanged
+  ok   fake host render wrote only under .validation/agent-166
+adapter: selftest 20 checks, 0 failed
+exit=0
+
+$ python tools/check-bundles.py --no-load
+check-bundles: 9 template(s) on the shared bundle path, 0 problem(s); load pass skipped
+exit=0
+
+$ bash tools/check-shell.sh
+check-shell: 35 script(s) parse
+exit=0
+
+$ bash -n run-tests.sh
+exit=0
+
+$ git diff --check
+warning: in the working copy of '.github/workflows/gpu-nightly.yml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'SKILL.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/examples.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/quickstart.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'references/autonomous-plugin-engineering.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'references/autonomous-validation.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'references/build-workflow.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'references/colour-and-alpha.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'references/packaging-standards.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'references/performance-model.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'references/strategic-roadmap.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/check-deps.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/check-fixtures.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/doc-splits/amendments.tsv', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/factory.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/make-fixtures.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/new-template.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/ofx.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/sandbox-run.py', LF will be replaced by CRLF the next time Git touches it
+exit=0
+
+ofx diagnose clean composite log:
+ofx diagnose: no known failure pattern matched; read the full log
+exit=1
+ofx diagnose clean transform log:
+ofx diagnose: no known failure pattern matched; read the full log
+exit=1
+
+OVERALL_FAIL=0

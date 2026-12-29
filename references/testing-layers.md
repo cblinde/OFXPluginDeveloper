@@ -109,7 +109,7 @@ nm -D --defined-only <bundle>/Contents/Linux-x86-64/<Name>.ofx | grep ' T '
 # OfxGetPlugin
 ```
 
-Measured in this repository: every one of the six templates reports exactly 2 `T` symbols (the generator's `build.bat` checks the same two exports).
+Measured in this repository: every one of the nine templates reports exactly 2 `T` symbols (the generator's `build.bat` checks the same two exports).
 Removing the visibility block from `templates/minimal-cuda-ofx/CMakeLists.txt`
 and rebuilding CPU-only reported **663**, because the statically linked Support
 library's symbols become visible. That is the failure mode the rule exists to
@@ -768,6 +768,23 @@ harness and runs the matrix on every push (run `47363196788`, job `145145931148`
 ten rows, `10 fixture(s) within their recorded floors`,
 [`ci-bench.log`](../evidence/2026-12-04-fixtures/ci-bench.log)).
 
+**Extended metrics and material (backlog row 167).** `tools/check-fixtures.py
+--compare DST REF` compares raw planar RGB/RGBA and PFRAME files: MAE, RMSE,
+PSNR, SSIM, per-channel R/G/B/A values, alpha error against opaque 1.0, boundary
+error, integer-shift alignment and temporal delta with `--prev` / `--prev-reference`.
+Limits come from `tests/fixtures/extended-thresholds.json` (`identity`,
+`quantise8-gradient-32x24`, `quantise8-hdr-32x24`), with measured values beside
+outward-rounded limits, and the command accepts `--metrics-thresholds` and
+`--profile`. The contract harness JSON also reports MAE, RMSE, per-channel and
+alpha metrics. `tools/make-fixtures.py --extended DIR [--large]` writes generated
+material for odd sizes, alpha, 8/16-bit depth, HDR, padded PFRAME rows, partial
+windows, alignment, boundary, temporal flicker and 4K/8K frames; the large frames
+are generated and size-checked, not metric-measured. The self-test has 32 cases
+with a seeded failure for each metric; `--compare` refuses to run without
+`--metrics-thresholds` and a profile; measured thresholds are committed in
+`extended-thresholds.json`. Host-rendered and GPU/device frames remain untested
+here. Evidence: [`checks.log`](../evidence/2026-12-29-parallel/checks.log).
+
 Additional cases worth covering:
 
 | Case | Assertion |
@@ -1076,7 +1093,7 @@ the snapshot's heading order and level, with snapshot lines intentionally
 retired in `tools/doc-splits/amendments.tsv` and `--selftest`)
 ([`anchors.log`](../evidence/2026-12-12-anchors/anchors.log)).
 
-`tests/openfx-runner/render-templates.py` renders all six built template
+`tests/openfx-runner/render-templates.py` renders the built template
 bundles through `openfx-runner`: the reference, CUDA, OpenCL and Vulkan filters
 at 64x64 and the generator at 64x48 match their goldens at mae 0 and max 0, and
 the ONNX filter at 64x64 matches `onnx-golden.exr` produced by
@@ -1117,7 +1134,7 @@ leaving the step green, and a `vulkan` job of its own installs Mesa's lavapipe
 with the Khronos validation layer, so the Vulkan template's six steps run there
 too - first green run 2026-12-02, run `46979228838`), the sanitizers over the three whose scripts carry
 `SANITIZE`, and the glibc stage of every bundle,
-`windows.yml` builds all six templates with MSVC, installs a CUDA toolkit so that
+`windows.yml` builds all nine templates with MSVC, installs a CUDA toolkit so that
 the CUDA template is also compiled by `nvcc` on a runner that has no GPU (the
 compile and the `cuobjdump` artifact check are gated; no kernel runs there), and
 runs the contract, ONNX CPU and negative-control steps; `factory.yml` runs the

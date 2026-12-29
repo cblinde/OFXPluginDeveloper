@@ -1,0 +1,909 @@
+== [0/8] fixture regeneration check ==
+ok: composite-source.bin
+ok: golden-blend.bin
+ok: golden-full.bin
+ok: golden-identity.bin
+== [1/8] build (Release) ==
+[build] generator: Visual Studio 18 2026
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26300.
+-- The CXX compiler identification is MSVC 19.50.35726.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/VC/Tools/MSVC/14.50.35717/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- OpenFX SDK: ab779510b265 from 'Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-composite-ofx/build/_deps/openfx-src'
+-- Bundle     : Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-composite-ofx/build/bundle/ColourComposite.ofx.bundle
+-- OFX plugin : ColourComposite
+-- Configuring done (38.1s)
+-- Generating done (0.0s)
+-- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-composite-ofx/build
+MSBuild-Version 18.4.0+6e61e96ac für .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-composite-ofx/CMakeLists.txt
+  Plugin.cpp
+  ofxsCore.cpp
+  ofxsInteract.cpp
+  ofxsLog.cpp
+  ofxsMultiThread.cpp
+  ofxsParams.cpp
+  ofxsProperty.cpp
+  ofxsPropertyValidation.cpp
+  Code wird generiert...
+  ofxsImageEffect-guarded.cpp
+     Bibliothek "Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-composite-ofx/build/Release/ColourComposite.lib" und Objekt "Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-composite-ofx/build/Release/ColourComposite.exp" werden erstellt.
+  ColourComposite.vcxproj -> Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\build\bundle\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-composite-ofx/CMakeLists.txt
+
+Bundle: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\build\bundle\ColourComposite.ofx.bundle
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\build\bundle\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx
+  CPU only: this plug-in has no CUDA path.
+  layout: ColourComposite.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents (allowed: KERNEL32.dll MSVCP140*.dll VCRUNTIME140*.dll api-ms-win-*.dll ucrtbase.dll onnxruntime*.dll cudart64_*.dll nvinfer*.dll cublas*.dll cudnn*.dll cufft*.dll):
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    KERNEL32.dll
+
+== [2/8] artifact (exports, dependents) ==
+  layout: ColourComposite.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents (allowed: KERNEL32.dll MSVCP140*.dll VCRUNTIME140*.dll api-ms-win-*.dll ucrtbase.dll onnxruntime*.dll cudart64_*.dll nvinfer*.dll cublas*.dll cudnn*.dll cufft*.dll):
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    KERNEL32.dll
+
+== [3/8] host contract: identity at opacity 0 ==
+Der Befehl "vswhere.exe" ist entweder falsch geschrieben oder
+konnte nicht gefunden werden.
+fake_host.cpp
+contract_cli.cpp
+contract_metrics.cpp
+contract_main.cpp
+Code wird generiert...
+  host profile: nuke
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\build\bundle\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.colourcomposite
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'red' declared
+ok 22 - param 'red' type
+ok 23 - param 'green' declared
+ok 24 - param 'green' type
+ok 25 - param 'blue' declared
+ok 26 - param 'blue' type
+ok 27 - param 'opacity' declared
+ok 28 - param 'opacity' type
+ok 29 - clip 'Source' declared
+ok 30 - clip 'Output' declared
+ok 31 - kOfxActionCreateInstance
+ok 32 - host publishes the properties a probing plug-in reads
+ok 33 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 34 - identity clip is the source clip
+[stage] render
+ok 35 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 36 - descriptor declares CPURenderSupported
+ok 37 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 38 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 39 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 40 - render rejects a byte image
+ok 41 - baseline render before the rejected window
+ok 42 - render rejects a window outside the source bounds
+ok 43 - destination is unchanged after the rejected render
+ok 44 - baseline render inside the destination bounds
+ok 45 - render rejects a window outside the destination bounds
+ok 46 - destination is unchanged after the rejected render
+ok 47 - kOfxActionDestroyInstance
+[stage] unload
+ok 48 - kOfxActionUnload
+ok 49 - unload cycle completed
+ok 50 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\build\bundle\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx)
+ok 51 - OfxGetNumberOfPlugins is exported
+ok 52 - OfxGetPlugin is exported
+ok 53 - OfxGetNumberOfPlugins() >= 1
+ok 54 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 55 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.colourcomposite
+ok 56 - OfxGetPlugin(0) returns a plug-in
+ok 57 - pluginApi
+ok 58 - apiVersion
+ok 59 - pluginIdentifier is non-empty
+ok 60 - pluginIdentifier
+ok 61 - pluginIdentifier stable across loads
+ok 62 - pluginVersion
+ok 63 - setHost is non-null
+ok 64 - mainEntry is non-null
+ok 65 - kOfxActionLoad
+ok 66 - kOfxActionDescribe
+ok 67 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 68 - descriptor lists the requested context
+ok 69 - descriptor sets a legal render thread safety
+ok 70 - param 'red' declared
+ok 71 - param 'red' type
+ok 72 - param 'green' declared
+ok 73 - param 'green' type
+ok 74 - param 'blue' declared
+ok 75 - param 'blue' type
+ok 76 - param 'opacity' declared
+ok 77 - param 'opacity' type
+ok 78 - clip 'Source' declared
+ok 79 - clip 'Output' declared
+ok 80 - kOfxActionCreateInstance
+ok 81 - host publishes the properties a probing plug-in reads
+ok 82 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 83 - identity clip is the source clip
+[stage] render
+ok 84 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 85 - descriptor declares CPURenderSupported
+ok 86 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 87 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 88 - thumbnail render produces the same frame as a full render
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 89 - render rejects a byte image
+ok 90 - baseline render before the rejected window
+ok 91 - render rejects a window outside the source bounds
+ok 92 - destination is unchanged after the rejected render
+ok 93 - baseline render inside the destination bounds
+ok 94 - render rejects a window outside the destination bounds
+ok 95 - destination is unchanged after the rejected render
+ok 96 - kOfxActionDestroyInstance
+[stage] unload
+ok 97 - kOfxActionUnload
+ok 98 - unload cycle completed
+contract_test: 98 checks, 4 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+  host profile: resolve
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\build\bundle\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.colourcomposite
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'red' declared
+ok 22 - param 'red' type
+ok 23 - param 'green' declared
+ok 24 - param 'green' type
+ok 25 - param 'blue' declared
+ok 26 - param 'blue' type
+ok 27 - param 'opacity' declared
+ok 28 - param 'opacity' type
+ok 29 - clip 'Source' declared
+ok 30 - clip 'Output' declared
+ok 31 - kOfxActionCreateInstance
+ok 32 - host publishes the properties a probing plug-in reads
+ok 33 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 34 - identity clip is the source clip
+[stage] render
+ok 35 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 36 - descriptor declares CPURenderSupported
+ok 37 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 38 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 39 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 40 - render rejects a byte image
+ok 41 - baseline render before the rejected window
+ok 42 - render rejects a window outside the source bounds
+ok 43 - destination is unchanged after the rejected render
+ok 44 - baseline render inside the destination bounds
+ok 45 - render rejects a window outside the destination bounds
+ok 46 - destination is unchanged after the rejected render
+ok 47 - kOfxActionDestroyInstance
+[stage] unload
+ok 48 - kOfxActionUnload
+ok 49 - unload cycle completed
+ok 50 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\build\bundle\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx)
+ok 51 - OfxGetNumberOfPlugins is exported
+ok 52 - OfxGetPlugin is exported
+ok 53 - OfxGetNumberOfPlugins() >= 1
+ok 54 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 55 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.colourcomposite
+ok 56 - OfxGetPlugin(0) returns a plug-in
+ok 57 - pluginApi
+ok 58 - apiVersion
+ok 59 - pluginIdentifier is non-empty
+ok 60 - pluginIdentifier
+ok 61 - pluginIdentifier stable across loads
+ok 62 - pluginVersion
+ok 63 - setHost is non-null
+ok 64 - mainEntry is non-null
+ok 65 - kOfxActionLoad
+ok 66 - kOfxActionDescribe
+ok 67 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 68 - descriptor lists the requested context
+ok 69 - descriptor sets a legal render thread safety
+ok 70 - param 'red' declared
+ok 71 - param 'red' type
+ok 72 - param 'green' declared
+ok 73 - param 'green' type
+ok 74 - param 'blue' declared
+ok 75 - param 'blue' type
+ok 76 - param 'opacity' declared
+ok 77 - param 'opacity' type
+ok 78 - clip 'Source' declared
+ok 79 - clip 'Output' declared
+ok 80 - kOfxActionCreateInstance
+ok 81 - host publishes the properties a probing plug-in reads
+ok 82 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 83 - identity clip is the source clip
+[stage] render
+ok 84 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 85 - descriptor declares CPURenderSupported
+ok 86 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 87 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 88 - thumbnail render produces the same frame as a full render
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 89 - render rejects a byte image
+ok 90 - baseline render before the rejected window
+ok 91 - render rejects a window outside the source bounds
+ok 92 - destination is unchanged after the rejected render
+ok 93 - baseline render inside the destination bounds
+ok 94 - render rejects a window outside the destination bounds
+ok 95 - destination is unchanged after the rejected render
+ok 96 - kOfxActionDestroyInstance
+[stage] unload
+ok 97 - kOfxActionUnload
+ok 98 - unload cycle completed
+contract_test: 98 checks, 4 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+  host profile: natron
+- host profile: Testkit Fake Host (natron: tiles, background renderer) (natron)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\build\bundle\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.colourcomposite
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'red' declared
+ok 22 - param 'red' type
+ok 23 - param 'green' declared
+ok 24 - param 'green' type
+ok 25 - param 'blue' declared
+ok 26 - param 'blue' type
+ok 27 - param 'opacity' declared
+ok 28 - param 'opacity' type
+ok 29 - clip 'Source' declared
+ok 30 - clip 'Output' declared
+ok 31 - kOfxActionCreateInstance
+ok 32 - host publishes the properties a probing plug-in reads
+ok 33 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 34 - identity clip is the source clip
+[stage] render
+ok 35 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 36 - descriptor declares CPURenderSupported
+ok 37 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 38 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 39 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 40 - render rejects a byte image
+ok 41 - baseline render before the rejected window
+ok 42 - render rejects a window outside the source bounds
+ok 43 - destination is unchanged after the rejected render
+ok 44 - baseline render inside the destination bounds
+ok 45 - render rejects a window outside the destination bounds
+ok 46 - destination is unchanged after the rejected render
+ok 47 - kOfxActionDestroyInstance
+[stage] unload
+ok 48 - kOfxActionUnload
+ok 49 - unload cycle completed
+ok 50 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\build\bundle\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx)
+ok 51 - OfxGetNumberOfPlugins is exported
+ok 52 - OfxGetPlugin is exported
+ok 53 - OfxGetNumberOfPlugins() >= 1
+ok 54 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 55 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.colourcomposite
+ok 56 - OfxGetPlugin(0) returns a plug-in
+ok 57 - pluginApi
+ok 58 - apiVersion
+ok 59 - pluginIdentifier is non-empty
+ok 60 - pluginIdentifier
+ok 61 - pluginIdentifier stable across loads
+ok 62 - pluginVersion
+ok 63 - setHost is non-null
+ok 64 - mainEntry is non-null
+ok 65 - kOfxActionLoad
+ok 66 - kOfxActionDescribe
+ok 67 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 68 - descriptor lists the requested context
+ok 69 - descriptor sets a legal render thread safety
+ok 70 - param 'red' declared
+ok 71 - param 'red' type
+ok 72 - param 'green' declared
+ok 73 - param 'green' type
+ok 74 - param 'blue' declared
+ok 75 - param 'blue' type
+ok 76 - param 'opacity' declared
+ok 77 - param 'opacity' type
+ok 78 - clip 'Source' declared
+ok 79 - clip 'Output' declared
+ok 80 - kOfxActionCreateInstance
+ok 81 - host publishes the properties a probing plug-in reads
+ok 82 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 83 - identity clip is the source clip
+[stage] render
+ok 84 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 85 - descriptor declares CPURenderSupported
+ok 86 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 87 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 88 - thumbnail render produces the same frame as a full render
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 89 - render rejects a byte image
+ok 90 - baseline render before the rejected window
+ok 91 - render rejects a window outside the source bounds
+ok 92 - destination is unchanged after the rejected render
+ok 93 - baseline render inside the destination bounds
+ok 94 - render rejects a window outside the destination bounds
+ok 95 - destination is unchanged after the rejected render
+ok 96 - kOfxActionDestroyInstance
+[stage] unload
+ok 97 - kOfxActionUnload
+ok 98 - unload cycle completed
+contract_test: 98 checks, 4 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+
+== [4/8] host refuses CPURenderSupported: the guard keeps it loading ==
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+host refuses a write of kOfxImageEffectPropCPURenderSupported
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\build\bundle\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.colourcomposite
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'red' declared
+ok 22 - param 'red' type
+ok 23 - param 'green' declared
+ok 24 - param 'green' type
+ok 25 - param 'blue' declared
+ok 26 - param 'blue' type
+ok 27 - param 'opacity' declared
+ok 28 - param 'opacity' type
+ok 29 - clip 'Source' declared
+ok 30 - clip 'Output' declared
+ok 31 - kOfxActionCreateInstance
+ok 32 - host publishes the properties a probing plug-in reads
+ok 33 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 34 - identity clip is the source clip
+[stage] render
+ok 35 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 36 - descriptor: CPURenderSupported refused by this host, the plug-in still described
+ok 37 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 38 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 39 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 40 - render rejects a byte image
+ok 41 - baseline render before the rejected window
+ok 42 - render rejects a window outside the source bounds
+ok 43 - destination is unchanged after the rejected render
+ok 44 - baseline render inside the destination bounds
+ok 45 - render rejects a window outside the destination bounds
+ok 46 - destination is unchanged after the rejected render
+ok 47 - kOfxActionDestroyInstance
+[stage] unload
+ok 48 - kOfxActionUnload
+ok 49 - unload cycle completed
+host refuses a write of kOfxImageEffectPropCPURenderSupported
+ok 50 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\build\bundle\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx)
+ok 51 - OfxGetNumberOfPlugins is exported
+ok 52 - OfxGetPlugin is exported
+ok 53 - OfxGetNumberOfPlugins() >= 1
+ok 54 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 55 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.colourcomposite
+ok 56 - OfxGetPlugin(0) returns a plug-in
+ok 57 - pluginApi
+ok 58 - apiVersion
+ok 59 - pluginIdentifier is non-empty
+ok 60 - pluginIdentifier
+ok 61 - pluginIdentifier stable across loads
+ok 62 - pluginVersion
+ok 63 - setHost is non-null
+ok 64 - mainEntry is non-null
+ok 65 - kOfxActionLoad
+ok 66 - kOfxActionDescribe
+ok 67 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 68 - descriptor lists the requested context
+ok 69 - descriptor sets a legal render thread safety
+ok 70 - param 'red' declared
+ok 71 - param 'red' type
+ok 72 - param 'green' declared
+ok 73 - param 'green' type
+ok 74 - param 'blue' declared
+ok 75 - param 'blue' type
+ok 76 - param 'opacity' declared
+ok 77 - param 'opacity' type
+ok 78 - clip 'Source' declared
+ok 79 - clip 'Output' declared
+ok 80 - kOfxActionCreateInstance
+ok 81 - host publishes the properties a probing plug-in reads
+ok 82 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 83 - identity clip is the source clip
+[stage] render
+ok 84 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 85 - descriptor: CPURenderSupported refused by this host, the plug-in still described
+ok 86 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 87 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 88 - thumbnail render produces the same frame as a full render
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 89 - render rejects a byte image
+ok 90 - baseline render before the rejected window
+ok 91 - render rejects a window outside the source bounds
+ok 92 - destination is unchanged after the rejected render
+ok 93 - baseline render inside the destination bounds
+ok 94 - render rejects a window outside the destination bounds
+ok 95 - destination is unchanged after the rejected render
+ok 96 - kOfxActionDestroyInstance
+[stage] unload
+ok 97 - kOfxActionUnload
+ok 98 - unload cycle completed
+contract_test: 98 checks, 4 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+
+== [5/8] golden: colour 0.25,0.5,0.75 opacity 0.5 ==
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\build\bundle\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.colourcomposite
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\composite-source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - param 'red' declared
+ok 23 - param 'red' type
+ok 24 - param 'green' declared
+ok 25 - param 'green' type
+ok 26 - param 'blue' declared
+ok 27 - param 'blue' type
+ok 28 - param 'opacity' declared
+ok 29 - param 'opacity' type
+ok 30 - clip 'Source' declared
+ok 31 - clip 'Output' declared
+ok 32 - kOfxActionCreateInstance
+ok 33 - host publishes the properties a probing plug-in reads
+ok 34 - set param 'red'
+ok 35 - set param 'green'
+ok 36 - set param 'blue'
+ok 37 - set param 'opacity'
+ok 38 - isIdentity is false once a setting changes the output
+[stage] render
+ok 39 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 40 - descriptor declares CPURenderSupported
+ok 41 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 42 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 43 - thumbnail render produces the same frame as a full render
+[stage] compare golden
+ok 44 - read tolerance sidecar for Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-blend.bin
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-blend.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-blend-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 45 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-blend.bin
+ok 46 - destination is readable
+ok 47 - render matches the golden
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 48 - kOfxActionDestroyInstance
+[stage] unload
+ok 49 - kOfxActionUnload
+ok 50 - unload cycle completed
+ok 51 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\build\bundle\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx)
+ok 52 - OfxGetNumberOfPlugins is exported
+ok 53 - OfxGetPlugin is exported
+ok 54 - OfxGetNumberOfPlugins() >= 1
+ok 55 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 56 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.colourcomposite
+ok 57 - OfxGetPlugin(0) returns a plug-in
+ok 58 - pluginApi
+ok 59 - apiVersion
+ok 60 - pluginIdentifier is non-empty
+ok 61 - pluginIdentifier
+ok 62 - pluginIdentifier stable across loads
+ok 63 - pluginVersion
+ok 64 - setHost is non-null
+ok 65 - mainEntry is non-null
+ok 66 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\composite-source.bin
+ok 67 - kOfxActionLoad
+ok 68 - kOfxActionDescribe
+ok 69 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 70 - descriptor lists the requested context
+ok 71 - descriptor sets a legal render thread safety
+ok 72 - param 'red' declared
+ok 73 - param 'red' type
+ok 74 - param 'green' declared
+ok 75 - param 'green' type
+ok 76 - param 'blue' declared
+ok 77 - param 'blue' type
+ok 78 - param 'opacity' declared
+ok 79 - param 'opacity' type
+ok 80 - clip 'Source' declared
+ok 81 - clip 'Output' declared
+ok 82 - kOfxActionCreateInstance
+ok 83 - host publishes the properties a probing plug-in reads
+ok 84 - set param 'red'
+ok 85 - set param 'green'
+ok 86 - set param 'blue'
+ok 87 - set param 'opacity'
+ok 88 - isIdentity is false once a setting changes the output
+[stage] render
+ok 89 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 90 - descriptor declares CPURenderSupported
+ok 91 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 92 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 93 - thumbnail render produces the same frame as a full render
+[stage] compare golden
+ok 94 - read tolerance sidecar for Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-blend.bin
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-blend.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-blend-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 95 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-blend.bin
+ok 96 - destination is readable
+ok 97 - render matches the golden
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 98 - kOfxActionDestroyInstance
+[stage] unload
+ok 99 - kOfxActionUnload
+ok 100 - unload cycle completed
+contract_test: 100 checks, 4 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+
+== [6/8] golden: colour 0.25,0.5,0.75 opacity 1.0, negative pitch ==
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\build\bundle\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.colourcomposite
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\composite-source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - param 'red' declared
+ok 23 - param 'red' type
+ok 24 - param 'green' declared
+ok 25 - param 'green' type
+ok 26 - param 'blue' declared
+ok 27 - param 'blue' type
+ok 28 - param 'opacity' declared
+ok 29 - param 'opacity' type
+ok 30 - clip 'Source' declared
+ok 31 - clip 'Output' declared
+ok 32 - kOfxActionCreateInstance
+ok 33 - host publishes the properties a probing plug-in reads
+ok 34 - set param 'red'
+ok 35 - set param 'green'
+ok 36 - set param 'blue'
+ok 37 - set param 'opacity'
+ok 38 - isIdentity is false once a setting changes the output
+[stage] render
+ok 39 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 40 - descriptor declares CPURenderSupported
+ok 41 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 42 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 43 - thumbnail render produces the same frame as a full render
+[stage] compare golden
+ok 44 - read tolerance sidecar for Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-full.bin
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-full.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-full-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 45 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-full.bin
+ok 46 - destination is readable
+ok 47 - render matches the golden
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 48 - kOfxActionDestroyInstance
+[stage] unload
+ok 49 - kOfxActionUnload
+ok 50 - unload cycle completed
+ok 51 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\build\bundle\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx)
+ok 52 - OfxGetNumberOfPlugins is exported
+ok 53 - OfxGetPlugin is exported
+ok 54 - OfxGetNumberOfPlugins() >= 1
+ok 55 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 56 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.colourcomposite
+ok 57 - OfxGetPlugin(0) returns a plug-in
+ok 58 - pluginApi
+ok 59 - apiVersion
+ok 60 - pluginIdentifier is non-empty
+ok 61 - pluginIdentifier
+ok 62 - pluginIdentifier stable across loads
+ok 63 - pluginVersion
+ok 64 - setHost is non-null
+ok 65 - mainEntry is non-null
+ok 66 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\composite-source.bin
+ok 67 - kOfxActionLoad
+ok 68 - kOfxActionDescribe
+ok 69 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 70 - descriptor lists the requested context
+ok 71 - descriptor sets a legal render thread safety
+ok 72 - param 'red' declared
+ok 73 - param 'red' type
+ok 74 - param 'green' declared
+ok 75 - param 'green' type
+ok 76 - param 'blue' declared
+ok 77 - param 'blue' type
+ok 78 - param 'opacity' declared
+ok 79 - param 'opacity' type
+ok 80 - clip 'Source' declared
+ok 81 - clip 'Output' declared
+ok 82 - kOfxActionCreateInstance
+ok 83 - host publishes the properties a probing plug-in reads
+ok 84 - set param 'red'
+ok 85 - set param 'green'
+ok 86 - set param 'blue'
+ok 87 - set param 'opacity'
+ok 88 - isIdentity is false once a setting changes the output
+[stage] render
+ok 89 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 90 - descriptor declares CPURenderSupported
+ok 91 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 92 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 93 - thumbnail render produces the same frame as a full render
+[stage] compare golden
+ok 94 - read tolerance sidecar for Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-full.bin
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-full.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-full-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 95 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-composite-ofx\test\golden-full.bin
+ok 96 - destination is readable
+ok 97 - render matches the golden
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 98 - kOfxActionDestroyInstance
+[stage] unload
+ok 99 - kOfxActionUnload
+ok 100 - unload cycle completed
+contract_test: 100 checks, 4 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+
+== [7/8] control: unblended golden must NOT match opacity 0.5 ==
+FAIL render matches the golden: max deviation 0.877451 at pixel 63,47 channel 1: 1.377451 vs 2.254902; psnr 15.252803 dB, ssim 0.856360
+
+== [8/8] install and load the installed copy ==
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\template-composite\install\OFX\Plugins\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\template-composite\install\OFX\Plugins\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.colourcomposite
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'red' declared
+ok 22 - param 'red' type
+ok 23 - param 'green' declared
+ok 24 - param 'green' type
+ok 25 - param 'blue' declared
+ok 26 - param 'blue' type
+ok 27 - param 'opacity' declared
+ok 28 - param 'opacity' type
+ok 29 - clip 'Source' declared
+ok 30 - clip 'Output' declared
+ok 31 - kOfxActionCreateInstance
+ok 32 - host publishes the properties a probing plug-in reads
+ok 33 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 34 - identity clip is the source clip
+[stage] render
+ok 35 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 36 - descriptor declares CPURenderSupported
+ok 37 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 38 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 39 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 40 - render rejects a byte image
+ok 41 - baseline render before the rejected window
+ok 42 - render rejects a window outside the source bounds
+ok 43 - destination is unchanged after the rejected render
+ok 44 - baseline render inside the destination bounds
+ok 45 - render rejects a window outside the destination bounds
+ok 46 - destination is unchanged after the rejected render
+ok 47 - kOfxActionDestroyInstance
+[stage] unload
+ok 48 - kOfxActionUnload
+ok 49 - unload cycle completed
+ok 50 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\template-composite\install\OFX\Plugins\ColourComposite.ofx.bundle\Contents\Win64\ColourComposite.ofx)
+ok 51 - OfxGetNumberOfPlugins is exported
+ok 52 - OfxGetPlugin is exported
+ok 53 - OfxGetNumberOfPlugins() >= 1
+ok 54 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 55 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.colourcomposite
+ok 56 - OfxGetPlugin(0) returns a plug-in
+ok 57 - pluginApi
+ok 58 - apiVersion
+ok 59 - pluginIdentifier is non-empty
+ok 60 - pluginIdentifier
+ok 61 - pluginIdentifier stable across loads
+ok 62 - pluginVersion
+ok 63 - setHost is non-null
+ok 64 - mainEntry is non-null
+ok 65 - kOfxActionLoad
+ok 66 - kOfxActionDescribe
+ok 67 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 68 - descriptor lists the requested context
+ok 69 - descriptor sets a legal render thread safety
+ok 70 - param 'red' declared
+ok 71 - param 'red' type
+ok 72 - param 'green' declared
+ok 73 - param 'green' type
+ok 74 - param 'blue' declared
+ok 75 - param 'blue' type
+ok 76 - param 'opacity' declared
+ok 77 - param 'opacity' type
+ok 78 - clip 'Source' declared
+ok 79 - clip 'Output' declared
+ok 80 - kOfxActionCreateInstance
+ok 81 - host publishes the properties a probing plug-in reads
+ok 82 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 83 - identity clip is the source clip
+[stage] render
+ok 84 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 85 - descriptor declares CPURenderSupported
+ok 86 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 87 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 88 - thumbnail render produces the same frame as a full render
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 89 - render rejects a byte image
+ok 90 - baseline render before the rejected window
+ok 91 - render rejects a window outside the source bounds
+ok 92 - destination is unchanged after the rejected render
+ok 93 - baseline render inside the destination bounds
+ok 94 - render rejects a window outside the destination bounds
+ok 95 - destination is unchanged after the rejected render
+ok 96 - kOfxActionDestroyInstance
+[stage] unload
+ok 97 - kOfxActionUnload
+ok 98 - unload cycle completed
+contract_test: 98 checks, 4 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+
+all Windows checks passed: composite identity, half blend and full overlay match,
+the unblended control failed as required, and the installed copy loads

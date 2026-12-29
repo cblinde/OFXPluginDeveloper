@@ -289,6 +289,18 @@ if /I "!GEN!"=="Ninja" (
 )
 
 cmake -S "%HERE%." -B "%BUILD_DIR%" !GENARG! %EXTRA% || goto :error
+rem CMake deletes and regenerates its cache when the CUDA compiler path changes;
+rem on that reset a stale Debug type survived (observed 2026-12-29 when the
+rem selected toolkit changed), and the artifact check then refused the Debug CRT.
+rem Re-run the configure once when a Ninja cache does not hold the chosen type.
+if /I "!GEN!"=="Ninja" if exist "%BUILD_DIR%\CMakeCache.txt" (
+  set "CACHED_TYPE="
+  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /B /C:"CMAKE_BUILD_TYPE:STRING=" "%BUILD_DIR%\CMakeCache.txt"`) do set "CACHED_TYPE=%%B"
+  if /I not "!CACHED_TYPE!"=="!CONFIG!" (
+    echo [build] cache build type was "!CACHED_TYPE!"; configuring !CONFIG! again
+    cmake -S "%HERE%." -B "%BUILD_DIR%" !GENARG! %EXTRA% || goto :error
+  )
+)
 cmake --build "%BUILD_DIR%" --config %CONFIG% --parallel || goto :error
 
 if /I "%~2"=="install" (

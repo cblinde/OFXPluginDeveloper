@@ -971,6 +971,17 @@ std::string jsonNumber(double value, int decimals) {
   return buffer;
 }
 
+std::string channelJson(const ChannelMetrics& channel) {
+  char buffer[256];
+  std::snprintf(buffer, sizeof buffer,
+                "{\"mae\": %s, \"rmse\": %s, \"psnr_db\": %s, "
+                "\"psnr_infinite\": %s, \"max_abs\": %s}",
+                jsonNumber(channel.mae, 9).c_str(), jsonNumber(channel.rmse, 9).c_str(),
+                jsonNumber(channel.psnr, 6).c_str(), channel.psnr_infinite ? "true" : "false",
+                jsonNumber(channel.max_abs, 9).c_str());
+  return buffer;
+}
+
 void writeJsonReport(const std::string& path) {
   std::ofstream out(path);
   if (!out) return;
@@ -978,14 +989,22 @@ void writeJsonReport(const std::string& path) {
       << ",\n  \"failed\": " << g_failed << ",\n  \"metrics\": [";
   for (size_t i = 0; i < g_metrics.size(); ++i) {
     const MetricRecord& record = g_metrics[i];
+    const Metrics& m = record.metrics;
     out << (i == 0 ? "\n" : ",\n") << "    {\"golden\": \"" << jsonEscape(record.golden)
-        << "\", \"psnr_db\": " << jsonNumber(record.metrics.psnr, 6)
-        << ", \"psnr_infinite\": "
-        << (std::isinf(record.metrics.psnr) && record.metrics.psnr > 0 ? "true" : "false")
-        << ", \"ssim\": " << jsonNumber(record.metrics.ssim, 9)
-        << ", \"mse\": " << jsonNumber(record.metrics.mse, 12)
-        << ", \"peak\": " << jsonNumber(record.metrics.peak, 6)
-        << ", \"valid\": " << (record.metrics.valid ? "true" : "false") << "}";
+        << "\", \"psnr_db\": " << jsonNumber(m.psnr, 6)
+        << ", \"psnr_infinite\": " << (std::isinf(m.psnr) && m.psnr > 0 ? "true" : "false")
+        << ", \"ssim\": " << jsonNumber(m.ssim, 9)
+        << ", \"mse\": " << jsonNumber(m.mse, 12)
+        << ", \"rmse\": " << jsonNumber(m.rmse, 9)
+        << ", \"mae\": " << jsonNumber(m.mae, 9)
+        << ", \"peak\": " << jsonNumber(m.peak, 6)
+        << ", \"channels\": {\"R\": " << channelJson(m.channels[0])
+        << ", \"G\": " << channelJson(m.channels[1])
+        << ", \"B\": " << channelJson(m.channels[2])
+        << ", \"A\": " << channelJson(m.channels[3]) << "}"
+        << ", \"alpha\": {\"reference\": \"opaque 1.0\", \"mae\": "
+        << jsonNumber(m.alpha_mae, 9) << ", \"max\": " << jsonNumber(m.alpha_max, 9)
+        << "}, \"valid\": " << (m.valid ? "true" : "false") << "}";
   }
   out << (g_metrics.empty() ? "]" : "\n  ]") << "\n}\n";
 }
@@ -1118,6 +1137,44 @@ int runCompareSelftest(const std::string& directory) {
     expect("a larger error scores a lower psnr",
            a.metrics.valid && b.metrics.valid && b.metrics.psnr < a.metrics.psnr,
            a.metrics.text() + " vs " + b.metrics.text());
+  }
+  {
+    // MAE, RMSE, per-channel values and alpha are separate faults: RGB can be
+    // exact while the alpha channel is damaged, and a red-only error must not
+    // move the green channel's score.
+    const std::vector<float> reference = goldenOf(base);
+    const GoldenVerdict same = compareGolden(frameOf(base), reference, width, height, 0.0);
+    expect("an identical frame has zero MAE and zero alpha error",
+           same.metrics.valid && same.metrics.mae == 0.0 &&
+               same.metrics.rmse == 0.0 && same.metrics.alpha_mae == 0.0 &&
+               same.metrics.channels[0].psnr_infinite &&
+               same.metrics.channels[3].psnr_infinite,
+           same.metrics.text());
+    std::vector<float> redOnly = frameOf(base);
+    const size_t pixels_in_frame = static_cast<size_t>(width * height);
+    redOnly[0] = static_cast<float>(redOnly[0] + 0.5);
+    const GoldenVerdict red = compareGolden(redOnly, reference, width, height, 1.0);
+    const double expectedMae = 0.5 / (static_cast<double>(pixels_in_frame) * 3.0);
+    expect("a red-only error moves R and not G or B",
+           red.metrics.valid && red.metrics.channels[0].mae > 0.0 &&
+               red.metrics.channels[1].mae == 0.0 &&
+               red.metrics.channels[2].mae == 0.0 &&
+               std::abs(red.metrics.mae - expectedMae) < 1e-12 &&
+               std::abs(red.metrics.channels[0].mae - 0.5 / pixels_in_frame) < 1e-12,
+           red.metrics.text());
+    expect("RMSE is the square root of MSE",
+           red.metrics.valid &&
+               std::abs(red.metrics.rmse - std::sqrt(red.metrics.mse)) < 1e-12,
+           red.metrics.text());
+    std::vector<float> badAlpha = frameOf(base);
+    for (size_t i = 0; i < pixels_in_frame; ++i) badAlpha[i * 4 + 3] = 0.5f;
+    const GoldenVerdict alpha = compareGolden(badAlpha, reference, width, height, 0.0);
+    expect("an alpha-only error passes RGB comparison but fails alpha",
+           alpha.metrics.valid && alpha.metrics.mae == 0.0 &&
+               std::abs(alpha.metrics.alpha_mae - 0.5) < 1e-12 &&
+               std::abs(alpha.metrics.alpha_max - 0.5) < 1e-12 &&
+               alpha.metrics.channels[3].mae > 0.0,
+           alpha.metrics.text());
   }
 
   if (!directory.empty()) {

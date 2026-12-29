@@ -126,6 +126,10 @@ jobs:
           clinfo -l
 
       - name: Template suites (the whole gate)
+        # run-tests.sh runs every template ladder, including
+        # templates/minimal-transform-ofx/test/run-tests.sh,
+        # templates/minimal-composite-ofx/test/run-tests.sh and
+        # templates/minimal-overlay-ofx/test/run-tests.sh.
         shell: bash
         run: |
           set -o pipefail
@@ -157,7 +161,7 @@ jobs:
         run: |
           set -euo pipefail
           grep -q '^== glibc bound: every built bundle' run-tests.log
-          for bundle in minimal-ofx minimal-generator-ofx minimal-cuda-ofx minimal-opencl-ofx onnx-inference-ofx; do
+          for bundle in minimal-ofx minimal-generator-ofx minimal-transform-ofx minimal-composite-ofx minimal-overlay-ofx minimal-cuda-ofx minimal-opencl-ofx onnx-inference-ofx; do
             grep -q -- "^-- ${bundle}: glibc <= " run-tests.log
           done
           # The generator's nine-stage ladder runs on this platform now; a run
@@ -486,7 +490,7 @@ jobs:
         run: |
           set -euo pipefail
           status=0
-          for template in minimal-ofx minimal-generator-ofx minimal-cuda-ofx \
+          for template in minimal-ofx minimal-generator-ofx minimal-transform-ofx minimal-composite-ofx minimal-overlay-ofx minimal-cuda-ofx \
                           minimal-opencl-ofx onnx-inference-ofx minimal-vulkan-ofx; do
             echo "== ${template}"
             if ! REQUIRE_ANALYSIS=1 "./templates/${template}/test/run-analysis.sh" 2>&1 \

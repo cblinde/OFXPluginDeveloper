@@ -129,7 +129,7 @@ rounding `__hmul2` applies. The harness compares the kernel against a float
 reference with **no tolerance** and gets bit equality; against a true float result
 the error is at most one half-precision ulp.
 
-**A gain does not scale alpha. Decided, and now true of four of the six templates:**
+**A gain does not scale alpha. Decided, and now true of four of the nine templates:**
 the reference, OpenCL, Vulkan and inference templates multiply R, G and B and copy A.
 The generator has no input to preserve: it creates the frame and writes an opaque
 alpha of its own, which the mask then scales. The

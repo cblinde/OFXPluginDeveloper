@@ -1,0 +1,12 @@
+{
+  "model": ".validation/row170-model/model.onnx",
+  "size": {"width": 1920, "height": 1080},
+  "channels": 3,
+  "iterations": 4,
+  "warmup": 1,
+  "available_providers": ["CPUExecutionProvider", "CUDAExecutionProvider"],
+  "results": [
+    {"provider": "CPUExecutionProvider", "error": null, "model_load_ms": 21.6972, "first_frame_ms": 110.096, "session_providers": ["CPUExecutionProvider"], "iterations": 4, "median_ms": 83.0207, "p90_ms": 83.8002, "fps": 12.0452},
+    {"provider": "CUDAExecutionProvider", "error": null, "model_load_ms": 230.095, "first_frame_ms": 410.587, "session_providers": ["CUDAExecutionProvider", "CPUExecutionProvider"], "iterations": 4, "median_ms": 46.6732, "p90_ms": 46.8653, "fps": 21.4256, "transfer_ms": 5.9787, "sync_ms": 1.9571, "transfer_h2d_ms": 4.0139, "transfer_d2h_ms": 1.9648, "stage_method": "standalone CUDA frame-copy probe at this size (pinned host): pageable H2D wall + D2H GPU event; sync is host wait in cudaEventSynchronize for the D2H copy (overlaps transfer); not a split of ORT Run() internals"}
+  ]
+}

@@ -566,6 +566,16 @@ struct Impl {
   // pixel is read: one event, reused, because a host that renders in a loop would
   // otherwise create one per frame.
   void* cudaWaitEvent = nullptr;
+  // Frame-benchmark stage timing (FakeHost::setStageTiming): two events bracket
+  // the kernel and two bracket the destination download; the samples are the
+  // D2H copy duration and the host wait in the synchronisation call.
+  bool stageTiming = false;
+  void* stageKernelStart = nullptr;
+  void* stageKernelEnd = nullptr;
+  void* stageCopyStart = nullptr;
+  void* stageCopyEnd = nullptr;
+  std::vector<double> stageTransferMs;
+  std::vector<double> stageSynchronisationMs;
   // The host-stream probe (references/cuda-streams-and-memory.md §2). streamProbeOn is set once and the
   // work is re-queued before every render, because the host's own readback drains
   // the stream after each one. The scratch buffer carries that work - no pixel is
@@ -629,6 +639,9 @@ struct Impl {
     if (clQueue) clInfo.api.ReleaseCommandQueue(clQueue);
     if (clContext) clInfo.api.ReleaseContext(clContext);
 #if defined(OFXPLUGIN_WITH_CUDA)
+    for (void* event : {stageKernelStart, stageKernelEnd, stageCopyStart, stageCopyEnd}) {
+      if (event != nullptr) cudaEventDestroy(static_cast<cudaEvent_t>(event));
+    }
     if (cudaStream != nullptr) cudaStreamDestroy(static_cast<cudaStream_t>(cudaStream));
 #endif
   }
@@ -679,6 +692,40 @@ struct RenderTimeScope {
   }
 };
 
+#if defined(OFXPLUGIN_WITH_CUDA)
+/// Creates the four stage-timing events once; false leaves stage timing off.
+bool ensureStageEvents(Impl* impl) {
+  if (impl->stageKernelStart != nullptr && impl->stageKernelEnd != nullptr &&
+      impl->stageCopyStart != nullptr && impl->stageCopyEnd != nullptr) {
+    return true;
+  }
+  cudaEvent_t events[4] = {nullptr, nullptr, nullptr, nullptr};
+  for (int i = 0; i < 4; ++i) {
+    if (cudaEventCreate(&events[i]) != cudaSuccess) {
+      for (int j = 0; j < i; ++j) cudaEventDestroy(events[j]);
+      return false;
+    }
+  }
+  impl->stageKernelStart = events[0];
+  impl->stageKernelEnd = events[1];
+  impl->stageCopyStart = events[2];
+  impl->stageCopyEnd = events[3];
+  return true;
+}
+
+void destroyStageEvents(Impl* impl) {
+  void* events[4] = {impl->stageKernelStart, impl->stageKernelEnd, impl->stageCopyStart,
+                     impl->stageCopyEnd};
+  for (void* event : events) {
+    if (event != nullptr) cudaEventDestroy(static_cast<cudaEvent_t>(event));
+  }
+  impl->stageKernelStart = nullptr;
+  impl->stageKernelEnd = nullptr;
+  impl->stageCopyStart = nullptr;
+  impl->stageCopyEnd = nullptr;
+}
+#endif
+
 /// Frees every device mirror the harness still holds, host storage untouched.
 ///
 /// Called before the plug-in's module is unmapped, not at process exit: a plug-in
@@ -690,6 +737,8 @@ struct RenderTimeScope {
 void releaseDeviceMirrors(Impl* impl) {
   if (!impl) return;
 #if defined(OFXPLUGIN_WITH_CUDA)
+  impl->stageTiming = false;
+  destroyStageEvents(impl);
   // The stream is the host's too, and cudaStreamDestroy after the module unloaded
   // crashes for the same reason the frees did (measured: every check green, then
   // a segfault, in the run that passed --cuda-stream). Synchronise first: the
@@ -2465,6 +2514,14 @@ OfxStatus FakeHost::render(double time, const OfxRectI& window) {
   // render, so the context and the module are already warm.
   const bool probeThisRender = impl_->streamProbeOn && !impl_->streamProbeChecked;
   if (probeThisRender) impl_->streamProbeQueued = enqueueStreamProbeWork(impl_);
+  const bool stageThisRender = impl_->stageTiming && impl_->cudaOn &&
+                               impl_->cudaStream != nullptr &&
+                               impl_->stageKernelStart != nullptr &&
+                               impl_->stageKernelEnd != nullptr;
+  if (stageThisRender) {
+    cudaEventRecord(static_cast<cudaEvent_t>(impl_->stageKernelStart),
+                    static_cast<cudaStream_t>(impl_->cudaStream));
+  }
   const auto probeStart = std::chrono::steady_clock::now();
 #endif
   OfxStatus st = kOfxStatOK;
@@ -2473,6 +2530,10 @@ OfxStatus FakeHost::render(double time, const OfxRectI& window) {
     st = mainEntry(kOfxImageEffectActionRender, &outArgs, &inArgs);
   }
 #if defined(OFXPLUGIN_WITH_CUDA)
+  if (stageThisRender) {
+    cudaEventRecord(static_cast<cudaEvent_t>(impl_->stageKernelEnd),
+                    static_cast<cudaStream_t>(impl_->cudaStream));
+  }
   // Sampled here, before readBackCuda() drains the stream: a plug-in that waited
   // on the host's stream itself has already completed the probe's 8 GiB by now.
   if (probeThisRender) {
@@ -2516,10 +2577,30 @@ void FakeHost::readBackCuda() {
   // is also the path a plug-in that waits on the default stream itself needs.
   if (impl_->cudaStream != nullptr) {
     cudaStream_t stream = static_cast<cudaStream_t>(impl_->cudaStream);
+    const bool stage = impl_->stageTiming && impl_->stageCopyStart != nullptr &&
+                       impl_->stageCopyEnd != nullptr &&
+                       impl_->stageKernelStart != nullptr &&
+                       impl_->stageKernelEnd != nullptr;
+    double kernelWaitMs = 0.0;
+    if (stage) {
+      // Wait for the plug-in's kernel first: this is the host synchronisation
+      // wait, kept separate from the destination copy that follows. The normal
+      // path enqueues the copy behind the kernel and blocks in the pageable copy
+      // itself, where a wait around the copy would read as near-zero overhead.
+      const auto kernelWaitStart = std::chrono::steady_clock::now();
+      cudaEventSynchronize(static_cast<cudaEvent_t>(impl_->stageKernelEnd));
+      kernelWaitMs = std::chrono::duration<double, std::milli>(
+                         std::chrono::steady_clock::now() - kernelWaitStart)
+                         .count();
+      cudaEventRecord(static_cast<cudaEvent_t>(impl_->stageCopyStart), stream);
+    }
     bool queued = true;
     for (ImageObj* dst : destinations) {
       if (dst == nullptr || dst->cudaBlock == nullptr) continue;
       if (!enqueueCudaMirrorDownload(dst, stream)) queued = false;
+    }
+    if (stage && queued) {
+      cudaEventRecord(static_cast<cudaEvent_t>(impl_->stageCopyEnd), stream);
     }
     if (impl_->cudaWaitEvent == nullptr) {
       cudaEvent_t event = nullptr;
@@ -2527,9 +2608,21 @@ void FakeHost::readBackCuda() {
       impl_->cudaWaitEvent = event;
     }
     if (queued && impl_->cudaWaitEvent != nullptr) {
-      cudaEvent_t event = static_cast<cudaEvent_t>(impl_->cudaWaitEvent);
-      cudaEventRecord(event, stream);
-      cudaEventSynchronize(event);
+      if (stage) {
+        cudaEventSynchronize(static_cast<cudaEvent_t>(impl_->stageCopyEnd));
+        float copyMs = 0.0f;
+        const cudaError_t copyStatus = cudaEventElapsedTime(
+            &copyMs, static_cast<cudaEvent_t>(impl_->stageCopyStart),
+            static_cast<cudaEvent_t>(impl_->stageCopyEnd));
+        if (copyStatus == cudaSuccess) {
+          impl_->stageTransferMs.push_back(static_cast<double>(copyMs));
+          impl_->stageSynchronisationMs.push_back(kernelWaitMs);
+        }
+      } else {
+        cudaEvent_t event = static_cast<cudaEvent_t>(impl_->cudaWaitEvent);
+        cudaEventRecord(event, stream);
+        cudaEventSynchronize(event);
+      }
     } else {
       // Anything that failed above falls back to the blocking form rather than
       // leaving a host copy that no copy ever filled.
@@ -2854,6 +2947,8 @@ bool FakeHost::cudaEnabled() const { return impl_->cudaOn; }
 
 bool FakeHost::setCudaStream(bool on) {
   if (!on) {
+    impl_->stageTiming = false;
+    destroyStageEvents(impl_);
     if (impl_->cudaStream != nullptr) {
       cudaStreamDestroy(static_cast<cudaStream_t>(impl_->cudaStream));
       impl_->cudaStream = nullptr;
@@ -2869,6 +2964,36 @@ bool FakeHost::setCudaStream(bool on) {
   }
   impl_->cudaStreamOn = true;
   return true;
+}
+
+bool FakeHost::setStageTiming(bool on) {
+  if (!on) {
+    impl_->stageTiming = false;
+    destroyStageEvents(impl_);
+    return true;
+  }
+  if (!impl_->cudaOn || impl_->cudaStream == nullptr) return false;
+  if (!ensureStageEvents(impl_)) return false;
+  impl_->stageTiming = true;
+  return true;
+}
+
+void FakeHost::clearStageSamples() {
+  impl_->stageTransferMs.clear();
+  impl_->stageSynchronisationMs.clear();
+}
+
+std::vector<double> FakeHost::stageTransferSamples() const {
+  return impl_->stageTransferMs;
+}
+
+std::vector<double> FakeHost::stageSynchronisationSamples() const {
+  return impl_->stageSynchronisationMs;
+}
+
+std::string FakeHost::stageMethod() const {
+  return "CUDA events: sync = host wall ms in cudaEventSynchronize waiting for "
+         "the plug-in kernel; transfer = destination D2H copy GPU ms after it";
 }
 
 bool FakeHost::armStreamSyncProbe() {
@@ -2912,6 +3037,11 @@ const char* FakeHost::cudaDeviceName() const {
 bool FakeHost::setCuda(bool) { return false; }
 bool FakeHost::cudaEnabled() const { return false; }
 bool FakeHost::setCudaStream(bool) { return false; }
+bool FakeHost::setStageTiming(bool) { return false; }
+void FakeHost::clearStageSamples() {}
+std::vector<double> FakeHost::stageTransferSamples() const { return {}; }
+std::vector<double> FakeHost::stageSynchronisationSamples() const { return {}; }
+std::string FakeHost::stageMethod() const { return "not applicable: no CUDA in this build"; }
 bool FakeHost::armStreamSyncProbe() { return false; }
 bool FakeHost::hostStreamSyncProbeArmed() const { return false; }
 int FakeHost::hostStreamSyncProbeQueued() const { return 0; }

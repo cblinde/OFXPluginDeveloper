@@ -140,6 +140,7 @@ What it checks, and why each one exists:
 """
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -1817,6 +1818,10 @@ def check_template_inventory(root, files, texts, report):
     for path in files:
         for match in TEMPLATE_MENTION.finditer(texts[path]):
             if match.group(1) not in names:
+                # A real file directly under templates/ (templates/manifest.json) is
+                # not a template directory and must not be reported as a stale name.
+                if os.path.isfile(os.path.join(root, "templates", match.group(1))):
+                    continue
                 line = texts[path][:match.start()].count("\n") + 1
                 report.error(path, line,
                              f"names templates/{match.group(1)}/, which is not a template "
@@ -1932,6 +1937,85 @@ def check_ci_template_coverage(root, files, texts, report):
             report.error(relative, 1,
                          f"names {len(mentioned)} template(s) and not templates/{name}/; "
                          f"build it here or say in the step why it is missing")
+
+
+TEMPLATE_MANIFEST = "templates/manifest.json"
+
+
+def check_template_manifest(root, files, texts, report):
+    """Every template has one accurate row in templates/manifest.json.
+
+    The manifest is the machine-readable list of what each template is for: its
+    context, architecture, prerequisites, build and test entry points, owning
+    document and verification label. The docs gate refuses a missing template, a
+    row for a template that is gone, a duplicate row, a missing field, a build or
+    test path that does not exist, an owner that does not exist, or a
+    verification field with no provenance label. A catalogue that drifts from the
+    tree is worse than no catalogue, so it is checked like the reference ledger.
+    """
+    path = os.path.join(root, TEMPLATE_MANIFEST)
+    if not os.path.exists(path):
+        report.error(TEMPLATE_MANIFEST, 1,
+                     "missing; templates need one checked manifest row each")
+        return
+    try:
+        data = json.loads(read(path))
+    except ValueError as error:
+        report.error(TEMPLATE_MANIFEST, 1, f"is not JSON: {error}")
+        return
+    rows = data.get("templates") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        report.error(TEMPLATE_MANIFEST, 1, "has no templates list")
+        return
+    template_dir = os.path.join(root, "templates")
+    present = sorted(name for name in os.listdir(template_dir)
+                     if os.path.isfile(os.path.join(template_dir, name, "CMakeLists.txt")))
+    seen = {}
+    required = ("name", "path", "contexts", "architecture", "pixel_formats",
+                "prerequisites", "build", "test", "verification", "owner")
+    for index, row in enumerate(rows, 1):
+        if not isinstance(row, dict):
+            report.error(TEMPLATE_MANIFEST, 1, f"templates[{index}] is not an object")
+            continue
+        name = str(row.get("name") or "").strip()
+        if not name:
+            report.error(TEMPLATE_MANIFEST, 1, f"templates[{index}] has no name")
+            continue
+        if name in seen:
+            report.error(TEMPLATE_MANIFEST, 1, f"{name} has a second manifest row")
+            continue
+        seen[name] = row
+        for field in required:
+            value = row.get(field)
+            if isinstance(value, str):
+                empty = not value.strip()
+            else:
+                empty = not value
+            if empty:
+                report.error(TEMPLATE_MANIFEST, 1, f"{name} has no {field}")
+        if row.get("path") != f"templates/{name}":
+            report.error(TEMPLATE_MANIFEST, 1,
+                         f"{name} path is {row.get('path')!r}, expected templates/{name}")
+        for field in ("build", "build_windows", "test", "test_windows"):
+            target = row.get(field)
+            if target and not os.path.exists(os.path.join(root, target)):
+                report.error(TEMPLATE_MANIFEST, 1,
+                             f"{name} {field} names {target}, which does not exist")
+        owner = row.get("owner")
+        if owner and not os.path.exists(os.path.join(root, owner)):
+            report.error(TEMPLATE_MANIFEST, 1, f"{name} owner {owner} does not exist")
+        verification = str(row.get("verification") or "")
+        if verification and not re.search(r"\[[VIBU]\]", verification):
+            report.error(TEMPLATE_MANIFEST, 1,
+                         f"{name} verification carries no [V]/[I]/[B]/[U] label")
+    for name in present:
+        if name not in seen:
+            report.error(TEMPLATE_MANIFEST, 1,
+                         f"does not list templates/{name}, which has a CMakeLists.txt")
+    for name in seen:
+        if name not in present:
+            report.error(TEMPLATE_MANIFEST, 1,
+                         f"lists templates/{name}, which has no CMakeLists.txt in the tree")
 
 
 def check_tool_inventory(root, files, texts, report):
@@ -2628,6 +2712,16 @@ def selftest():
         "templates/c/CMakeLists.txt": "",
         "run-tests.sh": "templates/a/test/run-tests.sh\ntemplates/b/test/run-tests.sh\n"
                         "templates/c/test/run-tests.sh\n",
+        # The broken manifest deliberately omits pixel_formats from row a and
+        # omits templates b and c; both faults are checked below.
+        "templates/manifest.json": (
+            "{\"version\": 1, \"templates\": ["
+            "{\"name\": \"a\", \"path\": \"templates/a\", \"contexts\": [\"Filter\"], "
+            "\"architecture\": \"cpu\", \"prerequisites\": [\"cmake\"], "
+            "\"build\": \"templates/a/CMakeLists.txt\", "
+            "\"test\": \"templates/a/CMakeLists.txt\", "
+            "\"verification\": \"[V] synthetic\", "
+            "\"owner\": \"references/one.md\"}]}"),
         "README.md": "| `templates/a/` | the CPU one |\n\nreferences/verification-matrix.tsv\n\n"
                      "There are 2 workflows here.\n\n"
                      "There are 5 single-subject documents here.\n\n"
@@ -2686,6 +2780,14 @@ def selftest():
     }
     clean = dict(broken)
     clean.update({
+        "templates/manifest.json": json.dumps({"version": 1, "templates": [
+            {"name": name, "path": "templates/" + name, "contexts": ["Filter"],
+             "architecture": "cpu", "pixel_formats": "RGBA float32",
+             "prerequisites": ["cmake"],
+             "build": "templates/%s/CMakeLists.txt" % name,
+             "test": "templates/%s/CMakeLists.txt" % name,
+             "verification": "[V] synthetic", "owner": "references/one.md"}
+            for name in ("a", "b", "c")]}),
         "README.md": "| `templates/a/` | CPU |\n| `templates/b/` | the other |\n\n"
                      "The CUDA one is `templates/c/`.\n\n"
                      "references/verification-matrix.tsv\n\n"
@@ -2750,6 +2852,8 @@ def selftest():
         (".github/workflows/w.yml", "not templates/c/"),
         ("SKILL.md", "a gpu path unverified in a host"),
         ("evidence/lonely.log", "no tracked text names this file"),
+        ("templates/manifest.json", "a has no pixel_formats"),
+        ("templates/manifest.json", "does not list templates/c"),
         ("README.md", "says 2 workflows"),
         ("README.md", "says 5 single-subject documents"),
         ("testkit/README.md", "says three controls"),
@@ -2783,6 +2887,7 @@ def selftest():
             check_doc_paths(base, files, texts, report)
             check_suite_members(base, files, texts, report)
             check_routing_table(base, files, texts, report)
+            check_template_manifest(base, files, texts, report)
             problems = report.problems
             for path, text in wanted:
                 if not any(path == problem[0] and text.lower() in problem[2].lower()
@@ -2992,6 +3097,7 @@ def main():
     check_doc_paths(root, files, texts, report)
     check_suite_members(root, files, texts, report)
     check_tool_inventory(root, files, texts, report)
+    check_template_manifest(root, files, texts, report)
     check_ort_pin(root, files, texts, report)
     check_llms_txt(root, report)
     check_agents(root, report)

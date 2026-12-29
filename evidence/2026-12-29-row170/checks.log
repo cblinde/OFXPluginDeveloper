@@ -1,0 +1,31 @@
+Backlog row 170 checks, 2026-12-29. Working tree uncommitted at HEAD 2f8bfb5.
+
+Commands and observed results:
+1) python tools/bench-frames.py --templates minimal-ofx --sizes 96x54 --frames 2 --warmup 1 --json .validation/agent-170/cpu-probe.json --out .validation/agent-170/cpu-probe.md
+   exit 0; rebuilt the non-CUDA bench_main/fake_host path and printed the new
+   Transfer ms / Sync ms columns as n/a for ReferenceGain (CPU).
+2) python -m py_compile tools/bench_ep.py tools/bench-frames.py tools/performance-report.py
+   exit 0.
+3) python tools/bench-frames.py --selftest
+   exit 0; bench-frames: selftest, 11 case(s), 0 failed.
+4) python tools/performance-report.py --selftest
+   exit 0; performance-report: selftest 31 checks, 0 failed.
+5) python tools/performance-report.py --source ... (nine sources listed in environment.txt)
+     --out evidence/2026-12-29-row170/performance-report.md
+     --json evidence/2026-12-29-row170/performance-report.json
+   exit 0; records 44, scaling rows 26, gaps 154, missing-1920x1080-row scaling gaps 0.
+6) git diff --check
+   exit 0 (no whitespace errors; only CRLF conversion warnings from Git).
+7) python tools/check-docs.py
+   exit 0; check-docs: 79 documents, 0 problems.
+
+Not rerun in this pass:
+- The full contract/negative-control suites and other templates' test suites.
+  The changed fake_host stage code compiled in both the CUDA bench_main build
+  used for bench-frames.json and the non-CUDA build above; normal renders leave
+  stage timing disabled.
+- Vulkan benchmarks: VULKAN_SDK is stale/missing on this machine, so the report
+  reuses the 2026-11-30 Vulkan rows.
+- The .venv onnxruntime-gpu 1.23.2 CUDA EP (fails with cuDNN 9.29:
+  "Cannot load symbol cudnnCreate"); the ONNX CUDA rows use the pinned
+  ONNX Runtime 1.32.0 NuGet C++ package with cuDNN 9.29 DLLs instead.

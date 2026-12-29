@@ -108,6 +108,27 @@ jobs:
         run: |
           call templates\minimal-generator-ofx\test\run-tests.bat || exit /b 1
 
+      - name: Transform template
+        # Whole-pixel pan and edge clamping: identity, golden shift +9,-5 and
+        # clamped +80,-60 with a negative pitch, in three host profiles.
+        shell: cmd
+        run: |
+          call templates\minimal-transform-ofx\test\run-tests.bat || exit /b 1
+
+      - name: Composite template
+        # Constant-colour blend over the source: identity, half blend, full
+        # overlay and an unblended-golden control that must fail.
+        shell: cmd
+        run: |
+          call templates\minimal-composite-ofx\test\run-tests.bat || exit /b 1
+
+      - name: Overlay template
+        # Crosshair overlay over the source: identity when disabled, thin and
+        # full crosshair goldens, and an unchanged-source control that must fail.
+        shell: cmd
+        run: |
+          call templates\minimal-overlay-ofx\test\run-tests.bat || exit /b 1
+
       - name: CUDA template through its CPU path
         # `call` for the same reason as the step above: this is the ladder that
         # holds the host-stream twin (`[4/5]`, SKILL.md rule 4), and a step that

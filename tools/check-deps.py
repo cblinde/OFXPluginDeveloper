@@ -213,7 +213,9 @@ def selftest():
                     % ("a" * 64))
 
     def run(text_template, text_nuget, text_unpack=good_unpack):
-        directory = tempfile.mkdtemp(prefix="check-deps-")
+        parent = os.path.join(ROOT, ".validation", "check-deps-selftest")
+        os.makedirs(parent, exist_ok=True)
+        directory = tempfile.mkdtemp(prefix="check-deps-", dir=parent)
         try:
             build(directory, text_template, text_nuget, text_unpack)
             return check(directory, [])

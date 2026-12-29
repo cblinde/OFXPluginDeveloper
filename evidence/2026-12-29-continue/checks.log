@@ -1,0 +1,64 @@
+# Host-free backlog pass checks (rows 166-173), 2026-12-29.
+# Commands ran in the project checkout on Windows 11; output is from this pass.
+
+$ python tools/check-docs.py
+check-docs: 77 documents, 0 problems
+[exit 0]
+
+$ python tools/check-docs.py --selftest
+selftest: 21 faults reported, the clean tree accepted
+[exit 0]
+
+$ python tools/sandbox-run.py --selftest
+  ok   PowerShell RunAs is refused before any worktree
+  ok   the worktree is removed afterwards
+sandbox-run: selftest 11 checks, 0 failed
+[exit 0]
+
+$ python tools/factory.py --selftest
+factory: selftest 55 checks, 0 failed
+[exit 0]
+
+$ python tools/check-deps.py --selftest
+check-deps: selftest 9 checks, 0 failed
+[exit 0]
+
+$ python tools/performance-report.py --selftest
+performance-report: selftest 18 checks, 0 failed
+[exit 0]
+
+$ python tools/new-template.py --selftest
+new-template: fork check of templates/minimal-generator-ofx failed:
+  exports.map is identical to templates/minimal-ofx; list it under fork.same
+new-template: fork check of templates/minimal-generator-ofx failed:
+  test/make_golden.py is in the template but in neither fork.same nor fork.own
+new-template: fork check of templates/minimal-generator-ofx failed:
+  src/Plugin.cpp has drifted from templates/minimal-ofx
+new-template: selftest 15 checks, 0 failed
+[exit 0]
+
+$ python tools/new-template.py --check-fork tools/template-specs/minimal-composite-ofx.json
+new-template: fork check: templates/minimal-composite-ofx, 2 file(s) byte-identical to templates/minimal-ofx, 11 own file(s), identity com.ofxplugindeveloper.colourcomposite
+[exit 0]
+
+$ python tools/ofx.py --selftest
+ofx: selftest 20 checks, 0 failed
+[exit 0]
+
+$ python tools/repair-loop.py --selftest
+repair-loop: selftest 26 checks, 0 failed
+[exit 0]
+
+$ python tests/resolve/adapter.py --selftest
+adapter: selftest 19 checks, 0 failed
+[exit 0]
+
+$ python tools/check-fixtures.py --selftest
+self-test: 27 case(s), 0 failed
+[exit 0]
+
+$ python tools/make-fixtures.py --check
+make-fixtures: 10 fixture(s) match their generator, tests\fixtures
+[exit 0]
+
+# The minimal-composite-ofx ladder ran on Windows; output is in composite.log.

@@ -1,0 +1,34 @@
+# Command: tools/bench-ep-frame.bat .validation/ort-gpu-1.32.0 templates/onnx-inference-ofx/models/test_conv.onnx 3840 2160 --iterations 3 --warmup 1 --threads 1
+# Machine: Windows 11, NVIDIA GeForce RTX 3060 12 GiB, driver 621.47
+# Runtime: ONNX Runtime 1.32.0 (NuGet GPU package), CUDA 12.9, cuDNN 9.29.0.40 (.validation/cudnn)
+model: templates/onnx-inference-ofx/models/test_conv.onnx  3840x2160, 3 channel(s), 24883200 values per frame
+runtime: ONNX Runtime 1.32.0, API 32, linking the onnxruntime.dll beside this exe
+intra-op threads 1, ORT_ENABLE_ALL, per-frame OrtValue over the host buffer
+
+CPU session created in 6.1 ms, input 'input' output 'output'
+CPU first frame (untimed run): 145.54 ms
+CUDA session created in 195.9 ms, input 'input' output 'output'
+CUDA provider options: external_data_loader_chunk_bytes=2097152;cudnn_conv_use_max_workspace=0;enable_cudnn=1;do_copy_in_default_stream=1;cudnn_conv_algo_search=HEURISTIC;device_id=0;cudnn_conv1d_pad_to_nc1d=0;has_user_compute_stream=0;user_compute_stream=0;gpu_mem_limit=18446744073709551615;arena_extend_strategy=kSameAsRequested;min_num_runs_before_cuda_graph_capture=2;tunable_op_enable=0;tunable_op_tuning_enable=0;tunable_op_max_tuning_duration_ms=0;prefer_nhwc=0;use_ep_level_unified_stream=0;use_tf32=0;fuse_conv_bias=0;sdpa_kernel=0;external_data_loader_reading_threads=4;external_data_loader_pinned_memory_bytes=33554432
+CUDA first frame (untimed run): 285.49 ms
+
+CUDA against CPU on the same frame: max |d| = 5.960e-08
+
+== round 1: CPU then CUDA ==
+CPU  3 frame(s), ms/frame:
+  106.25 104.72 105.90
+  min 104.72  median 105.90  p90 106.25  max 106.25  mean 105.62  (9.44 fps at the median)
+CUDA 3 frame(s), ms/frame:
+  29.99 29.92 29.93
+  min 29.92  median 29.93  p90 29.99  max 29.99  mean 29.95  (33.41 fps at the median)
+
+== round 2: CUDA then CPU ==
+CUDA 3 frame(s), ms/frame:
+  29.39 30.37 29.85
+  min 29.39  median 29.85  p90 30.37  max 30.37  mean 29.87  (33.50 fps at the median)
+CPU  3 frame(s), ms/frame:
+  104.79 105.69 105.23
+  min 104.79  median 105.23  p90 105.69  max 105.69  mean 105.24  (9.50 fps at the median)
+
+== CUDA frame-copy probe ==
+CUDA transfer 16.035 ms (pageable H2D 8.367 + D2H 7.668; standalone frame-copy probe at 3840x2160, median of 3, not a split of ORT Run)
+CUDA sync 7.661 ms (host wall wait in cudaEventSynchronize for the probe D2H copy, median of 3; overlaps transfer)

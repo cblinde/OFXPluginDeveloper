@@ -361,6 +361,54 @@ fallbacks, not throughput.
   sizes; a detector, a decoder or a graph with control flow has no row, and its
   transfer-to-compute ratio is a different number.
 
+An aggregated view over existing measured sources is produced by
+`python3 tools/performance-report.py --source <file> ... --out <report.md> --json <report.json>`;
+the current nine-source report (2026-12-29) is
+[`performance-report.md`](../evidence/2026-12-29-row170/performance-report.md)
+with [`performance-report.json`](../evidence/2026-12-29-row170/performance-report.json)
+beside it: 44 records, 26 scaling rows, and no missing-1920x1080 scaling gaps.
+It fills the three ONNX scaling gaps of the earlier five-source report
+([`performance-report.md`](../evidence/2026-12-29-continue/performance-report.md),
+[`performance-report.json`](../evidence/2026-12-29-continue/performance-report.json))
+with new runs at 1080p, 4K and 8K on the RTX 3060; commands, runtime versions and
+the small generated scaling model are in
+[`environment.txt`](../evidence/2026-12-29-row170/environment.txt), and the
+self-tests and checks are in
+[`checks.log`](../evidence/2026-12-29-row170/checks.log).
+
+What the new run measures:
+
+- **OFX frames** - [`bench-frames.log`](../evidence/2026-12-29-row170/bench-frames.log),
+  [`bench-frames.md`](../evidence/2026-12-29-row170/bench-frames.md) and
+  [`bench-frames.json`](../evidence/2026-12-29-row170/bench-frames.json) time
+  ReferenceGain CPU, MinimalCudaGain CUDA_ONLY (`--cuda --cuda-stream`) and
+  OpenCLGain at 1920x1080, 3840x2160 and 7680x4320. The CUDA stream rows report
+  separate stages after the steady loop: at 1080p Sync 0.186 ms / Transfer
+  2.960 ms, at 4K 0.781 / 11.733 ms, at 8K 3.165 / 48.257 ms. Sync is the host
+  wait in `cudaEventSynchronize` for the plug-in kernel; Transfer is the
+  destination D2H copy GPU time from CUDA events after it, so they are not added
+  to the steady render time. CPU and OpenCL rows have no separate stage values.
+- **ONNX convolution** - [`onnx-test_conv-1080p.log`](../evidence/2026-12-29-row170/onnx-test_conv-1080p.log),
+  [`onnx-test_conv-4k.log`](../evidence/2026-12-29-row170/onnx-test_conv-4k.log)
+  and [`onnx-test_conv-8k.log`](../evidence/2026-12-29-row170/onnx-test_conv-8k.log)
+  run `test_conv.onnx` on CPU and CUDA at one thread for 1080p, 4K and 8K.
+- **ONNX generated model** - [`onnx-model-1080p.log`](../evidence/2026-12-29-row170/onnx-model-1080p.log),
+  [`onnx-model-1080p.json`](../evidence/2026-12-29-row170/onnx-model-1080p.json),
+  [`onnx-model-4k.log`](../evidence/2026-12-29-row170/onnx-model-4k.log),
+  [`onnx-model-4k.json`](../evidence/2026-12-29-row170/onnx-model-4k.json),
+  [`onnx-model-8k.log`](../evidence/2026-12-29-row170/onnx-model-8k.log) and
+  [`onnx-model-8k.json`](../evidence/2026-12-29-row170/onnx-model-8k.json) run a
+  16 MiB generated `model.onnx` at 1080p, 4K and 8K. This is a separate scaling
+  model; the 9000 MiB VRAM model in `evidence/2026-12-05-windows/onnx-vram/`
+  remains its own 256x256 VRAM evidence and is not scalable to 4K/8K.
+
+For ONNX CUDA rows, transfer and synchronisation are a standalone pinned-host
+CUDA frame-copy probe at the frame size, not a split of ORT `Run()` internals;
+the report records that in the source notes. CPU, OpenCL and Vulkan rows keep
+explicit `not measured` gaps for those stages. Vulkan rows come from the existing
+2026-11-30 evidence because the Vulkan SDK path on this machine is missing. A
+missing value stays `n/a` and is never inferred from another source.
+
 ## Provenance labels
 
 - **[V]** verified in this repository: the command ran here, and the log is the

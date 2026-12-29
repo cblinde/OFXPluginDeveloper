@@ -1,0 +1,59 @@
+# Parallel backlog pass checks (rows 166-169), 2026-12-29.
+# Commands ran in the project checkout on Windows 11; output is from this pass.
+
+$ python tools/check-docs.py
+check-docs: 75 documents, 0 problems
+[exit 0]
+
+$ python tools/check-docs.py --selftest
+selftest: 21 faults reported, the clean tree accepted
+[exit 0]
+
+$ python tools/new-template.py --selftest
+new-template: fork check of templates/minimal-generator-ofx failed:
+  exports.map is identical to templates/minimal-ofx; list it under fork.same
+new-template: fork check of templates/minimal-generator-ofx failed:
+  test/make_golden.py is in the template but in neither fork.same nor fork.own
+new-template: fork check of templates/minimal-generator-ofx failed:
+  src/Plugin.cpp has drifted from templates/minimal-ofx
+new-template: reproduces templates/minimal-ofx file-for-file: 8 file(s)
+new-template: fork check: templates/minimal-generator-ofx, 2 file(s) byte-identical to templates/minimal-ofx, 9 own file(s), identity com.ofxplugindeveloper.solidgradient
+new-template: fork check: templates/minimal-transform-ofx, 2 file(s) byte-identical to templates/minimal-ofx, 11 own file(s), identity com.ofxplugindeveloper.pantransform
+new-template: selftest 15 checks, 0 failed
+[exit 0]
+
+$ python tools/new-template.py --check-fork tools/template-specs/minimal-transform-ofx.json
+new-template: fork check: templates/minimal-transform-ofx, 2 file(s) byte-identical to templates/minimal-ofx, 11 own file(s), identity com.ofxplugindeveloper.pantransform
+[exit 0]
+
+$ python tools/check-fixtures.py --selftest
+ok - self-test: PFRAME 2 padded bottom-up rows load in the right order
+ok - self-test: a padded frame compares equal to its unpacked reference
+self-test: 27 case(s), 0 failed
+[exit 0]
+
+$ python tools/make-fixtures.py --check
+make-fixtures: 10 fixture(s) match their generator, tests\fixtures
+[exit 0]
+
+$ python tools/make-fixtures.py --extended .validation/2026-12-29-extended
+make-fixtures: 14 extended case(s) in .validation\2026-12-29-extended
+[exit 0]
+
+$ python tools/repair-loop.py --selftest
+  ok   no attempt is made for an unknown failure
+  ok   the source is untouched after an unclassified failure
+repair-loop: selftest 26 checks, 0 failed
+[exit 0]
+
+$ python tests/resolve/adapter.py --selftest
+  ok   all protected user paths are unchanged
+  ok   fake host render wrote only under .validation/agent-166
+adapter: selftest 19 checks, 0 failed
+[exit 0]
+
+$ python tools/factory.py --selftest
+factory: selftest 52 checks, 0 failed
+[exit 0]
+
+# The minimal-transform-ofx ladder ran on Windows; output is in transform.log.

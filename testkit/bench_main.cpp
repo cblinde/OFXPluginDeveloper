@@ -27,6 +27,14 @@
 // plug-in's own path label is printed when it declares one (`device`), so a run
 // that silently fell back to the CPU cannot pass for a device measurement.
 //
+// With --cuda --cuda-stream it also measures two frame stages separately, after
+// the steady loop so the event records do not change the timed leaves: the host
+// wall time blocked in cudaEventSynchronize waiting for the plug-in kernel (the
+// synchronisation wait), then the destination D2H copy's GPU duration (CUDA
+// timing events). Both are printed as `transfer` and `sync` lines and emitted as
+// transfer_ms/sync_ms; without a host stream they are null and named not
+// measured rather than estimated.
+//
 // --cuda makes the fake host hand the plug-in device pointers, and --cuda-stream
 // adds kOfxImageEffectPropCudaStream; without them every row measures the CPU path
 // of whatever bundle it is given, which is what the tables in
@@ -479,6 +487,48 @@ int main(int argc, char** argv) {
     }
   }
 
+  // Frame stages after the timed loop: the extra timing events would be part of
+  // the steady number otherwise. Same instance, already warm; at most ten frames.
+  bool stageTransferMeasured = false;
+  bool stageSyncMeasured = false;
+  int stageFrames = 0;
+  double stageTransferMs = 0.0;
+  double stageSyncMs = 0.0;
+  std::string stageMethod = "not measured (no device path)";
+  if (options.cuda && options.cudaStream) {
+    if (host.setStageTiming(true)) {
+      const int count = std::max(1, std::min(options.frames, 10));
+      for (int i = 0; i < count; ++i) {
+        const OfxStatus rendered = host.render(
+            static_cast<double>(options.warmup + options.frames + i + 1), window);
+        if (rendered != kOfxStatOK) {
+          std::fprintf(stderr, "bench_main: staged render %d failed (status %d)\n", i,
+                       static_cast<int>(rendered));
+          return 1;
+        }
+      }
+      host.setStageTiming(false);
+      std::vector<double> transfer = host.stageTransferSamples();
+      std::vector<double> sync = host.stageSynchronisationSamples();
+      stageFrames = count;
+      stageMethod = host.stageMethod();
+      if (!transfer.empty()) {
+        std::sort(transfer.begin(), transfer.end());
+        stageTransferMs = percentile(transfer, 0.50);
+        stageTransferMeasured = true;
+      }
+      if (!sync.empty()) {
+        std::sort(sync.begin(), sync.end());
+        stageSyncMs = percentile(sync, 0.50);
+        stageSyncMeasured = true;
+      }
+    } else {
+      stageMethod = "not measured (stage timing events could not be created)";
+    }
+  } else if (options.cuda) {
+    stageMethod = "not measured (--cuda-stream is needed for stage timing)";
+  }
+
   // Read before destroyInstance, while the buffers are still allocated: a
   // footprint taken after teardown would only say that the run cleaned up.
   const CudaMemory cudaAfter = options.cuda ? cudaMemory() : CudaMemory{};
@@ -538,6 +588,19 @@ int main(int argc, char** argv) {
               trimNumber(framesPerSecond, 2).c_str(),
               trimNumber(gigabytesPerSecond, 2).c_str(),
               trimNumber(frameBytes / 1e6, 1).c_str());
+  if (stageTransferMeasured) {
+    std::printf("  transfer  %s ms D2H destination readback (GPU event, median of %d frame(s))\n",
+                trimNumber(stageTransferMs, 3).c_str(), stageFrames);
+  } else {
+    std::printf("  transfer  not measured: %s\n", stageMethod.c_str());
+  }
+  if (stageSyncMeasured) {
+    std::printf("  sync      %s ms host wait in cudaEventSynchronize for the kernel "
+                "(median of %d frame(s))\n",
+                trimNumber(stageSyncMs, 3).c_str(), stageFrames);
+  } else {
+    std::printf("  sync      not measured: %s\n", stageMethod.c_str());
+  }
   std::string vramJson = "\"vram_mib\":null,\"vram_basis\":\"not applicable (no device path)\" ";
   if (options.cuda) {
     const CudaMemory& failed = cudaBefore.ok ? cudaAfter : cudaBefore;
@@ -584,15 +647,30 @@ int main(int argc, char** argv) {
 #endif
 
   if (options.json) {
+    std::string stageJson = "\"transfer_ms\":null,\"sync_ms\":null,\"stage_frames\":" +
+                            std::to_string(stageFrames) + ",\"stage_method\":\"" +
+                            jsonEscape(stageMethod) + "\" ";
+    if (stageTransferMeasured) {
+      const std::string value = trimNumber(stageTransferMs, 3);
+      stageJson = "\"transfer_ms\":" + value + ",\"sync_ms\":null,\"stage_frames\":" +
+                  std::to_string(stageFrames) + ",\"stage_method\":\"" +
+                  jsonEscape(stageMethod) + "\" ";
+    }
+    if (stageTransferMeasured && stageSyncMeasured) {
+      stageJson = "\"transfer_ms\":" + trimNumber(stageTransferMs, 3) +
+                  ",\"sync_ms\":" + trimNumber(stageSyncMs, 3) +
+                  ",\"stage_frames\":" + std::to_string(stageFrames) +
+                  ",\"stage_method\":\"" + jsonEscape(stageMethod) + "\" ";
+    }
     std::printf(
         "bench-json: {\"bundle\":\"%s\",\"width\":%d,\"height\":%d,\"frames\":%d,"
         "\"warmup\":%d,\"path\":\"%s\",\"setup_ms\":%.3f,\"first_ms\":%.3f,"
         "\"min_ms\":%.3f,\"median_ms\":%.3f,\"p90_ms\":%.3f,\"p99_ms\":%.3f,"
-        "\"max_ms\":%.3f,\"fps\":%.2f,\"gbps\":%.3f,%s}\n",
+        "\"max_ms\":%.3f,\"fps\":%.2f,\"gbps\":%.3f,%s,%s}\n",
         jsonEscape(options.bundle).c_str(), options.width, options.height, options.frames,
         options.warmup, jsonEscape(path).c_str(), setupMs, firstFrameMs, minMs, medianMs, p90Ms,
         p99Ms, maxMs,
-        framesPerSecond, gigabytesPerSecond, vramJson.c_str());
+        framesPerSecond, gigabytesPerSecond, vramJson.c_str(), stageJson.c_str());
   }
   return 0;
 }

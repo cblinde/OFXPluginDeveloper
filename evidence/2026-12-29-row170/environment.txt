@@ -1,0 +1,44 @@
+Backlog row 170 performance pass, 2026-12-29.
+Machine: Windows 11, NVIDIA GeForce RTX 3060 12 GiB, driver 621.47.
+CUDA: 13.0 toolkit on PATH; CUDA 12.9 toolkit used for the ONNX Runtime CUDA 12 build.
+Runtime: ONNX Runtime 1.32.0 GPU NuGet package in .validation/ort-gpu-1.32.0
+  (tools/fetch-ort.ps1, SHA-256 pinned); cuDNN 9.29.0.40 DLLs in
+  .validation/cudnn/nvidia/cudnn/bin (from nvidia-cudnn-cu12 wheel, extracted under
+  .validation/cudnn; not committed).
+Vulkan SDK: the VULKAN_SDK path on this machine is stale/missing, so the new run
+  did not rerun Vulkan; its 1080p/4K/8K rows in the report come from the existing
+  evidence/2026-11-30-windows/frame-benchmark.log source.
+OpenCL and CUDA: available and exercised by tools/bench-frames.py.
+
+Commands:
+1) OFX frame benchmark, CPU / CUDA stream / OpenCL, 1080p, 4K, 8K:
+   python tools/bench-frames.py --templates minimal-ofx,minimal-cuda-ofx,minimal-opencl-ofx --sizes 1920x1080,3840x2160,7680x4320 --frames 20 --warmup 3 --cuda --cuda-stream --opencl --json evidence/2026-12-29-row170/bench-frames.json --out evidence/2026-12-29-row170/bench-frames.md
+2) ONNX test_conv.onnx, CPU and CUDA, 1 thread, 1080p/4K/8K (three logs):
+   tools/bench-ep-frame.bat .validation/ort-gpu-1.32.0 templates/onnx-inference-ofx/models/test_conv.onnx <W> <H> --iterations 3 --warmup 1 --threads 1
+3) Small scaling model for the provider-JSON scaling rows:
+   .venv/Scripts/python.exe tools/make-vram-model.py --out .validation/row170-model --mib 16 --ramp 4 --json
+   model sha256 6637e539589e1cadfc105c1313c2e51722ee98a738147c5d2721cc72f45c8d7c
+   data sha256  8468888830989fbc7f2d64e0341f152741906ad31a0cd4f84e85e680c05f1a8c
+   tools/bench-ep-frame.bat .validation/ort-gpu-1.32.0 .validation/row170-model/model.onnx <W> <H> --iterations 2 --warmup 1 --threads 1 --json-out evidence/2026-12-29-row170/onnx-model-<tag>.json
+   The 9000 MiB VRAM model in evidence/2026-12-05-windows/onnx-vram/ is not scalable
+   to 4K/8K and is not used for the scaling rows; that model's single 256x256 row
+   remains its own VRAM experiment evidence.
+4) Report:
+   python tools/performance-report.py --source evidence/2026-12-03-bench-matrix/run.json --source evidence/2026-11-30-windows/frame-benchmark.log --source evidence/2026-12-29-row170/bench-frames.json --source evidence/2026-12-29-row170/onnx-test_conv-1080p.log --source evidence/2026-12-29-row170/onnx-test_conv-4k.log --source evidence/2026-12-29-row170/onnx-test_conv-8k.log --source evidence/2026-12-29-row170/onnx-model-1080p.json --source evidence/2026-12-29-row170/onnx-model-4k.json --source evidence/2026-12-29-row170/onnx-model-8k.json --out evidence/2026-12-29-row170/performance-report.md --json evidence/2026-12-29-row170/performance-report.json
+
+Stage meanings:
+- bench-frames CUDA rows (--cuda --cuda-stream): a separate pass after the steady
+  loop; sync is host wall time in cudaEventSynchronize waiting for the plug-in
+  kernel; transfer is the destination D2H copy GPU time from CUDA events after the
+  kernel wait. They are not added to the steady render time.
+- ONNX CUDA rows: a standalone pinned-host CUDA frame-copy probe at the frame size
+  (pageable H2D wall + D2H GPU event; sync is host wait in cudaEventSynchronize
+  for the D2H copy, overlapping transfer). It is not a split of ORT Run() internals.
+- CPU, OpenCL and Vulkan rows have no separate transfer/synchronisation values;
+  the report names them as not measured.
+
+Reports:
+- New report: evidence/2026-12-29-row170/performance-report.md and .json
+  (44 records, 26 scaling rows, 0 scaling gaps).
+- Earlier five-source report with the three ONNX scaling gaps remains at
+  evidence/2026-12-29-continue/performance-report.md and .json.

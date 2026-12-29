@@ -8,7 +8,7 @@
 file must end in `.ofx` on every platform and the **stem must match the bundle
 name**: `MinimalCudaGain.ofx.bundle/Contents/Win64/MinimalCudaGain.ofx`.
 
-**All six templates take this layout from one file.** `cmake/OpenFXBundle.cmake` owns the
+**All nine templates take this layout from one file.** `cmake/OpenFXBundle.cmake` owns the
 architecture directory, the output properties and the install rule or copy target, so the
 stem rule above is implemented once; `tools/check-bundles.py` refuses a template that
 writes it again and installs and load-checks every built bundle. A template finds the

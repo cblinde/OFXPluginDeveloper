@@ -4,9 +4,10 @@ This document describes the target pipeline from a user's effect description
 to a verified host render, and how each proposed component extends what already
 exists. It is a design document, not a claim that the pipeline works today.
 Today's working parts are the factory runner (`tools/factory.py`), the template
-generator (`tools/new-template.py`), the machine probe (`tools/probe-env.py`),
-the test layers (`references/testing-layers.md`) and Resolve automation probes
-(`tests/resolve/`). Everything marked **planned** is open work in
+generator (`tools/new-template.py`), the deterministic specification builder
+(`tools/spec-builder.py`), the machine probe (`tools/probe-env.py`), the log
+classifier (`tools/ofx.py diagnose`), the test layers
+(`references/testing-layers.md`) and Resolve automation probes (`tests/resolve/`). Everything marked **planned** is open work in
 [`improvement-backlog.md`](improvement-backlog.md).
 
 **Labels:** **[V]** verified in this repository; **[I]** inferred from the tree;
@@ -16,15 +17,15 @@ the test layers (`references/testing-layers.md`) and Resolve automation probes
 
 | Component | State | Existing anchor | Responsibility |
 | --- | --- | --- | --- |
-| Intent intake | planned | `tools/ofx.py` verbs as entry points | accept a natural-language effect description and constraints |
-| Specification builder | partially exists as JSON fixtures | `tools/factory-specs/*.json`, [`ai-plugin-factory.md`](ai-plugin-factory.md) | produce the structured JSON specification and list open questions |
-| Architecture selector | planned (decision field exists in specs) | `decision.architecture` and `decision.rejected` in factory specs | choose and record CPU, CUDA, OpenCL, Vulkan, ONNX Runtime or TensorRT |
+| Intent intake | partially exists as deterministic keyword intake **[V]**; a language model and dialogue are planned | `tools/spec-builder.py`, `tools/ofx.py` verbs as entry points | accept an effect description and constraints |
+| Specification builder | exists as a deterministic parser plus JSON fixtures **[V]** | `tools/spec-builder.py`, `tools/factory-specs/*.json`, [`ai-plugin-factory.md`](ai-plugin-factory.md) | produce the structured JSON specification and list open questions |
+| Architecture selector | exists as a deterministic keyword selector with a written decision record **[V]**; capability facts from `probe-env.py` are not yet read into the record | `decision.architecture` and `decision.rejected` in factory specs, `report.json` `architecture_decision` | choose and record CPU, CUDA, OpenCL, Vulkan, ONNX Runtime or TensorRT |
 | Generator | exists for identity substitution; planned for new categories | `tools/new-template.py`, `templates/` | emit a plugin source tree from the selected template and spec |
 | Factory runner | exists with gates and reports **[V]** | `tools/factory.py`, `tools/answer-store.py` | run specification through gates, write reports, stop on refusal |
-| Host adapter | planned; Resolve prototypes exist **[V]** | `tests/resolve/`, [`resolve-automation.md`](resolve-automation.md) | discover host, install bundle, prepare test project, insert effect, render, collect logs and frames |
+| Host adapter | offline adapter exists with isolation and label gates **[V]**; real Resolve API wiring and host run remain planned **[U]** | `tests/resolve/adapter.py`, `tests/resolve/`, [`resolve-automation.md`](resolve-automation.md) | discover host, install bundle, prepare test project, insert effect, render, collect logs and frames |
 | Validator | partially exists | `testkit/`, `tools/check-install.py`, `tools/check-fixtures.py`, golden tests | run source, binary, contract, device, host, visual and performance checks |
-| Diagnosis | planned | symptom tables in [`debugging-and-symptoms.md`](debugging-and-symptoms.md) | classify failures from preserved logs and environment facts |
-| Repair loop | planned; sandbox exists | `tools/sandbox-run.py` | attempt narrow patches, rebuild, retest, record changes, stop on low confidence |
+| Diagnosis | exists as a keyword classifier **[V]** | symptom tables in [`debugging-and-symptoms.md`](debugging-and-symptoms.md), `tools/ofx.py diagnose` | classify failures from preserved logs and environment facts |
+| Repair loop | bounded single-file plan loop exists **[V]**; automatic patch generation is planned | `tools/repair-loop.py`, `tools/sandbox-run.py` | attempt narrow patches, rebuild, retest, record changes, stop on low confidence |
 | Report writer | exists for factory reports; planned for end-to-end report | `tools/factory.py` reports, `tests/resolve/matrix.py` | write one machine-readable and human-readable engineering report |
 
 ## 2. Data flow
@@ -141,7 +142,12 @@ that gate rather than bypassing it.
 New plugin categories (geometric transforms, compositing, temporal effects,
 overlays, detection heads, optical flow and others) become templates with the
 same tests first, then generator targets. A category with no template is
-refused, not approximated.
+refused, not approximated. The transform category exists as
+`templates/minimal-transform-ofx/`, the compositing category as
+`templates/minimal-composite-ofx/` (one source clip with a constant-colour
+blend) and the overlay category as `templates/minimal-overlay-ofx/` (a
+pointwise crosshair); temporal, detection-head, optical-flow and Transition
+context scaffolds remain open.
 
 ## 6. Host adapter
 
@@ -198,7 +204,14 @@ refactor unrelated code, record every patch, stop when confidence is low, ask
 approval for destructive or expensive actions (host install outside staging,
 GPU-hours, downloads). The existing `tools/sandbox-run.py` shows the minimum
 tree-change check; it is a worktree guard, not an operating-system security
-boundary.
+boundary. `tools/repair-loop.py` implements the loop for narrow single-file
+repairs from a JSON plan: it classifies first through the shared `ofx.py` rules,
+records a SHA-256 per patch, uses realpath containment so symlinks cannot escape
+the workspace or project, keeps protected test/threshold/fixture/held-out files
+unchanged, stops at `--max-attempts`, requires `--approve` for
+expensive/destructive or delete repairs, and writes a stop reason. It does not
+generate patches itself. Evidence:
+[`checks.log`](../evidence/2026-12-29-audit-fixes/checks.log).
 
 ## 9. Security boundaries
 
@@ -211,6 +224,15 @@ input. The design requires:
   fetch paths already pin versions; extend the allowlist in
   `tools/dependency-allowlist.json` for anything new);
 - no execution of generated commands with unrestricted privileges by default;
+  `tools/sandbox-run.py` refuses direct privileged launchers (`sudo`, `doas`,
+  `pkexec`, `su`, `runas`, `gsudo`, PowerShell `-Verb RunAs`) with exit 4,
+  prints a boundary statement and passes it in `OFX_SANDBOX_BOUNDARY`, and
+  `tools/factory.py` writes a `boundary` block into `report.json` that marks an
+  environment-declared sandbox as unverified (`attested: false`, with
+  `isolation_source` naming the declaration) and records
+  `privileged_execution_refused: null` for declared runs; a direct run records
+  `isolated: false`. This is a worktree guard, not an OS or container boundary;
+  a privileged child started indirectly by an allowed command is not contained;
 - resource limits, process timeouts and crash isolation for builds and host
   runs;
 - binary and runtime dependency inspection before install (`tools/check-runtime.py`,

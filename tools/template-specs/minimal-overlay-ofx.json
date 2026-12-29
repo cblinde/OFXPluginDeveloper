@@ -1,0 +1,30 @@
+{
+  "parent": null,
+  "category": "overlay",
+  "contexts": ["Filter", "General"],
+  "slug": "minimal-overlay-ofx",
+  "target": "CrosshairOverlay",
+  "display_name": "Crosshair Overlay",
+  "identifier": "com.ofxplugindeveloper.crosshair",
+  "description": "Draws a crosshair over the source frame. The reference overlay plug-in for this repository.",
+  "fork": {
+    "of": "minimal-ofx",
+    "same": [
+      "exports.map",
+      "test/run-analysis.sh"
+    ],
+    "own": [
+      "CMakeLists.txt",
+      "build.bat",
+      "build.sh",
+      "src/Plugin.cpp",
+      "test/make_fixture.py",
+      "test/overlay-source.bin",
+      "test/golden-crosshair.bin",
+      "test/golden-full.bin",
+      "test/golden-identity.bin",
+      "test/run-tests.bat",
+      "test/run-tests.sh"
+    ]
+  }
+}

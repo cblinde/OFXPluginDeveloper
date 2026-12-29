@@ -21,6 +21,13 @@ Metrics imageMetrics(const std::vector<float>& dst, const std::vector<float>& go
   std::vector<double> want(pixels);
   double peak = 1.0;
   double squared = 0.0;
+  double absolute = 0.0;
+  double channel_abs[3] = {0.0, 0.0, 0.0};
+  double channel_sq[3] = {0.0, 0.0, 0.0};
+  double channel_peak[3] = {1.0, 1.0, 1.0};
+  double alpha_abs = 0.0;
+  double alpha_sq = 0.0;
+  double alpha_max = 0.0;
   for (size_t i = 0; i < pixels; ++i) {
     double lumaGot = 0.0;
     double lumaWant = 0.0;
@@ -31,16 +38,52 @@ Metrics imageMetrics(const std::vector<float>& dst, const std::vector<float>& go
       if (!std::isfinite(a) || !std::isfinite(b)) return m; // valid stays false
       lumaGot += weights[c] * a;
       lumaWant += weights[c] * b;
+      channel_peak[c] = std::max(channel_peak[c], std::max(std::abs(a), std::abs(b)));
       peak = std::max(peak, std::max(std::abs(a), std::abs(b)));
-      squared += (a - b) * (a - b);
+      const double delta = a - b;
+      squared += delta * delta;
+      absolute += std::abs(delta);
+      channel_abs[c] += std::abs(delta);
+      channel_sq[c] += delta * delta;
+      const double diff = std::abs(a - b);
+      m.channels[c].max_abs = std::max(m.channels[c].max_abs, diff);
     }
+    const double alpha = dst[i * 4 + 3];
+    if (!std::isfinite(alpha)) return m; // valid stays false
+    const double alphaDelta = std::abs(alpha - 1.0);
+    alpha_abs += alphaDelta;
+    alpha_sq += alphaDelta * alphaDelta;
+    alpha_max = std::max(alpha_max, alphaDelta);
     got[i] = lumaGot;
     want[i] = lumaWant;
   }
-  m.mse = squared / (static_cast<double>(pixels) * 3.0);
+  const double components = static_cast<double>(pixels) * 3.0;
+  m.mse = squared / components;
+  m.rmse = std::sqrt(m.mse);
+  m.mae = absolute / components;
   m.peak = peak;
   m.psnr = m.mse == 0.0 ? std::numeric_limits<double>::infinity()
                         : 10.0 * std::log10(peak * peak / m.mse);
+  for (int c = 0; c < 3; ++c) {
+    m.channels[c].mae = channel_abs[c] / static_cast<double>(pixels);
+    const double channelMse = channel_sq[c] / static_cast<double>(pixels);
+    m.channels[c].rmse = std::sqrt(channelMse);
+    m.channels[c].psnr_infinite = channel_sq[c] == 0.0;
+    m.channels[c].psnr =
+        m.channels[c].psnr_infinite
+            ? std::numeric_limits<double>::infinity()
+            : 20.0 * std::log10(channel_peak[c] /
+                                m.channels[c].rmse); // 10*log10(peak^2/mse)
+  }
+  m.alpha_mae = alpha_abs / static_cast<double>(pixels);
+  m.alpha_max = alpha_max;
+  m.channels[3].mae = m.alpha_mae;
+  m.channels[3].rmse = std::sqrt(alpha_sq / static_cast<double>(pixels));
+  m.channels[3].max_abs = alpha_max;
+  m.channels[3].psnr_infinite = alpha_sq == 0.0;
+  m.channels[3].psnr = m.channels[3].psnr_infinite
+                           ? std::numeric_limits<double>::infinity()
+                           : 20.0 * std::log10(1.0 / m.channels[3].rmse);
   const double c1 = (0.01 * peak) * (0.01 * peak);
   const double c2 = (0.03 * peak) * (0.03 * peak);
   const int window = std::min(8, std::min(width, height));

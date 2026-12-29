@@ -381,6 +381,17 @@ public:
   // Also supply kOfxImageEffectPropCudaStream, so the "host stream vs own
   // stream" half of the stream contract has a run behind it. Needs setCuda.
   bool setCudaStream(bool on);
+  // Per-render CUDA stage samples for the frame benchmark: with a host stream,
+  // render() brackets the plug-in call and the destination download with timing
+  // events, records the GPU duration of the D2H copy, and records the host wall
+  // time spent blocked in cudaEventSynchronize. Needs setCuda(true) and
+  // setCudaStream(true); false leaves stage timing off (no device stream to time).
+  // The samples are for a single benchmark thread, not concurrent renders.
+  bool setStageTiming(bool on);
+  void clearStageSamples();
+  std::vector<double> stageTransferSamples() const;
+  std::vector<double> stageSynchronisationSamples() const;
+  std::string stageMethod() const;
   // The half of the stream contract a host cannot read from the pixels
   // (references/cuda-streams-and-memory.md §2): with a stream supplied, a render that waits on it - a stream, a
   // device or an event synchronisation - is a violation, and the frame is correct
@@ -401,7 +412,7 @@ public:
   double hostStreamSyncProbeMs() const;
   // The device the harness is using, for the log line a run prints.
   const char* cudaDeviceName() const;
-  // Hands every device buffer and the stream back. releaseDeviceMemory() is
+  // Hands every device buffer, timing event and the stream back. releaseDeviceMemory() is
   // public and idempotent because the *harness* has to call it twice: once when
   // the plug-in is still loaded (FakeHost::unload) and once from a scope guard
   // that runs before the module is unmapped, which is also the path a *failing*

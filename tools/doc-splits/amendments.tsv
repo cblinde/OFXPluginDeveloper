@@ -16,4 +16,9 @@ references/testing-layers.md	d59a2f17e85684458bfda0c02edf4973aa0fef6baf042f51947
 references/testing-layers.md	4dec7c79c9ecc8e96188e1a0c7e73977e77f0742b3121a03bfc74770fc488328	owner edit: check-docs row now says the duplicate-measurement table reads committed suite logs
 references/testing-layers.md	9c16380a616821c4a8039e1127db6b9bbd4841ba3a2dc7f0b35fa5744044de2d	owner edit: factory row now accepts the project-local .validation/answer-store and names 51 self-tests
 references/testing-layers.md	2ebb0e8afef9fe2573ab84d91e3156b4e2dc2ed70414ea114dad0817062f52db	owner edit: agent-benchmark row now says every task is graded from the store, 28 self-tests and transcript totals
+references/packaging-and-install.md	db6ef944aa981c1b33c9485a6901314f697f993e3a517a51b88894be162c5424	owner edit: packaging-standards.md now says seven templates, because minimal-transform-ofx was added
+references/testing-layers.md	12a329332cf21fdd5f3fdb7ba32c118eed35051904edd5907bbc5f17b1dcad5f	owner edit: bench-frames tool row now documents --cuda-stream stages, template/size options and staged evidence
+references/testing-layers.md	5b57ba5bcb640394103c2008eacb0f49adb73115b22b35c154ee31dabb2a73a4	owner edit: bench_ep tool row now documents model load, first frame and the CUDA copy probe
+references/testing-layers.md	8046651b97b9635de7c7936aeb3b0508ed1bd6df5082220ccdbef7d6223a847d	owner edit: bench-ep-frame.bat row now documents --json-out
+references/testing-layers.md	63dd6d0845ea3009637e9a754719550060eff734c7ad9053fb7f364e75eb907f	owner edit: bench-ep-frame.cpp row now documents the CUDA copy/sync probe and --json-out
 

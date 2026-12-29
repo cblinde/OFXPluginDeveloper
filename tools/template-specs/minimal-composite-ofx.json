@@ -1,0 +1,30 @@
+{
+  "parent": null,
+  "category": "compositing",
+  "contexts": ["Filter", "General"],
+  "slug": "minimal-composite-ofx",
+  "target": "ColourComposite",
+  "display_name": "Colour Composite",
+  "identifier": "com.ofxplugindeveloper.colourcomposite",
+  "description": "Blends the source frame with a constant colour by opacity. The reference compositing plug-in for this repository.",
+  "fork": {
+    "of": "minimal-ofx",
+    "same": [
+      "exports.map",
+      "test/run-analysis.sh"
+    ],
+    "own": [
+      "CMakeLists.txt",
+      "build.bat",
+      "build.sh",
+      "src/Plugin.cpp",
+      "test/make_fixture.py",
+      "test/composite-source.bin",
+      "test/golden-blend.bin",
+      "test/golden-full.bin",
+      "test/golden-identity.bin",
+      "test/run-tests.bat",
+      "test/run-tests.sh"
+    ]
+  }
+}

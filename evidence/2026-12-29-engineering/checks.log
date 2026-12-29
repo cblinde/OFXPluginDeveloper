@@ -1,0 +1,53 @@
+# Host-free backlog pass checks, 2026-12-29.
+# Commands ran in the project checkout on Windows 11; output is from this pass.
+
+$ python tools/check-docs.py
+check-docs: 75 documents, 0 problems
+[exit 0]
+
+$ python tools/check-docs.py --selftest
+selftest: 21 faults reported, the clean tree accepted
+[exit 0]
+
+$ python tools/ofx.py --selftest
+ofx: selftest 20 checks, 0 failed
+[exit 0]
+
+$ python tools/spec-builder.py --selftest
+spec-builder: selftest 16 checks, 0 failed
+[exit 0]
+
+$ python tools/factory.py --selftest
+factory: selftest 52 checks, 0 failed
+[exit 0]
+
+$ python tools/ofx.py report tests/fixtures/manifest.json
+tests/fixtures/manifest.json: 10 fixture(s), planar RGB, float32 little-endian, width*height*3 floats
+[exit 0]
+
+$ python tools/ofx.py diagnose --text "nvcc: command not found"
+ofx diagnose: cuda (the CUDA toolkit, device or host compiler is missing or mismatched)
+  first evidence: line 1: nvcc: command not found
+  next step: run: python tools/ofx.py doctor   (or build with CPU_ONLY=1 to test the fallback)
+  owner doc: references/toolchain-failures.md
+[exit 0]
+
+$ python tools/ofx.py diagnose --text "DLL load failed while importing onnxruntime"
+ofx diagnose: runtime-dependencies (a runtime dependency is missing from the bundle or the search path)
+  first evidence: line 1: DLL load failed while importing onnxruntime
+  next step: run: python tools/check-runtime.py --root <bundle> (or check NEEDED/DLL imports)
+  owner doc: references/onnx-and-tensorrt.md
+[exit 0]
+
+$ python tools/ofx.py diagnose --text "all checks passed"
+ofx diagnose: no known failure pattern matched; read the full log
+[exit 1]
+
+$ python tools/factory.py --spec .validation/spec-builder-demo/denoise.json --out .validation/factory/spec-builder-demo
+factory: G9  visual        not run  G1: an open question stops the run before any work
+factory: G10 package       not run  G1: an open question stops the run before any work
+factory: stopped - G1: an open question stops the run before any work
+factory: report .validation/factory/spec-builder-demo/report.json
+[exit 3]
+
+# templates/manifest.json drift is covered by check-docs.py --selftest (21 faults).

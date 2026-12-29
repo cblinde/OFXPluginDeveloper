@@ -519,6 +519,19 @@ def selftest():
 
     fork_path = os.path.join(SPECS, "minimal-generator-ofx.json")
     check(check_fork(fork_path) == 0, "the generator fork matches its spec")
+
+    transform_path = os.path.join(SPECS, "minimal-transform-ofx.json")
+    check(check_fork(transform_path) == 0, "the transform fork matches its spec")
+    transform = load_spec(transform_path)
+    check(transform.get("category") == "transform",
+          "the transform spec records its effect category")
+    check(transform.get("contexts") == ["Filter", "General"],
+          "the transform spec names only the contexts this tree builds")
+    child_parent = dict(transform, slug="selftest-transform-child-ofx",
+                        target="SelftestTransformChild")
+    child_parent["parent"] = "minimal-transform-ofx"
+    check(parent_spec(child_parent)["identifier"] == transform["identifier"],
+          "a child can name the transform template as its parent")
     with open(fork_path, encoding="utf-8") as handle:
         fork_doc = json.load(handle)
     moved = json.loads(json.dumps(fork_doc))

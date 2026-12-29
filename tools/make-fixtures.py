@@ -35,6 +35,7 @@ Usage:
 """
 
 import argparse
+import array
 import hashlib
 import json
 import math
@@ -73,6 +74,14 @@ FIXTURES = [
      "37x23, so a block size or a tiling that assumes 64x48 or an even width "
      "shows up here"),
 ]
+
+
+def scratch_root():
+    """Scratch under the project root (AGENTS.md rule 7); override for a sub-run."""
+    base = os.environ.get("MAKE_FIXTURES_SCRATCH") or os.path.join(
+        ROOT, ".validation", "make-fixtures")
+    os.makedirs(base, exist_ok=True)
+    return base
 
 
 def shown(path):
@@ -198,6 +207,272 @@ def write_fixtures(out, degraded=None):
     return manifest
 
 
+# ---- extended material for the metric suite -------------------------------
+# Generated on demand under a scratch directory (--extended DIR), never
+# committed.  The ten committed fixtures stay unchanged and small; this matrix
+# carries the cases autonomous-validation.md section 3 names: odd and non-square
+# sizes, alpha and premultiplied RGBA, bit depths, HDR, padded rows (PFRAME 2),
+# partial windows, alignment and boundary faults, temporal pairs, and 4K/8K
+# frames when --large is passed.
+
+def _planes(width, height, kind, channels=3):
+    planes = [[0.0] * (width * height) for _ in range(channels)]
+    for y in range(height):
+        for x in range(width):
+            if kind == "gradient":
+                r = x / max(1, width - 1)
+                g = y / max(1, height - 1)
+                b = 0.25 + 0.5 * ((x + y) / max(1, width + height - 2))
+                a = 1.0
+            elif kind == "checker":
+                v = 0.9 if ((x // 2) + (y // 2)) % 2 == 0 else 0.1
+                r, g, b, a = v, 1.0 - v, 0.5, 1.0
+            elif kind == "hdr":
+                base = 0.5 + 0.25 * x / max(1, width - 1)
+                highlight = 8.0 if abs(x - width // 2) < 2 and abs(y - height // 2) < 2 else base
+                r, g, b, a = highlight, base * 0.5, base * 0.25, 1.0
+            elif kind == "alpha":
+                a = 1.0 - 0.75 * (x + 0.5) / max(1, width)
+                r = (0.8 * x / max(1, width - 1)) * a
+                g = (0.4 * y / max(1, height - 1)) * a
+                b = 0.2 * a
+            else:
+                r = g = b = 0.0
+                a = 1.0
+            index = y * width + x
+            planes[0][index] = r
+            if channels > 1:
+                planes[1][index] = g
+            if channels > 2:
+                planes[2][index] = b
+            if channels > 3:
+                planes[3][index] = a
+    return planes
+
+
+def _write_planar(path, planes):
+    values = []
+    for plane in planes:
+        values.extend(plane)
+    write_rgb(path, values)
+
+
+def _write_pframe1(path, width, height, planes):
+    pixels = width * height
+    count = len(planes)
+    with open(path, "wb") as handle:
+        handle.write(b"PFRAME 1\n%d %d %d float32\n" % (width, height, count))
+        row = array.array("f")
+        for i in range(pixels):
+            for c in range(count):
+                row.append(planes[c][i])
+        if sys.byteorder != "little":
+            row.byteswap()
+        handle.write(row.tobytes())
+
+
+def _write_pframe2(path, width, height, planes, padding=16, origin="bottom"):
+    count = len(planes)
+    row_bytes = width * count * 4 + padding
+    with open(path, "wb") as handle:
+        handle.write(b"PFRAME 2\n%d %d %d float32 %d %s\n"
+                     % (width, height, count, row_bytes, origin.encode("ascii")))
+        for file_row in range(height):
+            row_index = file_row if origin == "top" else height - 1 - file_row
+            row = array.array("f")
+            for x in range(width):
+                index = row_index * width + x
+                for c in range(count):
+                    row.append(planes[c][index])
+            if sys.byteorder != "little":
+                row.byteswap()
+            raw = row.tobytes()
+            handle.write(raw)
+            handle.write(b"\x00" * (row_bytes - len(raw)))
+
+
+def _quantise(values, bits):
+    scale = float((1 << bits) - 1)
+    out = []
+    for value in values:
+        clamped = 0.0 if value < 0.0 else (1.0 if value > 1.0 else value)
+        out.append(round(clamped * scale) / scale)
+    return out
+
+
+def write_extended(directory, large=False):
+    os.makedirs(directory, exist_ok=True)
+    manifest = {
+        "version": 1,
+        "generator": "tools/make-fixtures.py --extended",
+        "rule": "generated material under a scratch directory; each case names "
+                "the check it feeds and the seeded defect that check must reject",
+        "cases": [],
+    }
+
+    def add(name, kind, width, height, files, copies, seeded):
+        manifest["cases"].append({
+            "name": name, "class": kind, "size": "%dx%d" % (width, height),
+            "files": files, "copies": copies, "seeded_defect": seeded,
+        })
+
+    # Odd and non-square sizes, including a single pixel and 1xN/Nx1 shapes.
+    for width, height in ((1, 1), (3, 5), (7, 5), (64, 3), (3, 48), (65, 33)):
+        planes = _planes(width, height, "gradient", 3)
+        ref = "odd-%dx%d.rgb" % (width, height)
+        render = "odd-%dx%d.frame" % (width, height)
+        _write_planar(os.path.join(directory, ref), planes)
+        _write_pframe1(os.path.join(directory, render), width, height,
+                       planes + [[1.0] * (width * height)])
+        add("odd-%dx%d" % (width, height), "odd-dimension", width, height,
+            [ref, render], ["identity"], "none")
+
+    width, height = 16, 12
+    planes = _planes(width, height, "alpha", 4)
+    files = []
+    for suffix, mutate in (("golden", False), ("render", False), ("damaged", True)):
+        changed = [list(plane) for plane in planes]
+        if mutate:
+            changed[3] = [value * 0.5 for value in changed[3]]
+        name = "alpha-%dx%d.%s.rgba" % (width, height, suffix)
+        _write_planar(os.path.join(directory, name), changed)
+        files.append(name)
+    add("alpha", "alpha-premultiplied", width, height, files,
+        ["identity", "alpha-fault"], "alpha halved with RGB unchanged")
+
+    width, height = 32, 24
+    planes = _planes(width, height, "gradient", 3)
+    ref = "depth-%dx%d.gradient.rgb" % (width, height)
+    _write_planar(os.path.join(directory, ref), planes)
+    flat = []
+    for plane in planes:
+        flat.extend(plane)
+    depth_files = [ref]
+    for bits in (8, 16):
+        name = "depth-%dx%d.q%d.rgb" % (width, height, bits)
+        write_rgb(os.path.join(directory, name), _quantise(flat, bits))
+        depth_files.append(name)
+    add("depth", "bit-depth", width, height, depth_files,
+        ["identity", "quantise8", "quantise16"], "8-bit and 16-bit quantisation")
+
+    width, height = 32, 24
+    planes = _planes(width, height, "hdr", 3)
+    ref = "hdr-%dx%d.golden.rgb" % (width, height)
+    _write_planar(os.path.join(directory, ref), planes)
+    q8 = "hdr-%dx%d.q8.rgb" % (width, height)
+    write_rgb(os.path.join(directory, q8),
+              _quantise([v for plane in planes for v in plane], 8))
+    add("hdr", "hdr-highlight", width, height, [ref, q8],
+        ["identity", "quantise8"], "8-bit clamping of the 8.0 highlight")
+
+    width, height = 9, 7
+    planes = _planes(width, height, "gradient", 4)
+    ref = "padded-%dx%d.golden.frame" % (width, height)
+    render = "padded-%dx%d.render.frame" % (width, height)
+    _write_pframe1(os.path.join(directory, ref), width, height, planes)
+    _write_pframe2(os.path.join(directory, render), width, height, planes,
+                   padding=16, origin="bottom")
+    add("padded", "padded-bottom-up", width, height, [ref, render],
+        ["identity"], "16-byte row padding and bottom-up rows")
+
+    width, height = 12, 8
+    planes = _planes(width, height, "gradient", 3)
+    ref = "partial-%dx%d.golden.rgb" % (width, height)
+    render = "partial-%dx%d.render.frame" % (width, height)
+    damaged = "partial-%dx%d.edge-damaged.frame" % (width, height)
+    _write_planar(os.path.join(directory, ref), planes)
+    _write_pframe1(os.path.join(directory, render), width, height,
+                   planes + [[1.0] * (width * height)])
+    edge = [list(plane) for plane in planes + [[1.0] * (width * height)]]
+    for y in range(height):
+        edge[0][y * width + width - 1] = 0.0
+    _write_pframe1(os.path.join(directory, damaged), width, height, edge)
+    add("partial-window", "partial-window", width, height, [ref, render, damaged],
+        ["identity", "boundary-fault"], "right border of the window zeroed")
+
+    width, height = 24, 16
+    planes = _planes(width, height, "checker", 3)
+    ref = "alignment-%dx%d.golden.rgb" % (width, height)
+    render = "alignment-%dx%d.render.frame" % (width, height)
+    shifted = "alignment-%dx%d.shifted.frame" % (width, height)
+    _write_planar(os.path.join(directory, ref), planes)
+    _write_pframe1(os.path.join(directory, render), width, height,
+                   planes + [[1.0] * (width * height)])
+    shifted_planes = [[0.0] * (width * height) for _ in range(4)]
+    for y in range(height):
+        for x in range(width):
+            sx = max(0, x - 1)
+            for c in range(3):
+                shifted_planes[c][y * width + x] = planes[c][y * width + sx]
+            shifted_planes[3][y * width + x] = 1.0
+    _write_pframe1(os.path.join(directory, shifted), width, height, shifted_planes)
+    add("alignment", "alignment-shift", width, height, [ref, render, shifted],
+        ["identity", "shift-fault"], "frame shifted one pixel to the right")
+
+    width, height = 20, 14
+    planes = _planes(width, height, "gradient", 3)
+    ref = "boundary-%dx%d.golden.rgb" % (width, height)
+    render = "boundary-%dx%d.render.frame" % (width, height)
+    damaged = "boundary-%dx%d.edge-damaged.frame" % (width, height)
+    _write_planar(os.path.join(directory, ref), planes)
+    _write_pframe1(os.path.join(directory, render), width, height,
+                   planes + [[1.0] * (width * height)])
+    edge = [list(plane) for plane in planes + [[1.0] * (width * height)]]
+    for x in range(width):
+        edge[1][x] = 1.0
+    _write_pframe1(os.path.join(directory, damaged), width, height, edge)
+    add("boundary", "boundary-fault", width, height, [ref, render, damaged],
+        ["identity", "boundary-fault"], "top row changed")
+
+    width, height = 16, 12
+    planes = _planes(width, height, "checker", 3)
+    ref_prev = "temporal-%dx%d.ref-prev.rgb" % (width, height)
+    ref_cur = "temporal-%dx%d.ref-current.rgb" % (width, height)
+    ren_prev = "temporal-%dx%d.render-prev.frame" % (width, height)
+    ren_cur = "temporal-%dx%d.render-current.frame" % (width, height)
+    ren_flicker = "temporal-%dx%d.render-flicker.frame" % (width, height)
+    _write_planar(os.path.join(directory, ref_prev), planes)
+    _write_planar(os.path.join(directory, ref_cur), planes)
+    _write_pframe1(os.path.join(directory, ren_prev), width, height,
+                   planes + [[1.0] * (width * height)])
+    _write_pframe1(os.path.join(directory, ren_cur), width, height,
+                   planes + [[1.0] * (width * height)])
+    flicker = [list(plane) for plane in planes + [[1.0] * (width * height)]]
+    for y in range(height):
+        for x in range(4):
+            flicker[1][y * width + x] = 0.0
+    _write_pframe1(os.path.join(directory, ren_flicker), width, height, flicker)
+    add("temporal", "temporal-flicker", width, height,
+        [ref_prev, ref_cur, ren_prev, ren_cur, ren_flicker],
+        ["identity", "flicker-fault"], "previous output changed while reference did not")
+
+    if large:
+        for label, width, height in (("4k", 3840, 2160), ("8k", 7680, 4320)):
+            name = "large-%s.frame" % label
+            path = os.path.join(directory, name)
+            row = array.array("f")
+            for x in range(width):
+                v = x / max(1, width - 1)
+                row.extend((v, 1.0 - v, 0.5, 1.0))
+            if sys.byteorder != "little":
+                row.byteswap()
+            raw = row.tobytes()
+            with open(path, "wb") as handle:
+                handle.write(b"PFRAME 1\n%d %d 4 float32\n" % (width, height))
+                for _ in range(height):
+                    handle.write(raw)
+            add("large-%s" % label, "large-frame", width, height, [name],
+                ["header"], "not metric-measured here; material for host/GPU runs")
+
+    with open(os.path.join(directory, "extended-manifest.json"), "w",
+              encoding="utf-8", newline="\n") as handle:
+        json.dump(manifest, handle, indent=2)
+        handle.write("\n")
+    print("make-fixtures: %d extended case(s) in %s"
+          % (len(manifest["cases"]), shown(directory)))
+    return manifest
+
+
 def quantise8(values, width, height):
     """Clamp to [0,1] and round to 8 bits: what an 8-bit display path does."""
     out = []
@@ -241,7 +516,7 @@ box = blur_once
 
 def check(out):
     """Regenerate into a temporary directory and compare with the committed bytes."""
-    with tempfile.TemporaryDirectory() as temporary:
+    with tempfile.TemporaryDirectory(dir=scratch_root()) as temporary:
         manifest = write_fixtures(temporary)
         problem = 0
         for entry in manifest["fixtures"]:
@@ -282,8 +557,15 @@ def main():
     parser.add_argument("--degraded", help="also write the lossy references here")
     parser.add_argument("--manifest", help="read the matrix from this manifest instead of "
                                          "regenerating it")
+    parser.add_argument("--extended", metavar="DIR",
+                        help="write the extended metric-suite material here")
+    parser.add_argument("--large", action="store_true",
+                        help="with --extended, also write 4K and 8K frames")
     args = parser.parse_args()
 
+    if args.extended:
+        write_extended(args.extended, large=args.large)
+        return
     if args.check:
         sys.exit(1 if check(args.out) else 0)
 

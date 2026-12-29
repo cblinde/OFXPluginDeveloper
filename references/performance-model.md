@@ -815,6 +815,16 @@ same trace with shapes and dtypes printed beside the durations showed 4 % **[B]*
 When a row of the table cannot be produced, say so in a column. A footnote is
 where these claims go to be forgotten.
 
+Measured records from `tools/bench-frames.py` and the ONNX frame logs can be
+aggregated with `python3 tools/performance-report.py` into a cold-start/steady
+and scaling report (`runtime-comparison.md` links the current nine-source
+report). `tools/bench-frames.py --cuda --cuda-stream` now emits separate CUDA
+stream `transfer_ms` and `sync_ms` stages from a pass after the steady loop;
+`tools/bench_ep.py` and `tools/bench-ep-frame.cpp` emit model-load, first-frame
+and standalone CUDA frame-copy stage values for ONNX rows. CPU, OpenCL and
+Vulkan rows leave those stages as `n/a`, and the report never infers a missing
+value from another source.
+
 ## Provenance labels
 
 Tags in this document mean exactly what they meant in the document it came from:

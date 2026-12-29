@@ -30,15 +30,26 @@ templates, the fake host, the contract harness, the test ladder, the sanitizers,
   ([`verification-matrix.tsv`](verification-matrix.tsv)) is still written by a run.
 - Generating plug-ins in contexts this tree has never built (§8).
 
+The deterministic first step of stages 1-4 now exists as
+`tools/spec-builder.py`: it maps an effect description to an existing-shape JSON
+specification (keys `id`, `title`, `template`, `config`, `host`, `requirements`,
+`decision`, `contract`), records every missing or ambiguous requirement in
+`questions` so G1 still stops the run, writes a Markdown decision record beside
+the spec (`decision.record`), and never invents a missing identifier or
+category. It is a keyword-and-template mapper, not a language model. The factory
+report now carries an `architecture_decision` block (chosen architecture,
+rejected alternatives and record path). Verified in
+`evidence/2026-12-29-engineering/checks.log`.
+
 ## 2. The pipeline: seventeen stages, and where each one stands today
 
 | # | Stage | Artifact | Machinery today | Gap |
 |---|---|---|---|---|
 | 1 | Read the specification | `spec.md` - the request in the user's words | - | a prompt, not code |
 | 2 | Extract functional and technical requirements | `requirements.md` - effects, depths, contexts, host, performance budget | [`checklists.md`](checklists.md) §1 asks the same questions of a person | no template that makes the answers mandatory |
-| 3 | Choose the context | `decision.md` | five of the six templates register Filter; `minimal-generator-ofx` registers Generator (§8) | the other contexts need their own template |
+| 3 | Choose the context | `decision.md` | eight of the nine templates register Filter; `minimal-generator-ofx` registers Generator (§8) | the other contexts need their own template |
 | 4 | Choose CPU, CUDA, OpenCL, Vulkan or ONNX | `decision.md`, one paragraph per rejected option | [`ai-architectures-and-runtimes.md`](ai-architectures-and-runtimes.md) §2's four architectures | the decision is prose, not a rule an agent can be held to |
-| 5 | Choose or generate the template | `templates/<name>/` | copy one of six, or emit one | **`cmake-and-linking.md` §4**: a generator that emits and proves it (the command is `build-workflow.md` §1, Phase 1) |
+| 5 | Choose or generate the template | `templates/<name>/` | copy one of nine, or emit one | **`cmake-and-linking.md` §4**: a generator that emits and proves it (the command is `build-workflow.md` §1, Phase 1) |
 | 6 | Implement | source + `CMakeLists.txt` | - | - |
 | 7 | Generate tests | `test/` with a test that can fail per feature | the ladder in [`testing-layers.md`](testing-layers.md) §1 | no per-feature test template |
 | 8 | Build | `.ofx.bundle` | `templates/*/build.sh`, `windows.yml`, `package.yml` | - |

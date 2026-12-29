@@ -1,0 +1,877 @@
+== [0/8] fixture regeneration check ==
+ok: overlay-source.bin
+ok: golden-crosshair.bin
+ok: golden-full.bin
+ok: golden-identity.bin
+== [1/8] build (Release) ==
+[build] generator: Visual Studio 18 2026
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26300.
+-- The CXX compiler identification is MSVC 19.50.35726.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/VC/Tools/MSVC/14.50.35717/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- OpenFX SDK: ab779510b265 from 'Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-overlay-ofx/build/_deps/openfx-src'
+-- Bundle     : Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-overlay-ofx/build/bundle/CrosshairOverlay.ofx.bundle
+-- OFX plugin : CrosshairOverlay
+-- Configuring done (47.9s)
+-- Generating done (0.0s)
+-- Build files have been written to: Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-overlay-ofx/build
+MSBuild-Version 18.4.0+6e61e96ac für .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-overlay-ofx/CMakeLists.txt
+  Plugin.cpp
+  ofxsCore.cpp
+  ofxsInteract.cpp
+  ofxsLog.cpp
+  ofxsMultiThread.cpp
+  ofxsParams.cpp
+  ofxsProperty.cpp
+  ofxsPropertyValidation.cpp
+  Code wird generiert...
+  ofxsImageEffect-guarded.cpp
+     Bibliothek "Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-overlay-ofx/build/Release/CrosshairOverlay.lib" und Objekt "Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-overlay-ofx/build/Release/CrosshairOverlay.exp" werden erstellt.
+  CrosshairOverlay.vcxproj -> Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\build\bundle\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx
+  Building Custom Rule Z:/Tools-DEV/OFXPluginDeveloper_Local/templates/minimal-overlay-ofx/CMakeLists.txt
+
+Bundle: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\build\bundle\CrosshairOverlay.ofx.bundle
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\build\bundle\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx
+  CPU only: this plug-in has no CUDA path.
+  layout: CrosshairOverlay.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents (allowed: KERNEL32.dll MSVCP140*.dll VCRUNTIME140*.dll api-ms-win-*.dll ucrtbase.dll onnxruntime*.dll cudart64_*.dll nvinfer*.dll cublas*.dll cudnn*.dll cufft*.dll):
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    KERNEL32.dll
+
+== [2/8] artifact (exports, dependents) ==
+  layout: CrosshairOverlay.ofx.bundle/Contents/Win64 (an architecture the spec names, no '@' directory)
+  dumpbin: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.50.35717\bin\Hostx64\x64\dumpbin.exe
+  exports: 2 (OfxGetNumberOfPlugins, OfxGetPlugin)
+  dependents (allowed: KERNEL32.dll MSVCP140*.dll VCRUNTIME140*.dll api-ms-win-*.dll ucrtbase.dll onnxruntime*.dll cudart64_*.dll nvinfer*.dll cublas*.dll cudnn*.dll cufft*.dll):
+    MSVCP140.dll
+    VCRUNTIME140.dll
+    VCRUNTIME140_1.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    KERNEL32.dll
+
+== [3/8] host contract: identity while disabled ==
+Der Befehl "vswhere.exe" ist entweder falsch geschrieben oder
+konnte nicht gefunden werden.
+fake_host.cpp
+contract_cli.cpp
+contract_metrics.cpp
+contract_main.cpp
+Code wird generiert...
+  host profile: nuke
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\build\bundle\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.crosshair
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'enabled' declared
+ok 22 - param 'enabled' type
+ok 23 - param 'thickness' declared
+ok 24 - param 'thickness' type
+ok 25 - param 'intensity' declared
+ok 26 - param 'intensity' type
+ok 27 - clip 'Source' declared
+ok 28 - clip 'Output' declared
+ok 29 - kOfxActionCreateInstance
+ok 30 - host publishes the properties a probing plug-in reads
+ok 31 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 32 - identity clip is the source clip
+[stage] render
+ok 33 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 34 - descriptor declares CPURenderSupported
+ok 35 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 36 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 37 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 38 - render rejects a byte image
+ok 39 - baseline render before the rejected window
+ok 40 - render rejects a window outside the source bounds
+ok 41 - destination is unchanged after the rejected render
+ok 42 - baseline render inside the destination bounds
+ok 43 - render rejects a window outside the destination bounds
+ok 44 - destination is unchanged after the rejected render
+ok 45 - kOfxActionDestroyInstance
+[stage] unload
+ok 46 - kOfxActionUnload
+ok 47 - unload cycle completed
+ok 48 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\build\bundle\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx)
+ok 49 - OfxGetNumberOfPlugins is exported
+ok 50 - OfxGetPlugin is exported
+ok 51 - OfxGetNumberOfPlugins() >= 1
+ok 52 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 53 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.crosshair
+ok 54 - OfxGetPlugin(0) returns a plug-in
+ok 55 - pluginApi
+ok 56 - apiVersion
+ok 57 - pluginIdentifier is non-empty
+ok 58 - pluginIdentifier
+ok 59 - pluginIdentifier stable across loads
+ok 60 - pluginVersion
+ok 61 - setHost is non-null
+ok 62 - mainEntry is non-null
+ok 63 - kOfxActionLoad
+ok 64 - kOfxActionDescribe
+ok 65 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 66 - descriptor lists the requested context
+ok 67 - descriptor sets a legal render thread safety
+ok 68 - param 'enabled' declared
+ok 69 - param 'enabled' type
+ok 70 - param 'thickness' declared
+ok 71 - param 'thickness' type
+ok 72 - param 'intensity' declared
+ok 73 - param 'intensity' type
+ok 74 - clip 'Source' declared
+ok 75 - clip 'Output' declared
+ok 76 - kOfxActionCreateInstance
+ok 77 - host publishes the properties a probing plug-in reads
+ok 78 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 79 - identity clip is the source clip
+[stage] render
+ok 80 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 81 - descriptor declares CPURenderSupported
+ok 82 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 83 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 84 - thumbnail render produces the same frame as a full render
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 85 - render rejects a byte image
+ok 86 - baseline render before the rejected window
+ok 87 - render rejects a window outside the source bounds
+ok 88 - destination is unchanged after the rejected render
+ok 89 - baseline render inside the destination bounds
+ok 90 - render rejects a window outside the destination bounds
+ok 91 - destination is unchanged after the rejected render
+ok 92 - kOfxActionDestroyInstance
+[stage] unload
+ok 93 - kOfxActionUnload
+ok 94 - unload cycle completed
+contract_test: 94 checks, 4 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+  host profile: resolve
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\build\bundle\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.crosshair
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'enabled' declared
+ok 22 - param 'enabled' type
+ok 23 - param 'thickness' declared
+ok 24 - param 'thickness' type
+ok 25 - param 'intensity' declared
+ok 26 - param 'intensity' type
+ok 27 - clip 'Source' declared
+ok 28 - clip 'Output' declared
+ok 29 - kOfxActionCreateInstance
+ok 30 - host publishes the properties a probing plug-in reads
+ok 31 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 32 - identity clip is the source clip
+[stage] render
+ok 33 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 34 - descriptor declares CPURenderSupported
+ok 35 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 36 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 37 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 38 - render rejects a byte image
+ok 39 - baseline render before the rejected window
+ok 40 - render rejects a window outside the source bounds
+ok 41 - destination is unchanged after the rejected render
+ok 42 - baseline render inside the destination bounds
+ok 43 - render rejects a window outside the destination bounds
+ok 44 - destination is unchanged after the rejected render
+ok 45 - kOfxActionDestroyInstance
+[stage] unload
+ok 46 - kOfxActionUnload
+ok 47 - unload cycle completed
+ok 48 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\build\bundle\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx)
+ok 49 - OfxGetNumberOfPlugins is exported
+ok 50 - OfxGetPlugin is exported
+ok 51 - OfxGetNumberOfPlugins() >= 1
+ok 52 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 53 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.crosshair
+ok 54 - OfxGetPlugin(0) returns a plug-in
+ok 55 - pluginApi
+ok 56 - apiVersion
+ok 57 - pluginIdentifier is non-empty
+ok 58 - pluginIdentifier
+ok 59 - pluginIdentifier stable across loads
+ok 60 - pluginVersion
+ok 61 - setHost is non-null
+ok 62 - mainEntry is non-null
+ok 63 - kOfxActionLoad
+ok 64 - kOfxActionDescribe
+ok 65 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 66 - descriptor lists the requested context
+ok 67 - descriptor sets a legal render thread safety
+ok 68 - param 'enabled' declared
+ok 69 - param 'enabled' type
+ok 70 - param 'thickness' declared
+ok 71 - param 'thickness' type
+ok 72 - param 'intensity' declared
+ok 73 - param 'intensity' type
+ok 74 - clip 'Source' declared
+ok 75 - clip 'Output' declared
+ok 76 - kOfxActionCreateInstance
+ok 77 - host publishes the properties a probing plug-in reads
+ok 78 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 79 - identity clip is the source clip
+[stage] render
+ok 80 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 81 - descriptor declares CPURenderSupported
+ok 82 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 83 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 84 - thumbnail render produces the same frame as a full render
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 85 - render rejects a byte image
+ok 86 - baseline render before the rejected window
+ok 87 - render rejects a window outside the source bounds
+ok 88 - destination is unchanged after the rejected render
+ok 89 - baseline render inside the destination bounds
+ok 90 - render rejects a window outside the destination bounds
+ok 91 - destination is unchanged after the rejected render
+ok 92 - kOfxActionDestroyInstance
+[stage] unload
+ok 93 - kOfxActionUnload
+ok 94 - unload cycle completed
+contract_test: 94 checks, 4 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+  host profile: natron
+- host profile: Testkit Fake Host (natron: tiles, background renderer) (natron)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\build\bundle\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.crosshair
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'enabled' declared
+ok 22 - param 'enabled' type
+ok 23 - param 'thickness' declared
+ok 24 - param 'thickness' type
+ok 25 - param 'intensity' declared
+ok 26 - param 'intensity' type
+ok 27 - clip 'Source' declared
+ok 28 - clip 'Output' declared
+ok 29 - kOfxActionCreateInstance
+ok 30 - host publishes the properties a probing plug-in reads
+ok 31 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 32 - identity clip is the source clip
+[stage] render
+ok 33 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 34 - descriptor declares CPURenderSupported
+ok 35 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 36 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 37 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 38 - render rejects a byte image
+ok 39 - baseline render before the rejected window
+ok 40 - render rejects a window outside the source bounds
+ok 41 - destination is unchanged after the rejected render
+ok 42 - baseline render inside the destination bounds
+ok 43 - render rejects a window outside the destination bounds
+ok 44 - destination is unchanged after the rejected render
+ok 45 - kOfxActionDestroyInstance
+[stage] unload
+ok 46 - kOfxActionUnload
+ok 47 - unload cycle completed
+ok 48 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\build\bundle\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx)
+ok 49 - OfxGetNumberOfPlugins is exported
+ok 50 - OfxGetPlugin is exported
+ok 51 - OfxGetNumberOfPlugins() >= 1
+ok 52 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 53 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.crosshair
+ok 54 - OfxGetPlugin(0) returns a plug-in
+ok 55 - pluginApi
+ok 56 - apiVersion
+ok 57 - pluginIdentifier is non-empty
+ok 58 - pluginIdentifier
+ok 59 - pluginIdentifier stable across loads
+ok 60 - pluginVersion
+ok 61 - setHost is non-null
+ok 62 - mainEntry is non-null
+ok 63 - kOfxActionLoad
+ok 64 - kOfxActionDescribe
+ok 65 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 66 - descriptor lists the requested context
+ok 67 - descriptor sets a legal render thread safety
+ok 68 - param 'enabled' declared
+ok 69 - param 'enabled' type
+ok 70 - param 'thickness' declared
+ok 71 - param 'thickness' type
+ok 72 - param 'intensity' declared
+ok 73 - param 'intensity' type
+ok 74 - clip 'Source' declared
+ok 75 - clip 'Output' declared
+ok 76 - kOfxActionCreateInstance
+ok 77 - host publishes the properties a probing plug-in reads
+ok 78 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 79 - identity clip is the source clip
+[stage] render
+ok 80 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 81 - descriptor declares CPURenderSupported
+ok 82 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 83 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 84 - thumbnail render produces the same frame as a full render
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 85 - render rejects a byte image
+ok 86 - baseline render before the rejected window
+ok 87 - render rejects a window outside the source bounds
+ok 88 - destination is unchanged after the rejected render
+ok 89 - baseline render inside the destination bounds
+ok 90 - render rejects a window outside the destination bounds
+ok 91 - destination is unchanged after the rejected render
+ok 92 - kOfxActionDestroyInstance
+[stage] unload
+ok 93 - kOfxActionUnload
+ok 94 - unload cycle completed
+contract_test: 94 checks, 4 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+
+== [4/8] host refuses CPURenderSupported: the guard keeps it loading ==
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+host refuses a write of kOfxImageEffectPropCPURenderSupported
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\build\bundle\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.crosshair
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'enabled' declared
+ok 22 - param 'enabled' type
+ok 23 - param 'thickness' declared
+ok 24 - param 'thickness' type
+ok 25 - param 'intensity' declared
+ok 26 - param 'intensity' type
+ok 27 - clip 'Source' declared
+ok 28 - clip 'Output' declared
+ok 29 - kOfxActionCreateInstance
+ok 30 - host publishes the properties a probing plug-in reads
+ok 31 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 32 - identity clip is the source clip
+[stage] render
+ok 33 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 34 - descriptor: CPURenderSupported refused by this host, the plug-in still described
+ok 35 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 36 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 37 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 38 - render rejects a byte image
+ok 39 - baseline render before the rejected window
+ok 40 - render rejects a window outside the source bounds
+ok 41 - destination is unchanged after the rejected render
+ok 42 - baseline render inside the destination bounds
+ok 43 - render rejects a window outside the destination bounds
+ok 44 - destination is unchanged after the rejected render
+ok 45 - kOfxActionDestroyInstance
+[stage] unload
+ok 46 - kOfxActionUnload
+ok 47 - unload cycle completed
+host refuses a write of kOfxImageEffectPropCPURenderSupported
+ok 48 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\build\bundle\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx)
+ok 49 - OfxGetNumberOfPlugins is exported
+ok 50 - OfxGetPlugin is exported
+ok 51 - OfxGetNumberOfPlugins() >= 1
+ok 52 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 53 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.crosshair
+ok 54 - OfxGetPlugin(0) returns a plug-in
+ok 55 - pluginApi
+ok 56 - apiVersion
+ok 57 - pluginIdentifier is non-empty
+ok 58 - pluginIdentifier
+ok 59 - pluginIdentifier stable across loads
+ok 60 - pluginVersion
+ok 61 - setHost is non-null
+ok 62 - mainEntry is non-null
+ok 63 - kOfxActionLoad
+ok 64 - kOfxActionDescribe
+ok 65 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 66 - descriptor lists the requested context
+ok 67 - descriptor sets a legal render thread safety
+ok 68 - param 'enabled' declared
+ok 69 - param 'enabled' type
+ok 70 - param 'thickness' declared
+ok 71 - param 'thickness' type
+ok 72 - param 'intensity' declared
+ok 73 - param 'intensity' type
+ok 74 - clip 'Source' declared
+ok 75 - clip 'Output' declared
+ok 76 - kOfxActionCreateInstance
+ok 77 - host publishes the properties a probing plug-in reads
+ok 78 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 79 - identity clip is the source clip
+[stage] render
+ok 80 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 81 - descriptor: CPURenderSupported refused by this host, the plug-in still described
+ok 82 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 83 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 84 - thumbnail render produces the same frame as a full render
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 85 - render rejects a byte image
+ok 86 - baseline render before the rejected window
+ok 87 - render rejects a window outside the source bounds
+ok 88 - destination is unchanged after the rejected render
+ok 89 - baseline render inside the destination bounds
+ok 90 - render rejects a window outside the destination bounds
+ok 91 - destination is unchanged after the rejected render
+ok 92 - kOfxActionDestroyInstance
+[stage] unload
+ok 93 - kOfxActionUnload
+ok 94 - unload cycle completed
+contract_test: 94 checks, 4 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+
+== [5/8] golden: thickness 3, intensity 0.75 ==
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\build\bundle\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.crosshair
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\overlay-source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - param 'enabled' declared
+ok 23 - param 'enabled' type
+ok 24 - param 'thickness' declared
+ok 25 - param 'thickness' type
+ok 26 - param 'intensity' declared
+ok 27 - param 'intensity' type
+ok 28 - clip 'Source' declared
+ok 29 - clip 'Output' declared
+ok 30 - kOfxActionCreateInstance
+ok 31 - host publishes the properties a probing plug-in reads
+ok 32 - set param 'enabled'
+ok 33 - set param 'thickness'
+ok 34 - set param 'intensity'
+ok 35 - isIdentity is false once a setting changes the output
+[stage] render
+ok 36 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 37 - descriptor declares CPURenderSupported
+ok 38 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 39 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 40 - thumbnail render produces the same frame as a full render
+[stage] compare golden
+ok 41 - read tolerance sidecar for Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-crosshair.bin
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-crosshair.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-crosshair-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 42 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-crosshair.bin
+ok 43 - destination is readable
+ok 44 - render matches the golden
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 45 - kOfxActionDestroyInstance
+[stage] unload
+ok 46 - kOfxActionUnload
+ok 47 - unload cycle completed
+ok 48 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\build\bundle\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx)
+ok 49 - OfxGetNumberOfPlugins is exported
+ok 50 - OfxGetPlugin is exported
+ok 51 - OfxGetNumberOfPlugins() >= 1
+ok 52 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 53 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.crosshair
+ok 54 - OfxGetPlugin(0) returns a plug-in
+ok 55 - pluginApi
+ok 56 - apiVersion
+ok 57 - pluginIdentifier is non-empty
+ok 58 - pluginIdentifier
+ok 59 - pluginIdentifier stable across loads
+ok 60 - pluginVersion
+ok 61 - setHost is non-null
+ok 62 - mainEntry is non-null
+ok 63 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\overlay-source.bin
+ok 64 - kOfxActionLoad
+ok 65 - kOfxActionDescribe
+ok 66 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 67 - descriptor lists the requested context
+ok 68 - descriptor sets a legal render thread safety
+ok 69 - param 'enabled' declared
+ok 70 - param 'enabled' type
+ok 71 - param 'thickness' declared
+ok 72 - param 'thickness' type
+ok 73 - param 'intensity' declared
+ok 74 - param 'intensity' type
+ok 75 - clip 'Source' declared
+ok 76 - clip 'Output' declared
+ok 77 - kOfxActionCreateInstance
+ok 78 - host publishes the properties a probing plug-in reads
+ok 79 - set param 'enabled'
+ok 80 - set param 'thickness'
+ok 81 - set param 'intensity'
+ok 82 - isIdentity is false once a setting changes the output
+[stage] render
+ok 83 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 84 - descriptor declares CPURenderSupported
+ok 85 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 86 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 87 - thumbnail render produces the same frame as a full render
+[stage] compare golden
+ok 88 - read tolerance sidecar for Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-crosshair.bin
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-crosshair.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-crosshair-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 89 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-crosshair.bin
+ok 90 - destination is readable
+ok 91 - render matches the golden
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 92 - kOfxActionDestroyInstance
+[stage] unload
+ok 93 - kOfxActionUnload
+ok 94 - unload cycle completed
+contract_test: 94 checks, 4 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+
+== [6/8] golden: thickness 5, intensity 1.0, negative pitch ==
+- host profile: Testkit Fake Host (nuke: tiles, multi-resolution, API 1.2) (nuke)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\build\bundle\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.crosshair
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\overlay-source.bin
+ok 17 - kOfxActionLoad
+ok 18 - kOfxActionDescribe
+ok 19 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 20 - descriptor lists the requested context
+ok 21 - descriptor sets a legal render thread safety
+ok 22 - param 'enabled' declared
+ok 23 - param 'enabled' type
+ok 24 - param 'thickness' declared
+ok 25 - param 'thickness' type
+ok 26 - param 'intensity' declared
+ok 27 - param 'intensity' type
+ok 28 - clip 'Source' declared
+ok 29 - clip 'Output' declared
+ok 30 - kOfxActionCreateInstance
+ok 31 - host publishes the properties a probing plug-in reads
+ok 32 - set param 'enabled'
+ok 33 - set param 'thickness'
+ok 34 - set param 'intensity'
+ok 35 - isIdentity is false once a setting changes the output
+[stage] render
+ok 36 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 37 - descriptor declares CPURenderSupported
+ok 38 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 39 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 40 - thumbnail render produces the same frame as a full render
+[stage] compare golden
+ok 41 - read tolerance sidecar for Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-full.bin
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-full.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-full-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 42 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-full.bin
+ok 43 - destination is readable
+ok 44 - render matches the golden
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 45 - kOfxActionDestroyInstance
+[stage] unload
+ok 46 - kOfxActionUnload
+ok 47 - unload cycle completed
+ok 48 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\build\bundle\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx)
+ok 49 - OfxGetNumberOfPlugins is exported
+ok 50 - OfxGetPlugin is exported
+ok 51 - OfxGetNumberOfPlugins() >= 1
+ok 52 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 53 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.crosshair
+ok 54 - OfxGetPlugin(0) returns a plug-in
+ok 55 - pluginApi
+ok 56 - apiVersion
+ok 57 - pluginIdentifier is non-empty
+ok 58 - pluginIdentifier
+ok 59 - pluginIdentifier stable across loads
+ok 60 - pluginVersion
+ok 61 - setHost is non-null
+ok 62 - mainEntry is non-null
+ok 63 - read source fixture Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\overlay-source.bin
+ok 64 - kOfxActionLoad
+ok 65 - kOfxActionDescribe
+ok 66 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 67 - descriptor lists the requested context
+ok 68 - descriptor sets a legal render thread safety
+ok 69 - param 'enabled' declared
+ok 70 - param 'enabled' type
+ok 71 - param 'thickness' declared
+ok 72 - param 'thickness' type
+ok 73 - param 'intensity' declared
+ok 74 - param 'intensity' type
+ok 75 - clip 'Source' declared
+ok 76 - clip 'Output' declared
+ok 77 - kOfxActionCreateInstance
+ok 78 - host publishes the properties a probing plug-in reads
+ok 79 - set param 'enabled'
+ok 80 - set param 'thickness'
+ok 81 - set param 'intensity'
+ok 82 - isIdentity is false once a setting changes the output
+[stage] render
+ok 83 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 84 - descriptor declares CPURenderSupported
+ok 85 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 86 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 87 - thumbnail render produces the same frame as a full render
+[stage] compare golden
+ok 88 - read tolerance sidecar for Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-full.bin
+  reference: Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-full.bin (generic: no Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-full-windows.bin beside it)
+  tolerance: 0 (exact)
+ok 89 - read golden Z:\Tools-DEV\OFXPluginDeveloper_Local\templates\minimal-overlay-ofx\test\golden-full.bin
+ok 90 - destination is readable
+ok 91 - render matches the golden
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+ok 92 - kOfxActionDestroyInstance
+[stage] unload
+ok 93 - kOfxActionUnload
+ok 94 - unload cycle completed
+contract_test: 94 checks, 4 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+
+== [7/8] control: unchanged source golden must NOT match enabled overlay ==
+FAIL render matches the golden: max deviation 0.855882 at pixel 33,47 channel 2: 1.285294 vs 2.141176; psnr 27.206457 dB, ssim 0.833199
+
+== [8/8] install and load the installed copy ==
+  Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\template-overlay\install\OFX\Plugins\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx
+- host profile: Testkit Fake Host (resolve: no tiles, no multi-resolution, API 1.4) (resolve)
+ok 1 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\template-overlay\install\OFX\Plugins\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx)
+ok 2 - OfxGetNumberOfPlugins is exported
+ok 3 - OfxGetPlugin is exported
+ok 4 - OfxGetNumberOfPlugins() >= 1
+ok 5 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 6 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.crosshair
+ok 7 - OfxGetPlugin(0) returns a plug-in
+ok 8 - pluginApi
+ok 9 - apiVersion
+ok 10 - pluginIdentifier is non-empty
+ok 11 - pluginIdentifier
+ok 12 - pluginIdentifier stable across loads
+ok 13 - pluginVersion
+ok 14 - setHost is non-null
+ok 15 - mainEntry is non-null
+ok 16 - kOfxActionLoad
+ok 17 - kOfxActionDescribe
+ok 18 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 19 - descriptor lists the requested context
+ok 20 - descriptor sets a legal render thread safety
+ok 21 - param 'enabled' declared
+ok 22 - param 'enabled' type
+ok 23 - param 'thickness' declared
+ok 24 - param 'thickness' type
+ok 25 - param 'intensity' declared
+ok 26 - param 'intensity' type
+ok 27 - clip 'Source' declared
+ok 28 - clip 'Output' declared
+ok 29 - kOfxActionCreateInstance
+ok 30 - host publishes the properties a probing plug-in reads
+ok 31 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 32 - identity clip is the source clip
+[stage] render
+ok 33 - kOfxImageEffectActionRender
+skip 1 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 34 - descriptor declares CPURenderSupported
+ok 35 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 36 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 37 - thumbnail render produces the same frame as a full render
+skip 2 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 38 - render rejects a byte image
+ok 39 - baseline render before the rejected window
+ok 40 - render rejects a window outside the source bounds
+ok 41 - destination is unchanged after the rejected render
+ok 42 - baseline render inside the destination bounds
+ok 43 - render rejects a window outside the destination bounds
+ok 44 - destination is unchanged after the rejected render
+ok 45 - kOfxActionDestroyInstance
+[stage] unload
+ok 46 - kOfxActionUnload
+ok 47 - unload cycle completed
+ok 48 - dlopen(Z:\Tools-DEV\OFXPluginDeveloper_Local\.validation\template-overlay\install\OFX\Plugins\CrosshairOverlay.ofx.bundle\Contents\Win64\CrosshairOverlay.ofx)
+ok 49 - OfxGetNumberOfPlugins is exported
+ok 50 - OfxGetPlugin is exported
+ok 51 - OfxGetNumberOfPlugins() >= 1
+ok 52 - OfxGetPlugin(count) is NULL - one past the last plug-in
+ok 53 - OfxGetPlugin(-1) is NULL
+module registers 1 plug-in(s): com.ofxplugindeveloper.crosshair
+ok 54 - OfxGetPlugin(0) returns a plug-in
+ok 55 - pluginApi
+ok 56 - apiVersion
+ok 57 - pluginIdentifier is non-empty
+ok 58 - pluginIdentifier
+ok 59 - pluginIdentifier stable across loads
+ok 60 - pluginVersion
+ok 61 - setHost is non-null
+ok 62 - mainEntry is non-null
+ok 63 - kOfxActionLoad
+ok 64 - kOfxActionDescribe
+ok 65 - kOfxImageEffectActionDescribeInContext(OfxImageEffectContextFilter)
+ok 66 - descriptor lists the requested context
+ok 67 - descriptor sets a legal render thread safety
+ok 68 - param 'enabled' declared
+ok 69 - param 'enabled' type
+ok 70 - param 'thickness' declared
+ok 71 - param 'thickness' type
+ok 72 - param 'intensity' declared
+ok 73 - param 'intensity' type
+ok 74 - clip 'Source' declared
+ok 75 - clip 'Output' declared
+ok 76 - kOfxActionCreateInstance
+ok 77 - host publishes the properties a probing plug-in reads
+ok 78 - kOfxImageEffectActionIsIdentity at neutral settings
+ok 79 - identity clip is the source clip
+[stage] render
+ok 80 - kOfxImageEffectActionRender
+skip 3 - render diagnostics: the plug-in declared no record ($MCOFX_RENDER_LOG)
+ok 81 - descriptor declares CPURenderSupported
+ok 82 - descriptor declares NoSpatialAwareness
+[stage] thumbnail render
+ok 83 - kOfxImageEffectActionRender with the 1.5.1 thumbnail hints
+ok 84 - thumbnail render produces the same frame as a full render
+skip 4 - multi-instance and thread-safety checks (--concurrency-threads 0)
+[stage] byte destination
+ok 85 - render rejects a byte image
+ok 86 - baseline render before the rejected window
+ok 87 - render rejects a window outside the source bounds
+ok 88 - destination is unchanged after the rejected render
+ok 89 - baseline render inside the destination bounds
+ok 90 - render rejects a window outside the destination bounds
+ok 91 - destination is unchanged after the rejected render
+ok 92 - kOfxActionDestroyInstance
+[stage] unload
+ok 93 - kOfxActionUnload
+ok 94 - unload cycle completed
+contract_test: 94 checks, 4 skipped, 0 failed (skips are named above; --concurrency-threads 0 and no $MCOFX_RENDER_LOG record are the usual reasons)
+
+all Windows checks passed: overlay identity, thin and full crosshair match,
+the unchanged-source control failed as required, and the installed copy loads

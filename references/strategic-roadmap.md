@@ -14,7 +14,7 @@ or a header; **[B]** external evidence; **[U]** not verified.
 
 | Capability | State | Owner |
 | --- | --- | --- |
-| Six buildable OFX templates: CPU filter, generator, CUDA, OpenCL, Vulkan, ONNX inference | Implemented and built in CI **[V]** | `templates/`, [`test-runs-and-tools.md`](test-runs-and-tools.md) |
+| Nine buildable OFX templates: CPU filter, generator, transform, compositing, overlay, CUDA, OpenCL, Vulkan, ONNX inference | Implemented; Windows builds and tests passed, transform, composite and overlay templates are in `linux.yml` but have not run there yet **[V]** | `templates/`, [`test-runs-and-tools.md`](test-runs-and-tools.md) |
 | Shared fake-host contract, artifact checks, parity and golden checks | Implemented and run in CI **[V]** | `testkit/`, [`testing-layers.md`](testing-layers.md) |
 | Documentation gate, provenance gate, split-loss registry and ledger | Implemented, green **[V]** | `tools/check-docs.py`, [`maintaining-this-skill.md`](maintaining-this-skill.md) |
 | Machine capability probe | Implemented with self-test and `--json` **[V]** | `tools/probe-env.py` |
@@ -23,14 +23,16 @@ or a header; **[B]** external evidence; **[U]** not verified.
 | Nightly GPU device job | Workflow and spend policy written; first scheduled run waits on owner steps **[I]** | `.github/workflows/gpu-nightly.yml`, backlog row 73 |
 | Resolve automation | Prototype and tested API probes on one Studio seat **[V]**; autonomous pipeline not built | [`resolve-automation.md`](resolve-automation.md), `tests/resolve/` |
 | Documentation for a first-time user | Added in this pass: quick start, troubleshooting, examples, this roadmap **[V]** | [`../docs/quickstart.md`](../docs/quickstart.md), [`../docs/troubleshooting.md`](../docs/troubleshooting.md), [`../docs/examples.md`](../docs/examples.md) |
-| Thin entry command | Added in this pass: `doctor`, `examples`, `init`, `build`, `test`, `validate` **[V]** | `tools/ofx.py` |
+| Thin entry command | Added: `doctor`, `examples`, `init`, `build`, `test`, `validate`, `report`, `diagnose` **[V]** | `tools/ofx.py` |
+| Checked template catalogue | Implemented: `templates/manifest.json` checked against the tree by `check-docs.py` **[V]** | `templates/manifest.json`, `tools/check-docs.py` |
+| Specification builder and decision record | Deterministic keyword-to-spec pass, blocking questions and written decision record **[V]**; language-model intake and capability-aware selection remain open | `tools/spec-builder.py`, `tools/factory.py` |
 
 ## 2. Missing capabilities
 
 | Gap | Why it matters | Phase |
 | --- | --- | --- |
-| Natural-language specification to structured JSON with missing-requirement questions | The factory takes a JSON specification; a user describes an effect in prose | 7 |
-| Architecture selection with a written decision record | Users should see why CPU, CUDA, OpenCL, Vulkan or ONNX was chosen | 7 |
+| Full natural-language interpretation and dialogue (a deterministic keyword-to-spec pass exists) | The factory takes a JSON specification; a free-form description still needs either structured keywords or an agent to answer the builder's open questions | 7 |
+| Capability-aware architecture selection (a written decision record exists) | The selector reads keywords and the template catalogue; it does not yet feed `probe-env.py` capability facts into the decision record | 7 |
 | More generator categories (transforms, compositing, temporal, overlays, detection heads) | Current templates cover filters, a generator and inference; other categories need new scaffolds | 11 |
 | Reusable host adapter for Resolve and other hosts | Automated host execution is a sequence of scripts today, not one interface | 8 |
 | Automated visual and semantic checks with deterministic metrics | Golden and parity checks exist; a complete metric suite and report do not | 9 |
@@ -96,16 +98,20 @@ host machine or seat per host.
 - **Phase 4 (started in this pass):** `docs/examples.md` has one example per
   template with commands, expected output, limits and verification status;
   `tools/ofx.py examples` lists them.
-- **Phase 5:** `SKILL.md` routes by task and names the minimum reference set;
-  a machine-readable template manifest exists and is checked by the docs gate;
-  no rule is duplicated where one owner already holds it.
-- **Phase 6 (started in this pass):** `tools/ofx.py --help` lists every verb;
-  every verb delegates to an existing tool; exit codes distinguish usage (2),
-  missing prerequisite (1) and success (0); CI uses non-interactive mode.
-- **Phase 7:** a free-text effect description becomes a JSON specification
-  with open questions listed, never silently invented; the factory rejects an
-  incomplete specification at G1; an architecture decision record names the
-  chosen path, rejected alternatives and their reasons.
+- **Phase 5 (started in this pass):** `SKILL.md` routes by task and names the
+  minimum reference set; `templates/manifest.json` exists and is checked by the
+  docs gate (`check-docs.py` selftest, 22 faults); no rule is duplicated where
+  one owner already holds it.
+- **Phase 6 (started in this pass):** `tools/ofx.py --help` lists every verb,
+  including `report` and `diagnose` with `--json`; every verb delegates to an
+  existing tool; exit codes distinguish usage (2), missing prerequisite (1) and
+  success (0); CI uses non-interactive mode.
+- **Phase 7 (started in this pass):** `tools/spec-builder.py` turns a
+  description into a factory-shaped JSON specification with open questions
+  listed and never silently invented; the factory rejects an incomplete
+  specification at G1; the decision record names the chosen path, rejected
+  alternatives and their reasons and is referenced from `report.json`.
+  A language-model intake and capability-aware selection remain open.
 - **Phase 8:** a Resolve adapter can install, open a dedicated project, insert
   the plug-in, render a range and collect logs and frames, with no change to
   user projects or preferences; a host result is only labeled rendered when
